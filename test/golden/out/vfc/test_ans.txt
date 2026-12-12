@@ -40,7 +40,7 @@ call over our ceiling: echo 25 / 300 dB, noise -65 dBm0, 0.0 Hz, 0 ppm, linear, 
   answerer: state 6 err 6, caller's R FFC5 E 400A, ours 8FC5 (the line 37.3 dB), data at -0.00 s, 36.4 dB; 0 shell errors, 0 trellis violations
   the mark: none (0000000000000000000000000 x0), C0 not a WebTV's; our switch at its receiver's symbol 8191, heard there at 8191
 call a Rockwell's clock: echo 25 / 25 dB, noise -50 dBm0, 0.0 Hz, -1852 ppm, mu-law, delay 120; the caller's rate 14400, our ceiling 0
-  answerer: state 5 err 0, caller's R 88C5 E 004A, ours 89C5 (the line 25.3 dB), data at 9.16 s, 21.7 dB; 0 shell errors, 0 trellis violations
+  answerer: state 5 err 0, caller's R 88C5 E 004A, ours 89C5 (the line 25.3 dB), data at 9.16 s, 21.6 dB; 0 shell errors, 0 trellis violations
   the mark: none (0000000000000000000000000 x0), C0 not a WebTV's; our switch at its receiver's symbol 8191, heard there at 8191
   the caller's clock: 1833 ppm (the line's 1855), a Rockwell's: our sequence 2 and data at it
   onset at 3680, A0 at 6063 (n_idle 178), training 1 at 11691; frames with another step 1
@@ -51,7 +51,7 @@ call a Rockwell's clock: echo 25 / 25 dB, noise -50 dBm0, 0.0 Hz, -1852 ppm, mu-
   C4 1110111101111110000001001 x9
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call a Rockwell's clock at 26400: echo 20 / 300 dB, noise -65 dBm0, 1.5 Hz, -1852 ppm, linear, delay 160; the caller's rate 26400, our ceiling 0
-  answerer: state 5 err 0, caller's R BFC5 E 200A, ours FFC5 (the line 36.1 dB), data at 9.20 s, 34.6 dB; 0 shell errors, 0 trellis violations
+  answerer: state 5 err 0, caller's R BFC5 E 200A, ours FFC5 (the line 36.1 dB), data at 9.20 s, 35.3 dB; 0 shell errors, 0 trellis violations
   the mark: none (0000000000000000000000000 x0), C0 not a WebTV's; our switch at its receiver's symbol 8191, heard there at 8191
   the caller's clock: 1839 ppm (the line's 1855), a Rockwell's: our sequence 2 and data at it
   onset at 3680, A0 at 6063 (n_idle 178), training 1 at 11691; frames with another step 0
@@ -62,7 +62,7 @@ call a Rockwell's clock at 26400: echo 20 / 300 dB, noise -65 dBm0, 1.5 Hz, -185
   C4 1110111101111110000001001 x6
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call a Rockwell's clock at 28800: echo 20 / 300 dB, noise -65 dBm0, 1.5 Hz, -1852 ppm, linear, delay 160; the caller's rate 28800, our ceiling 0
-  answerer: state 5 err 0, caller's R FFC5 E 400A, ours FFC5 (the line 36.1 dB), data at 9.20 s, 32.1 dB; 0 shell errors, 0 trellis violations
+  answerer: state 5 err 0, caller's R FFC5 E 400A, ours FFC5 (the line 36.1 dB), data at 9.20 s, 32.5 dB; 0 shell errors, 0 trellis violations
   the mark: none (0000000000000000000000000 x0), C0 not a WebTV's; our switch at its receiver's symbol 8191, heard there at 8191
   the caller's clock: 1839 ppm (the line's 1855), a Rockwell's: our sequence 2 and data at it
   onset at 3680, A0 at 6063 (n_idle 178), training 1 at 11691; frames with another step 0
