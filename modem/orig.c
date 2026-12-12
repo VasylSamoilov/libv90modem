@@ -417,6 +417,7 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
         /* V.FC only for an answerer that offers nothing else: its ID under
          * ANSam (V.8 offered too, a Courier at its defaults) goes to V.8
          * when we have V.8 to offer (#70) */
+        o->vfc.vfc_only = (uint8_t)(cfg->modes == 0);
         o->vfc.v8_too = (uint8_t)(v8_offer(o) != 0);
         vfc_call_line(&o->vfc, cfg->echo_delay, cfg->max_bps);      /* one rate both ways, as V.32bis's */
         o->vfc_under = ORIG_V8;

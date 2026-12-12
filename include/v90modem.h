@@ -282,9 +282,11 @@ typedef enum {
  * Calling: an answer tone with V.FC's ID under it (heard by 1.44 s after
  * its onset) takes the call to V.FC, our 800 Hz exactly 11,540 samples
  * after the tone's onset; nothing else is sent from the onset until then
- * (CI, CM, AA and V.8bis wait: with any other answerer the call goes on
- * as without the flag, 1.44 s later). With V.FC alone and no ID,
- * V90M_END_NO_COMMON. Tried against this library's answerer and replayed
+ * (CI, CM, AA and V.8bis wait: mixed-mode calls without ID
+ * resume normal negotiation 1.44 s later). With V.FC alone and no ID,
+ * plain 2100 Hz without phase reversals also starts the 800 Hz probe.
+ * ANSam or phase reversals without ID give V90M_END_NO_COMMON.
+ * Tried against this library's answerer and replayed
  * on recordings of v90d calling a Courier, and live on the bench.
  * The rate, either role: our sequence 2's R offers every rate the
  * start-up's estimate of the line meets (its training heard, and our echo

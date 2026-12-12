@@ -120,7 +120,7 @@ void vfc_call_init(vfc_call_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn
 {
     unsigned i;
     v->state = VFCC_WATCH; v->err = VFCC_OK;
-    v->v8_too = 0; v->ansam = 0;
+    v->vfc_only = 0; v->v8_too = 0; v->ansam = 0;
     v->id_ok = 0; v->rx_stage = RXS_OFF; v->clr = 0; v->clr_sym = 0;
     v->clr_ext = 0; v->far_cd = 0; v->quiet = 0; v->hold = -1; v->gone = -1;
     memset(&v->note, 0, sizeof v->note);
@@ -436,7 +436,13 @@ static void alt_watch(vfc_call_t *v, int16_t rx)
         p += ((int64_t)v->alt_z[i][0] * v->alt_z[i][0] + (int64_t)v->alt_z[i][1] * v->alt_z[i][1]) >> 8;
     }
     if (p > v->alt_blk) v->alt_blk = p;
-    if (v->alt_ref > 0 && 2 * p > 5 * v->alt_ref) {
+    /* On plain ANS without ID, the first marker and the alternation
+     * can be equally strong. Look for the second burst around 332.5 ms
+     * (100 ms marker, 220 ms probe, 12.5 ms silence) after the first. */
+    if (!v->id_ok && v->mark_at >= 0 && v->t - v->mark_at >= MS8(310)
+        && v->t - v->mark_at <= MS8(360) && p > ALT_P_MIN && 2 * p > v->alt_ref && p > 2 * v->alt_old[3]) {
+        v->alt_at = v->t; v->ch_at = v->t + ALT_TO_CH;
+    } else if (v->alt_ref > 0 && 2 * p > 5 * v->alt_ref) {
         if (v->mark_at < 0 && p > ALT_P_MIN) v->mark_at = v->t;
         else if (v->mark_at >= 0 && v->t >= v->mark_at + ALT_ARM) { v->alt_at = v->t; v->ch_at = v->t + ALT_TO_CH; }
     }
@@ -670,6 +676,10 @@ static void rx_symbol(vfc_call_t *v)
         if (k == RX_T1 && v->state == VFCC_QUIET) {
             v->t1_mse = v->rx.q.mse;    /* its training heard, we silent: for our R */
             tx_begin(v, VFC_S1_LEN);
+            if (!v->id_ok) {
+                int ppm = vfc_clock_ppm(&v->rx.q);
+                if (ppm >= VFC_RW_PPM_MIN && ppm <= VFC_RW_PPM_MAX) vfc_mod_rockwell(&v->mod);
+            }
             v->zeros = 0; v->t1_at = v->t;
             enter(v, VFCC_T1);
         }
@@ -885,7 +895,10 @@ static int16_t tick_state(vfc_call_t *v, int16_t rx)
          * offers V.8 too (ANSam: the Courier at its defaults) is left to
          * V.8 when the host has V.8 to offer (#70) */
         v->ansam = (uint8_t)id_ansam(v);
-        if (!v->id_ok || (v->ansam && v->v8_too)) { enter(v, VFCC_NONE); break; }
+        /* Some V.FC-only answerers send plain ANS without the ID.
+         * Probe only on explicit V.FC calls, never on ANSam or when
+         * another modulation could use this answer tone. */
+        if ((!v->id_ok && (!v->vfc_only || v->ansam || v->rev_n)) || (v->ansam && v->v8_too)) { enter(v, VFCC_NONE); break; }
         enter(v, VFCC_800);
         v->t = 0;
         /* fall through */
