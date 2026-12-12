@@ -218,8 +218,9 @@ onset is found back in a ring of the last 1024 samples, the first above an
 eighth of its peak after 8 quiet ones; the ring replayed into the ID
 receiver, 2000 Hz GPA under the tone after the tone is cancelled; "ROCK"
 after 32 ones is the ID; see "The ID under the tone"), then 11,540 samples after the onset, to the
-sample (spec 10 row 2): `VFCC_800` with the ID, `VFCC_NONE` without (we
-send nothing). `VFCC_NONE` too when the ID comes under ANSam and the host
+sample (spec 10 row 2): `VFCC_800` with the ID, `VFCC_NONE` without it, except
+when the host enables V.FC alone and the tone is plain with no phase
+reversals. In that case we also try `VFCC_800`. `VFCC_NONE` too when the ID comes under ANSam and the host
 has V.8 to offer (`v8_too`, set by modem/orig.c): an answerer that offers
 V.8 as well (the Courier at its defaults) is left to V.8, and V.FC is
 taken only from one that offers nothing else, whose tone is plain (the
@@ -941,11 +942,14 @@ Open:
   At a Rockwell's clock they drift by 0.8 symbol over the frames, and the
   caller's frames after C0 can decode wrong. They are logged only, and the
   start-up does not depend on them.
-- **Our caller sends at ours.** Its receiver has `QRX_TWIDE` (the
-  receiver is shared), but it neither measures the answerer's clock nor
-  sends at it. Against a Rockwell answerer it most likely has the
-  answerer's old problem; that is not verified, and there is no harness
-  for our caller against D-Modem answering.
+- **Calling D-Modem.** Its plain answer tone carries no ROCK ID.
+  Only on this forced V.FC path, allow two similar-strength bursts at
+  2000 and 2800 Hz when the second rises 310–360 ms after the first
+  (observed spacing 332.5 ms). At the end of the answerer's first
+  training, use the Rockwell transmit clock if the receiver measures
+  +1000 to +2700 ppm. With the standard clock the exchange stalled
+  before E. Three local G.711 µ-law calls connected at 26400 bit/s
+  each way and returned 4, 16 and 16 KiB with matching SHA-256 hashes.
 - **Why the timing loop and not the S lines.** The caller's S of
   training 1 lasts 420 symbols (123 ms): a spectrum over it resolves
   some 8 Hz, and a Rockwell's lines sit 0.46 Hz from ours (a phase fit

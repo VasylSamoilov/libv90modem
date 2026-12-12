@@ -114,4 +114,4 @@ call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; c
   the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 28800 / 28800
   data at 9.90 s; caller 34.4 dB, answerer 34.6 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-vfc test_call: 883 checks, 0 failures
+vfc test_call: 895 checks, 0 failures

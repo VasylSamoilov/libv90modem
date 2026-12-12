@@ -295,7 +295,10 @@ decides 11,540 samples (1.4425 s) after the onset:
   training and the data 7.1 dB.
 - No ID: the call goes on as without the flag from where it stopped:
   V.8's CM (or Annex A's AA, or Bell) 1.44 s later than without it.
-  With V.FC alone, `V90M_END_NO_COMMON`.
+  With V.FC alone, the caller probes plain 2100 Hz without phase
+  reversals by sending 800 Hz at the same offset. ANSam or phase
+  reversals without ID give `V90M_END_NO_COMMON`. A plain tone alone
+  cannot establish a connection. The peer must complete V.FC training.
 
 A failed start-up ends `V90M_END_FAILED` with a `VFCC_ERR_*` cause; the
 answerer's carrier gone 1 s in data mode, `V90M_END_LOST`. No retrain,
@@ -305,8 +308,8 @@ rate change or cleardown. `v90m_get_vfc` logs the frames both ways
 Tried against this library's own answerer (`test/api/test_vfc_api`,
 `vfc/test/test_call`: V.8's ANSam and the plain tone) and replayed on the
 heard side of five recorded calls of v90d calling a Courier (`make -C vfc
-replay`), where what we send matches what v90d sent to 36-40 dB. No live
-call yet. Under ANSam the ID's bits are wrong for some 25 bits (16 ms)
+replay`), where what we send matches what v90d sent to 36-40 dB. Local G.711 µ-law calls to D-Modem also verified
+26,400 bit/s both ways without the ID. Under ANSam the ID's bits are wrong for some 25 bits (16 ms)
 after each reversal; a third reversal later than about 1.36 s after the
 onset (V.25 allows 450 +- 25 ms between them; ours are 450) would cost the
 ID, and the call would go on as V.8. The Courier's tone in c12 had no

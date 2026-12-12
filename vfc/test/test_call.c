@@ -3,8 +3,8 @@
  * answer tone's onset and its ID, our 800 Hz goes out 11,540 samples after
  * the onset to the sample (spec 10 row 2), the answerer's start-up and A
  * frames are heard, its sequence 2's records read as zero, and the data
- * both ways is checked bit for bit. Also: an answer tone without the ID is
- * not V.FC's (VFCC_NONE, nothing sent). */
+ * both ways is checked bit for bit. A mixed-mode caller requires the ID. */
+#include <math.h>
 #include "test.h"
 #include "vfc_call.h"
 #include "vfc_ans.h"
@@ -160,6 +160,40 @@ static void test_call(const call_case *cc)
     CHECK_EQ_I(c.rx.shell_bad, 0); CHECK_EQ_I(v.rx.shell_bad, 0);
 }
 
+/* The no-ID exception requires an explicit V.FC-only caller and plain
+ * unreversed ANS. Model two equal-strength 100 ms bursts 332.5 ms apart. */
+static void test_plain(void)
+{
+    static vfc_call_t c;
+    int i, n;
+    for (i = 0; i < 4; i++) {
+        ansam_t a;
+        vfc_call_init(&c, 4096, NULL, NULL, NULL);
+        c.vfc_only = i != 0;
+        ansam_init(&a, FS, 4000, i == 1);
+        if (i != 2) ansam_plain(&a);
+        for (n = 0; n < 13000 && c.state == VFCC_WATCH; n++) {
+            int16_t x = 0;
+            if (n >= 400) ansam_run(&a, &x, 1);
+            vfc_call_tick(&c, x);
+        }
+        CHECK_EQ_I(c.id_ok, 0);
+        CHECK_EQ_I(c.state, i == 3 ? VFCC_800 : VFCC_NONE);
+    }
+    for (n = 0; n < 6000; n++) {
+        int16_t x = 0;
+        if ((n >= 800 && n < 1600) || (n >= 3460 && n < 4260)) {
+            double t = 6.283185307179586 * (n % 20) / FS;
+            x = (int16_t)(1800 * (cos(2000*t) + cos(2800*t)));
+        }
+        vfc_call_tick(&c, x);
+    }
+    CHECK(c.mark_at >= 800 && c.mark_at < 1000);
+    CHECK(c.alt_at >= 3460 && c.alt_at < 3660);
+    CHECK(c.ch_at > c.alt_at);
+    CHECK(!vfc_call_data(&c));
+}
+
 int main(void)
 {
     static const call_case calls[] = {
@@ -185,5 +219,6 @@ int main(void)
         cc.max_c = cc.max_a = cc.want = vfc_rates[i].bps;
         test_call(&cc);
     }
+    test_plain();
     T_REPORT("vfc test_call");
 }

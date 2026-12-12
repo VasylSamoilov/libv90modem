@@ -78,8 +78,9 @@
  * tone, ORIG_VFC (o->vfc), our 800 Hz from that sample (spec 10 row 2), and
  * V.8 and the rest are dropped; without, the call goes on from where it
  * stopped, as without V.FC: CM (or V.32bis Annex A's AA, or Bell's wait)
- * some 1.44 s later than it would have gone. With nothing else on offer,
- * ORIG_END_NO_COMMON then. ORIG_VFC ends ORIG_END_NO_CARRIER when its
+ * some 1.44 s later than it would have gone. With only V.FC enabled and no ID,
+ * try 800 Hz on plain ANS without phase reversals. Other unidentified
+ * tones give ORIG_END_NO_COMMON. ORIG_VFC ends ORIG_END_NO_CARRIER when its
  * start-up fails, ORIG_END_LOST once the carrier has gone 1 s in data mode,
  * ORIG_END_CLEARDOWN on the answerer's cleardown (vfc_rx_data), our
  * carrier held until its has gone and 100 ms more (vfc/vfc.h

@@ -8,6 +8,12 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- A caller configured for V.FC alone can now connect to D-Modem when it
+  answers with a plain 2100 Hz tone without the ROCK identifier. Calls
+  offering multiple modulations still require the identifier for V.FC.
+
 ## 0.8.20 (2026-12-12)
 
 - On a V.34 answer receiving at 33,600 bit/s and transmitting more slowly,

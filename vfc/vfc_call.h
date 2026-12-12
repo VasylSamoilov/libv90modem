@@ -5,7 +5,7 @@
  *   VFCC_WATCH the answer tone: its onset to the sample, and the "ROCK" ID
  *              under it (spec 2: the PN at 2000 Hz, the tone cancelled,
  *              GPA-descrambled ones, then the octets 52 4F 43 4B). Silent
- *   VFCC_800   with the ID heard: our 800 Hz from the onset + 11,540
+ *   VFCC_800   with ID or forced plain ANS: 800 Hz from onset + 11,540
  *              samples, to the sample (spec 10 row 2: the hard rule; at
  *              1.4481 s the answerer's records go non-zero and the call
  *              fails), 300 ms
@@ -53,8 +53,7 @@
 #include "../modem/supnote.h"
 
 enum { VFCC_WATCH, VFCC_800, VFCC_S800, VFCC_QUIET, VFCC_T1, VFCC_SEQ2, VFCC_DATA,
-       VFCC_NONE,                       /* the answer tone without the ID, or ANSam with it
-                                           and v8_too: not V.FC */
+       VFCC_NONE,                       /* no eligible V.FC tone, or V.8 preferred */
        VFCC_FAILED };
 enum { VFCC_OK = 0,
        VFCC_ERR_NO_ALT,                 /* no answerer alternation 2 s into our probe */
@@ -89,10 +88,11 @@ typedef struct {                    /* one path: the tone cancelled, the frame r
 
 typedef struct {
     uint8_t  state, err;
+    uint8_t  vfc_only;              /* host explicitly offers V.FC alone */
     uint8_t  id_ok;                 /* the ID heard */
     uint8_t  v8_too;                /* set by the host after vfc_call_init: it has V.8 to
                                        offer, so an answerer that offers V.8 too (ANSam)
-                                       is left to V.8 (#70); 0: the ID decides */
+                                       is left to V.8 (#70) */
     uint8_t  ansam;                 /* the tone's 15 Hz AM (V.8's ANSam), told when the
                                        watch decides */
     uint8_t  rx_stage;              /* RXS_* (vfc_call.c) */
