@@ -477,6 +477,12 @@ int      vfc_rx_data(vfc_rx_t *r, int flags, int mu_shift);
  * modem's pattern held (VFC_RT_DET). Data at random keeps a run going one
  * symbol in seven or so; vfc_rx_data_begin sets it to 0 */
 unsigned vfc_rx_pattern(vfc_rx_t *r);
+/* After vfc_rx_pattern, pat_x/y are clipped to +/-16383. Require the
+ * same power for the held carrier and for each reversal symbol. */
+static inline int vfc_rx_pattern_level(const vfc_rx_t *r)
+{
+    return r->pat_x * r->pat_x + r->pat_y * r->pat_y >= 2 * 64 * 64 / 8;
+}
 /* the decoder alone: one point in Q8 lattice units of the rate (x * 256,
  * y * 256) */
 void     vfc_rx_put_point(vfc_rx_t *r, int32_t X, int32_t Y);

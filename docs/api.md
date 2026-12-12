@@ -925,11 +925,29 @@ WebTV's 7936).
 | `int post_ones` | Consecutive ones immediately after the sixth WebTV record, capped at 4096. The first zero freezes the count. |
 | `int r_repeated` | Set when the answerer sends a second rate delimiter for a stalled WebTV. |
 
-Headers with these fields define `V90M_HAS_VFC_R_REPEATED`. Check the
+Headers with the two preceding fields define `V90M_HAS_VFC_R_REPEATED`. Check the
 returned size when running against an older library. The retry requires
 the WebTV mark and C0, all six records and 4096 uninterrupted ones.
 `V90M_OPT_NO_VFC_WEBTV_T1` disables it. The answerer still requires
 a valid E before entering data mode.
+
+Headers defining `V90M_HAS_VFC_RETRAIN` also expose the most recent
+caller-initiated retrain through this getter. Check the filled size before
+reading appended fields. The startup error remains zero for calls that
+reached data. Read `v90m_diag.error` for any subsequent failure.
+
+| Field | Meaning |
+|---|---|
+| `retrain_requests` | Detected requests, including one refused at the retrain limit. Zero means there is no retrain to inspect. |
+| `retrain_retries` | Extra answer preambles started for the latest request, from zero to two. |
+| `retrain_symbols` | Total answer symbols generated for this request, including retries. |
+| `retrain_rx` | Current or final receiver state. Zero waits for a reversal, one reads rate words, two indicates the data receiver restarted. The receiver can return to zero if the caller resumes the request. |
+| `retrain_r`, `retrain_e` | Rate words decoded during the latest retrain. Zero means unseen. |
+
+The next request replaces the exchange details. The last values survive
+disconnect until reset. Use `VFC_START=1` with `v90m-replay -C` to display
+them on continuous captures. A separate retrain excerpt lacks the receiver
+state from data mode and cannot be appended directly to startup audio.
 
 Cheap; safe from a callback. `test/api/test_vfc_api.c` reads it after a
 caller with no E (`VFCA_ERR_NO_E`) and with the mark, the option on and
