@@ -1,8 +1,8 @@
 /* v90d/vfc - the 3429-baud modulator (spec 5.1, 7.6):
  *   out[n] = Re{ exp(j 2 pi 12 n / 49) * SUM_k a[k] g[3 (n - 20) - 7 k] }
  * as SUM_j Re{ vfc_pb[n mod 49][j] a[floor(3 n / 7) - j] } (tools/gen_tabs.py);
- * (0.9.0) at a Rockwell modem's clock, 539 / 540 of that, with a root
- * raised cosine pulse of its own, as
+ * (0.9.0) at a Rockwell modem's clock, 539 / 540 of that, with a shaped
+ * root raised cosine pulse of its own, as
  * SUM_j Re{ vfc_pb_rw[n mod 180][j] a[floor(77 n / 180) - j] } */
 #include "vfc_priv.h"
 

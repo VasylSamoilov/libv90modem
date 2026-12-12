@@ -110,4 +110,12 @@ line 2.5 dB under: 28800 bit/s, -55.0 dBm0 noise, -2.0 Hz, -20 ppm, mu-law
   trained: 28.9 dB
   data: 29.3 dB, 0 of 166256 bits wrong, 3143 trellis violations, 0 shell errors
   the cleardown heard 39 symbols into its R
-vfc test_rx: 167 checks, 0 failures
+line Rockwell clock: 24000 bit/s, -80.0 dBm0 noise, 0.0 Hz, 0 ppm, mu-law
+  trained: 31.9 dB
+  data: 30.6 dB, 0 of 138575 bits wrong, 0 trellis violations, 0 shell errors
+  the cleardown heard 39 symbols into its R
+line Rockwell clock: 26400 bit/s, -80.0 dBm0 noise, 0.0 Hz, 0 ppm, mu-law
+  trained: 31.9 dB
+  data: 30.0 dB, 0 of 152435 bits wrong, 0 trellis violations, 0 shell errors
+  the cleardown heard 39 symbols into its R
+vfc test_rx: 229 checks, 0 failures

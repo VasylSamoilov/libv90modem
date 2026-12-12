@@ -218,7 +218,7 @@ void    vfc_mod_init(vfc_mod_t *m, int gain_q12);
 /* (0.9.0) at a Rockwell V.FC modem's clock from here, before the first
  * sample: 30800 / 9 = 3422.22 baud on 17600 / 9 = 1955.56 Hz, 539 / 540 of
  * the Courier's 3428.57 and 1959.18 (vfc/README.md, "A Rockwell caller's
- * clock"); the same symbols, its own pulse (a root raised cosine,
+ * clock"); the same symbols, its own pulse (a shaped root raised cosine,
  * tools/gen_tabs.py), the same level */
 void    vfc_mod_rockwell(vfc_mod_t *m);
 /* 1: the next sample needs a symbol not yet pushed. A symbol not pushed
