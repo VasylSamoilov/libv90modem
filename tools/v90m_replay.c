@@ -85,10 +85,11 @@
  *               "vfc: Ck BITS xCOPIES" for each of the caller's frames C0-C4
  *               and "vfc: Ak BITS" for each of ours A0-A6 (frame bits 15-39
  *               as sent); a run whose caller sent no 800 Hz prints nothing
- *               more. With VFC_START set in the environment, one line more:
+ *               more. With VFC_START set in the environment, print
  *               "vfc start: ..." from v90m_get_vfc_start (the start-up's
  *               diagnosis: error, switches, R, line, misses, mark, S, E,
- *               late, drops, the caller's records, the last bits)
+ *               late, drops, the caller's records, the last bits) and,
+ *               if present, the last retrain's progress and rate words.
  *   -M         in data mode transmit mark only (binary 1, the idle line)
  *               in place of what the V.42 endpoint sends: "our transmit
  *               differs in 0" then proves the recording modem sent nothing
@@ -526,6 +527,10 @@ static void vfc_report(const v90m_t *m)
                s.rockwell ? " (a Rockwell's: ours at it)" : "");
         if (s.post_ones || s.r_repeated)
             printf("vfc: ones after records %d, rate delimiter repeated %d\n", s.post_ones, s.r_repeated);
+        if (s.retrain_requests)
+            printf("vfc retrain: request %d, answer symbols %d, retries %d, rx %d, R %04X E %04X\n",
+                   s.retrain_requests, s.retrain_symbols, s.retrain_retries, s.retrain_rx,
+                   (unsigned)s.retrain_r, (unsigned)s.retrain_e);
     }
 }
 

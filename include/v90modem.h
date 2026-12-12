@@ -2030,7 +2030,16 @@ typedef struct {
                                    V90M_OPT_NO_VFC_WEBTV_T1 */
     int      post_ones;         /* initial ones following the sixth WebTV record, capped at 4096 */
     int      r_repeated;        /* 1 if we repeated the rate delimiter after a stalled WebTV */
+    /* Latest caller-initiated retrain, independent of the startup fields.
+     * Zero until the request, replaced on the next one, kept after loss. */
+    int      retrain_requests;  /* number detected, including a request refused at the limit */
+    int      retrain_retries;     /* extra answer preambles started, 0 to 2 */
+    int      retrain_rx;        /* receiver state: 0 waiting for reversal, 1 reading words, 2 data */
+    int      retrain_r;         /* caller's R during this exchange, 0 if unseen */
+    int      retrain_e;         /* caller's E during this exchange, 0 if unseen */
+    int      retrain_symbols;   /* answer symbols generated, including any retry */
 } v90m_vfc_start;
+#define V90M_HAS_VFC_RETRAIN 1
 #define V90M_HAS_VFC_R_REPEATED 1
 int      v90m_get_vfc_start(const v90m_t *m, v90m_vfc_start *s, size_t size);
 

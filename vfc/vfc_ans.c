@@ -431,6 +431,9 @@ static void rn_rx(vfc_ans_t *v, int32_t k)
         q = vfc_rx_dec4(&v->rx, QRX_CARRIER, 12);
         qamrx_coast(&v->rx.q);
         (void)vfc_rx_pattern(&v->rx);
+        /* Silence has a quadrant too. Do not treat loss of the held
+         * carrier as a reversal or replace the last reliable quadrant. */
+        if (!vfc_rx_pattern_level(&v->rx)) { v->rn_rev = 0; return; }
         if (q != ((v->rn_q + 2u) & 3u)) { v->rn_q = (uint8_t)q; v->rn_rev = 0; return; }
         /* its reversal: RN_REV symbols of it, then its bits from the first */
         if (++v->rn_rev < RN_REV) return;
@@ -488,20 +491,25 @@ static void rn_rx(vfc_ans_t *v, int32_t k)
  * data mode from this symbol on (VFCA_DATA, nothing pushed) */
 static int rn_push(vfc_ans_t *v)
 {
+    const unsigned third_at = 2u * VFC_CD_LEN + VFC_RT_DET;
     uint32_t i = v->rn_sym;
     unsigned w;
-    /* A caller that missed our alternation can hold its request while
-     * we keep sending R. After 150 complete R words (369 ms from
-     * the start), offer the reversal once more if still on its pattern.
-     * Keep the original receive state and exchange deadline. */
-    if (i == VFC_CD_LEN && !v->rn_rx && !v->rn_rev && !v->rn_r &&
-        !v->clr && !v->far_cd && v->rx.pat_run >= VFC_RT_DET)
-        v->rn_retry = 1;
+    /* After 150 R words, repeat only for a caller still holding its
+     * request. Keep the original receive state and exchange deadline.
+     * A 14400-only WebTV held through both preambles. For that layout
+     * alone, try a third after the next 150 R words. */
+    if ((i == VFC_CD_LEN ||
+         (i == third_at && v->rn_retry == 1 &&
+          v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV && v->r_far == VFC_RATE_14400)) &&
+        !v->rn_rx && !v->rn_rev && !v->rn_r && !v->clr && !v->far_cd &&
+        v->rx.pat_run >= VFC_RT_DET)
+        v->rn_retry++;
     if (v->rn_retry) {
-        i -= VFC_CD_LEN;
-        /* Lead the ordinary preamble with another full detection
-         * interval of alternating points, preserving their parity. */
-        i = i < VFC_RT_DET ? (i & 1u) : i - VFC_RT_DET;
+        /* Prefix each retry with one more even-length detection interval.
+         * The preceding retry already consumed its own extra interval. */
+        unsigned lead = v->rn_retry * VFC_RT_DET;
+        i -= v->rn_retry == 1 ? VFC_CD_LEN : third_at;
+        i = i < lead ? (i & 1u) : i - lead;
     }
     if (i >= VFC_CD_PRE + VFC_CD_REV && (i - VFC_CD_PRE - VFC_CD_REV) % 8u == 0) {
         if (v->clr && !v->far_cd) {

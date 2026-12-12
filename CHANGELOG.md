@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.FC retraining now rejects weak points when checking for a phase
+  reversal. A marked WebTV offering only 14400 bit/s gets one final,
+  longer answer if it holds its request through both existing answers.
+  Recovery with the longer pattern has been demonstrated only in simulation.
+- Appended the latest V.FC retrain details to the size-versioned
+  `v90m_vfc_start` diagnostic. Existing startup fields retain their offsets.
+
 ## 0.8.21 (2026-12-12)
 
 - Shaped the V.FC transmit pulse at the Rockwell clock in both roles.

@@ -107,7 +107,7 @@ unsigned vfc_rx_pattern(vfc_rx_t *r)
     pi = y * r->pat_x - x * r->pat_y;
     r->pat_x = x; r->pat_y = y;
     /* 9 dB under the ring: 2 * 64^2 / 8; the step within atan(1/2) of 0 */
-    if (x * x + y * y >= 2 * 64 * 64 / 8 && pr > 0 && 2 * (pi < 0 ? -pi : pi) <= pr) {
+    if (vfc_rx_pattern_level(r) && pr > 0 && 2 * (pi < 0 ? -pi : pi) <= pr) {
         if (r->pat_run < UINT16_MAX) r->pat_run++;
     } else r->pat_run = 0;
     return r->pat_run;

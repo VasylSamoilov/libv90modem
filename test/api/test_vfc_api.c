@@ -75,7 +75,7 @@ static void test_cfg(void)
         /* (0.9.0) clock_ppm and rockwell appended after rec */
         CHECK_EQ_I(offsetof(v90m_vfc_start, clock_ppm), offsetof(v90m_vfc_start, rec) + 6 * sizeof(uint32_t));
         CHECK_EQ_I(offsetof(v90m_vfc_start, rockwell) + sizeof(int), offsetof(v90m_vfc_start, post_ones));
-        CHECK_EQ_I(offsetof(v90m_vfc_start, r_repeated) + sizeof(int), sizeof(v90m_vfc_start));
+        CHECK_EQ_I(offsetof(v90m_vfc_start, r_repeated) + sizeof(int), offsetof(v90m_vfc_start, retrain_requests));
         CHECK_EQ_I(offsetof(v90m_vfc_start, s_ms), offsetof(v90m_vfc_start, reserved0) + sizeof(int));
         for (role = 0; role < 2; role++) {
             v90m_cfg_default(&c);
@@ -275,6 +275,15 @@ static void test_retrain(void)
         printf("  retrain %d: retraining from %.3f s after its request, moving again at %.3f s; %s %d / %d, retrains %u,"
                " stopped %d moving %d, the end %d (%s)\n", i, req / 8000.0, back / 8000.0, v90m_conn_name(s.modulation),
                (int)s.tx_bps, (int)s.rx_bps, st.retrains, stops, moves, (int)s.end, v90m_err_name(d.error));
+        {
+            v90m_vfc_start log;
+            CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
+            CHECK_EQ_I(log.retrain_requests, i);
+            CHECK_EQ_I(log.retrain_retries, 0);
+            CHECK_EQ_I(log.retrain_rx, i < 4 ? 2 : 0);
+            CHECK_EQ_I(log.retrain_r, i < 4 ? cl.s2.r : 0);
+            CHECK_EQ_I(log.retrain_e, i < 4 ? cl.s2.e : 0);
+        }
         if (i < 4) {
             CHECK(req > 0 && req < 8000 / 10);
             CHECK(back > req && back < 8000 / 2);
@@ -847,7 +856,7 @@ static void ceilings(void)
 }
 
 /* ---- v90m_get_vfc_start (0.8.11): the start-up's diagnosis ---- */
-enum { SD_COURIER, SD_NO_E, SD_WEBTV, SD_MARK, SD_LATE, SD_RETRY };
+enum { SD_COURIER, SD_NO_E, SD_WEBTV, SD_MARK, SD_LATE, SD_RETRY, SD_WIDE };
 #define WEBTV_CX 0x1700E08u     /* the frame a WebTV sends after its C3 (sim/vfccall.c) */
 
 /* our answerer (with options) against sim/vfccall as peer says, to both
@@ -866,6 +875,10 @@ static void sd_run(unsigned options, int peer, v90m_vfc_start *st, v90m_diag *d)
     CHECK_EQ_I(err, V90M_OK);
     vfccall_init(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
     if (peer == SD_NO_E) cl.s2.e_reps = 0;
+    if (peer == SD_WIDE) {
+        vfccall_webtv(&cl);
+        cl.s2.r = VFC_RATE_ALL;
+    }
     if (peer == SD_WEBTV || peer == SD_LATE || peer == SD_RETRY) vfccall_webtv(&cl);
     if (peer == SD_LATE) { vfccall_late(&cl, 18000); cl.tx_gain = 2053; }    /* (0.8.12) after us, -6 dB, its E 6 s late */
     if (peer == SD_RETRY) {
@@ -878,7 +891,7 @@ static void sd_run(unsigned options, int peer, v90m_vfc_start *st, v90m_diag *d)
     v90m_get_diag(an, d);
     printf("  %s: %s at %.2f s; switch heard %d, R %04X, ours %04X (line %.1f dB), misses %d, our switch %d%s,"
            " the mark %d (C0 the WebTV's %d), last %d bits %016llX\n",
-           peer == SD_NO_E ? "no E" : peer == SD_WEBTV ? "a WebTV" : peer == SD_MARK ? "the mark" : peer == SD_LATE ? "a late WebTV" : peer == SD_RETRY ? "a stalled WebTV" : "a Courier",
+           peer == SD_WIDE ? "wide offer" : peer == SD_NO_E ? "no E" : peer == SD_WEBTV ? "a WebTV" : peer == SD_MARK ? "the mark" : peer == SD_LATE ? "a late WebTV" : peer == SD_RETRY ? "a stalled WebTV" : "a Courier",
            st->error ? v90m_err_name(st->error) : "data", k / 8000.0, st->rx_sw, (unsigned)st->r_far,
            (unsigned)st->r_ours, st->line_db10 / 10.0, st->known_bad, st->t1_sw,
            (options & V90M_OPT_NO_VFC_WEBTV_T1) ? " (V90M_OPT_NO_VFC_WEBTV_T1)" : "", st->webtv, st->c0_webtv,
@@ -899,6 +912,34 @@ static void sd_close(void)
 {
     v90m_destroy(an);
     v90m_async_destroy(an_a); v90m_async_destroy(cl_a);
+}
+
+static void held_request(int initial_r, int retries)
+{
+    long k;
+    v90m_vfc_start again;
+    v90m_diag d;
+    /* Hold the request through all answers, then drop the carrier. */
+    cl.rt_min_alt = UINT16_MAX;
+    for (k = 0; k < 8000; k++) step();
+    CHECK_EQ_I(vfccall_retrain(&cl), 0);
+    for (k = 0; k < 4 * 8000 && !gone; k++) {
+        if (k == 1330 * 8) mute = 1;
+        step();
+    }
+    v90m_get_diag(an, &d);
+    CHECK_EQ_I(gone, 1);
+    CHECK(strcmp(v90m_err_name(d.error), "VFCA_ERR_LOST") == 0);
+    CHECK_EQ_I(v90m_get_vfc_start(an, &again, sizeof again), (int)sizeof again);
+    CHECK_EQ_I(again.error, 0); CHECK_EQ_I(again.r_far, initial_r);
+    CHECK_EQ_I(again.retrain_requests, 1); CHECK_EQ_I(again.retrain_retries, retries);
+    CHECK_EQ_I(again.retrain_rx, 0); CHECK_EQ_I(again.retrain_r, 0); CHECK_EQ_I(again.retrain_e, 0);
+    CHECK(again.retrain_symbols > 2 * VFC_CD_LEN);
+    /* Old callers still receive exactly the original prefix. */
+    again.retrain_requests = -1;
+    CHECK_EQ_I(v90m_get_vfc_start(an, &again, offsetof(v90m_vfc_start, retrain_requests)), (int)sizeof again);
+    CHECK_EQ_I(again.size, offsetof(v90m_vfc_start, retrain_requests));
+    CHECK_EQ_I(again.retrain_requests, -1);
 }
 
 static void start_diag(void)
@@ -978,6 +1019,24 @@ static void start_diag(void)
     CHECK_EQ_I(connects, 1); CHECK_EQ_I(st.error, 0);
     CHECK_EQ_I(st.rx_sw, 7936); CHECK_EQ_I(st.t1_sw, 7936); CHECK_EQ_I(cl.ours_sw, 7936);
     CHECK_EQ_I(st.webtv, 1); CHECK_EQ_I(st.cx, WEBTV_CX); CHECK_EQ_I(st.c0_webtv, 1);
+    CHECK_EQ_I(st.retrain_requests, 0);
+    held_request(st.r_far, 2);
+    sd_close();
+    /* No extra attempt on a Courier, a mark alone or a wider rate offer. */
+    sd_run(0, SD_COURIER, &st, &d);
+    CHECK_EQ_I(connects, 1);
+    held_request(st.r_far, 1);
+    sd_close();
+    sd_run(0, SD_MARK, &st, &d);
+    CHECK_EQ_I(connects, 1);
+    CHECK_EQ_I(st.webtv, 1); CHECK_EQ_I(st.c0_webtv, 0);
+    held_request(st.r_far, 1);
+    sd_close();
+    sd_run(0, SD_WIDE, &st, &d);
+    CHECK_EQ_I(connects, 1);
+    CHECK_EQ_I(st.webtv, 1); CHECK_EQ_I(st.c0_webtv, 1);
+    CHECK(st.r_far != VFC_RATE_14400);
+    held_request(st.r_far, 1);
     sd_close();
     /* the mark, V90M_OPT_NO_VFC_WEBTV_T1: heard, our switch a Courier's */
     sd_run(V90M_OPT_NO_VFC_WEBTV_T1, SD_MARK, &st, &d);

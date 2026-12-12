@@ -461,6 +461,9 @@ retrain at 14400: the caller at 14400, its retrain at 14400
 retrain held request: the caller at 14400, its retrain at 14400
   data at 9.083 s; its request at 11.083 s, heard at 11.158 s (596 samples); its R 88C5 E 004A; ours R FFC5 E 004A as it read them; our receiver again at 11.691 s, its at 11.738 s; state 5 err 0 at -0.000 s, rate 14400, retrains 1
   after: caller -> answerer 0 of 135114 bits wrong; answerer -> caller 0 of 134442 bits wrong; 0 shell errors, 0 violations
+retrain WebTV layout, two detector intervals: the caller at 14400, its retrain at 14400
+  data at 9.083 s; its request at 11.083 s, heard at 11.158 s (596 samples); its R 88C5 E 004A; ours R FFC5 E 004A as it read them; our receiver again at 12.134 s, its at 12.182 s; state 5 err 0 at -0.000 s, rate 14400, retrains 1
+  after: caller -> answerer 0 of 128730 bits wrong; answerer -> caller 0 of 128024 bits wrong; 0 shell errors, 0 violations
 retrain held until carrier loss: the caller at 14400, its retrain at 14400
   data at 9.083 s; its request at 11.083 s, heard at 11.158 s (596 samples); its R 0000 E 0000; ours R 0000 E 0000 as it read them; our receiver again at -0.000 s, its at -0.000 s; state 6 err 7 at 13.487 s, rate 14400, retrains 1
 retrain a drop to 24000: the caller at 28800, its retrain at 24000
@@ -468,4 +471,4 @@ retrain a drop to 24000: the caller at 28800, its retrain at 24000
   after: caller -> answerer 0 of 234951 bits wrong; answerer -> caller 0 of 233831 bits wrong; 0 shell errors, 0 violations
 retrain its cleardown: the caller at 28800, its retrain at 28800, its E with no rate
   data at 9.219 s; its request at 11.219 s, heard at 11.293 s (594 samples); its R FFC5 E 000A; ours R FFC5 E 0000 as it read them; our receiver again at -0.000 s, its at -0.000 s; state 6 err 8 at 11.543 s, rate 28800, retrains 1
-vfc test_ans: 4466 checks, 0 failures
+vfc test_ans: 4489 checks, 0 failures

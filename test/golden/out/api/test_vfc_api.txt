@@ -38,6 +38,15 @@ the start-up's diagnosis (v90m_get_vfc_start)
   a WebTV: data at 9.15 s; switch heard 7936, R 88C5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
     its S at 2484 ms (-18.2 dBm0, our residue -99.8 dBm0), its E 2497 symbols after its switch
     its clock +0 ppm, a Rockwell's 0
+  a Courier: data at 9.29 s; switch heard 8191, R 88C5, ours FFC5 (line 38.6 dB), misses 0, our switch 8191, the mark 0 (C0 the WebTV's 0), last 64 bits 004A004A004A004A
+    its S at 2559 ms (-18.3 dBm0, our residue -99.8 dBm0), its E 2094 symbols after its switch
+    its clock -15 ppm, a Rockwell's 0
+  the mark: data at 9.21 s; switch heard 8191, R 88C5, ours FFC5 (line 38.6 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 0), last 64 bits 004A004A004A004A
+    its S at 2484 ms (-18.2 dBm0, our residue -99.8 dBm0), its E 2094 symbols after its switch
+    its clock -15 ppm, a Rockwell's 0
+  wide offer: data at 9.15 s; switch heard 7936, R FFC5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
+    its S at 2484 ms (-18.2 dBm0, our residue -99.8 dBm0), its E 2497 symbols after its switch
+    its clock +0 ppm, a Rockwell's 0
   the mark: data at 9.29 s; switch heard 8191, R 88C5, ours FFC5 (line 38.6 dB), misses 0, our switch 8191 (V90M_OPT_NO_VFC_WEBTV_T1), the mark 1 (C0 the WebTV's 0), last 64 bits 004A004A004A004A
     its S at 2559 ms (-18.3 dBm0, our residue -99.8 dBm0), its E 2094 symbols after its switch
     its clock -15 ppm, a Rockwell's 0
@@ -82,4 +91,4 @@ the link supervisor (14400: VFC_SUP_SIGMA is set for its limit)
     shadow: sup_step, give_up (cause 3); SNR 15.2 mean 16.4 margin -0.7, evidence 001
     shadow: sup_dead, give_up (cause 4); SNR -8.5 mean -6.3 margin -23.4, evidence 039
     vfc_lost, give_up (cause 4); SNR -8.5 mean -8.5 margin -25.6, evidence 039
-test_vfc_api: 559 checks, 0 failures
+test_vfc_api: 682 checks, 0 failures

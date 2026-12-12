@@ -385,14 +385,16 @@ static void test_call(const call_case *cc) { test_offer(cc, 0); }
 #define REV_ON      400
 #define REV_TAIL    170         /* a Courier's: 21.3 ms */
 #define REV_ECHO_D  120
-typedef struct { int32_t ans_end, marker, onset, onset_blk; int st; } rev_out;
+/* A marker followed by silence, before the 1025 Hz channel. */
+#define REV_MARKER_ONLY (-2)
+typedef struct { int32_t ans_end, marker, onset, onset_blk; int st, err; } rev_out;
 static rev_out rev_run(int32_t rev, int32_t tone_end, int on, double amp, double echo, double noise, int32_t ch)
 {
     static vfc_ans_t v;
     static io_t io;
     static int16_t txh[256];
     ansam_t ans;
-    rev_out o = { -1, -1, -1, -1, 0 };
+    rev_out o = { -1, -1, -1, -1, 0, 0 };
     uint32_t seed = 0x5EEDu;
     int32_t i;
     int started = 0;
@@ -402,11 +404,16 @@ static rev_out rev_run(int32_t rev, int32_t tone_end, int on, double amp, double
     if (!on) vfc_ans_webtv(&v, 0);
     ansam_init(&ans, FS, 4000, 1);
     ansam_plain(&ans);
-    for (i = 0; i < REV_ON + 12000 && (ch < 0 ? o.marker < 0 : o.onset < 0); i++) {
+    for (i = 0; i < REV_ON + 16000 && (ch == -1 ? o.marker < 0 : o.onset < 0); i++) {
         double x = echo * txh[(i - REV_ECHO_D) & 255];
         long q;
         if (i >= REV_ON && i < tone_end)
             x += amp * sin(6.283185307179586 * 800 * i / FS + (rev >= 0 && i >= rev ? 3.141592653589793 : 0));
+        if (ch == REV_MARKER_ONLY && i >= tone_end + 128 && i < tone_end + 896) {
+            int f;
+            for (f = 625; f <= 3025; f += 800)
+                x += 1200 * cos(6.283185307179586 * f * (i - tone_end - 128) / FS);
+        }
         if (ch >= 0 && i >= ch)
             x += 1500 * (cos(6.283185307179586 * 625 * (i - ch) / FS) + cos(6.283185307179586 * 1425 * (i - ch) / FS));
         seed = seed * 1103515245u + 12345u;
@@ -433,7 +440,7 @@ static rev_out rev_run(int32_t rev, int32_t tone_end, int on, double amp, double
         }
         txh[i & 255] = tx;
     }
-    o.st = v.rev_st;
+    o.st = v.rev_st; o.err = v.err;
     return o;
 }
 
@@ -623,7 +630,7 @@ static void test_retrain(const char *name, int bps, int e_none, int drop_bps, ui
      * modems' filters (74 ms here), within 80 ms */
     CHECK(rn_n > rt_n + 128 * 7 / 3 && rn_n - rt_n < 80 * 8);
     CHECK_EQ_I(v.rn_n, 1);
-    CHECK_EQ_I(v.rn_retry, min_alt != 0);
+    CHECK_EQ_I(v.rn_retry, min_alt > VFC_RT_DET ? 2 : min_alt != 0);
     if (min_alt == UINT16_MAX) {
         CHECK_EQ_I(v.state, VFCA_FAILED); CHECK_EQ_I(v.err, VFCA_ERR_LOST);
         CHECK_EQ_I(v.rn_r, 0); CHECK_EQ_I(v.rn_e, 0);
@@ -673,6 +680,13 @@ int main(void)
     unsigned i;
     test_rev();
     test_onset();
+    {
+        rev_out o = rev_run(REV_AT, REV_AT + REV_TAIL, 1, 3000, 0.16, 12, REV_MARKER_ONLY);
+        CHECK_EQ_I(o.st, VFC_REV_PLACED);
+        CHECK(o.marker > 0);
+        CHECK_EQ_I(o.onset, -1);
+        CHECK_EQ_I(o.err, VFCA_ERR_ONSET);
+    }
     for (i = 0; i < sizeof calls / sizeof calls[0]; i++) test_call(&calls[i]);
     /* Isolate our offer on the same late, 14400-only caller and clock.
      * This tests interoperability of the masks, not a physical DSP. */
@@ -756,6 +770,7 @@ int main(void)
     test_retrain("at 28800", 28800, 0, 0, 0);
     test_retrain("at 14400", 14400, 0, 0, 0);
     test_retrain("held request", 14400, 0, 0, VFC_RT_DET);
+    test_retrain("WebTV layout, two detector intervals", 14400, 0, 0, 2 * VFC_RT_DET);
     test_retrain("held until carrier loss", 14400, 0, 0, UINT16_MAX);
     test_retrain("a drop to 24000", 28800, 0, 24000, 0);
     test_retrain("its cleardown", 28800, 1, 0, 0);

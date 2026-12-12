@@ -536,11 +536,19 @@ pattern is 57 long, then reversed. From there (`vfc_ans.c` `rn_*`):
 - After 150 R words (369 ms from the start of our answer), we check
   whether the caller is still holding its request. If the last 128
   symbols match, no reversal is in progress, we have no R and neither
-  end is clearing down, we repeat the answer once. We extend the initial
+  end is clearing down, we repeat the answer. We extend the initial
   57 alternating symbols to 185 so a caller that missed the first
   alternation can detect it before the reversal. The receiver keeps its
   state and the original deadline.
-- our receiver, on 4-point decisions with the carrier loop on and the
+- At 2658 symbols (about 775 ms) a final attempt is possible under the
+  same conditions. It requires both WebTV identifiers, enabled WebTV
+  adaptations and a startup offer of 14400 alone (`88C5`). The answerer
+  sends 313 alternating symbols before reversing. The first two answers
+  keep their original timing. There is no fourth attempt.
+- A reversal requires four opposite points, each at or above the same power
+  floor used for the held carrier. Without this check a disappearing
+  signal could appear to reverse as the samples approached zero.
+- Our receiver, on 4-point decisions with the carrier loop on and the
   clock coasting (a held carrier has no transitions), waits for the
   caller's reversal (4 reversed symbols in a row), then reads its R and E
   through its start-up descrambler, the clock loop on again;
@@ -566,7 +574,11 @@ minute of data (V.90's rule), the fourth `V90M_END_RETRAIN_FAILED`.
 
 At 14400 bit/s and 50 ppm, `test_ans` models a caller requiring 128
 alternating symbols. It misses the first answer and resumes data both
-ways on the retry. A caller that holds the request and then goes silent
+ways on the retry. A simulated WebTV layout requiring 256 symbols
+resumes on the third answer, with zero bit errors in either direction
+after reacquisition. A field caller held its request through the first
+two answers and then stopped transmitting. Its detection threshold and
+response to the third answer are unknown. A caller that holds the request and then goes silent
 still produces `VFCA_ERR_LOST`. The detector threshold is a simulation
 assumption. A recording can verify when the retry would be sent, but
 only a live call can establish how the remote modem responds.

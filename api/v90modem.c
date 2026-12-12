@@ -1946,6 +1946,12 @@ static void vfc_start_of(const v90m_t *m, v90m_vfc_start *s)
     s->rockwell = v->rockwell;
     s->post_ones = v->post_ones & 0x7FFFu;
     s->r_repeated = v->r_repeat != 0;
+    s->retrain_requests = v->rn_n;
+    s->retrain_retries = v->rn_retry;
+    s->retrain_rx = v->rn_rx;
+    s->retrain_r = v->rn_r;
+    s->retrain_e = v->rn_e;
+    s->retrain_symbols = (int)v->rn_sym;
 }
 
 int v90m_get_vfc_start(const v90m_t *m, v90m_vfc_start *s, size_t size)
