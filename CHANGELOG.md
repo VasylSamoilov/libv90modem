@@ -10,6 +10,10 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+- Shaped the V.FC transmit pulse at the Rockwell clock in both roles.
+  In four matched calls to D-Modem at 26,400 bit/s, retransmissions
+  dropped from 82 to zero. Raw bit errors remain in some simulations.
+
 - A caller configured for V.FC alone can now connect to D-Modem when it
   answers with a plain 2100 Hz tone without the ROCK identifier. Calls
   offering multiple modulations still require the identifier for V.FC.

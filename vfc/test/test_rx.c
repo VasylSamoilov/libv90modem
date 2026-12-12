@@ -248,7 +248,7 @@ static double caller_tick(void *u, double rx)
 
 typedef struct { const char *name; double noise, foff, ppm, loss; int mulaw, delay; int max_bad; unsigned rate; } line_case;
 
-static void test_line(const line_case *lc)
+static void test_line(const line_case *lc, int rockwell)
 {
     static uint8_t q[N_KNOWN], tx_bits[200000];
     static caller_t c;
@@ -270,6 +270,7 @@ static void test_line(const line_case *lc)
     for (i = 0; i < (int)sizeof tx_bits; i++) { lfsr = lfsr * 1103515245u + 12345u; tx_bits[i] = (uint8_t)(lfsr >> 30 & 1u); }
     memset(&c, 0, sizeof c);
     vfc_mod_init(&c.m, 4096);
+    if (rockwell) vfc_mod_rockwell(&c.m);
     c.q = q; c.bits = tx_bits; c.nbits = (int)sizeof tx_bits;
     vfc_enc_init(&c.e, &lsh, rt, V34_GPC, caller_bit, &c);
     memset(&cfg, 0, sizeof cfg);
@@ -303,9 +304,15 @@ static void test_line(const line_case *lc)
     CHECK(synced);
     cmp = (N_DATA - 200) / 40 * (rt->bps * 7 / 600);
     CHECK(s.n >= cmp);
-    for (i = 64; i < cmp && i < s.n; i++) bad += got[i] != tx_bits[i];
+    if (rockwell) {
+        /* Include the handoff from training. The first two differential
+         * bits and the following 23 descrambler bits are idle ones. */
+        for (i = 0; i < 25 && i < s.n; i++) CHECK_EQ_I(got[i], 1);
+        CHECK_EQ_I(shell_bad, 0);
+    }
+    for (i = rockwell ? 25 : 64; i < cmp && i < s.n; i++) bad += got[i] != tx_bits[i];
     printf("  data: %.1f dB, %d of %d bits wrong, %u trellis violations, %u shell errors\n",
-           snr / 10.0, bad, cmp - 64, (unsigned)viol, (unsigned)shell_bad);
+           snr / 10.0, bad, cmp - (rockwell ? 25 : 64), (unsigned)viol, (unsigned)shell_bad);
     CHECK(bad <= lc->max_bad);
     CHECK(snr >= vfc_dead_db10(rt->bps));
     printf("  the cleardown heard %d symbols into its R\n", heard - r_at);
@@ -327,7 +334,7 @@ int main(void)
     test_p7_points();
     test_noisy_points();
     test_out_of_step();
-    for (i = 0; i < sizeof lines / sizeof lines[0]; i++) test_line(&lines[i]);
+    for (i = 0; i < sizeof lines / sizeof lines[0]; i++) test_line(&lines[i], 0);
     /* each rate over 14400: clean, as the start-up needs it (the signal
      * 23.3 dBm0 down: -17.3 sent, 6 dB lost), 2.5 dB under that */
     for (i = 1; i < VFC_NRATES; i++) {
@@ -340,7 +347,13 @@ int main(void)
         unsigned j;
         lc[1].noise = -23.3 - need / 10.0;
         lc[2].noise = -23.3 - need / 10.0 + 2.5;
-        for (j = 0; j < 3; j++) { lc[j].rate = i; test_line(&lc[j]); }
+        for (j = 0; j < 3; j++) { lc[j].rate = i; test_line(&lc[j], 0); }
+    }
+    /* Run the Rockwell transmit table through timing recovery, the
+     * trellis decoder and cleardown at both top D-Modem rates. */
+    for (i = 4; i <= 5; i++) {
+        line_case lc = { "Rockwell clock", -80, 0.0, 0, 6, 1, 40, 0, i };
+        test_line(&lc, 1);
     }
     T_REPORT("vfc test_rx");
 }

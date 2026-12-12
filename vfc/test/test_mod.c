@@ -78,7 +78,7 @@ static void test_gain(void)
  * 77 / 180 a sample; S repeated (the first 4 of vfc_p9's sequence 2) puts
  * its lines at 1955.56 -+ 1711.11 Hz (244.44, 3666.67), ours at 1959.18
  * -+ 1714.29 (244.90, 3673.47); data at the same level as ours (its pulse,
- * a root raised cosine, scaled to ours: tools/gen_tabs.py), within 0.3 dB */
+ * a shaped root raised cosine, scaled to ours: tools/gen_tabs.py), within 0.3 dB */
 static double line_hz(const int16_t *x, int n, double lo, double hi)
 {
     double best = 0, at = lo, f;
@@ -92,6 +92,23 @@ static double line_hz(const int16_t *x, int n, double lo, double hi)
     return at;
 }
 
+/* Normalised pulse autocorrelation at one and two symbol spacings.
+ * The carrier rotation cancels within each phase. The former pulse had
+ * 0.020 at one symbol, despite passing the level and clock checks. */
+static double rw_corr(unsigned lag)
+{
+    double energy = 0, cross = 0;
+    unsigned p, j, k;
+    for (p = 0; p < VFC_PB_RW_PH; p++)
+        for (j = 0; j < vfc_pb_rw_n[p]; j++)
+            for (k = 0; k < 2; k++) {
+                double x = vfc_pb_rw[p][j][k];
+                energy += x * x;
+                if (j + lag < vfc_pb_rw_n[p]) cross += x * vfc_pb_rw[p][j + lag][k];
+            }
+    return cross / energy;
+}
+
 static void test_rockwell(void)
 {
     enum { N = 16000 };
@@ -103,6 +120,8 @@ static void test_rockwell(void)
     double e = 0, p = 0, lo_o, hi_o, lo_r, hi_r;
     printf("modulator: a Rockwell's clock\n");
     CHECK_EQ_I(nq, 2267); CHECK_EQ_I(np, 6840);
+    CHECK(fabs(rw_corr(1) - 0.166) < 0.005);
+    CHECK(fabs(rw_corr(2) - 0.016) < 0.005);
     /* S on and on: the lines */
     vfc_mod_init(&a, 4096); vfc_mod_init(&b, 4096); vfc_mod_rockwell(&b);
     for (n = 0, k = 0, i = 0; n < N; n++) {

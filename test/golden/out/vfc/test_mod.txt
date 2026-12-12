@@ -3,5 +3,5 @@ modulator: vfc_p9's sequence 2, E and 14000 data symbols
 modulator: gain
 modulator: a Rockwell's clock
   S's lines: ours 244.90 and 3673.46 Hz, at a Rockwell's clock 244.44 and 3666.66
-  data: -0.00 dB against ours
-vfc test_mod: 17 checks, 0 failures
+  data: 0.01 dB against ours
+vfc test_mod: 19 checks, 0 failures

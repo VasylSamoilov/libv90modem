@@ -916,28 +916,61 @@ What we do:
   everything before it stay at ours. At ours the modulator's output is
   what it was (test_mod's checksum), and every Courier capture replays
   with the same figures as 0.8.15.
-- **Its pulse is a root raised cosine** (roll-off 0.15, `tools/gen_tabs.py`),
-  at the level of ours. Our own pulse (`tools/pulse_3429.txt`) is the
-  Courier's as heard on the bench, with the bench line's slopes in it.
-  Slowed down to 539/540, D-Modem read it at 25.8 dB and lost nearly
-  every frame from 21600 up. Through the root raised cosine it reads
-  36.1 dB (its own pair: 36.7), and roll-offs from 0.06 to 0.18 were
-  tried live, 0.15 the best.
+- **The Rockwell transmit pulse.** The Courier pulse includes the bench
+  line's frequency response. Slowing it down gave D-Modem 25.8 dB and
+  lost nearly every frame from 21600 up. A root raised cosine with
+  roll-off 0.15 improved the measured SNR to 36.1 dB, but the peer still
+  reported frame errors at 26400.
+- **Shaping for 26400.** The current pulse uses a root raised cosine
+  with roll-off 0.24 plus symmetric copies at ±1 and ±2 symbols with
+  weights 0.08 and 0.01 respectively.
+  This attenuates the band edges relative to the centre. The generator
+  applies the existing Hann window and energy scaling after summing.
+  It retains the same 180 phases, 18 taps and fixed-point bounds. Both
+  roles use this table only after selecting the Rockwell clock. The
+  Courier pulse, rate selection and error-control timers are unchanged.
 
 ### How far it is verified
 
 | Test | Result |
 |---|---|
 | test_ans: sim/vfccall at a Rockwell's clock (-1851.85 ppm) at 14400 over "a line", and at 26400 and 28800 | its clock read 1833 to 1839 ppm, ours sent at it; 60000 bits each way, 0 wrong. Every Courier-clock case reads under 35 ppm and keeps ours |
-| test_mod: S repeated through `vfc_mod_rockwell`; data at 14400 | its lines at 244.44 and 3666.66 Hz (ours 244.90 and 3673.46); 77 N / 180 symbols in N samples; the level -0.00 dB against ours |
+| test_mod: S repeated through `vfc_mod_rockwell`; data at 14400 | its lines at 244.44 and 3666.66 Hz (ours 244.90 and 3673.46); 77 N / 180 symbols in N samples; the level +0.01 dB against ours |
 | test_vfc_api: the API's `clock_ppm` and `rockwell` | a caller at our clock: -15 to +0 ppm, `rockwell` 0 |
-| live: D-Modem calling our answerer through nsdiald (local SIP, 2026-12-11), 30 s held each (`bench-captures/dmrt-vfct-*`) | 26400 (its default), 5 calls: through, LAPM V.44, 0 retrains, 0 damaged frames received by us, 14 of our frames sent again each call, D-Modem's SNR 36.1 dB, its frame errors 3 of 16. Capped at 24000 (1 call), 21600 (2) and 14400 (3): through, 0 damaged, 0 sent again, D-Modem's frame errors 0 of 10 |
+| Previous pulse (0.15): D-Modem calling our answerer through nsdiald (local SIP, 2026-12-11), 30 s held each (`bench-captures/dmrt-vfct-*`) | 26400 (its default), 5 calls: through, LAPM V.44, 0 retrains, 0 damaged frames received by us, 14 of our frames sent again each call, D-Modem's SNR 36.1 dB, its frame errors 3 of 16. Capped at 24000 (1 call), 21600 (2) and 14400 (3): through, 0 damaged, 0 sent again, D-Modem's frame errors 0 of 10 |
+| Shaped pulse, local G.711 µ-law, D-Modem eca65ef answering at 26400 | 16 KiB each with seeds 71–73 and 64 KiB with seed 71. Returned SHA-256 matched, zero peer FCS errors, retransmissions or retrains. Before shaping, the same calls had 23, 25, 11 and 23 retransmissions. |
+| Shaped pulse, same peer calling at 26400 | 16 KiB, seed 71, matching SHA-256, zero retransmissions or retrains. |
+
+Before shaping, D-Modem reported bad frames around 320, 400, 580,
+640 and 860 ms after connect on all four matched calls. Those errors
+disappeared. Verified 16 KiB transfer goodput (median of three) rose
+from 19860 to 23229 bit/s. The 64 KiB pair went from 23265 to 24297
+bit/s. These rates exclude setup time. Separate 256 KiB round trips at
+26400 returned matching hashes with zero retrains. The library caller
+had eight retransmissions and the answerer had none.
+
+**Raw bit tests.** A direct µ-law link sent pseudorandom bits from the
+library to D-Modem, without LAPM. At each rate, eight seeds and eight
+delays (80–2240 samples) were tested with each end originating the call.
+The first 25 bits are reported separately because the library receiver
+delivers those as idle ones. Counts below start at bit 25 (zero based).
+
+| Rate | Old pulse, wrong bits | Shaped pulse, wrong bits | Shaped pulse, calls with errors |
+|---|---:|---:|---:|
+| 14400, 16800 and 19200 | 0 | 0 | 0/384 |
+| 21600 | 4056 | 0 | 0/128 |
+| 24000 | 168397 | 28 | 1/128 |
+| 26400 | 1246047 | 9680 | 53/128 |
+
+A narrower candidate (roll-off 0.21 with only the ±1 terms) gave
+13597 wrong bits at 26400 on the same runs. Changing the scrambler and
+differential encoder to continue the peer's end-of-training state
+removed initial mismatches in a separate test but introduced LAPM
+retransmissions on short transfers. The encoder still uses the existing
+data-mode initial state. Hardware with the Rockwell clock remains untested.
 
 Open:
 
-- **Above 24000, D-Modem still asks for a few of our frames again**
-  (14 of them in 30 s at 26400). Our side receives clean. Not
-  understood; at 24000 and below it is clean.
 - **Our 800-baud receivers time the caller's frames by our clock alone.**
   At a Rockwell's clock they drift by 0.8 symbol over the frames, and the
   caller's frames after C0 can decode wrong. They are logged only, and the

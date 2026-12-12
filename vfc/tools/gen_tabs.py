@@ -57,16 +57,15 @@ for p in range(NPH):
 # (ours slowed down to 539/540 would read g there). For sample n the symbols
 # are k = floor(77 n / 180) - j and the pulse is read at u = 7 (f + j) - 60,
 # f = (77 n mod 180) / 180: everything depends on n mod 180 alone
-# (180 = lcm(180, 45)). r is a root raised cosine of roll-off RW_ALPHA on
-# 7 units a symbol, Hann-windowed over |u| <= 60 (g's span) and scaled to
-# g's energy on its grid (the same level). Why not g: the Courier's pulse as
-# heard has the bench line's slopes in it, and D-Modem (a Rockwell V.FC
-# modem) read our data through it at 25.8 dB and lost every frame from 21600
-# up; through r at 36.1 dB, clean at 21600 and 24000 (roll-offs 0.06 to
-# 0.18 tried live, 0.15 the best; 2026-12-11). Same Q1 and worst case as
-# vfc_pb.
+# (180 = lcm(180, 45)). The pulse is a root raised cosine with
+# symmetric neighbours one and two symbols away, Hann-windowed over |u| <= 60.
+# The neighbours taper the band edges. Against D-Modem the unshaped
+# pulse gave bursts of errors after training at 26400 (vfc/README.md).
+# Fold the shaping into the same 18 taps and normalise to g's energy.
 NPH_RW = 180
-RW_ALPHA = 0.15
+RW_ALPHA = 0.24
+RW_SIDE1 = 0.08
+RW_SIDE2 = 0.01
 
 def rrc(u):
     t = u / 7.0
@@ -77,9 +76,14 @@ def rrc(u):
         v = a / math.sqrt(2) * ((1 + 2 / math.pi) * math.sin(math.pi / (4 * a)) + (1 - 2 / math.pi) * math.cos(math.pi / (4 * a)))
     else:
         v = (math.sin(math.pi * t * (1 - a)) + 4 * a * t * math.cos(math.pi * t * (1 + a))) / (math.pi * t * (1 - (4 * a * t) ** 2))
+    return v
+
+def rw_pulse(u):
+    v = rrc(u) + RW_SIDE1 * (rrc(u - 7) + rrc(u + 7))
+    v += RW_SIDE2 * (rrc(u - 14) + rrc(u + 14))
     return v * (0.5 + 0.5 * math.cos(math.pi * u / 61.0))
 
-rw_scale = math.sqrt(sum(abs(v) ** 2 for v in g.values()) / sum(rrc(m) ** 2 for m in range(-60, 61)))
+rw_scale = math.sqrt(sum(abs(v) ** 2 for v in g.values()) / sum(rw_pulse(m) ** 2 for m in range(-60, 61)))
 
 taps_rw = []
 ntaps_rw = []
@@ -89,7 +93,7 @@ for p in range(NPH_RW):
     row = []
     j = 0
     while f7 + 7 * j - 60 <= 60:
-        h = c * rrc(f7 + 7 * j - 60) * rw_scale * QH
+        h = c * rw_pulse(f7 + 7 * j - 60) * rw_scale * QH
         row.append((int(round(h.real)), int(round(h.imag))))
         j += 1
     assert len(row) <= NTAP
@@ -272,7 +276,7 @@ out.write(" * V.FC's 3429-baud transmit pulse as pass-band taps (vfc.h, vfc_mod_
 out.write(" * vfc_pb[p][j] = exp(j 2 pi 12 p / 49) * g[(3 p mod 7) - 60 + 7 j], Q1,\n")
 out.write(" * {re, im}; vfc_pb_n[p] taps are used.\n")
 out.write(" * vfc_pb_rw and vfc_pb_rw_n: the same at a Rockwell V.FC modem's clock,\n")
-out.write(" * with a root raised cosine pulse (roll-off 0.15): 3422.22 baud on 1955.56 Hz,\n")
+out.write(" * with a shaped root raised cosine pulse: 3422.22 baud on 1955.56 Hz,\n")
 out.write(" * one row per n mod 180 (vfc_mod_rockwell). */\n")
 out.write('#include "vfc_priv.h"\n\n')
 out.write("const uint8_t vfc_pb_n[VFC_PB_PH] = {")
