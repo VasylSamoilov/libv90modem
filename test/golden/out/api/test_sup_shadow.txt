@@ -11,6 +11,15 @@ noise: ladder, judge, hold-off, repeat
    137.27 s: sup_noise, retrain (rx_errors), rx 26400 -> 0
   the retrain again 120.1 s after the last (hold-off 120 s)
    461.27 s: sup_noise, rate_down (rx_errors), rx 26400 -> 24000
+noise: judge boundary
+     5.21 s: sup_noise, rate_down (rx_errors), rx 33600 -> 31200
+    34.21 s: sup_noise, retrain (rx_errors), rx 33600 -> 0
+noise: judge boundary
+     5.21 s: sup_noise, rate_down (rx_errors), rx 33600 -> 31200
+    35.21 s: sup_noise, rate_down (rx_errors), rx 33600 -> 31200
+noise: judge boundary
+     5.21 s: sup_noise, rate_down (rx_errors), rx 33600 -> 31200
+    36.21 s: sup_noise, rate_down (rx_errors), rx 33600 -> 31200
 noise every 20 s: the hold-off doubling to 16 min, then give up
     25.21 s: sup_noise, retrain (rx_errors), rx 26400 -> 0
    145.21 s: sup_noise, retrain (rx_errors), rx 26400 -> 0
@@ -73,4 +82,4 @@ through the API: a V.92 call, the noise raised 20 dB
   record 1: v92_off, rate_down, rx 38666 -> 34600, margin -8.4 dB
   0 shadow records, 1 of the modem's, 0 echo_armed, 1 events
 rule names through the API
-sup_shadow: 200 checks, 0 failures
+sup_shadow: 227 checks, 0 failures

@@ -3,9 +3,8 @@
 `V90M_ROLE_ORIGINATE`: the calling modem, and for V.90 and V.92 the
 analogue (client) side.
 
-**Simulation and own answerer only.** Every modulation of the calling role
-has been tried against simulated lines and this library's own answering
-modem, never against a real modem or a real server. What it sends has been
+**Calling coverage varies.** Simulations use this library’s own answerer.
+V.FC has also connected to a USR Courier and D-Modem. Caller output has been
 compared, field by field, with what real callers sent in 106 recorded calls
 (`test/test_realcheck.c`); that checks the formats of its sequences, not
 how a real answerer responds to them.
@@ -67,7 +66,7 @@ when answering. At least one is required (0 gives `V90M_EINVAL`).
 | `V90M_MOD_BELL212A` | V.22 at 1200 bit/s on the Bell answer tone | | | |
 | `V90M_MOD_X2` | with `V90M_MOD_V34` (0.8.0): x2's client, PCM downstream 32000 to 56000, V.34 upstream 28800 (31200 with `V90M_OPT_X2_UP31200`) | either end (two a call) | ours, 2 s into data | |
 | `V90M_MOD_K56` | with `V90M_MOD_V34` (0.8.0): K56flex's client, V.8bis as the responding station, PCM downstream 32000 to 56000 (60000 with `V90M_OPT_K56_58_60`), V.34 upstream | | | |
-| `V90M_MOD_VFC` | (0.9.0, experimental) V.FC at 14400 bit/s both ways, on an answer tone with V.FC's ID; see "V.FC" below | | | |
+| `V90M_MOD_VFC` | Experimental V.FC at 14400 to 28800 bit/s. See [V.FC](#vfc) for tone detection and the V.FC-only probe. | | | |
 
 (From the header and the top-level README's standards table.)
 
@@ -288,7 +287,8 @@ decides 11,540 samples (1.4425 s) after the onset:
   Hz starts on exactly that sample (spec 10 row 2; v90d's c12 calls,
   which a Courier answered 5 of 5, sent it there), then the 800-baud
   start-up with our frames C0-C4, the trainings, sequence 2 and data at
-  14400 both ways. The answerer's six message records must be zero (what
+  the fastest common rate from 14400 to 28800 bit/s, the same both ways.
+  The answerer's six message records must be zero (what
   a Courier sends): otherwise the call ends, `VFCC_ERR_RECORDS`.
 - Our V.FC signals go under `tx_level` as the answerer's under its
   answer tone (`vfc/README.md`, "Level"): the 800 Hz 1 dB, the
@@ -301,8 +301,7 @@ decides 11,540 samples (1.4425 s) after the onset:
   cannot establish a connection. The peer must complete V.FC training.
 
 A failed start-up ends `V90M_END_FAILED` with a `VFCC_ERR_*` cause; the
-answerer's carrier gone 1 s in data mode, `V90M_END_LOST`. No retrain,
-rate change or cleardown. `v90m_get_vfc` logs the frames both ways
+answerer's carrier gone 1 s in data mode, `V90M_END_LOST`. The caller can detect a far-end cleardown. `v90m_get_vfc` logs the frames both ways
 ([api.md](api.md), "V.FC's frames").
 
 Tried against this library's own answerer (`test/api/test_vfc_api`,

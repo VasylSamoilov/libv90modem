@@ -64,8 +64,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 8
-#define V90M_VERSION_PATCH 20
-/* "0.8.20": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 21
+/* "0.8.21": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -263,7 +263,7 @@ typedef enum {
  * v90m_negotiation, not a modulation flag; the two words are never
  * mixed.) */
 #define V90M_MOD_V32TERBO 0x1000u
-/* EXPERIMENTAL, either role (calling since 0.9.0's caller, below), not in
+/* EXPERIMENTAL, either role, not in
  * the defaults: V.FC, Rockwell's V.Fast Class, 14400 to 28800 bit/s
  * (issues #43, #72), from our own measurements of a USR Courier
  * (vfc/README.md). Answering: a caller's
@@ -296,7 +296,7 @@ typedef enum {
  * that rate. Either role, the far modem's cleardown in data mode (a Courier's
  * rate sequence with no rate) ends V90M_END_CLEARDOWN_FAR, our carrier
  * (the host's bits) held until its has gone and 100 ms more, 700 ms at most.
- * (0.9.0) Answering, the caller's retrain request in data mode (its
+ * Answering, the caller's retrain request in data mode (its
  * carrier alone, as a Courier's after its escape and ATO1) is answered
  * with the exchange a Courier answers with (vfc/README.md, "A retrain of
  * the Courier's"; not yet confirmed live): v90m_state.retraining and data
