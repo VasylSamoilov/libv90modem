@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.22 (2026-12-12)
 
 - V.FC retraining now rejects weak points when checking for a phase
   reversal. A marked WebTV offering only 14400 bit/s gets one final,
