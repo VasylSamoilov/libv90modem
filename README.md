@@ -11,11 +11,10 @@ start, no global state. It works at a G.711 codec, 8000 samples per second:
 give it the samples it hears, it gives back the samples to send.
 
 It was written for v90d, a dial-up server that runs in a Grandstream HT802
-analogue telephone adapter, from the ITU-T recommendations. The answering
-side has answered real modems there (see "Tried on real modems"); the
-calling side has not yet called one.
+analogue telephone adapter, from the ITU-T recommendations. The HT802 has answered real modems (see "Tried on real modems").
+Both roles have also connected to a USR Courier with V.FC.
 
-**The API is not stable before version 1.0.** This is 0.8.20; what changed
+**The API is not stable before version 1.0.** This is 0.8.21; what changed
 from one version to the next is in `CHANGELOG.md`.
 
 ## How to use
@@ -80,9 +79,8 @@ ones go out and what arrives is dropped).
   `V90M_ROLE_ORIGINATE` calls once the far end has answered (dialling and
   call progress are the program's), for V.90 and V.92 as the analogue
   (client) side, and needs its received samples linear there
-  (`v90m_process_linear` or `v90m_process_lin_rx`). The calling side has
-  been tried in simulation and against this library's own answerer only,
-  never against a real modem or server.
+  (`v90m_process_linear` or `v90m_process_lin_rx`). For coverage by
+  modulation, see [Calling](docs/calling.md).
 - **x2 and K56flex** (answering only; no calling side) are off by default.
   To offer them, set `cfg.modulations |= V90M_MOD_X2` or `cfg.modulations
   |= V90M_MOD_K56` (each needs `V90M_MOD_V34`, which the default has). On
@@ -133,7 +131,7 @@ built and why; `docs/history/` keeps the development logs.
 | x2 | `V90M_MOD_X2` with V.34, not in the defaults: the server side | no | U.S. Robotics' 56k of 1997: PCM downstream 32000 to 56000 bit/s, V.34 upstream (28800; 31200 with `V90M_OPT_X2_UP31200`); the client's rate changes and retrains followed (retrains: 0.8.0), our own retrain on a lost upstream only with `V90M_OPT_X2_SERVER_RETRAIN`; mu-law, and A-law only with `V90M_OPT_X2_ALAW` (experimental, simulation only); no robbed bits; no way back to V.34 once the client takes it up (below, and [docs/answering.md](docs/answering.md)) |
 | K56flex | `V90M_MOD_K56` with V.34, not in the defaults: the server side; experimental | no | Rockwell's and Lucent's 56k of 1997, agreed in V.8bis before V.8: PCM downstream 32000 to 56000 bit/s behind no pad, 3 dB or 6 dB, with robbed bits; V.34 upstream; the client's renegotiations and retrains followed (ours never begun); mu-law, and A-law only with `V90M_OPT_K56_ALAW` (experimental, 0 dB only); training lengths SM56's, or a real server's with `V90M_OPT_K56_REAL` (experimental); a version 1 client declined, or taken with `V90M_OPT_K56_V1` (experimental); no way back to V.34 once the client takes it up ([docs/answering.md](docs/answering.md)) |
 | Bell 212A | `V90M_MOD_BELL212A` with V.22, not in the defaults | the same | 1200 bit/s; answering with 2225 Hz after 4 s of an unanswered V.22bis answer sequence; calling on hearing 2225 Hz (Bell 103 when no 1200 bit/s answer comes) |
-| V.FC | `V90M_MOD_VFC`, not in the defaults; experimental | no | Rockwell's V.Fast Class at 14400 bit/s both ways, after a caller's 800 Hz under our answer tone (which carries V.FC's ID with the flag on); every part built from rules verified live on a Courier, but this library has not yet answered a real V.FC modem. No rate change; (Unreleased) answering, the caller's retrain request is answered, not yet confirmed live ([vfc/README.md](vfc/README.md)) |
+| V.FC | `V90M_MOD_VFC`, experimental and off by default | the same | Rockwell’s V.Fast Class negotiates one rate for both directions, 14400 to 28800 bit/s. See [bench results](vfc/README.md) and [caller detection](docs/calling.md#vfc). |
 | V.23 | `V90M_MOD_V23`, not in the defaults | the same | 1200 bit/s forward channel (1300 / 2100 Hz; 600 bit/s in mode 1) / 75 bit/s backward channel (390 / 450 Hz) FSK; by default the answering side sends the fast channel, the calling side the slow one; turned round or half duplex (with `v90m_v23_rts`) by options; after V.8 or an answer tone; no error control |
 | V.14 | yes | yes | start-stop characters on the synchronous bit pump |
 | V.42 | yes | yes | LAPM, detection phase, start-stop fallback, breaks |
@@ -245,9 +243,8 @@ built and why; `docs/history/` keeps the development logs.
   ([docs/limits.md](docs/limits.md)).
 - Fax (V.17, V.29, V.27ter), half-duplex V.34; V.23 has met no real modem
   or terminal.
-- V.FC (`V90M_MOD_VFC`, answering only): not yet tried against a real
-  V.FC caller ([vfc/README.md](vfc/README.md)); 14400 bit/s only, no
-  retrain, no rate change, no far-echo canceller.
+- V.FC has no far-echo canceller. The answerer can respond to a caller’s
+  retrain request. See [V.FC limits](docs/answering.md#vfc).
 
 ## Building
 
@@ -384,7 +381,7 @@ clears down; `-m` picks what the caller offers:
 
 ```
 $ build/call_loop
-libv90modem 0.8.20
+libv90modem 0.8.21
 caller   CONNECT 38666/52000 V.92
 answerer CONNECT 52000/38666 V.92
 caller   got "hello from the answerer"

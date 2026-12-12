@@ -107,6 +107,27 @@ static void clean(void)
     CHECK_EQ_I(nd, 0);
 }
 
+/* Separate episodes at the edge of the 30 s judgement window. Time
+ * spent retraining counts towards the interval, even when the rate
+ * comes back unchanged. These are recommendations in shadow mode. */
+static void judge_boundary(void)
+{
+    int seconds;
+    for (seconds = 29; seconds <= 31; seconds++) {
+        begin("noise: judge boundary", RUNGS_V34, 33600);
+        L.fit100 = 312;
+        run(5000);
+        trouble(1000, 0);
+        away(SUP_PH_RETRAIN, 8710);
+        run(seconds * 1000L - 9710);
+        trouble(1000, 0);
+        CHECK_EQ_I(nd, 2);
+        want(0, SUPR_SUP_NOISE, SUPA_RATE_DOWN, 5200);
+        want(1, SUPR_SUP_NOISE, seconds < 30 ? SUPA_RETRAIN : SUPA_RATE_DOWN,
+             5200 + seconds * 1000L);
+    }
+}
+
 /* the noise: the ladder, the judge, the repeat, the retrain's hold-off */
 static void noise(void)
 {
@@ -392,6 +413,7 @@ int main(void)
 {
     clean();
     noise();
+    judge_boundary();
     spent();
     unknown();
     dead();

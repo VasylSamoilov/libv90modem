@@ -48,8 +48,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 20 |
-| `const char *v90m_version(void)` | "0.8.20": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 21 |
+| `const char *v90m_version(void)` | "0.8.21": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -152,7 +152,7 @@ values. The rule:
 | `V90M_MOD_K56` | 0x0200 | with `V90M_MOD_V34` (without: `V90M_ENOTSUP`), not in the defaults. Calling (0.8.0; before, `V90M_ENOTSUP`): K56flex's client, V.8bis as the responding station, our own answerer's test peer, on a digital path; see [calling.md](calling.md), "x2 and K56flex". Answering, experimental: K56flex as its server, offered on a mu-law line in V.8bis before V.8 (every caller then hears our answer tone later: 1.790 s without V.8bis, 3.807 s for a V.8bis caller without K56flex, 3.413 s for a K56flex client, as measured with 0.7.1's CL; 0.7.2's adds 3 to 4 ms to the last two, and a client declined for version 1 hears it 3.420 s later; from 0.7.4 a V.8bis caller whose MS has no K56flex block, leaves the modulation to V.8 and asks for ACK(1) gets it and hears it about 3.46 s later); see [answering.md](answering.md), "K56flex" |
 | `V90M_MOD_HST` | 0x0400 | either role (calling since 0.9.0, #66), not in the defaults: HST, U.S. Robotics' asymmetric modem (a fast forward channel and a 450 or 300 bit/s back channel, MNP error control). Calling: needs `V90M_MOD_V22` (else `V90M_ENOTSUP`) and an originator's endpoint with `mnp.enable` linked with `v90m_ec_link_hst` before the first sample; HST through the V.42 XID only, as a Courier calls a Courier. A V.22 answerer's 2250 Hz with no answer tone before it (a Courier answering with HST forced, `ATB1`) starts V.22bis without V.8; on a V.22bis call at 2400 bit/s our XID carries the USR "HST" set (not when `max_down_bps` is under 9600), a response that takes it gets our DM, and the call switches: our carrier off, the far end's forward channel at 9600 (`rx_bps`), our back channel (`tx_bps` 450 or 300), MNP with no LR; `DATA_STOPPED` at the switch, then `RATES` and `DATA_MOVING`. A response without the set gets our SABME: LAPM at V.22bis. The switch not in data within 5 s: `V90M_END_HST_FAILED`. Answering, needs no other bit. Offered only when an MNP endpoint is linked with `v90m_ec_link_hst` before the modem decides (the end of ANSam), and `max_down_bps` is 0 or 4800 and up. A caller that sends neither CM nor AA is listened to for its back channel for 650 ms after ANSam (up to 2 s while 250-500 Hz energy is there): heard, HST (`V90M_CONN_HST`); not heard, V.22bis or V.21 as without HST, that much later. Callers that send CM or AA are answered exactly as without HST. No MNP link within 15 s: `V90M_END_HST_FAILED`. See [error-control.md](error-control.md) for the host's side |
 | `V90M_MOD_V23` | 0x0800 | either role, not in the defaults: V.23 FSK, a 1200 bit/s forward channel (1300 / 2100 Hz; 600 bit/s, 1300 / 1700 Hz, in mode 1) and a 75 bit/s backward channel (390 / 450 Hz), start-stop as V.21, no error control; by default the answering end sends forward (videotex); see "V.23" below, [answering.md](answering.md) and [calling.md](calling.md). (Not to be read as `V90M_V8_V23HD`, also 0x0800: that is a bit of V.8's menu in `v90m_negotiation`, a different word) |
-| `V90M_MOD_VFC` | 0x4000 | either role (calling since 0.9.0), needs no other bit, not in the defaults, **experimental** (issue #43): V.FC, Rockwell's V.Fast Class, at 14400 bit/s both ways, from our own measurements of a USR Courier (`vfc/README.md`). A caller's 800 Hz heard under our answer tone, before any CM, starts it; any other call goes as without the flag. With it the answer tone carries V.FC's PN and "ROCK" ID (what makes a V.FC caller send its 800 Hz), 11 dB under the tone, for every caller; every V.FC signal sits under `tx_level` as a Courier's under its answer tone (the data 7.1 dB, `vfc/README.md` "Level"). Built from the spec's rules, each verified live against a Courier; this library's answerer has not yet met a real V.FC modem. Calling: an answer tone with V.FC's ID takes the call to V.FC, our 800 Hz exactly 11,540 samples after the tone's onset; from the onset until then nothing else is sent (CI, CM, AA wait), so mixed-mode calls without ID resume negotiation 1.44 s later. With V.FC alone and no ID, the caller also probes plain 2100 Hz without phase reversals. ANSam or phase reversals without ID give `V90M_END_NO_COMMON`. See [calling.md](calling.md). The frames of its 800-baud start-up: `v90m_get_vfc`. No rate change and no retrain of ours; (Unreleased) answering, a retrain request of the caller's in data mode is answered (`v90m_state.retraining`, `v90m_stats.retrains`; [answering.md](answering.md), "V.FC"; not yet confirmed live). See [answering.md](answering.md), "V.FC". (0x4000 is also `V90M_OPT_HST_FWD_FULL`'s value, an option of `.options`, a different word; 0x2000, `V90M_OPT_DECISION_EVENTS`'s, stays invalid in `.modulations`) |
+| `V90M_MOD_VFC` | 0x4000 | either role, needs no other bit, not in the defaults, **experimental** (issue #43): V.FC, Rockwell's V.Fast Class, at one negotiated rate from 14400 to 28800 bit/s both ways, from our own measurements of a USR Courier (`vfc/README.md`). A caller's 800 Hz heard under our answer tone, before any CM, starts it; any other call goes as without the flag. With it the answer tone carries V.FC's PN and "ROCK" ID (what makes a V.FC caller send its 800 Hz), 11 dB under the tone, for every caller; every V.FC signal sits under `tx_level` as a Courier's under its answer tone (the data 7.1 dB, `vfc/README.md` "Level"). Both roles have connected to a USR Courier at every supported rate. Calling: an answer tone with V.FC's ID takes the call to V.FC, our 800 Hz exactly 11,540 samples after the tone's onset; from the onset until then nothing else is sent (CI, CM, AA wait), so mixed-mode calls without ID resume negotiation 1.44 s later. With V.FC alone and no ID, the caller also probes plain 2100 Hz without phase reversals. ANSam or phase reversals without ID give `V90M_END_NO_COMMON`. See [calling.md](calling.md). The frames of its 800-baud start-up: `v90m_get_vfc`. When answering, a retrain request of the caller's in data mode is answered (`v90m_state.retraining`, `v90m_stats.retrains`; [answering.md](answering.md), "V.FC"; not yet confirmed live). See [answering.md](answering.md), "V.FC". (0x4000 is also `V90M_OPT_HST_FWD_FULL`'s value, an option of `.options`, a different word; 0x2000, `V90M_OPT_DECISION_EVENTS`'s, stays invalid in `.modulations`) |
 | `V90M_MOD_V32TERBO` | 0x1000 | either role, not in the defaults, **experimental** (issue #42): V.32terbo, V.32bis's rates 16800 and 19200, from our own measurements of a real one (`docs/v32terbo-spec.md`). Needs `V90M_MOD_V32BIS` (without: `V90M_ENOTSUP`, as V.92 without V.90). Answering: tested in simulation against an independent terbo caller, not yet against a real modem; calling: offered too, tested only against our own answerer so far. A far end without it, or a ceiling (`max_down_bps`, `max_up_bps`) of 14400, gives V.32bis as before. Reported as `V90M_CONN_V32BIS` with the rate in `tx_bps` and `rx_bps`; a renegotiation across 14400 / 16800 / 19200 is a `V90M_EV_RATES`. (Not to be read as `V90M_V8_V21`, also 0x1000: a bit of V.8's menu in `v90m_negotiation`, a different word) |
 | `V90M_OPT_V34_TX_CAP` | 0x10000 | not a modulation (alone: `V90M_EINVAL`; bits 16 and up are options); off by default. Answering, V.34: cap our V.34 transmit at the caller's own INFO1c / INFO1a projection (our MP offers the lower of `max_down_bps` and the projection); for a host to set per call, see [answering.md](answering.md), "The V.34 transmit cap"; calling: ignored |
 | `V90M_OPT_K56_V2_ONLY` | 0x20000 | an option (added in 0.7.2), off by default. Answering, with `V90M_MOD_K56`: our V.8bis CL offers K56flex version 2 alone (version octet 0x42) instead of versions 1 and 2 (0x43, the default from 0.7.2 on), and every K56flex selection is acknowledged: 0.7.1's exchange, for a replay of a call 0.7.1 answered or a client that dislikes 0x43; `V90M_OPT_K56_V1` then changes nothing; see [answering.md](answering.md), "K56flex versions"; calling: ignored |
@@ -266,7 +266,7 @@ send on, `rx_bps` the one we receive; they swap at a channel reversal;
 `tx_bps` 9600 at `CONNECTED`, the opening rate, then the best agreed rate
 after the retrain that follows MNP's LRs), `V90M_CONN_V23` 13 (V.23: `tx_bps` 1200
 and `rx_bps` 75 answering, the other way round calling), `V90M_CONN_VFC` 14
-(V.FC, either role: `tx_bps` and `rx_bps` 14400), and (Unreleased)
+(V.FC, either role: `tx_bps` and `rx_bps` equal, 14400 to 28800), and
 `V90M_CONN_V32` 15 and `V90M_CONN_V32TERBO` 16. The last nine were
 appended;
 the values above them stay as they were.
@@ -833,9 +833,9 @@ Cheap: fine to read after every sample, and safe from a callback.
 `test/api/test_getters_compat.c` shows it at both ends of V.34 and V.90
 calls, with a hybrid behind the caller and without.
 
-### V.FC's frames (0.9.0)
+### V.FC's frames
 
-Appended in 0.9.0 after `echo`: `v90m_vfc vfc`, which
+Appended after `echo`: `v90m_vfc vfc`, which
 `int v90m_get_vfc(const v90m_t *m, v90m_vfc *f, size_t size)` also fills
 (issue #43), versioned by size as `v90m_get_echo` is. It holds V.FC's
 800-baud exchange, for a host's call log: the caller's 40-bit frames C0-C4
@@ -920,8 +920,8 @@ WebTV's 7936).
 | `int s_drops` | (0.8.13) locks dropped: the receiver's decisions on the caller's absolute segment off more than 170 of 679 times, and the S watch run again (not with `V90M_OPT_NO_VFC_WEBTV_T1`); `known_bad` counts again from the next S |
 | `int drop_bad` | (0.8.13) the last dropped lock's `known_bad`; 0 none |
 | `int n_rec`, `uint32_t rec[6]` | (0.8.13) the caller's sequence 2 message: records read (6 at most), each its tag << 20 \| value as sent, the first bit high. A Courier's values are 0; a WebTV's are not (what they ask for is unknown; logged only). Not read with `V90M_OPT_NO_VFC_WEBTV_T1` |
-| `int clock_ppm` | (0.9.0) the caller's symbol clock against ours, ppm (positive: its symbols longer), as our receiver held it when our sequence 2 began; 0 before. A Courier's within some 100 of 0; a Rockwell V.FC modem's (3422.22 baud, D-Modem's) about +1855 (vfc/README.md, "A Rockwell caller's clock") |
-| `int rockwell` | (0.9.0) 1: `clock_ppm` from 1000 to 2700, taken for a Rockwell's, and our sequence 2 and data sent at its clock (3422.22 baud on 1955.56 Hz, a pulse of its own). Never with `V90M_OPT_NO_VFC_WEBTV_T1` |
+| `int clock_ppm` | the caller's symbol clock against ours, ppm (positive: its symbols longer), as our receiver held it when our sequence 2 began; 0 before. A Courier's within some 100 of 0; a Rockwell V.FC modem's (3422.22 baud, D-Modem's) about +1855 (vfc/README.md, "A Rockwell caller's clock") |
+| `int rockwell` | 1: `clock_ppm` from 1000 to 2700, taken for a Rockwell's, and our sequence 2 and data sent at its clock (3422.22 baud on 1955.56 Hz, a pulse of its own). Never with `V90M_OPT_NO_VFC_WEBTV_T1` |
 | `int post_ones` | Consecutive ones immediately after the sixth WebTV record, capped at 4096. The first zero freezes the count. |
 | `int r_repeated` | Set when the answerer sends a second rate delimiter for a stalled WebTV. |
 
@@ -1104,7 +1104,7 @@ their own) shows the gap.
 A figure the modulation in force does not measure reads `V90M_NA`
 (-32768): the V.90 / V.92 caller has its watch's margin and the SNR only,
 the V.92 answerer's PCM upstream its margin as above,
-V.32bis no fit or level, V.FC (0.9.0, #52) the SNR, mean and margin and
+V.32bis no fit or level, V.FC (#52) the SNR, mean and margin and
 the evidence `DEAD`, `LOST` and `HOLE` (no fit: 14400 is its one rate;
 `vfc/README.md`, "The link supervisor"), the others (V.22bis, HST) none.
 Records come from V.34 (either role), the answering V.90 / V.92 modem's
@@ -1142,7 +1142,7 @@ The rules (`V90M_RULE_*`, appended to only; `v90m_rule_name`):
 | `hst_cap` | HST's forward ceiling (`V90M_OPT_HST_ADAPT`) | holding forward: lifted to 14400 (rate_up, cause `rate_up`) or put back at 9600 (rate_down, cause `tx_again`); nothing changes until the far end asks a rate |
 | `hst_quieter` | HST's level (`V90M_OPT_HST_ADAPT`) | holding forward: our level a step (3 dB) quieter (repair, cause `tx_again`), carried by our short training at the rate in force |
 | `hst_louder` | HST's level (`V90M_OPT_HST_ADAPT`) | ... a step louder |
-| `vfc_lost` | V.FC, either role (0.9.0, #52) | the far carrier gone 1 s in data mode: the end (give up, cause `rx_lost`; the call ends `V90M_END_LOST`) |
+| `vfc_lost` | V.FC, either role (#52) | the far carrier gone 1 s in data mode: the end (give up, cause `rx_lost`; the call ends `V90M_END_LOST`) |
 | `echo_armed` | V.34's echo search (0.9.0, #69) | a start-up reached data mode with the search on: it runs from here (none; once a start-up), so a call's log shows it on a line where it never finds anything. Made as data mode begins: its `ms` is 0 and its measurements are not yet taken (`V90M_NA`) |
 | `v92_no_rate` | the V.92 answerer's design of the PCM upstream (0.8.12, #88) | the design carries none of the upstream rates the caller's Ja enables (V.92 Table 30: CPd names an enabled rate or none): PCM upstream given up for the call, a retrain to V.90 with V.34 upstream (`V90M_ACT_RETRAIN`, cause `ours`). Made when the start-up or renegotiation ends; see "The V.92 upstream design". (Unreleased) Made in the call's first start-up, before any data mode, it carries the call's time in `ms`, `modulation` V.92, `tx_bps` the downstream rate the caller's CPu chose (0 when the design ended before CPu), `rx_bps` 0 (no upstream rate was designed), and `snr_db10` the PCM upstream training receiver's signal to error; the other figures are data mode's, `V90M_NA` (up to 0.8.13 it carried 0 ms, modulation none, rates 0 and every figure `V90M_NA`). A renegotiation's carries data mode's, as every other record |
 | `sup_dead`, `sup_lost`, `sup_slip`, `sup_hole`, `sup_step`, `sup_long`, `sup_unknown`, `sup_noise`, `sup_room` | the supervisor, in shadow (0.9.0, stage 2; `shadow` 1 only) | the cause it named: below |
@@ -1183,11 +1183,9 @@ downstream), from stage 5 (#28), V.32bis and V.32terbo, and from stage 6
 are the supervisor's own there (`modem/sup34.c`, `modem/sup90d.c`,
 `modem/sup90a.c`, `modem/sup32.c`, `modem/suphst.c`, `modem/sup92d.c`),
 their records `shadow` 0, and nothing is shadowed.
-V.FC (stage 7, #52), either role, is shadowed, with one action, giving up:
-14400 is its one rate, below which V.FC falls back by hanging up, and no
-retrain or rate renegotiation with a rate is in any recording; whatever
-the cause, its record says give up. The engine's own decision is
-`vfc_lost`.
+For V.FC in either role, distinguish shadow recommendations from the
+engine’s `vfc_lost` decision. The negotiated data rate can be any of the
+seven rates from 14400 to 28800 bit/s.
 
 The causes (`rule`), in the order it names them when more than one shows,
 and the action each starts at; trouble is the margin under 0 (or a

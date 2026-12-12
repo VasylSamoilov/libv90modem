@@ -21,7 +21,7 @@ V.92 and Bell:
 | `V90M_MOD_V34` | V.34 | on |
 | `V90M_MOD_V32BIS` | V.32bis and V.32 | on |
 | `V90M_MOD_V32TERBO` | V.32terbo: V.32bis with 16800 and 19200 bit/s, experimental (tested in simulation, not yet against a real modem); only with `V90M_MOD_V32BIS` (alone: `V90M_ENOTSUP`). Reported as V.32bis, the rate in `tx_bps` / `rx_bps`; a caller without it, or a ceiling of 14400, gives V.32bis as before | off |
-| `V90M_MOD_VFC` | V.FC (Rockwell's V.Fast Class) at 14400 bit/s, experimental: built from the spec's rules, each verified live against a Courier, but this library's answerer has not yet met a real V.FC modem (below, "V.FC") | off |
+| `V90M_MOD_VFC` | V.FC (Rockwell's V.Fast Class) at 14400 to 28800 bit/s, experimental. See [V.FC](#vfc). | off |
 | `V90M_MOD_V22` | V.22bis and V.22 | on |
 | `V90M_MOD_V21` | V.21 | on |
 | `V90M_MOD_V23` | V.23: by default we send the 1200 bit/s forward channel and receive the 75 bit/s backward one (a videotex service); options turn it round or make it half duplex (below, "V.23") | off |
@@ -722,20 +722,16 @@ after, then the start-up of the spec (`vfc/README.md`): the 800-baud part
 (marker, probe, our 2400 Hz channel with its fixed frames A0-A6, the
 bits a Courier connected to; A0 298 ms after the caller's
 1025 Hz begins), our training 1 (3429 baud), the caller's, sequence 2 with the rate
-sequences, then data mode at 14400 bit/s both ways (`CONNECTED`,
-`tx_bps` and `rx_bps` 14400). Every V.FC signal sits under `tx_level`
+sequences, then data mode at the fastest common rate (`CONNECTED`,
+`tx_bps` and `rx_bps` equal, 14400 to 28800 bit/s). Every V.FC signal sits under `tx_level`
 (the answer tone's level) as a Courier's sit under its answer tone: the
 ID 11 dB, the 2400 Hz channel 1.5 dB, the training and the data 7.1 dB
 (`vfc/README.md`, "Level"). Any other caller is answered exactly as
 without the flag (tested: V.8 and V.32bis, AA and V.32bis, V.22bis
 without V.8).
 
-**Not yet met a real modem.** Each part follows a rule the spec's author
-verified live against a USR Courier (the 800-baud start-up in vfc_p10,
-14400 data both ways in vfc_p9), and the receiver decodes three recorded
-Courier calls (p8, p9, p10) with no error; but this library's own
-answerer has not answered a real V.FC caller yet. The ID under V.8's
-ANSam (its 15 Hz AM) is untried: vfc_p10 answered with the plain tone.
+**Bench coverage.** A USR Courier connected in both roles at each of the
+seven rates. See [the test results](../vfc/README.md#what-is-verified-and-how).
 The caller's frames and ours are in `v90m_get_vfc` (`v90m_status.vfc`;
 `v90m-replay -C` prints them), for the call log; what the receiver made
 of the caller's training and sequence 2 (its switch, its R, ours, the
@@ -746,9 +742,8 @@ symbol 7936, a Courier's 8191) unless `V90M_OPT_NO_VFC_WEBTV_T1`;
 and (0.8.12, the same bit) a wait for its training 1 after ours, its S
 heard over our echo's residue rather than over our echo, and a wait of
 8.75 s for its E: two field calls on 0.8.11 showed a WebTV train after
-us, quieter than a Courier, and send its E late. Further limits: 14400 bit/s only (the caller's E must name it:
-else `V90M_END_FAILED`); no rate change, and no retrain of ours.
-(Unreleased) A retrain request of the caller's in data mode (its carrier
+us, quieter than a Courier, and send its E late. The answerer does not initiate retraining.
+A retrain request of the caller's in data mode (its carrier
 alone, as a Courier's after its escape and `ATO1`) is answered with the
 exchange a Courier answered our cleardown with on the bench (`vfc/README.md`,
 "A retrain of the Courier's"): `v90m_state.retraining` and data stopped

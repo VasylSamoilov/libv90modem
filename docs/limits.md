@@ -1,13 +1,21 @@
 # Known limits
 
-What is not done, not tried, or measured in simulation only, as of 0.6.0.
-Each item names where it is recorded.
+Coverage varies by modulation and role. The [V.FC bench results](../vfc/README.md)
+include calls in both directions with a USR Courier.
 
-## Not tried
+## Interpreting retrain timing
 
-- **The calling side: simulation and own answerer only.** Every modulation
-  of the calling role has run against simulated lines and this library's
-  own answerer, never against a real modem or a real server. What it sends
+In the V.34 shadow supervisor test, two noise episodes 29 seconds apart
+produce a rate reduction recommendation followed by a retrain recommendation.
+At 30 or 31 seconds the second recommendation is another rate reduction.
+The interval includes 8.71 seconds away from data at an unchanged rate.
+Shadow recommendations do not trigger modem actions. A periodic outage
+alone cannot identify its cause.
+
+## Coverage limits
+
+- **Calling coverage varies.** Simulations exercise the calling role against
+  this library’s answerer. In a separate recording check, caller output
   has been compared field by field with what real callers sent in 106
   recorded calls, which checks the formats of its sequences, not how a real
   answerer responds to them. (Header, README, CHANGELOG.)

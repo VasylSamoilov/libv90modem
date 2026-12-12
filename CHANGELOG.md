@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.21 (2026-12-12)
 
 - Shaped the V.FC transmit pulse at the Rockwell clock in both roles.
   In four matched calls to D-Modem at 26,400 bit/s, retransmissions
