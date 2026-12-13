@@ -153,6 +153,11 @@ API_SRC  := api/v90modem.c api/v90modem_diag.c api/v90m_spec.c
 LIB_SRC  := $(API_SRC) $(CORE_SRC)
 LIB_HDR  := include/v90modem.h api/v90modem_priv.h api/v90modem_fields.h api/v90modem_diag.h api/v90m_spec.h $(wildcard modem/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v92/*.h v42/*.h)
 LIB_OBJ  := $(patsubst %.c,$(BUILD)/obj/%.o,$(LIB_SRC))
+# Each object's headers as its compile found them: -MMD writes a .d beside
+# the .o, -MP keeps a header that has gone from being an error; included at
+# the end of this file. An object without its .d (made before there were
+# any) depends on every header, as all of them did before.
+DEPFLAGS := -MMD -MP
 PIC_OBJ  := $(patsubst %.c,$(BUILD)/pic/%.o,$(LIB_SRC))
 
 STATIC   := $(BUILD)/$(NAME).a
@@ -200,16 +205,16 @@ all: lib examples
 lib: $(STATIC) $(SHARED) $(PCFILE)
 dev: $(DEV)
 
-$(BUILD)/obj/%.o: %.c $(LIB_HDR)
+$(BUILD)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden $(INC) -c -o $@ $<
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden $(INC) -c -o $@ $<
 # the simulator's objects (the development archive) include sim/ and test/ headers too
-$(SIM_OBJ): $(BUILD)/obj/%.o: %.c $(LIB_HDR) $(HDRS)
+$(SIM_OBJ): $(BUILD)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden $(INC) -c -o $@ $<
-$(BUILD)/pic/%.o: %.c $(LIB_HDR)
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden $(INC) -c -o $@ $<
+$(BUILD)/pic/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden -fPIC $(INC) -c -o $@ $<
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden -fPIC $(INC) -c -o $@ $<
 
 # Static: one relocatable object in which everything but the public API is
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
@@ -315,9 +320,9 @@ check-headers:
 FIXED_CC  ?= $(firstword $(wildcard $(CURDIR)/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc))
 FIXED_NM   = $(patsubst %gcc,%nm,$(FIXED_CC))
 FIXED_OBJ := $(patsubst %.c,$(BUILD)/fixed/%.o,$(LIB_SRC))
-$(BUILD)/fixed/%.o: %.c $(LIB_HDR)
+$(BUILD)/fixed/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(FIXED_CC) $(CFLAGS) -fno-stack-protector -U_FORTIFY_SOURCE $(CPPFLAGS_ALL) $(INC) -c -o $@ $<
+	$(FIXED_CC) $(CFLAGS) -fno-stack-protector -U_FORTIFY_SOURCE $(CPPFLAGS_ALL) $(DEPFLAGS) $(INC) -c -o $@ $<
 .PHONY: check-fixed fixed-objs
 fixed-objs: $(FIXED_OBJ)
 check-fixed:
@@ -362,12 +367,12 @@ T_OBJ     := $(patsubst %.c,$(BUILD)/tobj/%.o,$(T_SRC))
 ARM_T_OBJ := $(patsubst %.c,$(BUILD)/arm/tobj/%.o,$(T_SRC))
 # ar next to ARM_CC (arm-linux-gcc -> arm-linux-ar) when there is one
 ARM_AR     = $(firstword $(foreach a,$(patsubst %gcc,%ar,$(filter %gcc,$(ARM_CC))),$(shell command -v $(a))) ar)
-$(BUILD)/tobj/%.o: %.c $(HDRS) $(LIB_HDR)
+$(BUILD)/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(T_CFLAGS) -c -o $@ $<
-$(BUILD)/arm/tobj/%.o: %.c $(HDRS) $(LIB_HDR)
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
+$(BUILD)/arm/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(ARM_CC) $(T_CFLAGS) -c -o $@ $<
+	$(ARM_CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
 $(BUILD)/libtest.a: $(T_OBJ)
 	rm -f $@ && $(AR) rcs $@ $(T_OBJ)
 $(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
@@ -380,12 +385,12 @@ $(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
 # others), so the code is the same; only what is linked, and where, differs.
 V42T_OBJ := $(patsubst %.c,$(BUILD)/tobj42/%.o,$(V42_SRC))
 APIT_OBJ := $(patsubst %.c,$(BUILD)/tobjapi/%.o,$(API_SRC))
-$(BUILD)/tobj42/%.o: %.c $(HDRS) $(LIB_HDR) $(wildcard v42/*.h)
+$(BUILD)/tobj42/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(T_CFLAGS) -Iv42 -c -o $@ $<
-$(BUILD)/tobjapi/%.o: %.c $(HDRS) $(LIB_HDR) $(wildcard v42/*.h)
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iv42 -c -o $@ $<
+$(BUILD)/tobjapi/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -c -o $@ $<
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iinclude -Iapi -c -o $@ $<
 $(BUILD)/libv42test.a: $(V42T_OBJ)
 	rm -f $@ && $(AR) rcs $@ $(V42T_OBJ)
 $(BUILD)/libapitest.a: $(APIT_OBJ)
@@ -1427,3 +1432,9 @@ $(BUILD)/bench_v32: sub-bench-progs
 $(BUILD)/bench_v92a.arm: rig/bench_v92a.c include/v90modem.h $(LIB_SRC) $(LIB_HDR)
 	$(MAKE) -s BUILD=$(BUILD)/arm CC=$(ARM_CC) $(BUILD)/arm/$(NAME).a
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $@ $< $(BUILD)/arm/$(NAME).a $(LDLIBS)
+
+# ---- header dependencies (DEPFLAGS above) ----
+DEP_OBJ  := $(LIB_OBJ) $(PIC_OBJ) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
+DEP_HAVE := $(wildcard $(DEP_OBJ:.o=.d))
+-include $(DEP_HAVE)
+$(filter-out $(DEP_HAVE:.d=.o),$(DEP_OBJ)): $(LIB_HDR) $(HDRS) $(wildcard v42/*.h)
