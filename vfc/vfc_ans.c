@@ -293,6 +293,7 @@ static void ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_f
     vfc_msgrx_init(&v->msg);
     v->post_ones = v->r_repeat = v->msg_repeated = 0;
     v->clock_ppm = 0; v->rockwell = 0;
+    v->short_n = v->short_r = 0;
     v->rn_c0_run = 0; v->rn_c0_at = 0;
     v->rn_left = 0;
     v->rn_n = 0; v->rn_at = -1; v->rn_sym = 0; v->rn_retry = 0; v->rn_e_at = -1;
@@ -413,19 +414,62 @@ static void relisten(vfc_ans_t *v)
                                    symbol's two; its 23) */
 #define RN_E_REPS   4
 
-/* its pattern heard VFC_RT_DET symbols (rx_symbol, data mode): our
+/* its held carrier or short rate request confirmed in data mode: our
  * answer from our next symbol; the host's data stops (modem/ans_vfc.c) */
 static void rn_begin(vfc_ans_t *v, int32_t k)
 {
     const qamrx_t *q = &v->rx.q;
     enter(v, VFCA_RN);
     vfc_f8rx_init(&v->f8, 1025, V34_GPC);
+    v->short_n = v->short_r = 0;
     v->rn_c0_run = 0; v->rn_c0_at = 0;
     v->rn_at = k;
     if (v->rn_n < UINT16_MAX) v->rn_n++;
     v->rn_sym = 0; v->rn_retry = 0; v->rn_e_at = -1;
     v->rn_rx = 0; v->rn_rev = 0; v->rn_r = v->rn_e = 0; v->rn_win = 0; v->rn_bits = 0;
     v->rn_q = (uint8_t)(q->zr >= 0 ? (q->zi >= 0 ? 0u : 3u) : (q->zi >= 0 ? 1u : 2u));
+}
+
+/* On 3429-baud WebTV calls a short hold (56 or 57 symbols observed)
+ * can go straight into a reversal and R. The hold alone also opens a
+ * cleardown. Keep receiving data until four complete, aligned copies of
+ * the observed 14400/16800 offer follow the descrambler's settling time.
+ * The training decoder is free during data. Keep its phase for E. */
+#define WEBTV_SHORT_R 0x89c5u
+static void rn_short_watch(vfc_ans_t *v, int32_t k, int prev_x, int prev_y)
+{
+    const qamrx_t *q = &v->rx.q;
+    unsigned point, b, i;
+    if (!v->webtv_on || !v->cf_n[0] || v->cf[0] != VFC_C0_WEBTV || v->rx.b3200 ||
+        !vfc_rx_pattern_level(&v->rx)) {
+        v->short_n = 0;
+        return;
+    }
+    point = q->zr >= 0 ? (q->zi >= 0 ? 0u : 3u) : (q->zi >= 0 ? 1u : 2u);
+    if (!v->short_n) {
+        unsigned prev = prev_x >= 0 ? (prev_y >= 0 ? 0u : 3u) : (prev_y >= 0 ? 1u : 2u);
+        if (point != ((prev + 2u) & 3u)) return;
+        vfc_tdem_init(&v->tdem, V34_GPC, prev);
+    } else if (v->short_n < RN_REV && point != v->tdem.q) {
+        v->short_n = 0;
+        return;
+    }
+    b = vfc_tdem_put(&v->tdem, point);
+    i = v->short_n++;
+    /* Skip the reversal and two words (32 bits > RN_SYNC). */
+    if (i < VFC_CD_REV + 16) return;
+    if (b != ((WEBTV_SHORT_R >> (2u * ((i - VFC_CD_REV) & 7u))) & 3u)) {
+        v->short_n = 0;
+        return;
+    }
+    if (v->short_n == VFC_CD_REV + 16 + 4 * 8) {
+        rn_begin(v, k);
+        v->short_r = 1;
+        v->rn_rx = 1;
+        v->rn_r = WEBTV_SHORT_R;
+        v->rn_win = 0x0001000100010001ULL * WEBTV_SHORT_R;
+        v->rn_bits = v->tdem.n;
+    }
 }
 
 /* its cleardown in the exchange: our carrier held as data mode holds it
@@ -447,7 +491,12 @@ static void rn_rx(vfc_ans_t *v, int32_t k)
     if (v->rn_rx == 0) {
         q = vfc_rx_dec4(&v->rx, QRX_CARRIER, 12);
         qamrx_coast(&v->rx.q);
-        (void)vfc_rx_pattern(&v->rx);
+        /* A fresh held carrier supersedes the short offer. Allow the
+         * usual WebTV C0 restart within the original deadline. */
+        if (vfc_rx_pattern(&v->rx) >= VFC_RT_DET && v->short_r) {
+            v->short_r = 0;
+            v->rn_r = 0;
+        }
         /* Silence has a quadrant too. Do not treat loss of the held
          * carrier as a reversal or replace the last reliable quadrant. */
         if (!vfc_rx_pattern_level(&v->rx)) { v->rn_rev = 0; return; }
@@ -651,8 +700,15 @@ static void rx_symbol(vfc_ans_t *v)
         v->quiet = 0; v->hold = 0; v->gone = -1;
         return;
     }
-    /* (0.9.0) its retrain request: its pattern held (vfc.h VFC_RT_DET) */
-    if (vfc_rx_pattern(&v->rx) >= VFC_RT_DET && v->state == VFCA_DATA && !v->clr) rn_begin(v, k);
+    {
+        unsigned held = v->rx.pat_run;
+        int prev_x = v->rx.pat_x, prev_y = v->rx.pat_y;
+        unsigned run = vfc_rx_pattern(&v->rx);
+        if (v->state != VFCA_DATA || v->clr) return;
+        if (run >= VFC_RT_DET) rn_begin(v, k);
+        else if (v->short_n || (!run && held >= 48 && held <= 64))
+            rn_short_watch(v, k, prev_x, prev_y);
+    }
 }
 
 /* the receiver, from the caller's S on */

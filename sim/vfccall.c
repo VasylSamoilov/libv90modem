@@ -194,7 +194,9 @@ static void rt_receive(vfccall_t *c)
             if (c->rt == 1) {
                 /* its answer from its next symbol, its E's rate now */
                 const vfc_rate_t *r = rt_rate(c);
-                c->rt = 2; c->rt_sym = 0;
+                c->rt = 2;
+                /* Finish the current R on its original word boundary. */
+                c->rt_sym = c->rt_early_r ? VFC_CD_REV + ((c->rt_sym - VFC_CD_PRE - VFC_CD_REV) & 7u) : 0;
                 c->rt_e_sent = (uint16_t)(c->rt_e_none ? VFC_E_NONE : vfc_e_of(r));
                 if (r != c->rate) vfccall_rate(c, r);
             }
@@ -224,7 +226,7 @@ static int rt_push(vfccall_t *c)
             c->rt = 3;
             return 1;
         }
-        w = j < RT_R_REPS ? c->s2.r : c->rt_e_sent;
+        w = j < RT_R_REPS ? (c->rt_early_r ? c->rt_early_r : c->s2.r) : c->rt_e_sent;
     } else w = 0;
     vfc_mod_push_q(&c->mod, vfc_rn_q(&c->trn, i, 0, w));
     c->rt_sym++;
@@ -468,7 +470,11 @@ int16_t vfccall_tick(vfccall_t *c, int16_t x)
     default:
         while (vfc_mod_want(&c->mod)) {
             /* (0.9.0) its retrain request: its point held, then its answer */
-            if (c->rt == 1) { vfc_mod_push_q(&c->mod, c->trn.q); continue; }
+            if (c->rt == 1) {
+                unsigned q = c->rt_early_r ? vfc_rn_q(&c->trn, c->rt_sym++, 0, c->rt_early_r) : c->trn.q;
+                vfc_mod_push_q(&c->mod, q);
+                continue;
+            }
             if (c->rt == 2 && !rt_push(c)) continue;
             if (c->rt == 4) { vfc_mod_push(&c->mod, 0, 0); continue; }
             vfc_mod_push_pt(&c->mod, c->rate, vfc_enc_symbol(&c->enc), (c->trn.q + 2u) & 3u);

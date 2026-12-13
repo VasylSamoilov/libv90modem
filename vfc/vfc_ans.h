@@ -35,7 +35,8 @@
  *              E, the caller's from the symbol after its E
  *   VFCA_RN    (0.9.0) the caller's retrain request answered: its carrier
  *              alone in data mode, VFC_RT_DET symbols on one point (vfc.h;
- *              vfc/README.md, "A retrain of the Courier's"). Our answer is
+ *              vfc/README.md, "A retrain of the Courier's"), or a short
+ *              WebTV hold, reversal and repeated rate offer. Our answer is
  *              the exchange a Courier sent back to ours on the bench: our
  *              pattern, its reversal, our R (r_ours, the start-up's) on
  *              until the caller's E is heard, then our E naming its rate
@@ -265,6 +266,8 @@ typedef struct {
     int32_t  rn_left;               /* full restart only: samples left of the original retrain */
     int32_t  rn_c0_at;              /* last matching C0, samples into the retrain */
     uint8_t  rn_c0_run;             /* consecutive copies at 40-bit spacing */
+    uint8_t  short_n;               /* symbols since a short WebTV hold reversed, zero when idle */
+    uint8_t  short_r;               /* entered this exchange on the early R */
     uint16_t rn_n;
     int32_t  rn_at;
     uint32_t rn_sym;
@@ -294,7 +297,7 @@ void    vfc_ans_line(vfc_ans_t *v, int echo_delay, int max_bps);
  * (s_drops) and the caller's records read (msg). 0: none of it */
 void    vfc_ans_webtv(vfc_ans_t *v, int on);
 /* the WebTV's C0 (frame bits 15-39, as vfc_ans_t.cf): frame bits 20 and
- * 36 not the Courier's. Logged only (v90m_get_vfc_start c0_webtv) */
+ * 36 not the Courier's. Also reported in v90m_get_vfc_start c0_webtv. */
 #define VFC_C0_WEBTV 0x1E13ED0u
 /* While V.8's answer tone runs (from before its first sample): the ID
  * under it (vfc_ans_id, one sample a sample of the tone, from its first;
