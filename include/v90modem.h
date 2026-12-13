@@ -270,10 +270,12 @@ typedef enum {
  * 800 Hz heard under our answer tone, before any CM, starts it; any other
  * call goes as without the flag. With it our answer tone carries V.FC's
  * PN and "ROCK" ID from its first sample (what makes a V.FC caller send
- * its 800 Hz), 11 dB under the tone. Either role, every V.FC signal sits
+ * its 800 Hz), 11 dB under the tone. Normally each V.FC signal sits
  * under tx_level as a Courier's under its answer tone (the 800-baud
  * channels 1 to 1.5 dB, the trainings and the data 7.1 dB: vfc/vfc.h
- * VFC_ANS_RMS). Every part is built from the
+ * VFC_ANS_RMS). On two WebTV profiles the answerer uses a -10 dBm0
+ * reference (4988) from training onward unless muted. See
+ * V90M_OPT_NO_VFC_WEBTV_T1. Every part is built from the
  * spec's rules, each part's rule verified live against a Courier (the
  * 800-baud start-up in vfc_p10, 14400 data both ways in vfc_p9); this
  * library's answerer and caller at every rate against a Courier on the
@@ -749,8 +751,9 @@ typedef enum {
  * clock (v90m_vfc_start.rockwell); with the bit, ours (3428.57), as
  * before. The bit also disables the one repeat of the rate delimiter
  * for a WebTV stalled on ones after six records. This option also disables
- * the data amplitude adjustments after short rate exchanges on two WebTV
- * profiles (including +0.63 dB transmit at 19200). Ignored when calling. */
+ * the -10 dBm0 reference and the adjustments after short rate exchanges
+ * on two WebTV profiles (including +0.63 dB transmit at 19200).
+ * Ignored when calling. */
 #define V90M_OPT_NO_VFC_WEBTV_T1 0x0001u
 
 /* (0.9.0) An option, in v90m_cfg.options only (in .modulations 0x0010 is

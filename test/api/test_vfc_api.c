@@ -1282,6 +1282,7 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
     v90m_vfc_start log;
     ec_side a = {0}, c = {0};
     int err, n, start = 0, ready = 0, sent = 0;
+    double tone = 0, data = 0;
     int16_t rx = 0;
     uint8_t tx, x = 0x35, y = 0xCA, got = 0;
 
@@ -1293,7 +1294,9 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
     cfg.modulations = V90M_MOD_VFC | V90M_MOD_V34 | V90M_MOD_V32BIS |
                       V90M_MOD_V22 | V90M_MOD_V21 | V90M_MOD_V23;
     cfg.options = V90M_OPT_NO_V8;
-    a.level = cfg.tx_level = c2 == 0x01b5de02u ? 4988 : 3963;
+    /* Include the library default, the usual -12 and an existing -10. */
+    cfg.tx_level = ceiling ? 4988 : c2 == 0x01b5de02u ? 3000 : 3963;
+    a.level = c2 == 0x01b5de02u || c2 == 0x01c5ce02u ? 4988 : cfg.tx_level;
     cfg.max_down_bps = ceiling;
     cfg.getbit = ec_get; cfg.putbit = ec_put; cfg.user = &a;
     an = v90m_create(&cfg, &err);
@@ -1319,7 +1322,12 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
             c.active = 1;
             CHECK_EQ_I(v90m_ec_set_rates(c.ec, 14400, 14400), V90M_OK);
         }
-        rx = vfccall_tick(&cl, v90m_g711_decode(0, tx));
+        {
+            int16_t z = v90m_g711_decode(0, tx);
+            if (n > 4000 && n <= 12000) tone += (double)z * z;
+            if (start && n > start + 8000) data += (double)z * z;
+            rx = vfccall_tick(&cl, z);
+        }
         if (n % 8 == 0) {
             if (a.active) v90m_ec_tick(a.ec, 1);
             if (c.active) v90m_ec_tick(c.ec, 1);
@@ -1331,6 +1339,9 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
         }
         if (start && n - start >= 2 * 8000) break;
     }
+    /* The tone includes the V.FC ID. Only the data uses the profile. */
+    CHECK(fabs(sqrt(tone / 8000) / cfg.tx_level - 1.04) < 0.04);
+    CHECK(fabs(sqrt(data / 8000) / a.level - 0.44) < 0.015);
     CHECK(start && ready && st.connected && st.tx_bps == 14400 && st.rx_bps == 14400);
     CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
     CHECK(log.webtv && log.c0_webtv && log.e_after_sw == 6040);
