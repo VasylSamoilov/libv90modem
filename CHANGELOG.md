@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.24 (2026-12-12)
 
 - V.34 answerers now check for a signal level change at B1 during a
   peer-initiated renegotiation and its retry when receiving at 33600 bit/s
