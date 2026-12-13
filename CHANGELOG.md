@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.27 (2026-12-12)
 
 - V.FC recognizes overlapping 3200-baud training on full WebTV restarts
   from repeated C1, C2 and marker frames even when C3 changes. All three
