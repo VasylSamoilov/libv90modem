@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.28 (2026-12-12)
 
 - V.FC now answers a short WebTV rate renegotiation request during
   3429-baud data. If the caller abandons the offer, a full restart
