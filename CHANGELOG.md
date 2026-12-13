@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.26 (2026-12-12)
 
 - K56flex waits for the announced MD interval to finish before timing out
   the second S. If the caller keeps repeating the agreed MP without
