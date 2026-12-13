@@ -123,6 +123,8 @@ static int play(const char *path)
     free(x);
     printf("state %d err %d, data at sample %ld; %lu bits decoded, hash %08lx; sent hash %08lx; %u shell errors\n",
            v.state, v.err, data_n, (unsigned long)io.n, (unsigned long)io.hash, (unsigned long)txh, (unsigned)v.rx.shell_bad);
+    /* the same two, in the form tools/bench-hashes.sh reads */
+    printf("tx hash %08lx\nrx hash %08lx\n", (unsigned long)txh, (unsigned long)io.hash);
     return v.state == VFCA_DATA && len >= data_n + 3 * FS ? 0 : 1;
 }
 

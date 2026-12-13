@@ -1355,6 +1355,20 @@ cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_D
 	 echo "V.92 answering, PCM upstream: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
 $(BUILD)/bench_v92a: rig/bench_v92a.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
+# The V.FC and V.32 answerers' benches for tools/bench-hashes.sh (vfc,
+# vfc28, v32r4, v32r0), built by their own directories' Makefiles
+# (vfc/test/bench_vfc.c, v32/test/test_bench.c) and copied here under the
+# names the script runs. The sub-make always runs; it rebuilds nothing that
+# is up to date, and the copy happens only when the program changed.
+sub_out = $(if $(filter build,$(BUILD)),$(1)/build,$(abspath $(BUILD))/$(1))
+.PHONY: sub-bench-progs
+sub-bench-progs:
+	@$(MAKE) -s --no-print-directory -C vfc BUILD=$(call sub_build,vfc) $(call sub_build,vfc)/test_bench_vfc
+	@$(MAKE) -s --no-print-directory -C v32 BUILD=$(call sub_build,v32) $(call sub_build,v32)/test_bench
+$(BUILD)/bench_vfc: sub-bench-progs
+	@mkdir -p $(BUILD); cmp -s $(call sub_out,vfc)/test_bench_vfc $@ || cp $(call sub_out,vfc)/test_bench_vfc $@
+$(BUILD)/bench_v32: sub-bench-progs
+	@mkdir -p $(BUILD); cmp -s $(call sub_out,v32)/test_bench $@ || cp $(call sub_out,v32)/test_bench $@
 $(BUILD)/bench_v92a.arm: rig/bench_v92a.c include/v90modem.h $(LIB_SRC) $(LIB_HDR)
 	$(MAKE) -s BUILD=$(BUILD)/arm CC=$(ARM_CC) $(BUILD)/arm/$(NAME).a
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $@ $< $(BUILD)/arm/$(NAME).a $(LDLIBS)

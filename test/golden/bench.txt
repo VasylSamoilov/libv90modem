@@ -17,3 +17,13 @@ bell212 tx 5d8bf6f1
 bell212 rx 28c11d5d
 hst tx 5e8333be
 hst rx 2744ba91
+v92a tx 73433305
+v92a rx 09cfdf63
+vfc tx 7e8899fb
+vfc rx 50097b51
+vfc28 tx e59ef59a
+vfc28 rx 4e693741
+v32r4 tx b1d5acf1
+v32r4 rx 3fac7438
+v32r0 tx 0388c0cc
+v32r0 rx 100b47f0
