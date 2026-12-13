@@ -1,5 +1,5 @@
-linked_v32_odp: CONNECTED at 5425 ms (modem: UNDECIDED before, 1 then); protocol 1, 42 octets each way
-linked_v32_noec: CONNECTED at 5425 ms, start-stop 750 ms later
+linked_v32_odp: CONNECTED at 5745 ms (modem: UNDECIDED before, 1 then); protocol 1, 42 octets each way
+linked_v32_noec: CONNECTED at 5745 ms, start-stop 750 ms later
 relink_between_calls: never reset; call 1: protocol 1, data both ways; linked again: state 0; call 2: protocol 1, data both ways
 relink_after_reset: linked 1; ec reset 1; v90m_reset 0; linked again 1; ec reset MNP off 0; ec destroyed 0
 role_change: reset to calling while linked: start-stop 750 ms later; after the destroy, 8 s the same as a fresh caller's

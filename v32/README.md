@@ -10,10 +10,9 @@ no allocation, and runs one 8000 Hz 16-bit sample in, one out per call, like
 Status in one paragraph: the whole answer-side start-up, data at all five
 rates, retrains and the hand-over from V.8 work in simulation against a
 calling test peer that was written separately (double precision, straight
-from the Recommendation's tables). Nothing here has talked to a real modem,
-and the test peer was written by the same hand as the modem, so a shared
-misreading of the Recommendation would not show (see "Not done / not
-verified").
+from the Recommendation's tables). The answerer has also taken calls
+from a USRobotics 56K FAX EXT. See the hardware observations below for the
+scope of that test.
 
 ## What is implemented
 
@@ -206,9 +205,12 @@ the calls above and, for callers without V.8, `v32_aadet_init/tick`.
   gives about 50 dB in 1280 symbols on a linear path (`test_ec`), 44 to 46 dB
   in a whole call on a linear line and 32 to 33 dB behind mu-law, where the
   codec's own quantising noise is the floor.
-* TRN is extended beyond 1280 symbols by the round trip (the far echo of TRN
-  is back only then), and then in blocks of 256 until the echo is 40 dB down
-  or a block gains less than 1 dB; never beyond 8192.
+* The first TRN trains both the local echo canceller and the caller's
+  receiver. The answerer first checks echo after 1280 symbols plus the
+  round trip and then every 256 symbols. It can finish when the echo is
+  40 dB down or a block gains less than 1 dB. For a V.32bis offer with
+  4800 and higher rates it also waits for at least 2560 symbols before R1.
+  Plain V.32, V.32terbo offers and single rates keep the original timing.
 * Receiver: a bank of 48 fractionally delayed complex band-pass filters
   produces T/2 samples at instants chosen by a band-edge (600 / 3000 Hz)
   timing loop with a second-order filter, so a sample clock offset is
@@ -604,8 +606,15 @@ filter bank. None of it has been optimised.
 
 ## Not done / not verified
 
-* **No real modem has been called.** Everything above is this modem against
-  `sim/v32call`, which the same author wrote from the same Recommendation.
+* **Hardware observations (#134, 13 December 2026).** A USRobotics 56K
+  FAX EXT (00568603, flash and DSP 5.1.4) called a local HT802 with
+  `ATB0S32=123`. In the initial exchange and three caller-initiated
+  retrains the answerer offered all five rates in R1 (0x0ff9). The caller
+  returned only 4800 in R2 (0x0d91), so the answerer selected 4800 in R3.
+  A longer first TRN allowed 14400 in both directions. This tests startup
+  on one modem revision. The reporter used a different DSP and adapter.
+* **Simulation limits.** The same author wrote the modem and
+  `sim/v32call` from the same Recommendation.
   The two share no code (the peer is double precision, has its own filters,
   its own gate-level trellis encoder and Viterbi decoder, and reads Tables 1
   and 2 from the hand-typed `sim/v32spec.h`), and `test_code` / `test_tx`
@@ -705,9 +714,11 @@ a candidate for a mistake that the tests cannot see.
 8. **Waiting MT.** After detecting S we stay silent for MT plus our own
    transmit filter delay, counted from the detection, then train on S if it
    is still there or when it returns.
-9. **TRN extension** (first conditioning signal): 1280 symbols plus the
-   round trip, then blocks of 256 while the echo keeps falling, up to 8192.
-   No separate echo cancellation sequence (Note 3) is used.
+9. **First TRN length.** The 2560-symbol minimum for multi-rate V.32bis
+   offers that include 4800 is an interoperability choice. It gates the
+   transition to R1 at an existing echo check, preserving the adaptation
+   steps and their alignment with the round trip. No separate echo
+   cancellation sequence (Note 3) is used.
 10. **Second TRN** is exactly 1280 symbols.
 11. **Circuit 104 unclamped 128 symbols after E** is received (the caller's
     B1), by discarding that many decoded symbols.

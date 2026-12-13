@@ -1,4 +1,4 @@
 V.32bis soak: 30 min of data mode at 4800, clean line, the policy off
-  1800 s of data: false preambles heard: calling end 0, answering end 0; retrains 0 / 0; data held back for a suspected one 14943 / 5981 times
-  bits: caller -> answerer 8639777 (0 wrong), answerer -> caller 8639935 (0 wrong)
+  1800 s of data: false preambles heard: calling end 0, answering end 0; retrains 0 / 0; data held back for a suspected one 14942 / 5969 times
+  bits: caller -> answerer 8639775 (0 wrong), answerer -> caller 8639935 (0 wrong)
 test_soak: 6 checks, 0 failures

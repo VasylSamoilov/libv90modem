@@ -8,7 +8,7 @@ v90
   answerer: phase 1 rungs 7c evid 000 ms 5010 snr 366 avg 366 margin 51 fit 264 step 0 best -32768 level 1 below 0 run 0 hole 65535/65535 rates 36000/31200
   caller: phase 1 rungs 7c evid 000 ms 5000 snr 420 avg -32768 margin 55 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 31200/36000
 v32bis
-  answerer: phase 1 rungs 7c evid 000 ms 5030 snr 492 avg 522 margin 294 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 14400/14400
+  answerer: phase 1 rungs 7c evid 000 ms 5030 snr 522 avg 522 margin 294 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 14400/14400
   caller: phase 1 rungs 7c evid 000 ms 5000 snr 522 avg 522 margin 294 fit -32768 step 0 best -32768 level -32768 below 0 run 0 hole 65535/65535 rates 14400/14400
 v34 events
   best 5 s into data mode -32768, 25 s in 370 (avg 366)

@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.32bis answerers give the caller at least 2,560 symbols of training
+  before the first rate offer when negotiating between 4,800 and higher
+  rates (#134). A USRobotics 56K FAX EXT previously replied with 4,800
+  only and repeatedly retrained. In startup tests the extra training
+  typically took 0.3 to 0.4 seconds. Fixed rates, plain V.32,
+  V.32terbo offers and in-call rate renegotiation keep their timing.
+
 ## 0.9.0 (2026-12-13)
 
 - The shared library now uses `libv90modem.so.0.9`. Recompile and relink
