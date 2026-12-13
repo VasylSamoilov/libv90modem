@@ -484,6 +484,42 @@ static void rn_far_cd(vfc_ans_t *v)
     v->quiet = 0; v->hold = 0; v->gone = -1;
 }
 
+/* Repeated startup frames shared by the WebTV calls that lost carrier
+ * after stepping up to 19200. C3 varies between calls. */
+static int webtv_frames(const vfc_ans_t *v)
+{
+    return v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
+           v->cf_n[1] >= 2 && v->cf[1] == 0x01125e25u &&
+           v->cf_n[2] >= 2 && v->cx_n >= 2 && v->cx == 0x01700e08u;
+}
+
+static void scale_units(vfc_rate_t *out, const vfc_rate_t *rt, int permille)
+{
+    *out = *rt;
+    out->scale = (uint16_t)((rt->scale * permille + 500) / 1000);
+    out->u_re = (int16_t)((rt->u_re * permille + 500) / 1000);
+    out->u_im = (int16_t)((rt->u_im * permille + 500) / 1000);
+}
+
+/* The two WebTV profiles raise data amplitude relative to 14400 by
+ * about 5.6% at 16800 and 13.6% at 19200. Match the incoming lattice
+ * independently of transmission. On the way back keep the working
+ * 16800 level and mirror only the step from 16800 to 19200 (~7.5%).
+ * The training points, rate bits and mapping are unchanged. */
+static const vfc_rate_t *short_units(vfc_ans_t *v, const vfc_rate_t *rt)
+{
+    if (!v->short_r || !webtv_frames(v) ||
+        (v->cf[2] != 0x01c5ce02u && v->cf[2] != 0x01b5de02u) ||
+        (rt->bps != 16800 && rt->bps != 19200)) return rt;
+
+    scale_units(&v->short_rx, rt, rt->bps == 16800 ? 1056 : 1136);
+    if (rt->bps == 19200) {
+        scale_units(&v->short_tx, rt, 1075);
+        v->rate = &v->short_tx;
+    }
+    return &v->short_rx;
+}
+
 /* a symbol of its answer: its pattern (rn_rx 0), then its reversal, R and E
  * (1), on 4-point decisions. The equaliser stays the data mode's (its
  * pattern is not at the training's level: 2.7 dB under it on the bench);
@@ -547,7 +583,7 @@ static void rn_rx(vfc_ans_t *v, int32_t k)
             vfc_shell_init(&v->shell, rt);
             /* its data from the symbol after its E's last, as in its sequence 2 */
             v->rx_data_at = k + 1;
-            vfc_rx_data_begin(&v->rx, rt);
+            vfc_rx_data_begin(&v->rx, short_units(v, rt));
             v->rn_rx = 2;
             return;
         }
@@ -976,9 +1012,7 @@ static int webtv_restart_3200(const vfc_ans_t *v)
     if (!v->rn_left || !v->webtv_on || !v->cf_n[0] || v->cf[0] != VFC_C0_WEBTV || v->cf_n[3] < 2)
         return 0;
     if (v->cf[3] == 0x01a01e13u || v->cf[3] == 0x01000ec3u) return 1;
-    return v->cf_n[1] >= 2 && v->cf[1] == 0x01125e25u &&
-           v->cf_n[2] >= 2 && v->cf[2] == 0x01c5ce02u &&
-           v->cx_n >= 2 && v->cx == 0x01700e08u;
+    return webtv_frames(v) && v->cf[2] == 0x01c5ce02u;
 }
 
 static int16_t tick_state(vfc_ans_t *v, int16_t rx)

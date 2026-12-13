@@ -1134,7 +1134,7 @@ static void start_diag(void)
 /* A WebTV layout with a late training and a 14400-only offer. Gate the
  * endpoints at their own connects, as a host does, and clock T400 every
  * eight samples. The delay before ODP is synthetic. */
-typedef struct { v90m_ec_t *ec; int active; } ec_side;
+typedef struct { v90m_ec_t *ec; int active, level; vfc_rate_t units; } ec_side;
 static int ec_get(void *p)
 {
     ec_side *s = p;
@@ -1195,18 +1195,29 @@ static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t 
     uint8_t up[1024], down[1024], dst[1024], tx;
     v90m_state s;
     v90m_vfc_start log;
+    v90m_stats stats;
+    double power = 0;
+    int samples = 0;
     int n, stopped = 0, back = 0;
     for (n = 0; n < (int)sizeof up; n++) {
-        up[n] = (uint8_t)(n * 27 + n / 3);
+        up[n] = (uint8_t)(n * 27 + n / 3 + request);
         down[n] = (uint8_t)~up[n];
     }
     CHECK_EQ_I(v90m_ec_write(a->ec, down, sizeof down), sizeof down);
     CHECK_EQ_I(v90m_ec_write(c->ec, up, sizeof up), sizeof up);
-    cl.rt_bps = (uint16_t)bps;
+    cl.rt_bps = offer == 0x8bc5 ? 19200 : (uint16_t)bps;
     cl.rt_early_r = offer;
     for (n = 0; n < 3 * 8000; n++) {
         if (n == 150) {
             CHECK_EQ_I(vfccall_retrain(&cl), 0);
+            /* Keep the previous data level until the request begins.
+             * The recorded caller changes units on the new data only. */
+            if (c->units.bps) {
+                c->units = *vfc_rate_of_bps(bps);
+                if (bps == 16800) { c->units.u_re = 5160; c->units.u_im = 2573; }
+                if (bps == 19200) { c->units.u_re = 4470; c->units.u_im = 2229; }
+                cl.tx_units = &c->units;
+            }
             c->active = 0;
             v90m_ec_line_stopped(c->ec);
         }
@@ -1224,8 +1235,12 @@ static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t 
         }
         if (!c->active && vfccall_data(&cl)) {
             c->active = 1;
-            CHECK_EQ_I(v90m_ec_set_rates(c->ec, bps, bps), V90M_OK);
+            CHECK_EQ_I(v90m_ec_set_rates(c->ec, cl.rate->bps, cl.rate->bps), V90M_OK);
             v90m_ec_line_restored(c->ec);
+        }
+        if (back && n > back + 100) {
+            double z = v90m_g711_decode(0, tx);
+            power += z * z; samples++;
         }
         rx = vfccall_tick(&cl, v90m_g711_decode(0, tx));
         if (n % 8 == 7) {
@@ -1237,6 +1252,18 @@ static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t 
     printf("WebTV short request at %d bit/s, stopped at sample %d, resumed at %d\n", bps, stopped, back);
     CHECK(stopped > 150 && stopped < 950 && back > stopped && back < 4150);
     CHECK(s.moving && !s.end && s.tx_bps == bps && s.rx_bps == bps);
+    CHECK_EQ_I(cl.rate->bps, bps);
+    v90m_get_stats(an, &stats);
+    CHECK_EQ_I(stats.retrains, (unsigned)request);
+    if (cl.tx_units && bps != 14400) {
+        double rms = sqrt(power / (samples ? samples : 1));
+        /* Data sits about 7.1 dB below the configured tone. Only the
+         * 19200 short exchange adds the measured ~0.6 dB step. */
+        double ratio = rms / a->level;
+        if (bps == 19200) CHECK(ratio > 0.46 && ratio < 0.49);
+        else CHECK(ratio > 0.43 && ratio < 0.45);
+        CHECK(stats.snr_db10 > 330);
+    }
     CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
     CHECK_EQ_I(log.retrain_requests, request);
     CHECK_EQ_I(log.retrain_r, cl.rt_early_r);
@@ -1247,7 +1274,7 @@ static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t 
     return rx;
 }
 
-static void webtv_lapm(int delay_ms, int expected, int restart_bps)
+static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2, int ceiling, int stepped)
 {
     v90m_ec_cfg ec;
     v90m_cfg cfg;
@@ -1266,13 +1293,18 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps)
     cfg.modulations = V90M_MOD_VFC | V90M_MOD_V34 | V90M_MOD_V32BIS |
                       V90M_MOD_V22 | V90M_MOD_V21 | V90M_MOD_V23;
     cfg.options = V90M_OPT_NO_V8;
-    cfg.tx_level = 3963;
+    a.level = cfg.tx_level = c2 == 0x01b5de02u ? 4988 : 3963;
+    cfg.max_down_bps = ceiling;
     cfg.getbit = ec_get; cfg.putbit = ec_put; cfg.user = &a;
     an = v90m_create(&cfg, &err);
     CHECK(an && a.ec && c.ec);
     if (!an || !a.ec || !c.ec) goto done;
     vfccall_init(&cl, ec_get, ec_put, &c);
     vfccall_webtv(&cl); vfccall_late(&cl, 3543);
+    if (c2) {
+        cl.c_cf[1] = 0x01125e25u;
+        cl.c_cf[2] = c2;
+    }
     cl.rev800 = 170; cl.tx_gain = 2053;
     for (n = 1; n <= 20 * 8000; n++) {
         v90m_process_lin_rx(an, &rx, &tx, 1);
@@ -1302,6 +1334,7 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps)
     CHECK(start && ready && st.connected && st.tx_bps == 14400 && st.rx_bps == 14400);
     CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
     CHECK(log.webtv && log.c0_webtv && log.e_after_sw == 6040);
+    CHECK_EQ_I(log.r_ours, ceiling ? ceiling == 14400 ? VFC_RATE_14400 : 0x89c5 : VFC_RATE_ALL);
     CHECK_EQ_I(v90m_ec_state(a.ec), expected);
     CHECK_EQ_I(v90m_ec_state(c.ec), expected);
     if (expected == V90M_EC_CONNECTED) {
@@ -1309,9 +1342,14 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps)
         CHECK_EQ_I(v90m_ec_read(a.ec, &got, 1), 1); CHECK_EQ_I(got, y);
         CHECK_EQ_I(v90m_ec_read(c.ec, &got, 1), 1); CHECK_EQ_I(got, x);
         if (restart_bps) {
+            if (stepped) c.units = *VFC_R14400;
             rx = early_lapm(&a, &c, rx, restart_bps, 0x89c5, 1);
-            /* Same call, same LAPM state. The next R adds 19200. */
-            if (restart_bps == 16800) {
+            if (stepped) {
+                /* The caller adds 19200. Exercise both free and capped calls. */
+                for (n = 2; n <= 6; n++)
+                    rx = early_lapm(&a, &c, rx, ceiling ? 16800 : 19200, 0x8bc5, n);
+                early_lapm(&a, &c, rx, 14400, VFC_RATE_14400, 7);
+            } else if (restart_bps == 16800) {
                 rx = early_lapm(&a, &c, rx, 19200, 0x8bc5, 2);
                 early_lapm(&a, &c, rx, 14400, VFC_RATE_14400, 3);
             }
@@ -1341,10 +1379,16 @@ int main(void)
     short_control(0x8c85, 1, 0);       /* 21600 only, above our ceiling */
     short_control(0x89c4, 1, 0);  /* corrupted R */
     short_control(0x89c5, 0, 0);  /* ordinary caller */
-    webtv_lapm(0, V90M_EC_CONNECTED, 14400);
-    webtv_lapm(0, V90M_EC_CONNECTED, 16800);
-    webtv_lapm(719, V90M_EC_CONNECTED, 0);
-    webtv_lapm(800, V90M_EC_ASYNC, 0);
+    webtv_lapm(0, V90M_EC_CONNECTED, 14400, 0, 0, 0);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0, 0, 0);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01c5ce02u, 0, 1);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01b5de02u, 0, 1);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01b5de02u, 16800, 1);
+    webtv_lapm(0, V90M_EC_CONNECTED, 14400, 0x01b5de02u, 14400, 0);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01417e12u, 0, 0);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01b5de02u, 0, 0);
+    webtv_lapm(719, V90M_EC_CONNECTED, 0, 0, 0, 0);
+    webtv_lapm(800, V90M_EC_ASYNC, 0, 0, 0, 0);
     both_vfc();
     ansam_answerer();
     ceilings();

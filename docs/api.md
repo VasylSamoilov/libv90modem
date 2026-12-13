@@ -946,6 +946,14 @@ reached data. Read `v90m_diag.error` for any subsequent failure.
 | `retrain_rx` | Current or final receiver state. Zero waits for a reversal, one reads rate words, two indicates the data receiver restarted. The receiver can return to zero if the caller resumes the request. |
 | `retrain_r`, `retrain_e` | Rate words decoded during the latest retrain. Zero means unseen. |
 
+On two [WebTV startup profiles](../vfc/README.md#webtv-short-rate-renegotiation)
+the answerer adjusts its receive constellation after short exchanges to
+16800 and 19200 bit/s and increases transmit data amplitude by 0.63 dB
+at 19200. The configured rate limits and training level still apply.
+`V90M_OPT_NO_VFC_WEBTV_T1` disables all WebTV adaptations, including these
+adjustments. A completed short exchange counts in retrain statistics and
+releases its slot in the three-request limit. A full restart keeps its slot.
+
 When the caller restarts the 1025 Hz channel during a retrain, the
 startup fields describe the new training. The new rate offer is in `r_far`.
 The short exchange's rate words remain zero. The request count and

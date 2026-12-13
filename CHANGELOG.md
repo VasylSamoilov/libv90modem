@@ -8,6 +8,14 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.FC answering adjusts receive levels for two WebTV profiles after
+  short exchanges to 16800 and 19200 bit/s. At 19200 the answerer also
+  raises data amplitude by 0.63 dB. Configured rate limits still apply.
+  Completed short exchanges remain in statistics and free their retrain
+  slots. Live disconnect recovery needs confirmation.
+
 ## 0.8.29 (2026-12-13)
 
 - V.FC accepts successive short WebTV requests with different rate offers.
