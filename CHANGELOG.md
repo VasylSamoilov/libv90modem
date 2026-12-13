@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.31 (2026-12-13)
 
 - On the two WebTV V.FC profiles recognized in 0.8.30, answering now uses
   the −10 dBm0 transmit reference from training onward. The answer tone,
