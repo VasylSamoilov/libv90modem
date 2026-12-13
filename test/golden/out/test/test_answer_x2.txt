@@ -121,4 +121,4 @@
   x2 Phase 4 slip of 40 samples in the client's MP (at 9.589 s): data, end 0 (x2d error 0), up 473520 bits 0 bad
   x2 Phase 4 slip of 40 samples in its MP' and E (at 10.201 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
   the deaf watchdog's retrains in the other calls: 0
-answer_x2: 793 checks, 0 failures
+answer_x2: 799 checks, 0 failures

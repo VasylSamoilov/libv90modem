@@ -362,6 +362,7 @@ typedef struct {
 /* One x2 call: the client with pad (0, 1, 2; 3 reported only), the index it
  * asks for, its upstream mask and where it falls silent; for up to secs of
  * line, or data_bits each way once both are in data mode. */
+static unsigned e_flip;
 static void x2_call(int pad, int index, uint16_t up_mask, int silent, int echo_delay, int secs, long data_bits, x2_outcome *o)
 {
     static uint8_t down[XD]; static int16_t up[XD]; static double dl[XD];
@@ -398,6 +399,7 @@ static void x2_call(int pad, int index, uint16_t up_mask, int silent, int echo_d
     memset(&xc, 0, sizeof xc);
     xc.level = 3000; xc.pad_mode = pad; xc.max_index = index; xc.up_mask = up_mask; xc.silent = silent;
     xc.getbit = c_get; xc.putbit = c_put; xc.user = NULL;
+    xc.e_flip = e_flip;
     xc.md = RN.md0;
     xc.reneg_ms = RN.ms; xc.reneg_index = RN.index; xc.reneg_mask = RN.mask; xc.reneg_md = RN.md;
     xc.reneg_index2 = RN.index2;
@@ -751,6 +753,8 @@ static void x2_tests(void)
     static const char *const pad_name[3] = { "no pad", "3 dB pad", "6 dB pad" };
     x2_outcome o;
     int pad;
+    unsigned i;
+    static const unsigned bad_e[] = { 1u << 17, 0x404u };
 
     /* 1. x2 at 32000 down, 24000 up (the Courier's mask, 03FE), behind each pad */
     for (pad = 0; pad < 3; pad++) {
@@ -767,6 +771,22 @@ static void x2_tests(void)
         CHECK(UP.n >= 100000); CHECK_EQ_I(UP.bad, 0);
         CHECK(answer_snr_db10(&A) > 200);
     }
+
+    /* Damage E after the acknowledged MP. One wrong bit outside
+     * the record delimiter still needs a good B1 and clean data. */
+    e_flip = 1u << 10;
+    x2_call(0, 1, 0x03FE, X2C_SIL_NONE, -1, 40, 100000, &o);
+    CHECK(o.ok);
+    CHECK(UP.n >= 100000 && !UP.bad && DN.n >= 100000 && !DN.bad);
+    /* A record start or two bad bits cannot qualify. */
+    for (i = 0; i < sizeof bad_e / sizeof bad_e[0]; i++) {
+        e_flip = bad_e[i];
+        x2_call(0, 1, 0x03FE, X2C_SIL_NONE, -1, 40, 0, &o);
+        CHECK(!o.connected_once);
+        CHECK_EQ_I(o.error, X2D_ERR_NO_E);
+    }
+
+    e_flip = 0;
 
     /* 2. the MP asks for index 0 (we have banks for 1..15: 0x7FFF), or
      *    reports a pad of mode 3, or other downstream signs than MD = 5 (our

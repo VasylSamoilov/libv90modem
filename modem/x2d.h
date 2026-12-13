@@ -161,6 +161,7 @@ typedef struct {
     uint8_t    fbuf[X2D_FBUF]; int fn; seqhunt_t sh;
     uint16_t   mp[4], cand[4]; int cand_ok;
     int        got_mp, got_e, e_sent;
+    uint8_t    e_left, e_bad;       /* after a matching MP': two pad bits and E */
     int        index, pad_mode;     /* from the MP */
     int        tx_ready;
     int        down_rate, up_rate;  /* bit/s */

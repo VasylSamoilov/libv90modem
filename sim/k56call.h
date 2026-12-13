@@ -156,6 +156,7 @@ typedef struct {
      * trn_after_jp: its Phase 4 TRN this many symbols (1280 when 0);
      * b1_noreset: its scrambler not reset before B1 (the MT5634MU's);
      * up_max: its MPs' rate_ca (13 when 0) */
+    int miss_mp;             /* ignore the initial MP burst and require MP before MP' */
     int s_phase, jp_off_bits, md, mp_fill, one_mpa, trn_after_jp, b1_noreset, up_max;
     /* jp_bad_j: its last J24 before J' has a J word with one bit wrong
      * (noise): J' then ends 48 bits after the last good J */

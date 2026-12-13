@@ -397,7 +397,7 @@ typedef struct {
     int mp_type1;           /* k56call_cfg's: its MPs of type 1 */
     int j24_late;           /* k56call_cfg's: its J24 not before this much of our silence 2 */
     /* k56call_cfg's, spec K4 */
-    int s_phase, jp_off_bits, md, mp_fill, one_mpa, trn_after_jp, b1_noreset, up_max, jp_bad_j;
+    int s_phase, jp_off_bits, md, drop_second_s, miss_mp, mp_fill, one_mpa, trn_after_jp, b1_noreset, up_max, jp_bad_j;
     int real;               /* K3: ANS_K56_OPT_REAL, and the client checks the real profile */
     unsigned k56_opts;      /* more answer_cfg.k56_opts (ANS_K56_OPT_*) */
     int no_trn1b;           /* K6: the client expects no TRN1B */
@@ -531,6 +531,7 @@ static void kd_call(const kd_opts *ko, long secs, kd_out *o)
     kc.heavy_up = ko->heavy_up; kc.retrain_in_reneg = ko->retrain_in_reneg;
     kc.vers = ko->vers; kc.mp_type1 = ko->mp_type1; kc.j24_late = ko->j24_late;
     kc.s_phase = ko->s_phase; kc.jp_off_bits = ko->jp_off_bits; kc.md = ko->md; kc.mp_fill = ko->mp_fill;
+    kc.miss_mp = ko->miss_mp;
     kc.one_mpa = ko->one_mpa; kc.trn_after_jp = ko->trn_after_jp; kc.b1_noreset = ko->b1_noreset;
     kc.up_max = ko->up_max; kc.jp_bad_j = ko->jp_bad_j;
     kc.alaw = ko->alaw;
@@ -584,6 +585,7 @@ static void kd_call(const kd_opts *ko, long secs, kd_out *o)
             + g * 0.12 * dl[(n - e - 2) & (XD - 1)] + g * 0.08 * dl[(n - e - 4) & (XD - 1)] - g * 0.05 * dl[(n - e - 9) & (XD - 1)]
             + (ko->noise_rms > 0 ? ko->noise_rms : 2.0) * rng_gauss(&rng);
         arx = ko->alaw ? linear_to_alaw((int32_t)lround(v)) : linear_to_ulaw((int32_t)lround(v));
+        if (ko->drop_second_s && K.md_done) arx = 0xff;
         if (K.state == K56C_K56 && o->flag_at < 0) o->flag_at = n;
         if (ko->retrain_ms || ko->retrain_in_reneg) {
             if (A.phase == ANS_K56RT) {
@@ -1097,6 +1099,24 @@ static void k56_k4_tests(void)
     kd_default(&ko); ko.rate = 9; ko.md = 20;
     CHECK(k4_call(&ko, "md20", &o));
     CHECK_EQ_I(A.v34.p2.md_len, 20);
+    /* 85 units end just before the old 3 s timeout, 127 well after it. */
+    ko.md = 85;
+    CHECK(k4_call(&ko, "md85", &o));
+    ko.md = 127;
+    CHECK(k4_call(&ko, "md127", &o));
+    ko.real = 1;
+    CHECK(k4_call(&ko, "md127 real", &o));
+    ko.drop_second_s = 1;
+    kd_call(&ko, 30, &o);
+    CHECK_EQ_I(o.error, K56D_ERR_NO_S);
+    CHECK(!o.connected_once && A.u.k56.md_seen);
+    CHECK(o.end_at - o.js_at > MS(127 * 35 + K56D_T_S));
+    CHECK(o.end_at - o.js_at < MS(127 * 35 + K56D_T_S + 1000));
+    kd_default(&ko); ko.rate = 1; ko.miss_mp = 1;
+    CHECK(k4_call(&ko, "missed MP", &o));
+    CHECK_EQ_I(K.mp_good, 16);
+    CHECK(o.e_det_at > o.mpa_at + MS(1000));
+    CHECK(o.e_det_at < o.mpa_at + MS(K56D_T_E));
     kd_default(&ko); ko.rate = 9; ko.mp_fill = 11; ko.one_mpa = 1;
     CHECK(k4_call(&ko, "mp_fill11 one_mpa", &o));
     kd_default(&ko); ko.rate = 9; ko.trn_after_jp = 9600;

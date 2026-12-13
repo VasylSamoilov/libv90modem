@@ -253,7 +253,7 @@ static void tx_symbol(x2call_t *c, int32_t *re, int32_t *im)
         break;
     }
     case SIG_E:
-        pt = v34_tmod_put(&c->tmod, c->renegs ? 3 : 15);
+        pt = v34_tmod_put(&c->tmod, c->renegs ? 3 : 15 ^ ((c->cfg.e_flip >> (4 * c->sn)) & 15));
         if (!c->renegs) g = c->g16;
         if (++c->sn * (c->renegs ? 2 : 4) >= 20) {
             /* its rate, now that the server's record is in */

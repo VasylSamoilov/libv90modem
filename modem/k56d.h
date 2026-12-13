@@ -64,7 +64,7 @@
 #define K56D_DRAIN 2                /* catchup: its S came while catching up */
 
 /* time limits, ms (each under 10 s) */
-#define K56D_T_S    3000    /* the end of our Js to the client's S */
+#define K56D_T_S    3000    /* from the later of our Js end and the announced MD end to S */
 #define K56D_T_J    3200    /* its S to its J24: S, S-bar, PP and the longest TRN of
                                "Upstream and J24" (6430 T), 2.14 s, and 1 s (Ruling F4) */
 #define K56D_T_MP   4000    /* the start of our TRN2B to its MP (Ruling F4) */

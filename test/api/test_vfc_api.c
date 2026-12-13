@@ -296,7 +296,7 @@ static void test_retrain(int restart)
             if (full && k == 2 * 8000) {
                 vfccall_restart_webtv(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
                 if (overlap) {
-                    cl.c_cf[3] = 0x01a01e13u;
+                    cl.c_cf[3] = restart == RT_3200 ? 0x01a01e13u : 0x01000ec3u;
                     /* The shorter S puts its switch before our zeros end. */
                     cl.t1_s = restart == RT_3200 ? 336 : 180;
                     cl.t1_sw = cl.t1_s + VFC_SBAR_LEN + 7936;

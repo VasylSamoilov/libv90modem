@@ -290,6 +290,17 @@ int main(void)
     CHECK_EQ_I(r.a_inits, 1);
     CHECK_EQ_I(r.d.n_restart, 1);
 
+    /* A caller restarting during probe reception. Even with 305 ms
+     * round trip, no extra reversal timeout should precede our reply. */
+    s = base(); s.d_ad = s.d_da = 1220; s.restart_in = P2D_PROBE_RX;
+    run(&s, &r);
+    report("caller back at INFO0a during probing", &s, &r);
+    check_ok(&s, &r);
+    CHECK_EQ_I(r.a_inits, 1);
+    CHECK_EQ_I(r.d.n_restart, 1);
+    CHECK_EQ_I(r.d.n_recover, 0);
+    CHECK(r.d_done > 0 && r.d_done < 6 * 8000);
+
     /* the restart unheard in WAIT_REV2: its 2 s run out, and the INFO0a
      * still repeated reaches us in RECOVER (9.2.1.2.3) */
     s = base(); s.mute_ad_in = P2D_WAIT_REV2; s.restart_in = P2D_WAIT_REV2;

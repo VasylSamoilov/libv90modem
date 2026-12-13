@@ -342,6 +342,15 @@ int16_t p2d_tick(p2d_t *p, int16_t x)
      * on every return to INFO0 or WAIT_REV1 */
     if (p->state != P2D_DONE && p->state != P2D_FAILED && p->t_x >= MS(P2D_EXCHANGE_MS)) fail(p, P2D_ERR_TIME);
 
+    /* The caller may start over while either side is probing. Answer
+     * a valid INFO0a now instead of waiting for INFO1a or a timeout.
+     * info0a_again stops the probe and enforces the same restart limit. */
+    if ((ev & DPSK_EV_FRAME) && p->rx.flen == INFO_PAYLOAD(INFO0A_BITS) &&
+        (p->state == P2D_PROBE_RX || p->state == P2D_WAIT_REV3 ||
+         p->state == P2D_REPLY3 || p->state == P2D_L1 || p->state == P2D_L2)) {
+        info0a_again(p);
+        ev = 0;
+    }
     switch (p->state) {
     case P2D_INFO0:
         if (ev & DPSK_EV_FRAME) {
