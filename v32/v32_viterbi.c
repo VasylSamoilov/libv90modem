@@ -25,8 +25,28 @@ int v32_vit_step(v32_vit_t *v, int32_t zr, int32_t zi, int *hard)
     if (zr > lim) zr = lim; else if (zr < -lim) zr = -lim;
     if (zi > lim) zi = lim; else if (zi < -lim) zi = -lim;
     for (i = 0; i < 8; i++) { bm[i] = 0x7fffffff; bl[i] = 0; }
-    /* nearest point of each subset Y0 Y1 Y2 */
-    if (c) {
+    /* nearest point of each subset Y0 Y1 Y2. At 14400 and over, of the
+     * points that can be nearest in zr's cell (v32_slice_tabs.c), searched
+     * in the subset's order as the whole subset would be: the same point
+     * and distance as the search of every point */
+    if (v->rate >= 4) {
+        const uint16_t *off = v->rate == 4 ? v32_slice_off14400 : v->rate == 5 ? v32_slice_off16800 : v32_slice_off19200;
+        const uint8_t *idx = v->rate == 4 ? v32_slice_idx14400 : v->rate == 5 ? v32_slice_idx16800 : v32_slice_idx19200;
+        int per = 1 << sh, cx = ((zr >> 2) + 16 * V32_UNIT / 4) / (32 * V32_UNIT / 4 / V32_SLICE_N);
+        int cy = ((zi >> 2) + 16 * V32_UNIT / 4) / (32 * V32_UNIT / 4 / V32_SLICE_N), k, j;
+        if (cx > V32_SLICE_N - 1) cx = V32_SLICE_N - 1;
+        if (cy > V32_SLICE_N - 1) cy = V32_SLICE_N - 1;
+        off += (cx * V32_SLICE_N + cy) * 8;
+        for (k = 0; k < 8; k++)
+            for (j = off[k]; j < off[k + 1]; j++) {
+                int32_t dx, dy, d;
+                i = k * per + idx[j];
+                if (c) { dx = zr - c[i][0] * V32_UNIT; dy = zi - c[i][1] * V32_UNIT; }
+                else { dx = zr - cq[i][0] * (V32_UNIT / V32_PQ); dy = zi - cq[i][1] * (V32_UNIT / V32_PQ); }
+                d = (dx >> 2) * (dx >> 2) + (dy >> 2) * (dy >> 2);
+                if (d < bm[k]) { bm[k] = d; bl[k] = i; }
+            }
+    } else if (c) {
         for (i = 0; i < npts; i++) {
             int32_t dx = zr - c[i][0] * V32_UNIT, dy = zi - c[i][1] * V32_UNIT;
             int32_t d = (dx >> 2) * (dx >> 2) + (dy >> 2) * (dy >> 2);

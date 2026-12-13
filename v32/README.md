@@ -58,6 +58,8 @@ against the independent caller `../sim/v32call.c`.
     tools/gen_tabs.py  generator (constellations are read out of the PDF's figures)
     v32_tabs_terbo.c generated: V.32terbo's 256- and 512-point constellations
     tools/gen_terbo.py generator (from ../docs/v32terbo-spec.md, our own measured spec)
+    v32_slice_tabs.c generated: the Viterbi slicer's candidates a cell, 14400 and over
+    tools/gen_slice.c  generator (checks every input against the full search)
     test/            test_code test_viterbi test_tx test_ec test_rx test_startup
                      test_call test_v8 test_acdet test_caller test_policy
                      test_soak test_bench, calltest.h
@@ -587,7 +589,12 @@ the true figure is probably higher. Nothing was timed on the box.
 Where it goes: the difference between the 14400 and 4800 rows is the
 trellis decoder, about 4200 instructions per symbol (1270 per sample), most
 of it a plain search for the nearest point of each of the eight subsets
-among 128 points, which a table-driven slicer would cut several times over.
+among 128 points (the counts above). Since then the search at 14400, 16800
+and 19200 looks only at the points that can be nearest in the input's cell
+(`v32_slice_tabs.c`: 2.25, 3.45 and 5.66 of a subset's 16, 32 and 64 on
+average), with the same result: on the host the decoder step takes 58 %
+fewer instructions at 14400 and 74 % fewer over V.32terbo's API test. The
+ARM rows have not been counted again.
 The difference between TRN1 and the rest is the echo canceller's adaptation
 (192 coefficient updates and one 64-bit division per sample). The remainder
 was not broken down by measurement; by tap count the two frozen 96-tap echo

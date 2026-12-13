@@ -10,7 +10,7 @@ QEMU    ?= qemu-arm-static
 
 INC     := -I. -I../test -I../sim -I../modem -I../v34
 # with the sine table (v32_rx) and the V.34 scrambler (v32_code) of the tree
-LIB_SRC := v32_tabs.c v32_tabs_terbo.c v32_code.c v32_viterbi.c v32_tx.c v32_ec.c v32_rx.c v32.c v32_call.c v32_rn.c ../modem/sup32.c ../modem/sintab.c ../modem/probe.c
+LIB_SRC := v32_tabs.c v32_tabs_terbo.c v32_slice_tabs.c v32_code.c v32_viterbi.c v32_tx.c v32_ec.c v32_rx.c v32.c v32_call.c v32_rn.c ../modem/sup32.c ../modem/sintab.c ../modem/probe.c
 LIB_HDR := v32.h v32_priv.h ../modem/sup32.h ../modem/sintab.h ../modem/probe.h ../modem/fixmath.h ../v34/v34.h
 # test side (double allowed): the calling peer, the line, and what they need
 SIM_SRC := ../sim/v32call.c ../sim/v32line.c ../sim/g711.c ../sim/noise.c ../sim/filt.c \
@@ -116,6 +116,9 @@ cost-arm: $(BUILD)/test_bench $(BUILD)/arm_test_bench
 tables:
 	python3 tools/gen_tabs.py
 	python3 tools/gen_terbo.py
+	@mkdir -p $(BUILD)
+	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I. -I../modem -I../v34 -o $(BUILD)/gen_slice tools/gen_slice.c v32_code.c v32_tabs.c v32_tabs_terbo.c
+	$(BUILD)/gen_slice > v32_slice_tabs.c
 
 # the test programs built, not run; their paths (the top level's one pool)
 build-tests: $(addprefix $(BUILD)/,$(TESTS))
