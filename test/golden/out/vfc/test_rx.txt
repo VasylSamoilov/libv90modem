@@ -1,4 +1,5 @@
 trellis backwards (vfc_rx_pred): 0 differences
+decoder: points far outside the constellation at each rate
 decoder: vfc_p9's points back to its bits (GPA, then GPC)
 decoder: the Courier caller's data (vfc_p7, GPC) is all ones
 decoder: noisy points, Viterbi against hard decisions
@@ -119,4 +120,4 @@ line Rockwell clock: 26400 bit/s, -80.0 dBm0 noise, 0.0 Hz, 0 ppm, mu-law
   trained: 31.9 dB
   data: 30.0 dB, 0 of 152435 bits wrong, 0 trellis violations, 0 shell errors
   the cleardown heard 39 symbols into its R
-vfc test_rx: 230 checks, 0 failures
+vfc test_rx: 237 checks, 0 failures
