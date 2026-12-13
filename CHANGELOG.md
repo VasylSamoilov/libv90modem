@@ -8,6 +8,23 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- K56flex waits for the announced MD interval to finish before timing out
+  the second S. If the caller keeps repeating the agreed MP without
+  acknowledging our answer, the server sends its original MP once more
+  after a second of MP'. The E deadline stays unchanged.
+- During x2 startup, a matching CRC-checked MP' followed by both pad zeros
+  fixes the position of E. The receiver can recover one wrong bit among
+  the first 17 bits of E. The last three bits and the B1 check must pass.
+- V.90 Phase 2 answers a valid repeated INFO0a during probing. Both the
+  restart limit and the overall Phase 2 deadline still apply.
+- V.FC recognizes a second WebTV C3 value for overlapping training at
+  3200 baud during a full restart. Both field recordings reached the
+  training switch in replay. Data recovery was tested in simulation.
+
+The public API is unchanged. Live recovery remains unverified.
+
 ## 0.8.25 (2026-12-12)
 
 - V.FC answerers now listen during their own training on a WebTV restart

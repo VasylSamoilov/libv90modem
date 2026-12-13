@@ -73,6 +73,10 @@
   K4 jp_after_bad_j: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 jp_once: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177945 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 md20: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162873 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md85: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md127: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md127 real: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 missed MP: data 32000 / 28800 bit/s, up 100065 bits 0 bad, down 107817 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 mp_fill11 one_mpa: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161673 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 trn9600: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162825 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 b1_noreset: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177945 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
@@ -193,4 +197,4 @@
   our calling modem in V.90, K56flex offered: mod 4, 52000 / 28800 bit/s, 180570 / 100008 bits, 0 / 0 fail (without: mod 4, 52000 / 28800)
   our calling modem in V.92, K56flex offered: mod 7, 52000 / 36000 bit/s, 144456 / 100008 bits, 0 / 0 fail (without: mod 7, 52000 / 36000)
   x2 client, x2 and K56flex offered: x2 32000 / 24000 bit/s, down 118512 bits 0 bad, up 100020 bits 0 bad (without K56flex: 32000 / 24000)
-answer_k56: 2380 checks, 0 failures
+answer_k56: 2396 checks, 0 failures

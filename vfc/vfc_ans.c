@@ -949,9 +949,10 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         /* the switch and the WebTV adaptations, fixed for the start-up:
          * the frames have ended */
         v->webtv_on = (uint8_t)(v->webtv && v->webtv_t1);
-        /* Observed WebTV restart profile, not a general C3 bit assignment. */
+        /* Both repeated C3 values preceded overlapping 3200-baud training.
+         * Initial calls use other values. Keep the exact restart matches. */
         if (v->rn_left && v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
-            v->cf_n[3] >= 2 && v->cf[3] == 0x01a01e13u) {
+            v->cf_n[3] >= 2 && (v->cf[3] == 0x01a01e13u || v->cf[3] == 0x01000ec3u)) {
             vfc_rx_3200(&v->rx);
         } else if (v->rn_left) {
             ec_init(&v->ec);

@@ -313,6 +313,7 @@ static void our_mp(k56call_t *c, const v34_mp_t *m)
         c->mp_wrong++;
         return;
     }
+    if (c->cfg.miss_mp && (c->dseg == K56TX_MP || (!c->got_our_mp && m->ack))) return;
     if (m->ack) c->mpa_good++; else c->mp_good++;
     c->our_mp = *m;
     if (!c->got_our_mp) c->r_used = m->max_ac < c->rate_now ? m->max_ac : c->rate_now;

@@ -79,6 +79,7 @@ typedef struct {
     int max_index;          /* MP word 0 bits 2..5: the downstream rate index asked for */
     uint16_t up_mask;       /* MP word 1: the upstream rates (bit n - 1 for n x 2400 bit/s) */
     int marker_ms;          /* after the server's L1 began; 0 = 170 */
+    unsigned e_flip;        /* test only: bit mask in the 20-bit startup E */
     int silent;             /* X2C_SIL_*: go quiet after the marker, after J, after 4 MPs,
                                or 1 s into data mode */
     int md;                 /* MP word 3's high byte, the downstream signs MD; 0 = 5 */
