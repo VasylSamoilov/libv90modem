@@ -112,6 +112,12 @@ typedef struct {
     supnote_t note;                /* the engine's last decision (the call ended: SUPR_VFC_LOST) */
     int32_t  t;                     /* samples in this state */
     int32_t  t_end;                 /* the state's next event, samples into it (-1 none) */
+    struct {
+        int16_t base;           /* modulator gain before the trial */
+        uint16_t fresh;         /* samples until the next report is overdue */
+        int32_t started;        /* sample in this data interval */
+        uint8_t ack, spent, active, confirmed;
+    } trial;
     int16_t  gain;                  /* our transmit level, Q12 of the spec's */
     ansam_t  ans;
     vfc_tone_t t800, t1425;
@@ -311,6 +317,7 @@ int     vfc_ans_watch(vfc_ans_t *v, int16_t rx);
 /* VFCA_ANS from now: the answer tone carried on from ans (its phase and
  * reversals), the 800 Hz heard */
 void    vfc_ans_start(vfc_ans_t *v, const ansam_t *ans);
+void vfc_ans_feedback(vfc_ans_t *v, int stalled, int blocked, unsigned ack);
 int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx);
 /* 1 in data mode both ways */
 static inline int vfc_ans_data(const vfc_ans_t *v) { return v->state == VFCA_DATA && v->rx_data_at >= 0; }

@@ -206,6 +206,17 @@ typedef struct {
 enum { V42EC_HST_VIA_NONE = 0, V42EC_HST_VIA_LR, V42EC_HST_VIA_XID };
 typedef struct { int via, t_flags, t_rates, t_f1, o_flags, o_rates, o_f1, by; } v42ec_hst_info_t;
 
+/* Link supervisor. The LR hunter is finished before the first connected
+ * frame, so its storage can serve both LAPM and MNP in data mode. */
+enum { V42WATCH_NORMAL, V42WATCH_RETRY, V42WATCH_POLL, V42WATCH_RECOVER };
+typedef struct {
+    uint32_t now, last_progress, first_retry, first_poll, changed, clean;
+    uint32_t recoveries, timeouts, stalls, polls, cuts, raises;
+    uint16_t limit, normal;
+    uint8_t seen, ack, next_rx, rr, traffic, blocked;
+    uint8_t retry_seen, poll_seen, state, backoff, acks, have_cut;
+} v42watch_t;
+
 typedef struct v42ec {
     v42ec_cfg_t cfg;
     int state, reason;
@@ -249,9 +260,10 @@ typedef struct v42ec {
     int protocol;            /* V42EC_PROTO_* */
     int mnp_brk;             /* MNP: our destructive break waits for its LNA; that
                                 LNA's reset flushes nothing (mnp.h, Breaks) */
-    mnp2_rx_t hunt2;         /* MNP on, detection: the start-stop LR hunter */
+    union { mnp2_rx_t hunt2; v42watch_t watch; } phase;
     int tx_bps, rx_bps;      /* v42ec_set_rates; 0 = not given */
-    int t400_held;           /* One hold for an incomplete LR or ODP, never both. */
+    uint8_t watch_live;       /* phase.watch initialized, kept through disconnect */
+    uint8_t t400_held;           /* One hold for an incomplete LR or ODP, never both. */
     /* the HST link (v42ec_set_link). Per call: hst_call, the modem has
      * said ON (latched: the call is HST to its end); link_none, it has
      * said NONE before any ON (latched: get is not asked again until the

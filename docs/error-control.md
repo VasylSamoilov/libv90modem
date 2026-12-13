@@ -332,6 +332,50 @@ the exact size, 54640 octets on x86-64, 54396 on i386 and 32-bit ARM).
 More on the V.42 code, the compression and the readings taken where the
 Recommendations leave a choice: `v42/README.md`.
 
+## Automatic link supervision
+
+Each connected endpoint watches the far end's acknowledgments on every
+tick. This works in either role with LAPM or MNP, including HST. Start-stop
+data has no acknowledgments and bypasses this policy. The detector runs
+after negotiation and cannot affect the initial choice of modulation.
+
+The endpoint looks for two recovery attempts with outstanding data and no
+ACK advance. It counts timer expiries or go-back attempts, so sending a
+whole window again counts once. LAPM also looks for two valid RR command
+polls with no intervening progress in either direction after recent traffic.
+Events must be at least 400 ms apart within a window of three T401 periods
+plus 500 ms, with a minimum window of 3.5 s. Busy indications, zero credit,
+HST attention holds and line stops interrupt the observation.
+
+HST uses its own short training after two T401 periods without an ACK.
+The supervisor reports HST stalls and leaves frame sizes alone so the
+two recovery mechanisms do not compete.
+
+On other links each stall halves the payload ceiling for new frames, stopping at 32 bytes
+or the negotiated size if smaller. Stored frames retain their bytes and
+sequence numbers. The peer's negotiated limit and the modem rate stay
+unchanged. Eight acknowledgment advances and two clean seconds allow
+one quarter of the negotiated size back. Repeated cuts within 30 seconds
+double the clean interval up to 16 seconds. An idle link cannot earn a raise.
+
+`v90m_ec_get_link_status(ec, &status)` returns `V90M_ESTATE` before
+establishment. It reports the current and negotiated ceilings in octets
+(`limit` and `normal`), whether observation is blocked, and counts of retry
+stalls, poll stalls, reductions and increases since establishment. The state
+is `V90M_LINK_NORMAL`, `V90M_LINK_RETRY`, `V90M_LINK_POLL` or
+`V90M_LINK_RECOVER`. Final counters remain readable after disconnect.
+
+For physical feedback call `v90m_ec_tick_modem(ec, modem, ms)` in place
+of `v90m_ec_tick(ec, ms)` once per interval, outside modem callbacks.
+Pass the local modem and its own error-control endpoint. Tick every
+millisecond when possible. A null pointer or role mismatch returns
+`V90M_EINVAL`. A busy modem or conflicting pairing returns `V90M_ESTATE`.
+Both errors leave timers unchanged.
+The call retains no pointer. A host already pairing the objects with
+`v90m_ec_link_hst` gets the same feedback on the ordinary tick. The only
+new gain trial is the WebTV V.FC answerer case in [the V.FC notes](../vfc/README.md).
+External reports via `v90m_link_report` remain diagnostic.
+
 ## A sketch
 
 ```c
@@ -347,7 +391,7 @@ if (st.connected && !ec_on) {
     v90m_ec_set_rates(ec, st.tx_bps, st.rx_bps);    /* MNP's T401; again on V90M_EV_RATES */
     ec_on = 1;
 }
-if (ec_on) v90m_ec_tick(ec, n / 8);
+if (ec_on) v90m_ec_tick_modem(ec, m, n / 8);
 ```
 
 The complete programs are in [getting-started.md](getting-started.md).

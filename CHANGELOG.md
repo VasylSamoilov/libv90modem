@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- The error-control endpoint now adjusts the size of new LAPM and MNP
+  frames in both roles across modulations. It tracks stalled acknowledgments,
+  busy peers and recovery. HST keeps its own recovery policy. Read the results with `v90m_ec_get_link_status`.
+- A paired V.FC answerer can try a reversible 0.30 dB increase after a
+  stalled WebTV 19200 short exchange. Added `v90m_ec_tick_modem` for
+  hosts without an HST pairing and two decision rules. Simulated only.
+
 ## 0.8.31 (2026-12-13)
 
 - On the two WebTV V.FC profiles recognized in 0.8.30, answering now uses

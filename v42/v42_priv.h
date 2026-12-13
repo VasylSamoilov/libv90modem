@@ -12,6 +12,12 @@
  * with the standard header */
 #define HDLC_MAX_LT    (V42HDLC_MAX_PAYLOAD - MNP_LT_STD_HDR)
 
+static inline void v42ec__watch_start(v42ec_t *e)
+{
+    memset(&e->phase.watch, 0, sizeof e->phase.watch);
+    e->watch_live = 1;
+}
+
 /* the rings */
 static inline void ring_reset(v42ec_ring_t *r) { r->head = r->len = 0; }
 static inline size_t ring_free(const v42ec_ring_t *r) { return r->size - r->len; }

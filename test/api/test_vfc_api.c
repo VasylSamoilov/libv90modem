@@ -22,6 +22,7 @@
 #include <stdint.h>
 #include "v90modem.h"
 #include "test.h"
+#include "../../api/v90modem_priv.h"
 #include "../../sim/vfccall.h"
 
 /* the noise of supervised(): our receiver's mean about 16 dB */
@@ -1274,6 +1275,63 @@ static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t 
     return rx;
 }
 
+/* Repeated command polls at the recorded cadence. Keep both modems
+ * running to check the ramp, the peer ACK and the return to baseline. */
+static int16_t feedback(ec_side *a, ec_side *c, int16_t rx, int capped, int respond)
+{
+    v42lapm_t *l = &v90m__ec(a->ec)->l.lapm;
+    vfc_ans_t *v = &v90m__answer(an)->u.vfc;
+    int base = v->mod.gain, raised = base + (base * 35 + 500) / 1000;
+    int n, err = 0;
+    uint8_t tx, b = 42;
+    v90m_link_status s;
+    /* Five polls with a fixed N(R). An unsuccessful trial should
+     * already have rolled back before the fifth poll. */
+    static const int polls[] = { 681, 1581, 2480, 3380, 4281 };
+    int next = 0;
+    for (n = 0; n < 4700 * 8; n++) {
+        if (next < (respond ? 2 : 5) && n == polls[next] * 8) {
+            next++;
+            uint8_t rr[3] = { 3, 1, (uint8_t)(2 * l->va + 1) };
+            v42lapm_rx_frame(l, rr, 3, l->fcs32);
+        }
+        if (n == 900 * 8) CHECK_EQ_I(v->mod.gain, base);
+        if (n == 1700 * 8) {
+            CHECK_EQ_I(v->mod.gain, capped ? base : raised);
+            if (respond) CHECK_EQ_I(v90m_ec_write(a->ec, &b, 1), 1);
+        }
+        if (n == 4100 * 8) CHECK_EQ_I(v->mod.gain, respond && !capped ? raised : base);
+        v90m_process_lin_rx(an, &rx, &tx, 1);
+        rx = vfccall_tick(&cl, v90m_g711_decode(0, tx));
+        if (n % 8 == 7) {
+            if (n < 4500 * 8) err |= v90m_ec_tick_modem(a->ec, an, 1);
+            else v90m_ec_tick(a->ec, 1);
+            v90m_ec_tick(c->ec, 1);
+        }
+    }
+    CHECK_EQ_I(err, V90M_OK);
+    CHECK_EQ_I(v->mod.gain, base);
+    CHECK_EQ_I(v90m_ec_get_link_status(a->ec, &s), V90M_OK);
+    {
+        v90m_decision dec;
+        int trials = 0, restores = 0;
+        while (v90m_get_decision(an, &dec, sizeof dec) > 0) {
+            if (!dec.shadow && dec.rule == V90M_RULE_VFC_TX_TRIAL) trials++;
+            if (!dec.shadow && dec.rule == V90M_RULE_VFC_TX_RESTORE) restores++;
+        }
+        CHECK_EQ_I(trials, !capped);
+        CHECK_EQ_I(restores, !capped);
+    }
+    CHECK_EQ_I(s.polls, 1);
+    CHECK_EQ_I(s.cuts, 1);
+    if (respond) {
+        b = 0;
+        CHECK_EQ_I(v90m_ec_read(c->ec, &b, 1), 1);
+        CHECK_EQ_I(b, 42);
+    }
+    return rx;
+}
+
 static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2, int ceiling, int stepped)
 {
     v90m_ec_cfg ec;
@@ -1357,8 +1415,10 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
             rx = early_lapm(&a, &c, rx, restart_bps, 0x89c5, 1);
             if (stepped) {
                 /* The caller adds 19200. Exercise both free and capped calls. */
-                for (n = 2; n <= 6; n++)
+                for (n = 2; n <= 6; n++) {
                     rx = early_lapm(&a, &c, rx, ceiling ? 16800 : 19200, 0x8bc5, n);
+                    if (n == 6) rx = feedback(&a, &c, rx, ceiling, c2 == 0x01c5ce02u);
+                }
                 early_lapm(&a, &c, rx, 14400, VFC_RATE_14400, 7);
             } else if (restart_bps == 16800) {
                 rx = early_lapm(&a, &c, rx, 19200, 0x8bc5, 2);

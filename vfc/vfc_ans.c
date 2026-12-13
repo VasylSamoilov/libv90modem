@@ -272,6 +272,7 @@ static void ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_f
     v->heard800 = v->s_heard = v->synced = 0; v->clr = 0; v->clr_sym = 0;
     v->clr_ext = 0; v->far_cd = 0; v->quiet = 0; v->hold = -1; v->gone = -1;
     memset(&v->note, 0, sizeof v->note);
+    memset(&v->trial, 0, sizeof v->trial);
     v->t = 0; v->t_end = -1;
     v->gain = clip_gain(gain_q12);
     v->get = get; v->put = put; v->user = user;
@@ -433,11 +434,66 @@ static void relisten(vfc_ans_t *v)
                                    symbol's two; its 23) */
 #define RN_E_REPS   4
 
+/* A bounded experiment on the measured 19200 profiles. No adjustment
+ * from local receive SNR alone. One trial per rate exchange, no stacking.
+ * Keep it only if the peer acknowledges a frame after the ramp. */
+static void trial_restore(vfc_ans_t *v)
+{
+    if (v->trial.active) {
+        v->trial.active = 0;
+        supnote(&v->note, SUPR_VFC_TX_RESTORE, SUPA_REPAIR, CEV_NONE, 0);
+    }
+}
+
+void vfc_ans_feedback(vfc_ans_t *v, int stalled, int blocked, unsigned ack)
+{
+    if (!vfc_ans_data(v) || v->rate != &v->short_tx || v->clr || v->far_cd ||
+        v->quiet || blocked) {
+        trial_restore(v);
+        return;
+    }
+    if (v->trial.active) {
+        int age = v->t - v->trial.started;
+        if (age >= MS8(40) && ack != v->trial.ack) v->trial.confirmed = 1;
+        v->trial.ack = (uint8_t)ack;
+        if ((!v->trial.confirmed && age >= MS8(1800)) || (v->trial.confirmed && stalled))
+            trial_restore(v);
+    } else if (stalled && !v->trial.spent && v->mod.gain > 0) {
+        v->trial.base = v->mod.gain;
+        v->trial.spent = v->trial.active = 1;
+        v->trial.ack = (uint8_t)ack;
+        v->trial.started = v->t;
+        supnote(&v->note, SUPR_VFC_TX_TRIAL, SUPA_REPAIR, CEV_TX_AGAIN, 0);
+    }
+    if (v->trial.active) v->trial.fresh = MS8(50);
+}
+
+static void trial_tick(vfc_ans_t *v)
+{
+    int target = v->trial.base;
+    if (v->trial.active) {
+        if (v->clr || v->far_cd || v->quiet || !v->trial.fresh) trial_restore(v);
+        else {
+            v->trial.fresh--;
+            target += (target * 35 + 500) / 1000;  /* +0.30 dB */
+        }
+    }
+    /* One Q12 unit per sample, about 18 ms at the profile level. */
+    if (v->mod.gain < target) v->mod.gain++;
+    else if (v->mod.gain > target) v->mod.gain--;
+    else if (!v->trial.active) v->trial.base = 0;
+}
+
 /* its held carrier or short rate request confirmed in data mode: our
  * answer from our next symbol; the host's data stops (modem/ans_vfc.c) */
 static void rn_begin(vfc_ans_t *v, int32_t k)
 {
     const qamrx_t *q = &v->rx.q;
+    if (v->trial.base) {
+        trial_restore(v);
+        v->mod.gain = v->trial.base;
+    }
+    memset(&v->trial, 0, sizeof v->trial);
     enter(v, VFCA_RN);
     vfc_f8rx_init(&v->f8, 1025, V34_GPC);
     v->short_n = v->short_r = 0;
@@ -1006,6 +1062,7 @@ int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx)
             ec_init(&v->ec);
         if (v->t >= ec_from(v) + RES_FROM) { v->res_acc += (int32_t)e * e; v->res_n++; }
     }
+    if (v->trial.base) trial_tick(v);
     y = tick_state(v, e);
     v->last_tx = y;
     return y;

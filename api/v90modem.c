@@ -1678,7 +1678,49 @@ int v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m)
 int    v90m_ec_tx_bit(v90m_ec_t *e) { return v42ec_tx_bit(&e->e); }
 void   v90m_ec_rx_bit(v90m_ec_t *e, int bit) { v42ec_rx_bit(&e->e, bit); }
 /* NULL (the header): every function checks its object but the two per-bit ones */
-void   v90m_ec_tick(v90m_ec_t *e, unsigned ms) { if (e) v42ec_tick(&e->e, ms); }
+int v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status)
+{
+    const v42watch_t *w;
+    if (!e || !status) return V90M_EINVAL;
+    memset(status, 0, sizeof *status);
+    if (!e->e.watch_live) return V90M_ESTATE;
+    w = &e->e.phase.watch;
+    status->state = w->state; status->blocked = w->blocked || e->e.stopped;
+    status->normal = w->normal; status->limit = w->limit;
+    status->stalls = w->stalls; status->polls = w->polls;
+    status->cuts = w->cuts; status->raises = w->raises;
+    return V90M_OK;
+}
+
+static void ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
+{
+    v42ec_t *ec = &e->e;
+    v42ec_tick(ec, ms);
+    if (m && !ORIGINATING(m) && m->u.a.phase == ANS_VFC && m->was_moving) {
+        vfc_ans_t *v = &m->u.a.u.vfc;
+        if (ec->state == V42EC_CONNECTED && ec->protocol == V42EC_PROTO_LAPM && !ec->stopped) {
+            const v42watch_t *w = &ec->phase.watch;
+            int blocked = w->blocked || !w->seen ||
+                (m->sup.m.evid & (SUP_EV_HOST_GAP | SUP_EV_HOST_SLIP | SUP_EV_DEAD | SUP_EV_LOST));
+            vfc_ans_feedback(v, w->state == V42WATCH_RETRY || w->state == V42WATCH_POLL,
+                             blocked, w->ack);
+        } else vfc_ans_feedback(v, 0, 1, 0);
+    }
+}
+
+int v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
+{
+    if (!e || !m || !!ORIGINATING(m) != !!e->e.cfg.originator) return V90M_EINVAL;
+    if (m->busy || (m->hst_ec && m->hst_ec != e) ||
+        (linked_modem(e) && linked_modem(e) != m)) return V90M_ESTATE;
+    ec_tick_modem(e, m, ms);
+    return V90M_OK;
+}
+
+void v90m_ec_tick(v90m_ec_t *e, unsigned ms)
+{
+    if (e) ec_tick_modem(e, linked_modem(e), ms);
+}
 void   v90m_ec_line_stopped(v90m_ec_t *e) { if (e) v42ec_line_stopped(&e->e); }
 void   v90m_ec_line_restored(v90m_ec_t *e) { if (e) v42ec_line_restored(&e->e); }
 int    v90m_ec_set_rates(v90m_ec_t *e, int tx_bps, int rx_bps)
@@ -2041,7 +2083,9 @@ typedef char dec_check_rules[(int)V90M_RULE_RESYNC == SUPR_RESYNC && (int)V90M_R
                               && (int)V90M_RULE_V92D_SLIP == SUPR_V92D_SLIP && (int)V90M_RULE_V34_SLIP == SUPR_V34_SLIP
                               && (int)V90M_RULE_ECHO_ARMED == SUPR_ECHO_ARMED
                               && (int)V90M_RULE_V92_NO_RATE == SUPR_V92_NO_RATE
-                              && SUPR_V92_NO_RATE + 1 == SUPR_COUNT ? 1 : -1];
+                              && (int)V90M_RULE_VFC_TX_TRIAL == SUPR_VFC_TX_TRIAL
+                              && (int)V90M_RULE_VFC_TX_RESTORE == SUPR_VFC_TX_RESTORE
+                              && SUPR_VFC_TX_RESTORE + 1 == SUPR_COUNT ? 1 : -1];
 
 const char *v90m_rule_name(v90m_rule rule)
 {
@@ -2057,7 +2101,8 @@ const char *v90m_rule_name(v90m_rule rule)
         "sup_dead", "sup_lost", "sup_slip", "sup_hole", "sup_step", "sup_long", "sup_unknown", "sup_noise", "sup_room",
         "echo_wait", "echo_b1_wait", "echo_moved", "echo_b1_resume", "echo_tx_slip", "echo_reneg",
         "v32_slip", "noisy_training", "v92_off", "v92_mild", "v92_frames", "v90a_slip", "hst_cap", "hst_quieter",
-        "hst_louder", "vfc_lost", "v90d_slip", "v92d_slip", "v34_slip", "echo_armed", "v92_no_rate" };
+        "hst_louder", "vfc_lost", "v90d_slip", "v92d_slip", "v34_slip", "echo_armed", "v92_no_rate",
+        "vfc_tx_trial", "vfc_tx_restore" };
     typedef char rows[sizeof names / sizeof names[0] == SUPR_COUNT ? 1 : -1];
     (void)sizeof(rows);
     return (unsigned)rule < sizeof names / sizeof names[0] ? names[rule] : "?";

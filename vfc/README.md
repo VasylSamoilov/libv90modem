@@ -738,16 +738,21 @@ Stage 7 of the link supervisor (#23, #52), either role, in data mode.
 - `SUP_EV_LOST` and a hole while the engine's lost watch hears the far
   carrier under -43 dBm0 (20 ms blocks).
 
-No fit (the rate is the start-up's for the call), no level, no collapse (the decoder's
-error saturates near 9 dB, so "12 dB over the limit" is never read; DEAD
-says it). The one rung is giving up: below 14400 V.FC falls back by
-hanging up (USR's support note 10530; vfc_technical.md), we never ask for
-a retrain (only the caller's is answered: "A retrain of the Courier's"),
-and nothing in our recordings shows how a rate renegotiation with a rate
-is signalled. So the supervisor runs in shadow (`policy` 1): its records say
-what it would have done, always give up, and nothing acts on them. The
-engine's own decision, the far carrier gone 1 s, is its note:
-`V90M_RULE_VFC_LOST`, give up, cause `rx_lost`.
+The receive-margin policy runs in shadow in both roles. It cannot pick
+a new rate. The answerer responds to caller-initiated rate exchanges.
+A second of lost carrier still produces `V90M_RULE_VFC_LOST`.
+
+A separate [LAPM feedback policy](../docs/error-control.md#automatic-link-supervision)
+can act when the paired answerer has completed a short exchange to 19200
+on either measured WebTV profile. Repeated stalled polls or retries
+permit one 3.5% gain trial (about 0.30 dB) per exchange. Gain changes by
+one Q12 unit per sample. An ACK advance at least 40 ms after the start
+keeps the increase. Without that evidence the trial expires at 1.8 s.
+Another stall after confirmation, busy or lost feedback, carrier trouble,
+host gaps or slips, a new exchange or clearing the call ends the trial.
+The engine records `vfc_tx_trial` and `vfc_tx_restore` as actual decisions.
+The test uses simulated calls. An ACK after a gain change cannot establish
+what caused the original stall.
 
 On a replay of `vfc2-courier-calls-1` the only record is the shadow's
 `sup_dead` as the Courier's carrier goes (the recording ends before our

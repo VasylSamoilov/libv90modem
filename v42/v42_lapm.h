@@ -119,6 +119,7 @@ typedef struct {
     /* 8.2.3.2 state variables; vq is one past the newest I frame built */
     uint8_t vs, va, vr, vq;
     uint8_t vh;              /* one past the highest N(S) ever sent */
+    uint8_t rr_polls;        /* valid incoming RR commands with P set, modulo 256 */
     int data_seen;           /* an I frame was accepted or acknowledged */
     int slot_head;           /* slot of frame V(A) */
     v42lapm_slot_t win[V42_MAX_K];

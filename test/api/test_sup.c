@@ -169,8 +169,87 @@ static void v34_events(void)
     cp_free(&p);
 }
 
+/* Two real endpoints. Lose the sender's whole path through two T401
+ * expiries, then restore it. Recovered data must be intact and the
+ * negotiated limit unchanged throughout. */
+static void link_loss(int origin)
+{
+    v90m_ec_cfg cfg;
+    v90m_ec_t *tx, *rx;
+    v90m_link_status s;
+    v90m_ec_status st;
+    int ms, i, err, min = 10000;
+    size_t sent = 0, got = 0;
+    static uint8_t src[60000], dst[60000];
+    uint32_t seed = 128;
+    for (i = 0; i < (int)sizeof src; i++) { seed = seed * 1664525u + 1013904223u; src[i] = (uint8_t)(seed >> 24); }
+    v90m_ec_cfg_default(&cfg, origin);
+    cfg.lapm.t401_ms = 700;
+    tx = v90m_ec_create(&cfg, &err);
+    v90m_ec_cfg_default(&cfg, !origin);
+    rx = v90m_ec_create(&cfg, &err);
+    CHECK(tx && rx);
+    if (!tx || !rx) goto done;
+    CHECK_EQ_I(v90m_ec_get_link_status(tx, &s), V90M_ESTATE);
+    for (ms = 0; ms < 32000; ms++) {
+        if (ms >= 2000 && sent < sizeof src)
+            sent += v90m_ec_write(tx, src + sent, sizeof src - sent);
+        for (i = 0; i < 24; i++) {
+            int b = v90m_ec_tx_bit(tx);
+            v90m_ec_rx_bit(rx, (ms >= 2000 && ms < 3650) || (ms >= 10000 && ms < 11650) ? 1 : b);
+            v90m_ec_rx_bit(tx, v90m_ec_tx_bit(rx));
+        }
+        v90m_ec_tick(tx, 1); v90m_ec_tick(rx, 1);
+        if (got < sizeof dst) got += v90m_ec_read(rx, dst + got, sizeof dst - got);
+        if (!v90m_ec_get_link_status(tx, &s) && s.limit && s.limit < min) min = s.limit;
+        if (ms == 3200) CHECK_EQ_I(s.cuts, 0);
+        /* The first outage needs two clean seconds per step. The
+         * relapse doubles that time, even with continuous ACKs. */
+        if (ms == 6800) CHECK_EQ_I(s.limit, 96);
+        if (ms == 9500) CHECK_EQ_I(s.limit, 128);
+        if (ms == 14500) CHECK_EQ_I(s.limit, 64);
+        if (ms == 17100) CHECK_EQ_I(s.limit, 96);
+        if (ms == 20800) CHECK_EQ_I(s.limit, 128);
+    }
+    CHECK_EQ_I(v90m_ec_get_link_status(tx, &s), V90M_OK);
+    v90m_ec_get_status(tx, &st);
+    printf("link loss role %d, min %d, limit %d, cuts %u, raises %u, bytes %d\n",
+           origin, min, s.limit, s.cuts, s.raises, (int)got);
+    CHECK_EQ_I(s.stalls, 2); CHECK_EQ_I(s.cuts, 2);
+    CHECK_EQ_I(min, (s.normal + 1) / 2);
+    CHECK_EQ_I(s.raises, 4); CHECK_EQ_I(s.limit, st.n401_tx);
+    CHECK_EQ_I(s.state, V90M_LINK_NORMAL);
+    CHECK(got == sizeof src && !memcmp(src, dst, sizeof src));
+    CHECK_EQ_I(v90m_ec_get_link_status(rx, &s), V90M_OK);
+    CHECK_EQ_I(s.cuts, 0);
+    /* Idle polls do not establish distress. RNR suppresses intervention
+     * even at a plausible polling cadence. */
+    {
+        v42ec_t *e = v90m__ec(rx);
+        v42lapm_t *l = &e->l.lapm;
+        uint8_t rr[3] = { origin ? 3 : 1, 1, (uint8_t)(2 * l->va + 1) };
+        for (i = 0; i < 12; ++i) v90m_ec_tick(rx, 1000);
+        for (i = 0; i < 3; ++i) {
+            v42lapm_rx_frame(l, rr, 3, l->fcs32);
+            v90m_ec_tick(rx, 900);
+        }
+        CHECK_EQ_I(v90m_ec_get_link_status(rx, &s), V90M_OK);
+        CHECK_EQ_I(s.cuts, 0);
+        rr[1] = 5;
+        for (i = 0; i < 3; ++i) {
+            v42lapm_rx_frame(l, rr, 3, l->fcs32);
+            v90m_ec_tick(rx, 900);
+        }
+        CHECK_EQ_I(v90m_ec_get_link_status(rx, &s), V90M_OK);
+        CHECK(s.blocked && !s.cuts);
+    }
+done:
+    v90m_ec_destroy(tx); v90m_ec_destroy(rx);
+}
+
 int main(void)
 {
+    link_loss(0); link_loss(1);
     db32();
     call("v34", V90M_MOD_V34, V90M_CONN_V34, RUNGS_V34_SRCH, 1, RUNGS_V34_SRCH, 1);
     call("v90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, RUNGS_V34, 1, RUNGS_V34, 0);

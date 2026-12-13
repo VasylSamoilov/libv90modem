@@ -1685,11 +1685,10 @@ typedef struct {
  * rule fired, what it did and why, and the line as measured then. Stage 2
  * (#25): the supervisor's own judgement every 10 ms of data mode, recorded
  * beside them as shadow records (shadow 1) when it would have acted.
- * Nothing here changes what the modem does. */
+ * Automatic LAPM and MNP feedback is described at v90m_ec_get_link_status. */
 
 /* The host's error-control counters (V.42 or MNP, the library's own
- * v90m_ec or another), for the decision records and, later, the
- * supervisor's judgement: a host that has them reports them once a block,
+ * v90m_ec or another), for the decision records. A host can report once a block,
  * or when they change. Versioned by size as v90m_status is: give
  * sizeof(v90m_link_counts) as the program knows it (in size). The modem
  * keeps the last report; it acts on none of it. */
@@ -1796,8 +1795,10 @@ typedef enum {
     V90M_RULE_ECHO_ARMED,       /* a start-up reached data mode with the search on (none; once a
                                    start-up): it runs from here, whether or not it finds anything */
     /* (appended, 0.8.12, #88) V.92's answerer, its design of the PCM upstream */
-    V90M_RULE_V92_NO_RATE       /* the design carries none of the upstream rates the caller's Ja
+    V90M_RULE_V92_NO_RATE,      /* the design carries none of the upstream rates the caller's Ja
                                    enables: PCM upstream given up, a retrain to V.90 (retrain) */
+    V90M_RULE_VFC_TX_TRIAL,    /* repeated LAPM polls or retries, try a small level increase */
+    V90M_RULE_VFC_TX_RESTORE   /* return to the profile level */
 } v90m_rule;
 
 /* what the decision did (v90m_decision.action), cheapest first */
@@ -2424,6 +2425,19 @@ void        v90m_ec_destroy(v90m_ec_t *e);           /* NULL is fine */
 
 int         v90m_ec_tx_bit(v90m_ec_t *e);               /* from the modem's getbit */
 void        v90m_ec_rx_bit(v90m_ec_t *e, int bit);      /* from the modem's putbit */
+/* The endpoint watches LAPM and MNP automatically in either role.
+ * limit is the current payload ceiling for new frames. It never changes
+ * the negotiated N401 or retransmissions. Counts are per connection. */
+enum { V90M_LINK_NORMAL, V90M_LINK_RETRY, V90M_LINK_POLL, V90M_LINK_RECOVER };
+typedef struct {
+    int state, blocked, limit, normal;
+    uint32_t stalls, polls, cuts, raises;
+} v90m_link_status;
+int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status);
+/* Like v90m_ec_tick, with the paired modem available for physical
+ * adjustments. Use one tick function per interval. No pointer retained.
+ * An existing v90m_ec_link_hst pairing supplies this automatically. */
+int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
 void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0) */
 void        v90m_ec_line_restored(v90m_ec_t *e);        /* on V90M_EV_DATA_MOVING (moving 0 -> 1) */
