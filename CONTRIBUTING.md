@@ -28,11 +28,13 @@ only when the change explains it, and the commit says which and why
 
 ## Branches and releases
 
-**Send pull requests to `main`.** `main` is where the next minor release (now 0.8.0) is built. New features, new API and anything that changes behaviour land there first, under the CHANGELOG's "Unreleased" section.
+**Send pull requests to `main`.** `main` is where the next minor release is built. New features, new API and anything that changes behaviour land there first, under the CHANGELOG's "Unreleased" section.
 
 **Patch releases come from a branch per release.** Each patch release (0.7.6, 0.7.7, 0.7.8) has a branch named after it (`v076`, `v077`, `v078`). Each one is cut from the previous release's tag, not from `main`, so it carries only that release's fixes. You don't need to target these branches. If your fix matters for people on the current release, say so in the pull request: the maintainers decide whether it goes into the next patch and backport it themselves, keeping your authorship.
 
-**What a patch release may change.** A patch release keeps the library's ABI: the same SONAME (`libv90modem.so.0.7`), no existing struct changes size, and any new API is added only (a new function, a new event at the end of the enum, a new option bit off by default). A minor release may change the ABI and the SONAME (0.8.0 becomes `.so.0.8`).
+**Keep patch releases ABI-compatible.** Preserve existing function signatures, enum values and structure layouts. Use new functions, new enum values at the end, or new option bits that default to off. The Makefile's `SOVER` is independent of `VERSION`. Change it explicitly for a new ABI in a minor or major release and document the migration.
+
+**Check public header changes on both targets.** Run `make check-abi check-abi-arm` with Python 3, the ARM cross compiler and QEMU. Review the differences against the previous references before recording either one. For a compatible addition or a deliberate SONAME change, run `make abi-record abi-record-arm`, review both manifest diffs and rerun the checks. The manifests record function names, so review signature changes separately.
 
 **Planned work is tracked in issues.** Larger work (for example #23, the link supervisor for 0.9.0) has an issue with its plan. Check there, or open one, before starting something big, so work isn't duplicated.
 
