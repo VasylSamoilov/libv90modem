@@ -742,7 +742,13 @@ symbol 7936, a Courier's 8191) unless `V90M_OPT_NO_VFC_WEBTV_T1`;
 and (0.8.12, the same bit) a wait for its training 1 after ours, its S
 heard over our echo's residue rather than over our echo, and a wait of
 8.75 s for its E: two field calls on 0.8.11 showed a WebTV train after
-us, quieter than a Courier, and send its E late. The answerer does not initiate retraining.
+us, quieter than a Courier, and send its E late.
+
+If a WebTV repeats its startup C0 three times during a retrain, the
+answerer can restart the 800-baud exchange within the same retrain.
+The WebTV mark, a matching startup C0 and the expected frame spacing
+are required. See [WebTV restart detection](../vfc/README.md#webtv-restarting-during-a-retrain).
+The answerer does not initiate retraining.
 A retrain request of the caller's in data mode (its carrier
 alone, as a Courier's after its escape and `ATO1`) is answered with the
 exchange a Courier answered our cleardown with on the bench (`vfc/README.md`,

@@ -55,6 +55,9 @@
   B1 level -6.25%                    3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
   B1 level unchanged                 3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
   B1 level +6.25%                    3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
+  peer B1 level -6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
+  peer B1 level unchanged            3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
+  peer B1 level +6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
   call modem's B1 8 frames of ones         B1 307 of 1248 bits wrong, passed at 10 of 16 frames;  data                               3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
   answer modem's B1 8 frames of ones       B1 321 of 1248 bits wrong, passed at 10 of 16 frames;  data                               3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
   call modem's B1 2 frames of ones         B1 533 of 1248 bits wrong: DX_ERR_B1
@@ -65,4 +68,4 @@
   Tone A 1 dB under its guard tone in data mode: retrain after 70 ms
   caller's signal lost in data mode: carrier lost after 522 ms
   as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 28800 bit/s   86400 bits 0 errors
-v34dx: 1002 checks, 0 failures
+v34dx: 1143 checks, 0 failures

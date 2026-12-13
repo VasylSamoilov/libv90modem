@@ -8,6 +8,19 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.8.24 (2026-12-12)
+
+- V.34 answerers now check for a signal level change at B1 during a
+  peer-initiated renegotiation and its retry when receiving at 33600 bit/s
+  and transmitting more slowly. The existing startup correction and B1
+  acceptance criteria apply.
+- V.FC answerers can restart training when a WebTV caller repeats its
+  opening frame during a retrain. The host sees one retrain and the
+  original 30-second deadline still applies.
+- If a WebTV continues sending only ones after the rate delimiter retry,
+  the answerer repeats the full six-record message once. Both recovery
+  paths have passed tests with simulated callers. Live recovery is unverified.
+
 ## 0.8.23 (2026-12-12)
 
 - At the default V.42 detection deadline, an answerer receiving at a

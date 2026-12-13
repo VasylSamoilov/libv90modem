@@ -111,8 +111,21 @@ call late WebTV, misses first rate delimiter: echo 25 / 25 dB, noise -70 dBm0, 0
   C3 1100000001110000000000111 x4
   C4 1110111101111110000001001 x4
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-call late WebTV, ignores both delimiters: echo 25 / 25 dB, noise -70 dBm0, 0.0 Hz, -53 ppm, linear, delay 120; the caller's rate 14400, our ceiling 0
-  answerer: state 6 err 5, caller's R 0000 E 0000, ours FFC5 (the line 38.1 dB), data at -0.00 s, 36.1 dB; 0 shell errors, 0 trellis violations
+call late WebTV, waits for the message again: echo 25 / 25 dB, noise -70 dBm0, 0.0 Hz, -53 ppm, linear, delay 120; the caller's rate 14400, our ceiling 0
+  answerer: state 5 err 0, caller's R 88C5 E 004A, ours FFC5 (the line 38.1 dB), data at 11.02 s, 37.8 dB; 0 shell errors, 0 trellis violations
+  the mark: heard (0001000001110000000011101 x5), C0 is a WebTV's; our switch at its receiver's symbol 7936, heard there at 7936
+  its S heard 2.575 s into our training 1 (ours ended at 2.521 s), loudest block 36.9 dB over our residue; its E 9165 symbols after its switch, known-symbol misses 0
+  its switch heard at our receiver's symbol 7936
+  the caller's clock: 52 ppm (the line's 53), ours
+  onset at 3680, A0 at 6063 (n_idle 178), training 1 at 11691; frames with another step 0
+  C0 0000101101111100100001111 x9
+  C1 1010101001111010010001111 x4
+  C2 0100100001111110100000101 x4
+  C3 1100000001110000000000111 x4
+  C4 1110111101111110000001001 x4
+  caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
+call late WebTV, ignores all three delimiters: echo 25 / 25 dB, noise -70 dBm0, 0.0 Hz, -53 ppm, linear, delay 120; the caller's rate 14400, our ceiling 0
+  answerer: state 6 err 5, caller's R 0000 E 0000, ours FFC5 (the line 38.1 dB), data at -0.00 s, 35.8 dB; 0 shell errors, 0 trellis violations
   the mark: heard (0001000001110000000011101 x5), C0 is a WebTV's; our switch at its receiver's symbol 7936, heard there at 7936
   its S heard 2.575 s into our training 1 (ours ended at 2.521 s), loudest block 36.9 dB over our residue; its E -1 symbols after its switch, known-symbol misses 0
 call at its rate: echo 20 / 300 dB, noise -65 dBm0, 1.5 Hz, 15 ppm, linear, delay 160; the caller's rate 16800, our ceiling 0
@@ -471,4 +484,4 @@ retrain a drop to 24000: the caller at 28800, its retrain at 24000
   after: caller -> answerer 0 of 234951 bits wrong; answerer -> caller 0 of 233831 bits wrong; 0 shell errors, 0 violations
 retrain its cleardown: the caller at 28800, its retrain at 28800, its E with no rate
   data at 9.219 s; its request at 11.219 s, heard at 11.293 s (594 samples); its R FFC5 E 000A; ours R FFC5 E 0000 as it read them; our receiver again at -0.000 s, its at -0.000 s; state 6 err 8 at 11.543 s, rate 28800, retrains 1
-vfc test_ans: 4489 checks, 0 failures
+vfc test_ans: 4540 checks, 0 failures

@@ -1945,6 +1945,7 @@ static void vfc_start_of(const v90m_t *m, v90m_vfc_start *s)
     s->clock_ppm = v->clock_ppm;
     s->rockwell = v->rockwell;
     s->post_ones = v->post_ones & 0x7FFFu;
+    if (s->post_ones > 4096) s->post_ones = 4096;
     s->r_repeated = v->r_repeat != 0;
     s->retrain_requests = v->rn_n;
     s->retrain_retries = v->rn_retry;

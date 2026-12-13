@@ -231,7 +231,31 @@ static void on_event_rt(void *u, v90m_event ev)
     if (ev == V90M_EV_DATA_STOPPED) stops++;
     if (ev == V90M_EV_DATA_MOVING) moves++;
 }
-static void test_retrain(void)
+/* A caller switching to C0 late cannot start a new 30 s timer. */
+static void restart_deadline(void)
+{
+    v90m_state s;
+    v90m_diag d;
+    long k, req = -1;
+    CHECK_EQ_I(vfccall_retrain(&cl), 0);
+    for (k = 0; k < 32 * 8000L; k++) {
+        if (k == 28 * 8000L)
+            vfccall_restart_webtv(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
+        step();
+        v90m_get_state(an, &s);
+        if (s.retraining && req < 0) req = k;
+        if (s.end != V90M_END_NONE) break;
+    }
+    v90m_get_diag(an, &d);
+    CHECK(req > 0 && cl.a0_heard > 0);
+    CHECK_EQ_I(k - req, 30 * 8000L);
+    CHECK_EQ_I(s.end, V90M_END_RETRAIN_FAILED);
+    CHECK(strcmp(v90m_err_name(d.error), "VFCA_ERR_RETRAIN") == 0);
+    CHECK_EQ_I(connects, 1); CHECK_EQ_I(stops, 1); CHECK_EQ_I(moves, 1);
+}
+
+enum { RT_SHORT, RT_RESTART, RT_DEADLINE };
+static void test_retrain(int restart)
 {
     static const char to_an[] = "V.FC after its retrain, caller to answerer\r\n";
     static const char to_cl[] = "V.FC after its retrain, answerer to caller\r\n";
@@ -241,7 +265,7 @@ static void test_retrain(void)
     v90m_diag d;
     long k, at = -1;
     int err, i;
-    printf("a V.FC caller's retrains\n");
+    printf("a V.FC caller's retrains%s\n", restart == RT_DEADLINE ? " at the deadline" : restart ? " starting with a full WebTV restart" : "");
     an_a = v90m_async_create(&err); cl_a = v90m_async_create(&err);
     v90m_cfg_default(&c);
     c.modulations |= V90M_MOD_VFC;
@@ -251,6 +275,7 @@ static void test_retrain(void)
     CHECK(an != NULL);
     if (!an) return;
     vfccall_init(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
+    if (restart) { vfccall_webtv(&cl); cl.rt_min_alt = UINT16_MAX; }
     for (k = 0; k < 8000L * 20; k++) {
         step();
         v90m_get_state(an, &s);
@@ -258,11 +283,29 @@ static void test_retrain(void)
     }
     CHECK(at > 0);
     for (k = 0; k < 8000; k++) step();      /* a second of data */
-    for (i = 1; i <= 4; i++) {
+    if (restart == RT_DEADLINE) restart_deadline();
+    for (i = 1; restart != RT_DEADLINE && i <= 4; i++) {
+        uint32_t original = cl.c_cf[0];
         long req = -1, back = -1;
-        int saw_rt = 0;
+        int saw_rt = 0, full = restart == RT_RESTART && i == 1, decoy_checked = 0;
         CHECK_EQ_I(vfccall_retrain(&cl), 0);
-        for (k = 0; k < 8000L * 3; k++) {
+        for (k = 0; k < 8000L * (full ? 16 : 3); k++) {
+            if (full && k == 2 * 8000) {
+                vfccall_restart_webtv(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
+                vfccall_late(&cl, 2174);
+                cl.s2.ones2 = 8; cl.wait_sync = 1;
+            }
+            /* Two correct copies followed by mismatches must not trigger
+             * an answer. Then allow an uninterrupted run of matching C0. */
+            if (full && k >= 2 * 8000 && !cl.ch_frame) {
+                if (cl.ch_copy == 2) cl.c_cf[0] = original ^ 0x20u;
+                if (cl.ch_copy == 20 && cl.c_cf[0] != original) {
+                    CHECK_EQ_I(cl.a0_heard, -1);
+                    CHECK(s.connected && s.retraining && !s.moving);
+                    decoy_checked = 1;
+                    cl.c_cf[0] = original;
+                }
+            }
             step();
             v90m_get_state(an, &s);
             saw_rt |= s.retraining;
@@ -279,14 +322,20 @@ static void test_retrain(void)
             v90m_vfc_start log;
             CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
             CHECK_EQ_I(log.retrain_requests, i);
-            CHECK_EQ_I(log.retrain_retries, 0);
+            CHECK_EQ_I(log.retrain_retries, full ? 2 : 0);
+            if (full) {
+                CHECK(decoy_checked);
+                CHECK(log.webtv && log.c0_webtv);
+                CHECK_EQ_I(log.r_far, cl.s2.r);
+                CHECK(cl.a0_heard > 0);
+            }
             CHECK_EQ_I(log.retrain_rx, i < 4 ? 2 : 0);
-            CHECK_EQ_I(log.retrain_r, i < 4 ? cl.s2.r : 0);
-            CHECK_EQ_I(log.retrain_e, i < 4 ? cl.s2.e : 0);
+            CHECK_EQ_I(log.retrain_r, !full && i < 4 ? cl.s2.r : 0);
+            CHECK_EQ_I(log.retrain_e, !full && i < 4 ? cl.s2.e : 0);
         }
         if (i < 4) {
             CHECK(req > 0 && req < 8000 / 10);
-            CHECK(back > req && back < 8000 / 2);
+            CHECK(back > req && back < (full ? 16 * 8000 : 8000 / 2));
             CHECK_EQ_I(s.end, V90M_END_NONE); CHECK_EQ_I(s.connected, 1); CHECK_EQ_I(s.retraining, 0);
             CHECK_EQ_I(s.modulation, V90M_CONN_VFC); CHECK_EQ_I(s.tx_bps, 14400); CHECK_EQ_I(s.rx_bps, 14400);
             CHECK_EQ_I(st.retrains, (unsigned)i); CHECK_EQ_I(stops, i); CHECK_EQ_I(moves, i + 1);
@@ -1131,7 +1180,9 @@ int main(void)
 {
     test_cfg();
     test_call();
-    test_retrain();
+    test_retrain(RT_SHORT);
+    test_retrain(RT_RESTART);
+    test_retrain(RT_DEADLINE);
     start_diag();
     webtv_lapm(0, V90M_EC_CONNECTED);
     webtv_lapm(719, V90M_EC_CONNECTED);

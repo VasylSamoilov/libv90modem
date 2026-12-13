@@ -48,8 +48,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 23 |
-| `const char *v90m_version(void)` | "0.8.23": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 24 |
+| `const char *v90m_version(void)` | "0.8.24": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -928,7 +928,9 @@ WebTV's 7936).
 Headers with the two preceding fields define `V90M_HAS_VFC_R_REPEATED`. Check the
 returned size when running against an older library. The retry requires
 the WebTV mark and C0, all six records and 4096 uninterrupted ones.
-`V90M_OPT_NO_VFC_WEBTV_T1` disables it. The answerer still requires
+At 8192 uninterrupted ones the answerer repeats the complete message
+once. The public count stays at 4096 and the flag stays set.
+`V90M_OPT_NO_VFC_WEBTV_T1` disables both attempts. The answerer still requires
 a valid E before entering data mode.
 
 Headers defining `V90M_HAS_VFC_RETRAIN` also expose the most recent
@@ -943,6 +945,11 @@ reached data. Read `v90m_diag.error` for any subsequent failure.
 | `retrain_symbols` | Total answer symbols generated for this request, including retries. |
 | `retrain_rx` | Current or final receiver state. Zero waits for a reversal, one reads rate words, two indicates the data receiver restarted. The receiver can return to zero if the caller resumes the request. |
 | `retrain_r`, `retrain_e` | Rate words decoded during the latest retrain. Zero means unseen. |
+
+When the caller restarts the 1025 Hz channel during a retrain, the
+startup fields describe the new training. The new rate offer is in `r_far`.
+The short exchange's rate words remain zero. The request count and
+retry count survive this transition.
 
 The next request replaces the exchange details. The last values survive
 disconnect until reset. Use `VFC_START=1` with `v90m-replay -C` to display
