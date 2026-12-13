@@ -266,6 +266,15 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rx, v34slip_t *sl);
  * P34_DATA and comes back to it when both directions carry data again; no
  * user bit is lost downstream. Returns 0, or -1 when not in data mode. */
 int     p34d_renegotiate(p34d_t *p);
+/* who began the renegotiation now under way (CEV_* of callev.h): the caller
+ * when its S was heard (P34_RENEG_S), else ours, rate_down's (v34dx_reneg_cev's
+ * rule) */
+static inline int p34d_reneg_cev(const p34d_t *p)
+{
+    return p->state == P34_RENEG_S ? CEV_FAR : (p->up_flags & P34_RN_FRAMES) ? CEV_FRAMES
+         : (p->up_flags2 & P34_RESYNC) ? CEV_OF(WHY_RX_ERRORS)
+         : (p->up_flags & P34_UP_LAST) ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
+}
 /* The host says the stream slipped rel samples from now (rel < 0: before): from
  * data mode, the error watch's resync as soon as a run of bad symbols that
  * follows it lasts P34_SLIP_HOST_MS (as v34dx_slip). Returns 0, or -1 when not in

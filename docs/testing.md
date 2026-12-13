@@ -28,6 +28,15 @@ The host suite:
 - `check-soname`: the shared library's SONAME is
   `libv90modem.so.MAJOR.MINOR` while MAJOR is 0 (`soname:
   libv90modem.so.0.8`);
+- `check-abi`: the public header's layout as this compiler builds it
+  (each struct's size, alignment and member offsets, each enumerator and
+  `V90M_*` constant, each `v90m_*` function) against
+  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 766 lines as
+  recorded (x86_64, .so.0.8)`). Within one soname a member that moves, a
+  struct that grows without a leading `size` member, or a value or
+  function that goes fails; additions ask for `make abi-record`.
+  `check-arm` runs `check-abi-arm`, the ARM build's, against its own file
+  (`make abi-record-arm`);
 - `check-headers`: every header under `api/`, `modem/`, `v34/`, `v90/`,
   `v92/`, `v32/`, `v42/` and `include/` compiles alone with only `-I. -Iinclude`
   (each includes what it uses, by a path relative to itself);

@@ -25,6 +25,13 @@ extern const int16_t vfc_pb_rw[VFC_PB_RW_PH][VFC_PB_TAPS][2];
 extern const int8_t  vfc_pts[VFC_NPAIRS][8][2];
 extern const uint8_t vfc_pair_grid[VFC_LIM + 1][VFC_LIM + 1];
 
+/* vfc_rx.c: the trellis backwards, for the Viterbi decoder's add, compare,
+ * select: [state][k] = w << 3 | c, the k-th of the four (w, s, p) with
+ * vfc_trellis_next(w, s, p) == state, c its coset label (r = s ^ Y0, Y0
+ * w's bit 0), listed in the order w ascending, then s | p << 1 ascending
+ * (test_rx checks it against vfc_trellis_next) */
+extern const uint8_t vfc_rx_pred[32][4];
+
 /* vfc_coset (vfc.h), inline: the receiver's hard decision takes it each
  * symbol. floor(v / 4) without shifting a negative value */
 static inline int vfc_fdiv4(int v) { return v >= 0 ? v / 4 : -((3 - v) / 4); }

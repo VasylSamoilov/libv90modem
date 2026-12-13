@@ -33,6 +33,9 @@ typedef struct ans_scheme {
     int     (*snr_den)(const answer_t *, int64_t *num, int64_t *den);
     int     (*rtd)(const answer_t *);        /* NULL: -1 */
     int     (*echo_delay)(const answer_t *); /* NULL: -1 */
+    int     (*renegotiate)(answer_t *);      /* NULL: -1 */
+    /* who began the renegotiation under way (CEV_*, callev.h). NULL: ours */
+    int     (*reneg_cev)(const answer_t *);
     uint8_t pcm_out;                         /* the codeword of the sample is a->pcm (answer_tick_lin) */
 } ans_scheme_t;
 extern const ans_scheme_t ans_legacy, ans_v90, ans_v92, ans_v34, ans_x2, ans_k56;

@@ -371,4 +371,11 @@ static int snr_den(const answer_t *a, int64_t *num, int64_t *den)
     return 0;
 }
 
-const ans_scheme_t ans_legacy = { tick, NULL, retrain, moving, snr_den, NULL, NULL, 0 };
+static int renegotiate(answer_t *a) { return a->phase == ANS_V32 ? v32_renegotiate(&a->u.v32, V32_NRATES - 1) : -1; }
+/* the caller's preamble heard, else ours (v32_t.rn_why) */
+static int reneg_cev(const answer_t *a)
+{
+    if (a->phase != ANS_V32) return CEV_OF(WHY_OURS);
+    return a->u.v32.rn_why == V32_WHY_FAR ? CEV_FAR : CEV_OF(a->u.v32.rn_why);
+}
+const ans_scheme_t ans_legacy = { tick, NULL, retrain, moving, snr_den, NULL, NULL, renegotiate, reneg_cev, 0 };

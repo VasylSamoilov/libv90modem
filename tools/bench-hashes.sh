@@ -22,7 +22,13 @@ GOLD=$ROOT/test/golden/bench.txt
 D=$B/bench
 
 # name, recorder and its arguments (the bench targets' own), bench and its
-# options; the recording is the recorder's last argument but for "v92"
+# options; @ is the recording, in the recorder's arguments where it stands.
+# The first word is always the recorder, so a program can be both (bench_vfc
+# records with -r and replays with -p). bench_v92a replays rec_orig's caller
+# into the answerer through the public API (V.92, PCM upstream), bench_vfc
+# the V.FC answerer on its default line (echo, noise, mu-law: 14400) and at
+# 28800 on a clean one, bench_v32 the V.32bis answerer at rate 4 (14400) and
+# V.32 at rate 0 (4800). Each replay is integer only.
 JOBS="
 v90      rec_v90  -55 0.2 40 0 @    bench_v90
 x2       rec_x2   40 0 @            bench_v90 -x
@@ -34,6 +40,11 @@ v92c     rec_v90c 100 5 @ v92       bench_v90c
 bell103  rec_bell 103 3 @           bench_bell
 bell212  rec_bell 212 3 @           bench_bell
 hst      rec_hst  3 @               bench_hst -c
+v92a     rec_orig v92 @             bench_v92a
+vfc      bench_vfc -r @             bench_vfc -p
+vfc28    bench_vfc -r @ 28800       bench_vfc -p
+v32r4    bench_v32 record 4 @       bench_v32 check
+v32r0    bench_v32 record 0 @       bench_v32 check
 "
 
 # --one NAME: record and replay one call; its hash lines to D/NAME.hash
@@ -43,7 +54,7 @@ if [ "${1:-}" = --one ]; then
     rec= ; bench=
     for a in "$@"; do
         case $a in
-        bench_*) bench=$B/$a ;;
+        bench_*) if [ -n "$rec" ]; then bench=$B/$a; else rec=$a; fi ;;
         @) rec="$rec $D/$name.rec" ;;
         *) if [ -n "$bench" ]; then bench="$bench $a"; else rec="${rec:+$rec }$a"; fi ;;
         esac

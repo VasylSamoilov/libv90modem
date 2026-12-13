@@ -101,4 +101,4 @@ static int snr_den(const answer_t *a, int64_t *num, int64_t *den)
 
 static int echo_delay(const answer_t *a) { return a->u.vfc.ecd.delay; }
 
-const ans_scheme_t ans_vfc = { tick, cleardown, NULL, NULL, snr_den, NULL, echo_delay, 0 };
+const ans_scheme_t ans_vfc = { tick, cleardown, NULL, NULL, snr_den, NULL, echo_delay, NULL, NULL, 0 };

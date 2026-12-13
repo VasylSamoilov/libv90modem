@@ -14,7 +14,9 @@
 #include "v90modem.h"
 
 static int ones(void *u) { (void)u; return 1; }
-static void drop(void *u, int b) { (void)u; (void)b; }
+/* the data bits the answerer received, hashed (FNV-1a) for tools/bench-hashes.sh */
+static uint32_t rxhash = 2166136261u;
+static void rxbit(void *u, int b) { (void)u; rxhash = (rxhash ^ (uint32_t)b) * 16777619u; }
 
 int main(int argc, char **argv)
 {
@@ -36,7 +38,7 @@ int main(int argc, char **argv)
     c.codec_linear_rx = 0;
     c.echo_delay = -1;
     c.max_tx_code = 0;
-    c.getbit = ones; c.putbit = drop;
+    c.getbit = ones; c.putbit = rxbit;
     if (!(m = v90m_create(&c, &err))) { fprintf(stderr, "v90m_create: %d\n", err); return 1; }
     while ((!lim || nb < lim) && fread(blk, 1, sizeof blk, f) == sizeof blk) {
         if (nb++ < 100) continue;           /* the second before the answer */
@@ -52,6 +54,7 @@ int main(int argc, char **argv)
     printf("libv90modem %s, V.92 answering: %ld blocks, connected at block %ld, %d bit/s down, %d bit/s up;"
            " transmit hash %08x, differs from the recording in %ld\n",
            v90m_version(), nb, conn, st.tx_bps, st.rx_bps, (unsigned)hash, diff);
+    printf("tx hash %08x\nrx hash %08x\n", (unsigned)hash, (unsigned)rxhash);
     v90m_destroy(m);
     return 0;
 }

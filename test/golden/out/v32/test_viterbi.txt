@@ -1,7 +1,10 @@
+  14400 bit/s, the slicer's tables: 0 differences in 2747168
+  16800 bit/s, the slicer's tables: 0 differences in 2747168
+  19200 bit/s, the slicer's tables: 0 differences in 2747168
    7200 bit/s, sigma 0.870: plain decisions 626 symbol errors in 20000, decoder 0 bit errors in 60000 bits
    9600 bit/s, sigma 0.615: plain decisions 701 symbol errors in 20000, decoder 0 bit errors in 80000 bits
   12000 bit/s, sigma 0.435: plain decisions 735 symbol errors in 20000, decoder 0 bit errors in 100000 bits
   14400 bit/s, sigma 0.307: plain decisions 756 symbol errors in 20000, decoder 0 bit errors in 120000 bits
   16800 bit/s, sigma 0.216: plain decisions 720 symbol errors in 20000, decoder 0 bit errors in 140000 bits
   19200 bit/s, sigma 0.153: plain decisions 780 symbol errors in 20000, decoder 0 bit errors in 160000 bits
-test_viterbi: 726 checks, 0 failures
+test_viterbi: 729 checks, 0 failures

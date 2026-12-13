@@ -319,6 +319,45 @@ static void test_line(const line_case *lc, int rockwell)
     CHECK(heard >= r_at && heard < r_at + CD_HEAR);
 }
 
+/* vfc_rx_pred, the Viterbi decoder's table of predecessors, is the
+ * trellis (vfc_trellis_next) backwards, in the order its comment gives */
+static void test_pred(void)
+{
+    unsigned w, sp, n[32] = { 0 }, bad = 0;
+    for (w = 0; w < 32; w++)
+        for (sp = 0; sp < 4; sp++) {
+            unsigned s = sp & 1u, p = sp >> 1, c = (s ^ (w & 1u)) | s << 1 | p << 2, ns = vfc_trellis_next(w, s, p);
+            if (n[ns] > 3 || vfc_rx_pred[ns][n[ns]++] != (w << 3 | c)) bad++;
+        }
+    for (w = 0; w < 32; w++) if (n[w] != 4) bad++;
+    printf("trellis backwards (vfc_rx_pred): %u differences\n", bad);
+    CHECK_EQ_I(bad, 0);
+}
+
+/* points far outside the constellation (a diverged equaliser, a line hit):
+ * at 14400 a corner cell outside the 40 points sends the hard decision to a
+ * search of every point, whose squared distances must not overflow. What
+ * catches that is make check-ubsan; here each rate takes them and goes on */
+static void test_far_points(void)
+{
+    static const int32_t far[][2] = {
+        { 1 << 28, 1 << 28 }, { -(1 << 28), 1 << 28 }, { 1 << 20, -(1 << 20) },
+        { INT32_MAX, INT32_MAX }, { INT32_MIN, INT32_MIN }, { INT32_MAX, INT32_MIN },
+    };
+    unsigned i, k;
+    printf("decoder: points far outside the constellation at each rate\n");
+    for (i = 0; i < VFC_NRATES; i++) {
+        static v34_params_t rsh;
+        static vfc_rx_t r;
+        const vfc_rate_t *rt = &vfc_rates[i];
+        vfc_shell_init(&rsh, rt);
+        vfc_rx_init(&r, &rsh, V34_GPC, put_none, NULL);
+        vfc_rx_data_begin(&r, rt);
+        for (k = 0; k < sizeof far / sizeof far[0]; k++) vfc_rx_put_point(&r, far[k][0], far[k][1]);
+        CHECK(vfc_rx_data_snr_db10(&r) > -1000);
+    }
+}
+
 int main(void)
 {
     static const line_case lines[] = {
@@ -330,6 +369,8 @@ int main(void)
     };
     unsigned i;
     vfc_shell_init(&sh, VFC_R14400);
+    test_pred();
+    test_far_points();
     test_p9_points();
     test_p7_points();
     test_noisy_points();

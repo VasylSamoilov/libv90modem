@@ -153,6 +153,11 @@ API_SRC  := api/v90modem.c api/v90modem_diag.c api/v90m_spec.c
 LIB_SRC  := $(API_SRC) $(CORE_SRC)
 LIB_HDR  := include/v90modem.h api/v90modem_priv.h api/v90modem_fields.h api/v90modem_diag.h api/v90m_spec.h $(wildcard modem/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v92/*.h v42/*.h)
 LIB_OBJ  := $(patsubst %.c,$(BUILD)/obj/%.o,$(LIB_SRC))
+# Each object's headers as its compile found them: -MMD writes a .d beside
+# the .o, -MP keeps a header that has gone from being an error; included at
+# the end of this file. An object without its .d (made before there were
+# any) depends on every header, as all of them did before.
+DEPFLAGS := -MMD -MP
 PIC_OBJ  := $(patsubst %.c,$(BUILD)/pic/%.o,$(LIB_SRC))
 
 STATIC   := $(BUILD)/$(NAME).a
@@ -200,16 +205,16 @@ all: lib examples
 lib: $(STATIC) $(SHARED) $(PCFILE)
 dev: $(DEV)
 
-$(BUILD)/obj/%.o: %.c $(LIB_HDR)
+$(BUILD)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden $(INC) -c -o $@ $<
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden $(INC) -c -o $@ $<
 # the simulator's objects (the development archive) include sim/ and test/ headers too
-$(SIM_OBJ): $(BUILD)/obj/%.o: %.c $(LIB_HDR) $(HDRS)
+$(SIM_OBJ): $(BUILD)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden $(INC) -c -o $@ $<
-$(BUILD)/pic/%.o: %.c $(LIB_HDR)
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden $(INC) -c -o $@ $<
+$(BUILD)/pic/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) -fvisibility=hidden -fPIC $(INC) -c -o $@ $<
+	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(DEPFLAGS) -fvisibility=hidden -fPIC $(INC) -c -o $@ $<
 
 # Static: one relocatable object in which everything but the public API is
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
@@ -239,6 +244,40 @@ check-soname: $(SHARED)
 	 got=$$($(READELF) -d $(SHARED) | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p'); \
 	 if [ "$$got" != "$(NAME).so.$$want" ]; then echo "soname: SONAME [$$got], want $(NAME).so.$$want"; exit 1; fi; \
 	 echo "soname: $$got"
+# The public ABI (tools/abi.py): every struct's size, alignment and member
+# offsets, every enumerator and V90M_* constant, every v90m_* function, as
+# the target's compiler lays them out, against test/golden/abi-<arch>.txt.
+# A change that breaks a program built against the recorded header (a
+# member moved, a struct grown that has no leading size member, a value or
+# function gone) fails unless the soname moved too; additions ask for a
+# re-record (make abi-record). Without that file, or without python3, the
+# check says so and passes. check-abi-arm is the same for the ARM build,
+# run under qemu (make abi-record-arm writes its file).
+ABI_ARCH     := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+ABI_ARM_ARCH := $(shell $(ARM_CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+.PHONY: check-abi abi-record check-abi-arm abi-record-arm
+$(BUILD)/abi-probe.c: include/v90modem.h tools/abi.py
+	@mkdir -p $(BUILD)
+	python3 -I tools/abi.py probe include/v90modem.h > $@
+$(BUILD)/abi.txt: $(BUILD)/abi-probe.c
+	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-probe $<
+	{ echo "soname $(SOVER)"; $(BUILD)/abi-probe; } > $@
+$(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c
+	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-probe.arm $<
+	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-probe.arm; } > $@
+abi_check = g=test/golden/abi-$(2).txt; \
+	 if ! command -v python3 >/dev/null 2>&1; then echo "abi: python3 not found, not checked"; exit 0; fi; \
+	 if [ ! -f $$g ]; then echo "abi: no $$g, not checked (make $(3))"; exit 0; fi; \
+	 $(MAKE) -s $(BUILD)/$(1) || exit 1; \
+	 python3 -I tools/abi.py compare $$g $(BUILD)/$(1) && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(2), .so.$(SOVER))"
+check-abi:
+	@$(call abi_check,abi.txt,$(ABI_ARCH),abi-record)
+check-abi-arm:
+	@$(call abi_check,abi-arm.txt,$(ABI_ARM_ARCH),abi-record-arm)
+abi-record: $(BUILD)/abi.txt
+	cp $(BUILD)/abi.txt test/golden/abi-$(ABI_ARCH).txt
+abi-record-arm: $(BUILD)/abi-arm.txt
+	cp $(BUILD)/abi-arm.txt test/golden/abi-$(ABI_ARM_ARCH).txt
 # one version: the Makefile's VERSION (the .so, the .pc) is the header's
 # V90M_VERSION_MAJOR.MINOR.PATCH, which v90m_version() is made from; and
 # the documentation places that name the version in force:
@@ -281,9 +320,9 @@ check-headers:
 FIXED_CC  ?= $(firstword $(wildcard $(CURDIR)/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc))
 FIXED_NM   = $(patsubst %gcc,%nm,$(FIXED_CC))
 FIXED_OBJ := $(patsubst %.c,$(BUILD)/fixed/%.o,$(LIB_SRC))
-$(BUILD)/fixed/%.o: %.c $(LIB_HDR)
+$(BUILD)/fixed/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(FIXED_CC) $(CFLAGS) -fno-stack-protector -U_FORTIFY_SOURCE $(CPPFLAGS_ALL) $(INC) -c -o $@ $<
+	$(FIXED_CC) $(CFLAGS) -fno-stack-protector -U_FORTIFY_SOURCE $(CPPFLAGS_ALL) $(DEPFLAGS) $(INC) -c -o $@ $<
 .PHONY: check-fixed fixed-objs
 fixed-objs: $(FIXED_OBJ)
 check-fixed:
@@ -328,16 +367,37 @@ T_OBJ     := $(patsubst %.c,$(BUILD)/tobj/%.o,$(T_SRC))
 ARM_T_OBJ := $(patsubst %.c,$(BUILD)/arm/tobj/%.o,$(T_SRC))
 # ar next to ARM_CC (arm-linux-gcc -> arm-linux-ar) when there is one
 ARM_AR     = $(firstword $(foreach a,$(patsubst %gcc,%ar,$(filter %gcc,$(ARM_CC))),$(shell command -v $(a))) ar)
-$(BUILD)/tobj/%.o: %.c $(HDRS) $(LIB_HDR)
+$(BUILD)/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(T_CFLAGS) -c -o $@ $<
-$(BUILD)/arm/tobj/%.o: %.c $(HDRS) $(LIB_HDR)
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
+$(BUILD)/arm/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(ARM_CC) $(T_CFLAGS) -c -o $@ $<
+	$(ARM_CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
 $(BUILD)/libtest.a: $(T_OBJ)
 	rm -f $@ && $(AR) rcs $@ $(T_OBJ)
 $(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
 	rm -f $@ && $(ARM_AR) rcs $@ $(ARM_T_OBJ)
+# The host's recorders and benches (rec_*, bench_*) link libtest.a too, and
+# the V.42 and API sources compiled once each (libv42test.a, libapitest.a),
+# instead of compiling the whole tree again for every program. The flags are
+# the ones those programs compiled the sources with (T_CFLAGS, and -Iv42 or
+# -Iinclude -Iapi, which only add include directories searched after the
+# others), so the code is the same; only what is linked, and where, differs.
+V42T_OBJ := $(patsubst %.c,$(BUILD)/tobj42/%.o,$(V42_SRC))
+APIT_OBJ := $(patsubst %.c,$(BUILD)/tobjapi/%.o,$(API_SRC))
+$(BUILD)/tobj42/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iv42 -c -o $@ $<
+$(BUILD)/tobjapi/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iinclude -Iapi -c -o $@ $<
+$(BUILD)/libv42test.a: $(V42T_OBJ)
+	rm -f $@ && $(AR) rcs $@ $(V42T_OBJ)
+$(BUILD)/libapitest.a: $(APIT_OBJ)
+	rm -f $@ && $(AR) rcs $@ $(APIT_OBJ)
+T_LIBS   := $(BUILD)/libtest.a
+T42_LIBS := $(BUILD)/libv42test.a $(BUILD)/libtest.a
+TAPI_LIBS := $(BUILD)/libapitest.a $(BUILD)/libv42test.a $(BUILD)/libtest.a
 $(BUILD)/test_%: test/test_%.c $(BUILD)/libtest.a $(HDRS)
 	$(CC) $(T_CFLAGS) -o $@ $< $(BUILD)/libtest.a $(LDLIBS)
 $(BUILD)/arm_test_%: test/test_%.c $(BUILD)/arm/libtest.a $(HDRS)
@@ -454,10 +514,10 @@ test-arm: $(addprefix $(BUILD)/arm_,$(TESTS))
 	 if tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops; \
 	 then echo "ALL ARM TESTS PASS"; else echo "ARM TESTS FAILED"; exit 1; fi
 # (its output also in $(BUILD)/log/api/, for tools/golden.sh)
+# PAR at a time through tools/par-run.sh (8 without PAR); make check with
+# PAR runs them in test-all's pool instead
 test-api: $(addprefix $(BUILD)/api_,$(API_TESTS))
-	@mkdir -p $(BUILD)/log/api; fail=0; for t in $(API_TESTS); do \
-	   $(abspath $(BUILD))/api_$$t > $(BUILD)/log/api/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/api/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@PAR=$(or $(PAR),8) PAR_API_KEYS=1 tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/api_,$(API_TESTS))
 # ARM_SKIP's lines arm/api_<test> leave that program out (tools/ports-slow.txt).
 # PAR at a time through tools/par-run.sh (logs in $(BUILD)/arm_api_log), and
 # under PAR_SHARD=K/N only the K-th share of them, as check-arm's programs:
@@ -485,10 +545,14 @@ SUB_LIST = $$(for d in $(SUBS); do $(MAKE) -s --no-print-directory -C $$d BUILD=
 # every host program of every directory: with PAR, in one pool of PAR at a
 # time (tools/par-run.sh; logs in $(BUILD)/log); else each directory in turn
 ifneq ($(PAR),)
-test-all: $(addprefix $(BUILD)/,$(TESTS)) $(SUB_PROGS)
-	@echo "== running host tests, all directories, $(PAR) at a time =="
+# The API tests run in the same pool (keys api/<test>, logs in
+# $(BUILD)/log/api/ as test-api writes them): one after another they took
+# some 8 of make check's 12 minutes on 4 CPUs (0.8.32)
+test-all: $(addprefix $(BUILD)/,$(TESTS)) $(SUB_PROGS) $(addprefix $(BUILD)/api_,$(API_TESTS))
+	@echo "== running host tests, all directories and the API tests, $(PAR) at a time =="
 	@subs=$(call SUB_LIST,print-tests) || exit 1; \
-	 if PAR=$(PAR) tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/,$(TESTS)) $$subs; \
+	 if PAR=$(PAR) PAR_API_KEYS=1 tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/,$(TESTS)) $$subs \
+	      $(addprefix $(abspath $(BUILD))/api_,$(API_TESTS)); \
 	 then echo "ALL TESTS PASS"; else echo "TESTS FAILED"; exit 1; fi
 else
 test-all: test
@@ -498,7 +562,7 @@ endif
 test-times:
 	@tools/par-run.sh --merge $(BUILD)/test-times.txt tools/test-times.txt && echo "tools/test-times.txt: from $(BUILD)/test-times.txt"
 
-check: test-all test-api test-examples test-fixtures check-symbols check-soname check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+check: test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -509,9 +573,7 @@ P2D_FORCE_TESTS := api_test_phase2
 .PHONY: check-3429-force
 check-3429-force:
 	@$(MAKE) -s BUILD=$(BUILD)/force EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DP2D_3429_TILT_DB10=-1000 -DP2D_3429_FORCE=1)" $(addprefix $(BUILD)/force/,$(P2D_FORCE_TESTS))
-	@echo "== the bench's 3429 build (P2D_3429_FORCE) =="; mkdir -p $(BUILD)/log/force; fail=0; for t in $(P2D_FORCE_TESTS); do \
-	   $(abspath $(BUILD))/force/$$t > $(BUILD)/log/force/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/force/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@echo "== the bench's 3429 build (P2D_3429_FORCE) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-force.txt tools/par-run.sh $(abspath $(BUILD))/log/force "" "" $(addprefix $(abspath $(BUILD))/force/,$(P2D_FORCE_TESTS))
 # HST's BinModem profile (-DHST_PROFILE_BM; docs/history/hst-facts.md
 # "Training"), a test build only: HST_BM_TESTS, library code and all, built
 # with it in $(BUILD)/bm and run there; their logs in $(BUILD)/log/bm, their
@@ -521,9 +583,7 @@ HST_BM_TESTS := test_hst_fwd test_hstcall api_test_answer_hst_1 api_test_answer_
 .PHONY: check-hst-bm
 check-hst-bm:
 	@$(MAKE) -s BUILD=$(BUILD)/bm EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DHST_PROFILE_BM)" $(addprefix $(BUILD)/bm/,$(HST_BM_TESTS))
-	@echo "== the BinModem profile (HST_PROFILE_BM) =="; mkdir -p $(BUILD)/log/bm; fail=0; for t in $(HST_BM_TESTS); do \
-	   $(abspath $(BUILD))/bm/$$t > $(BUILD)/log/bm/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/bm/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@echo "== the BinModem profile (HST_PROFILE_BM) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-bm.txt tools/par-run.sh $(abspath $(BUILD))/log/bm "" "" $(addprefix $(abspath $(BUILD))/bm/,$(HST_BM_TESTS))
 # A packet bearer's faults (sim/impair, test/callpair.h), the long runs, not
 # in make check: bearer-soak, every profile through 900 s of data mode of
 # each modulation (test/api/test_bearer.c -DBEARER_SOAK, the HT802v2 events
@@ -593,7 +653,7 @@ test-fixtures: $(BUILD)/v90m-replay $(BUILD)/rec_orig $(BUILD)/rec_hst $(BUILD)/
 # each case of a SPLIT_TESTS program a run of its own (arm_test_p34:N);
 # ARM_SKIP=FILE leaves out the programs it lists (tools/ports-slow.txt)
 ARM_SKIP ?=
-check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) test-api-arm
+check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) test-api-arm check-abi-arm
 	@echo "== running ARM tests under $(QEMU), all directories =="
 	@subs=$(call SUB_LIST,print-tests-arm) || exit 1; \
 	 tops=$$($(ARM_ENTRIES)) || exit 1; \
@@ -804,13 +864,13 @@ bench-v90: $(BUILD)/rec_v90 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm $(BUILD)/b
 	$(abspath $(BUILD))/bench_api $(V90_REC)
 	LD_LIBRARY_PATH=$(BUILD) $(abspath $(BUILD))/bench_api.so $(V90_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_api.arm $(V90_REC)
-$(BUILD)/rec_v90: tools/rec_v90.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90: tools/rec_v90.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90.c $(T_LIBS) $(LDLIBS)
 # bench_v90 and rec_x2 have V.42 for -e and EC (rig/ec_side.h)
-$(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
+$(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iv42 -o $@ rig/bench_v90.c $(T42_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90.arm: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iv42 -static -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
@@ -836,9 +896,9 @@ bench-x2: $(BUILD)/rec_x2 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_x2 40 0 $(X2_REC) $(X2_ARGS) | tail -3
 	$(abspath $(BUILD))/bench_v90 -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
-$(BUILD)/rec_x2: tools/rec_x2.c rig/ec_side.h $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
+$(BUILD)/rec_x2: tools/rec_x2.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ tools/rec_x2.c $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iv42 -o $@ tools/rec_x2.c $(T42_LIBS) $(LDLIBS)
 .PHONY: bench-x2 cost-x2
 cost-x2: bench-x2 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 15)) $(X2_REC) > $(BUILD)/x2_a.rec; head -c $$((8000 * 16)) $(X2_REC) > $(BUILD)/x2_b.rec; \
@@ -890,9 +950,9 @@ bench-k56: $(BUILD)/rec_k56 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_k56 40 0 $(K56_REC) $(K56_ARGS) | tail -2
 	$(abspath $(BUILD))/bench_v90 -k $(K56_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -k $(K56_REC)
-$(BUILD)/rec_k56: tools/rec_k56.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_k56: tools/rec_k56.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_k56.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_k56.c $(T_LIBS) $(LDLIBS)
 .PHONY: bench-k56 cost-k56
 cost-k56: bench-k56 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 20)) $(K56_REC) > $(BUILD)/k56_a.rec; head -c $$((8000 * 21)) $(K56_REC) > $(BUILD)/k56_b.rec; \
@@ -948,12 +1008,12 @@ bench-v34: $(BUILD)/rec_v34 $(BUILD)/bench_v34 $(BUILD)/bench_v34.arm
 	 t=$$($(QEMU) $(abspath $(BUILD))/bench_v34.arm -s $(V34M_REC) | sed -n 's/^tx hash //p'); \
 	 [ -n "$$h" ] && [ "$$h" = "$$t" ] && [ "$$h" = "$$r" ] || { echo "bench_v34 -s: recorder $$r, host $$h, target $$t"; exit 1; }; \
 	 echo "bench_v34 -s (the echo moved at 10 s): recorder, host and target sent the same, tx hash $$h"
-$(BUILD)/rec_v34: tools/rec_v34.c rig/v34glue.h $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v34: tools/rec_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v34.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v34: rig/bench_v34.c rig/v34glue.h $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v34.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v34: rig/bench_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v34.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v34.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v34.arm: rig/bench_v34.c rig/v34glue.h $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v34.c $(MODEM_SRC) $(LDLIBS)
@@ -984,12 +1044,12 @@ cost-v90a: $(BUILD)/rec_v90a $(BUILD)/bench_v90a.arm $(CNT_DEP)
 	   echo "V.90 downstream receiver, $$p ppm: data mode $$((d - c)) ARM instructions per second of line (second 3 to 4);" \
 	        "Sd and TRN1d (0.7 s) $$((b - a))"; \
 	 done
-$(BUILD)/rec_v90a: tools/rec_v90a.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90a: tools/rec_v90a.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90a.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v90a: rig/bench_v90a.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90a.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v90a: rig/bench_v90a.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90a.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90a.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90a.arm: rig/bench_v90a.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90a.c $(MODEM_SRC) $(LDLIBS)
@@ -1136,21 +1196,21 @@ cost-bell: $(BUILD)/rec_bell $(BUILD)/bench_bell.arm $(CNT_DEP)
 	   | awk -v m=$$m '{ \
 	       printf "Bell %s caller: %d ARM instructions to data mode, %d in its first second, %d after\n", m == 212 ? "212A" : "103", $$1, $$2, $$3 }'; \
 	 done
-$(BUILD)/rec_bell: tools/rec_bell.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_bell: tools/rec_bell.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_bell.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_bell: rig/bench_bell.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_bell.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_bell: rig/bench_bell.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_bell.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_bell.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_bell.arm: rig/bench_bell.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_bell.c $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/rec_v90c: tools/rec_v90c.c test/v90link.h $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90c: tools/rec_v90c.c test/v90link.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Itest -o $@ tools/rec_v90c.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v90c: rig/bench_v90c.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -Itest -o $@ tools/rec_v90c.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v90c: rig/bench_v90c.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90c.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90c.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90c.arm: rig/bench_v90c.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90c.c $(MODEM_SRC) $(LDLIBS)
@@ -1276,12 +1336,12 @@ cost-hst: $(BUILD)/rec_hst $(BUILD)/bench_hst $(BUILD)/bench_hst.arm $(CNT_DEP)
 	 c=$$($(ARMCOUNT) -m $$pc $(abspath $(BUILD))/bench_hst.arm -p $$s \
 	    | awk '{ print $$2 + 0 }'); \
 	 echo "cost-hst: the 0x3R parallel decode $$(awk -v c=$$c -v l=$$loop -v b=$$back -v f=$$frx 'BEGIN { printf "%.2f", (c * 50 - l + b - f) / 1e6 }') M/s for 20 ms, the whole modem ($$c ARM instructions in its 20 ms for the forward receiver alone, $$((c * 50 - loop)) a second; with the rest of holding back, $$((back - frx)): holding back less the forward receiver in data at 14400, $$frx)"
-$(BUILD)/rec_hst: tools/rec_hst.c rig/hst_side.h $(SIM_SRC) $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+$(BUILD)/rec_hst: tools/rec_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_hst.c $(API_SRC) $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
-$(BUILD)/bench_hst: rig/bench_hst.c rig/hst_side.h $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_hst.c $(TAPI_LIBS) $(LDLIBS)
+$(BUILD)/bench_hst: rig/bench_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ rig/bench_hst.c $(API_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ rig/bench_hst.c $(TAPI_LIBS) $(LDLIBS)
 $(BUILD)/bench_hst.arm: rig/bench_hst.c rig/hst_side.h $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iinclude -Iapi -static -o $@ rig/bench_hst.c $(API_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
@@ -1331,9 +1391,9 @@ $(BUILD)/bench_spec.arm: $(SPEC_SRC) include/v90modem.h api/v90m_spec.h modem/si
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) -Iinclude -static -o $@ $(SPEC_SRC) $(LDLIBS)
 # a simulated call of the library's caller, recorded at the answerer as v90d
 # records real ones (tools/rec_orig.c; host only)
-$(BUILD)/rec_orig: tools/rec_orig.c $(SIM_SRC) $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+$(BUILD)/rec_orig: tools/rec_orig.c $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_orig.c $(API_SRC) $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_orig.c $(TAPI_LIBS) $(LDLIBS)
 # ---- the answerer in V.92 (PCM upstream) on the target: tools/rec_orig v92
 # records the library's caller (2 km, +100 ppm, the answerer's own V.92
 # upstream line), rig/bench_v92a replays it into an answerer set up as
@@ -1355,6 +1415,26 @@ cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_D
 	 echo "V.92 answering, PCM upstream: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
 $(BUILD)/bench_v92a: rig/bench_v92a.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
+# The V.FC and V.32 answerers' benches for tools/bench-hashes.sh (vfc,
+# vfc28, v32r4, v32r0), built by their own directories' Makefiles
+# (vfc/test/bench_vfc.c, v32/test/test_bench.c) and copied here under the
+# names the script runs. The sub-make always runs; it rebuilds nothing that
+# is up to date, and the copy happens only when the program changed.
+sub_out = $(if $(filter build,$(BUILD)),$(1)/build,$(abspath $(BUILD))/$(1))
+.PHONY: sub-bench-progs
+sub-bench-progs:
+	@$(MAKE) -s --no-print-directory -C vfc BUILD=$(call sub_build,vfc) $(call sub_build,vfc)/test_bench_vfc
+	@$(MAKE) -s --no-print-directory -C v32 BUILD=$(call sub_build,v32) $(call sub_build,v32)/test_bench
+$(BUILD)/bench_vfc: sub-bench-progs
+	@mkdir -p $(BUILD); cmp -s $(call sub_out,vfc)/test_bench_vfc $@ || cp $(call sub_out,vfc)/test_bench_vfc $@
+$(BUILD)/bench_v32: sub-bench-progs
+	@mkdir -p $(BUILD); cmp -s $(call sub_out,v32)/test_bench $@ || cp $(call sub_out,v32)/test_bench $@
 $(BUILD)/bench_v92a.arm: rig/bench_v92a.c include/v90modem.h $(LIB_SRC) $(LIB_HDR)
 	$(MAKE) -s BUILD=$(BUILD)/arm CC=$(ARM_CC) $(BUILD)/arm/$(NAME).a
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $@ $< $(BUILD)/arm/$(NAME).a $(LDLIBS)
+
+# ---- header dependencies (DEPFLAGS above) ----
+DEP_OBJ  := $(LIB_OBJ) $(PIC_OBJ) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
+DEP_HAVE := $(wildcard $(DEP_OBJ:.o=.d))
+-include $(DEP_HAVE)
+$(filter-out $(DEP_HAVE:.d=.o),$(DEP_OBJ)): $(LIB_HDR) $(HDRS) $(wildcard v42/*.h)

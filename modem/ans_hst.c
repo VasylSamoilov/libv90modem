@@ -300,10 +300,10 @@ static int16_t tick(answer_t *a, int16_t rx)
     return a->phase == ANS_HST_WAIT ? tick_wait(a, rx) : tick_hst(a, rx);
 }
 
-const ans_scheme_t ans_hst = { tick, cleardown, retrain, NULL, snr_den, NULL, NULL, 0 };
+const ans_scheme_t ans_hst = { tick, cleardown, retrain, NULL, snr_den, NULL, NULL, NULL, NULL, 0 };
 /* ANS_HST from the XID commit until the back lane is locked (ans_start_hst_xid,
  * tick_xid): the same scheme but its tick, so that tick_hst, at every sample
  * of every HST call, tests nothing for the switch */
-const ans_scheme_t ans_hst_switch = { tick_xid, cleardown, retrain, NULL, snr_den, NULL, NULL, 0 };
+const ans_scheme_t ans_hst_switch = { tick_xid, cleardown, retrain, NULL, snr_den, NULL, NULL, NULL, NULL, 0 };
 /* ANS_HST with V90M_OPT_HST_ADAPT: the same scheme but its tick (tick_ad) */
-const ans_scheme_t ans_hst_ad = { tick_ad, cleardown, retrain, NULL, snr_den, NULL, NULL, 0 };
+const ans_scheme_t ans_hst_ad = { tick_ad, cleardown, retrain, NULL, snr_den, NULL, NULL, NULL, NULL, 0 };

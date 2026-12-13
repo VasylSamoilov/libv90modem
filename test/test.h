@@ -29,6 +29,7 @@
 #endif
 
 static int t_checks = 0, t_fails = 0;
+static int t_one_case = 0;      /* the case run alone (t_case_arg), 0 for all */
 
 #define CHECK(cond) do { \
     t_checks++; \
@@ -71,13 +72,18 @@ static inline int t_case_arg(int argc, char **argv, int ncases)
         printf("usage: %s [--cases | 1..%d]\n", argv[0], ncases);
         exit(2);
     }
-    return (int)n;
+    return t_one_case = (int)n;
 }
 #define T_CASE(only, k) ((only) == 0 || (only) == (k))
 
+/* the exit status of a program that made `checks` checks, `fails` of them
+ * failed: 1 when any failed, and when the whole program made none (nothing
+ * was tested). One case run alone (`one_case`) may make none: some only
+ * report (test_orig_v92's 12) */
+static inline int t_report_rc(int checks, int fails, int one_case) { return fails || (!checks && !one_case) ? 1 : 0; }
 #define T_REPORT(name) do { \
     printf("%s: %d checks, %d failures\n", (name), t_checks, t_fails); \
-    return t_fails ? 1 : 0; \
+    return t_report_rc(t_checks, t_fails, t_one_case); \
 } while (0)
 
 #endif

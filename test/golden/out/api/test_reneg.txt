@@ -12,4 +12,10 @@
   V.90, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
   V.92, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
   V.32bis, the answerer's: renegotiations 1 / 1, retrains 0 / 0, last far / host
-renegotiations: 148 checks, 0 failures
+  V.34 cleardown, the caller's, cut off: ends 4 / 2, renegotiations 0 / 0
+  V.90 cleardown, the caller's, cut off: ends 4 / 2, renegotiations 0 / 0
+  V.92 cleardown, the caller's, cut off: ends 4 / 2, renegotiations 0 / 0
+  V.34 cleardown, the answerer's, cut off: ends 2 / 4, renegotiations 0 / 0
+  V.90 cleardown, the answerer's, cut off: ends 8 / 4, renegotiations 1 / 0
+  V.92 cleardown, the answerer's, cut off: ends 8 / 4, renegotiations 1 / 0
+renegotiations: 190 checks, 0 failures

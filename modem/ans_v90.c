@@ -212,7 +212,7 @@ static int16_t tick_p2(answer_t *a, int16_t rx)
 }
 
 /* between engines: the echo delay is the modulation's */
-const ans_scheme_t ans_p2 = { tick_p2, NULL, NULL, NULL, NULL, NULL, ans_mod_echo_delay, 0 };
+const ans_scheme_t ans_p2 = { tick_p2, NULL, NULL, NULL, NULL, NULL, ans_mod_echo_delay, NULL, NULL, 0 };
 
 /* ---- ans_v90: ANS_P3, ANS_V90 ---- */
 
@@ -262,7 +262,10 @@ static int v90_snr_den(const answer_t *a, int64_t *num, int64_t *den)
 static int p2_rtd(const answer_t *a) { return a->p2.rtd; }
 static int v90_echo_delay(const answer_t *a) { return a->p34.ecd.delay; }
 
-const ans_scheme_t ans_v90 = { tick_v90, v90_cleardown, v90_retrain, v90_moving, v90_snr_den, p2_rtd, v90_echo_delay, 1 };
+static int v90_renegotiate(answer_t *a) { return a->phase == ANS_V90 ? p34d_renegotiate(&a->p34) : -1; }
+/* the caller's S heard, else our Rd: rate_down's */
+static int v90_reneg_cev(const answer_t *a) { return a->phase == ANS_V90 ? p34d_reneg_cev(&a->p34) : CEV_OF(WHY_OURS); }
+const ans_scheme_t ans_v90 = { tick_v90, v90_cleardown, v90_retrain, v90_moving, v90_snr_den, p2_rtd, v90_echo_delay, v90_renegotiate, v90_reneg_cev, 1 };
 
 /* ---- ans_v92: ANS_P3X, ANS_V92 ---- */
 
@@ -348,4 +351,11 @@ static int v92_snr_den(const answer_t *a, int64_t *num, int64_t *den)
 }
 static int v92_echo_delay(const answer_t *a) { return a->u.v92.ecd.delay; }
 
-const ans_scheme_t ans_v92 = { tick_v92, v92_cleardown, v92_retrain, v92_moving, v92_snr_den, p2_rtd, v92_echo_delay, 1 };
+static int v92_renegotiate(answer_t *a) { return a->phase == ANS_V92 ? v92d_renegotiate(&a->u.v92) : -1; }
+/* its Ru, our Rd asked for, or ours to drop the upstream */
+static int v92_reneg_cev(const answer_t *a)
+{
+    if (a->phase != ANS_V92) return CEV_OF(WHY_OURS);
+    return a->u.v92.reneg_ours == 0 ? CEV_FAR : a->u.v92.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
+}
+const ans_scheme_t ans_v92 = { tick_v92, v92_cleardown, v92_retrain, v92_moving, v92_snr_den, p2_rtd, v92_echo_delay, v92_renegotiate, v92_reneg_cev, 1 };

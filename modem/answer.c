@@ -38,7 +38,7 @@ typedef char ans_modes_distinct[ANS_MODES_SUM == ANS_MODES_OR && !(ANS_MODES_OR 
 
 static int16_t tick_ended(answer_t *a, int16_t rx) { (void)a; (void)rx; return 0; }
 /* ANS_FAILED: between engines for the echo delay */
-static const ans_scheme_t ans_ended = { tick_ended, NULL, NULL, NULL, NULL, NULL, ans_mod_echo_delay, 0 };
+static const ans_scheme_t ans_ended = { tick_ended, NULL, NULL, NULL, NULL, NULL, ans_mod_echo_delay, NULL, NULL, 0 };
 
 /* the phase table: the scheme of each phase */
 static const ans_scheme_t *const phase_scheme[] = {
@@ -332,7 +332,7 @@ static int16_t tick_v8(answer_t *a, int16_t rx)
     return tx;
 }
 
-const ans_scheme_t ans_v8 = { tick_v8, NULL, NULL, NULL, NULL, NULL, NULL, 0 };
+const ans_scheme_t ans_v8 = { tick_v8, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 };
 
 int16_t answer_tick(answer_t *a, int16_t rx)
 {
@@ -422,16 +422,7 @@ int answer_p34_echo(const answer_t *a, v34dx_echo_t *e)
     return 0;
 }
 
-int answer_renegotiate(answer_t *a)
-{
-    switch (a->phase) {
-    case ANS_V34: return v34ans_renegotiate(&a->v34, 0);
-    case ANS_V90: return p34d_renegotiate(&a->p34);
-    case ANS_V92: return v92d_renegotiate(&a->u.v92);
-    case ANS_V32: return v32_renegotiate(&a->u.v32, V32_NRATES - 1);
-    default: return -1;
-    }
-}
+int answer_renegotiate(answer_t *a) { return a->s->renegotiate ? a->s->renegotiate(a) : -1; }
 
 int answer_cleardown(answer_t *a) { return a->s->cleardown ? a->s->cleardown(a) : -1; }
 
@@ -445,25 +436,7 @@ int answer_moving(const answer_t *a)
 
 int answer_end(const answer_t *a) { return a->phase == ANS_FAILED ? a->end : ANS_END_NONE; }
 
-int answer_reneg_cev(const answer_t *a)
-{
-    switch (a->phase) {
-    case ANS_V90:   /* the caller's S heard (P34_RENEG_S), else our Rd: rate_down's */
-        return a->p34.state == P34_RENEG_S ? CEV_FAR : (a->p34.up_flags & P34_RN_FRAMES) ? CEV_FRAMES
-             : (a->p34.up_flags2 & P34_RESYNC) ? CEV_OF(WHY_RX_ERRORS)
-             : (a->p34.up_flags & P34_UP_LAST) ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
-    case ANS_V92:   /* its Ru, our Rd asked for, or ours to drop the upstream */
-        return a->u.v92.reneg_ours == 0 ? CEV_FAR : a->u.v92.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
-    case ANS_V34:   /* the caller's S heard (DX_RN_S), else ours: rate_down's */
-        return v34dx_reneg_cev(&a->v34.dx);
-    case ANS_X2: case ANS_K56:      /* only the client renegotiates */
-        return CEV_FAR;
-    case ANS_V32:   /* the caller's preamble heard, else ours (v32_t.rn_why) */
-        return a->u.v32.rn_why == V32_WHY_FAR ? CEV_FAR : CEV_OF(a->u.v32.rn_why);
-    default:
-        return CEV_OF(WHY_OURS);
-    }
-}
+int answer_reneg_cev(const answer_t *a) { return a->s->reneg_cev ? a->s->reneg_cev(a) : CEV_OF(WHY_OURS); }
 
 /* the engine of the phase (V.90, V.92, x2, K56flex); between engines (a
  * retrain: its silence, its Phase 2; the end) the modulation's */
