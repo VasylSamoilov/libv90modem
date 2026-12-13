@@ -17,7 +17,7 @@
 # tools/test-times.txt, which a run never writes.
 #
 # PAR_API_KEYS=1 keys a program named api_<name> that is not in a
-# subdirectory as api/<name> (the API tests in the host pool: their logs in
+# subdirectory as api/<name> (the API tests in either pool: their logs in
 # LOGDIR/api/<name>.log, where tools/golden.sh reads them).
 #
 # PAR_SKIP names a file of keys (without ":ARG"), one per line, as
@@ -74,7 +74,12 @@ BEGIN { n = split(subs, s, " "); for (i = 1; i <= n; i++) sub_[s[i]] = 1
     m = split(p, c, "/"); k = c[m]
     if (m >= 2 && (c[m - 1] in sub_)) k = c[m - 1] "/" k
     else if (m >= 3 && c[m - 1] == "build" && (c[m - 2] in sub_)) k = c[m - 2] "/" k
-    else if (apik != "" && k ~ /^api_/) k = "api/" substr(k, 5)
+    else if (apik != "" && k ~ /^api_/) {
+        # The target skip list names the executable under BUILD, while
+        # both pools keep matching log keys for the comparison.
+        if (c[m - 1] == "arm" && ("arm/" k) in skip) next
+        k = "api/" substr(k, 5)
+    }
     if (k in skip) next
     print e, k a
 }' > "$map" || exit 1
