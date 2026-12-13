@@ -11,7 +11,7 @@
 # passed. A host program the target did not run fails, unless SKIPFILE
 # lists it (the ARM_SKIP of that check-arm run, as tools/ports-slow.txt
 # lists programs: arm_test_x, v32/arm_test_y); those are counted, not
-# compared. The API test and the examples are not in the pool.
+# compared. API logs use api/test_x on both ends, skips use arm/api_test_x.
 #
 #   tools/short-cmp.sh HOSTBUILD TARGETBUILD [SKIPFILE]
 #
@@ -53,8 +53,12 @@ same=0; fail=0; nh=0; skipped=0
 for hk in $(awk '{ print $2 }' "$H/log/entries.txt"); do
     nh=$((nh + 1))
     if ! grep -q "^$hk " "$O/runs.txt"; then
-        # the target's name of it: arm_ before the program's name
-        case $hk in */*) ak=${hk%/*}/arm_${hk##*/} ;; *) ak=arm_$hk ;; esac
+        # The target executable as named in ARM_SKIP.
+        case $hk in
+            api/*) ak=arm/api_${hk#api/} ;;
+            */*)   ak=${hk%/*}/arm_${hk##*/} ;;
+            *)     ak=arm_$hk ;;
+        esac
         if grep -qxF "$ak" "$SK"; then skipped=$((skipped + 1))
         else echo "short-cmp: $hk did not run on the target (not in ${SK#"$ROOT"/})"; fail=1; fi
         continue

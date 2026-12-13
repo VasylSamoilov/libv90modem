@@ -436,7 +436,7 @@ $(BUILD)/arm_test_x2map: test/test_x2map.c $(BUILD)/arm/libtest.a tools/x2_pad.c
 # The API test: the answering modem from the static library as installed
 # (only v90m_* visible), the simulated caller from the dev archive. Both
 # carry the modem's code; the static library's copy is local to it.
-API_INC := -Iinclude -Itest -Isim -Imodem -Iv90 -Iv92 -Iv34
+API_INC := $(EXTRA_CPPFLAGS) -Iinclude -Itest -Isim -Imodem -Iv90 -Iv92 -Iv34
 # The tests that reach inside the library (the engines' handles, the
 # modem's side of the HST link, api/v90modem_priv.h) or that call the
 # simulator's callers: the development archive alone. test_reneg: the
@@ -462,10 +462,10 @@ $(addprefix $(BUILD)/api_,$(API_DEV_TESTS)): $(BUILD)/api_%: test/api/%.c $(DEV)
 # reading the modem's phases (api/v90modem_priv.h): the development archive
 # alone; part k of its cases (HST_PARTS)
 $(BUILD)/api_test_answer_hst_%: test/api/test_answer_hst.c $(DEV) $(LIB_HDR) $(HDRS)
-	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHST_PART=$* $(EXTRA_CPPFLAGS) $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHST_PART=$* $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
 # HST through the V.42 XID end to end (0.8.0), part k (HSTX_PARTS)
 $(addprefix $(BUILD)/api_test_answer_hst_xid_,$(HSTX_PARTS)): $(BUILD)/api_test_answer_hst_xid_%: test/api/test_answer_hst_xid.c $(DEV) $(LIB_HDR) $(HDRS)
-	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHSTX_PART=$* $(EXTRA_CPPFLAGS) $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHSTX_PART=$* $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
 # the build's own dependencies: a changed header rebuilds the tools check
 # runs, the development archive's simulator objects and the API tests
 # (tools/check-deps.sh, make -n -W on them once built)
@@ -564,7 +564,7 @@ endif
 test-times:
 	@tools/par-run.sh --merge $(BUILD)/test-times.txt tools/test-times.txt && echo "tools/test-times.txt: from $(BUILD)/test-times.txt"
 
-check: test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+check: check-short-api test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -651,15 +651,20 @@ test-fixtures: $(BUILD)/v90m-replay $(BUILD)/rec_orig $(BUILD)/rec_hst $(BUILD)/
 	 else echo "  python3 not found: rtp2rec's self-test skipped"; fi
 	@echo "== tools/g711_path.py --self-test =="; if command -v python3 >/dev/null 2>&1; then python3 tools/g711_path.py --self-test; \
 	 else echo "  python3 not found: g711_path's self-test skipped"; fi
+.PHONY: check-short-api
+check-short-api:
+	@sh tools/test-short-api.sh
+
 # every ARM program of every directory in one pool (logs in $(BUILD)/arm_log);
 # each case of a SPLIT_TESTS program a run of its own (arm_test_p34:N);
 # ARM_SKIP=FILE leaves out the programs it lists (tools/ports-slow.txt)
 ARM_SKIP ?=
-check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) test-api-arm check-abi-arm
+check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) $(addprefix $(BUILD)/arm/api_,$(API_TESTS)) check-abi-arm
 	@echo "== running ARM tests under $(QEMU), all directories =="
 	@subs=$(call SUB_LIST,print-tests-arm) || exit 1; \
 	 tops=$$($(ARM_ENTRIES)) || exit 1; \
-	 if PAR=$(PAR) $(if $(ARM_SKIP),PAR_SKIP=$(abspath $(ARM_SKIP))) tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops $$subs; \
+	 if PAR=$(PAR) PAR_API_KEYS=1 $(if $(ARM_SKIP),PAR_SKIP=$(abspath $(ARM_SKIP))) tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops $$subs \
+	      $(addprefix $(abspath $(BUILD))/arm/api_,$(API_TESTS)); \
 	 then echo "ALL ARM CHECKS PASS"; else echo "ARM CHECKS FAILED"; exit 1; fi
 # The host suite with undefined behaviour trapped (clang's -fsanitize=undefined):
 # a signed overflow or a shift of a negative number is what lets the same C

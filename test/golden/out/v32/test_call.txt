@@ -45,10 +45,10 @@
   -7 Hz, 7200                         7200 bit/s  c->a  57157 bits     0 errors   a->c  57535 bits     0 errors   echo 33 dB  mse   16
   -7 Hz, 4800                         4800 bit/s  c->a  38129 bits     0 errors   a->c  38335 bits     0 errors   echo 33 dB  mse   12
  carrier offset with the far echo as well (20 dB down; its phase roll is not tracked): reported only
-  0.2 Hz + far echo, any rate         9600 bit/s  c->a  76231 bits     0 errors   a->c  76735 bits     0 errors   echo 28 dB  mse  140
-  1.0 Hz + far echo, any rate        12000 bit/s  c->a  95305 bits     0 errors   a->c  95935 bits     0 errors   echo 19 dB  mse  916
-  2.0 Hz + far echo, any rate        12000 bit/s  c->a  95305 bits     0 errors   a->c  95935 bits     0 errors   echo 17 dB  mse  452
-  7.0 Hz + far echo, any rate        14400 bit/s  c->a 114355 bits     0 errors   a->c 115135 bits     0 errors   echo 16 dB  mse  358
+  0.2 Hz + far echo, any rate         9600 bit/s  c->a  76231 bits     0 errors   a->c  76735 bits     0 errors   echo 28 dB  mse   86
+  1.0 Hz + far echo, any rate        12000 bit/s  c->a  95305 bits     0 errors   a->c  95935 bits     0 errors   echo 19 dB  mse  860
+  2.0 Hz + far echo, any rate        12000 bit/s  c->a  95305 bits     0 errors   a->c  95935 bits     0 errors   echo 17 dB  mse  408
+  7.0 Hz + far echo, any rate        14400 bit/s  c->a 114379 bits     0 errors   a->c 115135 bits     0 errors   echo 16 dB  mse  438
  white noise at both receivers (signal -20.4 dBm0), mu-law, echo; one rate offered
   SNR 32 dB, 14400                   14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 22 dB  mse  112
   SNR 26 dB, 14400                   14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 16 dB  mse  331
@@ -67,13 +67,13 @@
   SNR 13 dB, 4800                     4800 bit/s  c->a  38147 bits     0 errors   a->c  38337 bits     0 errors   echo  4 dB  mse 6625
   SNR  9 dB, 4800                     4800 bit/s  c->a  38147 bits   120 errors   a->c  38337 bits   174 errors   echo  2 dB  mse 15770
  the same, all rates offered: the answerer picks from its receiver's error
-  SNR 40 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 28 dB  mse   36
-  SNR 32 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 22 dB  mse  112
-  SNR 28 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 18 dB  mse  210
-  SNR 24 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 14 dB  mse  503
-  SNR 20 dB, any rate                 9600 bit/s  c->a  76267 bits     0 errors   a->c  76739 bits     0 errors   echo 10 dB  mse 1379
-  SNR 16 dB, any rate                 7200 bit/s  c->a  57184 bits     0 errors   a->c  57538 bits     0 errors   echo  7 dB  mse 3042
-  SNR 12 dB, any rate                 4800 bit/s  c->a  38147 bits     6 errors   a->c  38337 bits     0 errors   echo  4 dB  mse 8060
+  SNR 40 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 28 dB  mse   28
+  SNR 32 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 21 dB  mse   75
+  SNR 28 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 18 dB  mse  172
+  SNR 24 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 14 dB  mse  471
+  SNR 20 dB, any rate                 9600 bit/s  c->a  76267 bits     0 errors   a->c  76739 bits     0 errors   echo 10 dB  mse 1475
+  SNR 16 dB, any rate                 7200 bit/s  c->a  57184 bits     0 errors   a->c  57538 bits     0 errors   echo  6 dB  mse 2992
+  SNR 12 dB, any rate                 4800 bit/s  c->a  38147 bits     0 errors   a->c  38335 bits     0 errors   echo  4 dB  mse 7886
  V.32terbo, one rate offered: clean, mu-law, echo, -30 dBm0, clock and carrier offsets
   clean, 19200                       19200 bit/s  c->a 152983 bits     0 errors   a->c 153543 bits     0 errors   echo  0 dB  mse    0
   clean, 16800                       16800 bit/s  c->a 133852 bits     0 errors   a->c 134342 bits     0 errors   echo  0 dB  mse    0
@@ -107,17 +107,17 @@
   SNR 28 dB, any rate                16800 bit/s  c->a 133516 bits     0 errors   a->c 134335 bits     0 errors   echo 18 dB  mse  247
   SNR 25 dB, any rate                14400 bit/s  c->a 114433 bits     0 errors   a->c 115135 bits     0 errors   echo 15 dB  mse  444
  retrain (7.2), mu-law, echo
-  asked for by the caller            both ends retraining 96 ms after the request; data again after 2.90 s at 14400 bit/s; then c->a 114433 bits 0 errors, a->c 115135 bits 0 errors
-  asked for by the answerer          both ends retraining 101 ms after the request; data again after 3.02 s at 14400 bit/s; then c->a 114433 bits 0 errors, a->c 115135 bits 0 errors
+  asked for by the caller            both ends retraining 96 ms after the request; data again after 3.33 s at 14400 bit/s; then c->a 114433 bits 0 errors, a->c 115141 bits 0 errors
+  asked for by the answerer          both ends retraining 101 ms after the request; data again after 3.34 s at 14400 bit/s; then c->a 114433 bits 0 errors, a->c 115141 bits 0 errors
  driver buffering between the modem and the line (mu-law, echo), echo_delay set to match
-  40 samples (5.0 ms)                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 33 dB  mse   18
+  40 samples (5.0 ms)                14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 33 dB  mse   17
                                      turn-round at the line 64.5 T
-  100 samples (12.5 ms)              14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 33 dB  mse   27
+  100 samples (12.5 ms)              14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 33 dB  mse   28
                                      turn-round at the line 64.5 T
-  160 samples (20.0 ms)              14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 31 dB  mse   17
+  160 samples (20.0 ms)              14400 bit/s  c->a 114433 bits     0 errors   a->c 115141 bits     0 errors   echo 32 dB  mse   16
                                      turn-round at the line 68.4 T
  the line turns noisy in data mode (linear, echo; SNR 40 dB, then 19 dB); the caller has no renegotiation
-  14400 bit/s; noise up: 348 errors in 74149 bits; renegotiation asked after 2.15 s (R4 0fd1, 2472 T of it), unanswered: retrain begun 1057 ms later; back at 9600 bit/s: c->a 76267 bits 0 errors, a->c 76739 bits 0 errors
+  14400 bit/s; noise up: 435 errors in 74731 bits; renegotiation asked after 2.19 s (R4 0ff1, 2472 T of it), unanswered: retrain begun 1057 ms later; back at 9600 bit/s: c->a 76267 bits 0 errors, a->c 76739 bits 0 errors
  V.32terbo: the line turns noisy in data mode (linear, echo; SNR 40 dB, then 26 dB); the caller has no renegotiation
   19200 bit/s; noise up: 678 errors in 153799 bits; R4 0ffd unanswered, retrain 6.06 s after the noise; back at 14400 bit/s: c->a 114433 bits 0 errors, a->c 115141 bits 0 errors
  our renegotiation unanswered (sim/v32call has no 8.2)

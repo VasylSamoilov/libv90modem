@@ -1,5 +1,5 @@
   V.8, then V.32bis: 14400 bit/s; 43141 / 42445 bits, 0 / 0 bad
-  no V.8, AA: V.32bis data at 4.13 s
+  no V.8, AA: V.32bis data at 4.45 s
   V.32terbo, V.8: 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56615 bits, 0 / 0 bad
   V.32terbo, no V.8 from the caller (AA): 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56607 bits, 0 / 0 bad
   V.32terbo, no V.8 at all (ANS_V8_OPT_NO_V8): 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56607 bits, 0 / 0 bad

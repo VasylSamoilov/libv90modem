@@ -7,7 +7,7 @@ a V.FC caller, ANS_V8_OPT_VFC and ANS_V8_OPT_NO_V8
 a V.FC caller, the option off
   phase 1 after 8 s, connected 0
 other callers, ANS_V8_OPT_VFC
-  V.8 and V.32bis: 14400 bit/s, 27267 bits, 0 bad
+  V.8 and V.32bis: 14400 bit/s, 27273 bits, 0 bad
   AA and V.32bis: 14400 bit/s
   V.22bis without V.8: 2400 bit/s
 test_answer_vfc: 41 checks, 0 failures

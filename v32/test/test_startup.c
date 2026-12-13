@@ -148,8 +148,43 @@ static void unanswered(int delay)
 }
 #endif
 
+/* #134. A clean local echo estimate can end the first TRN while a
+ * USR 56K FAX EXT still needs receiver training. Check the on-line
+ * interval as well as the rate, since the simulated caller alone will
+ * happily take 14400 after the shorter TRN. */
+static void usr_training(void)
+{
+    v32line_cfg lc;
+    int pass;
+
+    line_defaults(&lc);
+    lc.mulaw = 1;
+    lc.delay = 109;  /* about 34 ms round trip with the line filters */
+    lc.far_db = 20;
+    call_init(&k, &lc, V32_RALL, V32_RALL, 3963, 3000);
+    for (pass = 0; pass < 2; pass++) {
+        if (pass) {
+            CHECK_EQ_I(v32call_retrain(&k.c), 0);
+            call_run(&k, 4000);
+            CHECK(k.m.retraining);
+            call_reset_data(&k);
+        }
+        CHECK(call_connect(&k, 8000L * 15));
+        CHECK(k.m.seg_len[V32S_TRN1] >= 2560);
+        CHECK_EQ_I(k.m.seg_len[V32S_TRN2], 1280);
+        CHECK_EQ_I(k.c.r1, v32_rate_word(V32_RALL));
+        CHECK_EQ_I(k.m.bitrate, 14400);
+        call_run(&k, 8000L * 3);
+        CHECK_EQ_I(k.m.retrains, pass);
+        CHECK(k.a_chk.bits > 28800 && k.c_chk.bits > 28800);
+        CHECK_EQ_I(k.a_chk.errs, 0);
+        CHECK_EQ_I(k.c_chk.errs, 0);
+    }
+}
+
 int main(void)
 {
+    usr_training();
     startup(40, V32_RALL, V32_RALL, 4);
 #ifndef TEST_SHORT
     startup(400, V32_RALL, V32_RALL, 4);                        /* 100 ms round trip */
