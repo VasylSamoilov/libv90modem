@@ -265,7 +265,7 @@ static int16_t add_sat(int16_t a, int16_t b)
     return (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
 }
 
-void vfc_ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn put, void *user)
+static void ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn put, void *user, int restart)
 {
     unsigned i;
     v->state = VFCA_ANS; v->err = VFCA_OK;
@@ -277,10 +277,15 @@ void vfc_ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn p
     v->get = get; v->put = put; v->user = user;
     v->sym = v->zeros = 0;
     v->e_acc = v->e_base = 0; v->e_n = v->e_blocks = 0; v->e_run = 0;
-    ec_init(&v->ec); v->last_tx = 0;
-    ecdly_init(&v->ecd, 0); v->echo_delay = -1;
+    /* A full restart can have overlapping training. Keep the trained
+     * echo path until the new C frames tell us whether we can measure it. */
+    if (!restart) {
+        ec_init(&v->ec); v->last_tx = 0;
+        ecdly_init(&v->ecd, 0); v->echo_delay = -1;
+        v->max_bps = 0;
+    }
     v->res_acc = v->far_acc = 0; v->res_n = v->far_n = 0;
-    v->max_bps = 0; v->line_db10 = -1; v->r_ours = 0; v->rate = VFC_R14400;
+    v->line_db10 = -1; v->r_ours = 0; v->rate = VFC_R14400;
     v->win = 0; v->nbits = 0; v->r_far = v->e_far = 0;
     v->rx_sw = -1; v->sw_ones = 0; v->sw_zeros = 0;
     v->rx_data_at = -1; v->known_bad = 0;
@@ -310,6 +315,11 @@ void vfc_ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn p
     v->t1_n = v->s_at = -1; v->s_peak = 0;
     vfc_a8_init(&v->a8);
     vfc_ans_watch_init(v, gain_q12);
+}
+
+void vfc_ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn put, void *user)
+{
+    ans_init(v, gain_q12, get, put, user, 0);
 }
 
 /* the caller's 800 Hz: 10 ms blocks, more than half of each, 4 in a row
@@ -349,6 +359,7 @@ void vfc_ans_start(vfc_ans_t *v, const ansam_t *ans)
 static void tx_begin(vfc_ans_t *v, unsigned n_s)
 {
     vfc_mod_init(&v->mod, v->gain);
+    if (v->rx.b3200) vfc_mod_3200(&v->mod);
     vfc_trn_init(&v->trn, V34_GPA, n_s);
     v->sym = 0;
 }
@@ -378,6 +389,7 @@ static void cd_push(vfc_ans_t *v)
  * same wait (VFCA_WAIT's; its S-bar timed from the new S) */
 static void relisten(vfc_ans_t *v)
 {
+    int b3200 = v->rx.b3200;
     v->drop_bad = (uint16_t)(v->known_bad > UINT16_MAX ? UINT16_MAX : v->known_bad);
     if (v->s_drops < UINT8_MAX) v->s_drops++;
     v->known_bad = 0;
@@ -385,6 +397,7 @@ static void relisten(vfc_ans_t *v)
     v->e_acc = 0; v->e_n = 0; v->e_run = 0;
     v->far_acc = 0; v->far_n = 0;
     vfc_rx_init(&v->rx, &v->shell, V34_GPC, v->put, v->user);
+    if (b3200) vfc_rx_3200(&v->rx);
 }
 
 /* ---- (0.9.0) the caller's retrain request (vfc_ans.h VFCA_RN) ----
@@ -476,6 +489,7 @@ static void rn_rx(vfc_ans_t *v, int32_t k)
             v->rn_e = (uint16_t)w0;
             /* a rate both ways, one we offered and it did (its R, heard) */
             if (!rt || !(v->r_ours & rt->bit) || (v->rn_r && !(v->rn_r & rt->bit))) { fail(v, VFCA_ERR_BAD_E); return; }
+            if (v->rx.b3200) rt = &vfc_3200_14400;
             v->rate = rt;
             vfc_shell_init(&v->shell, rt);
             /* its data from the symbol after its E's last, as in its sequence 2 */
@@ -578,16 +592,18 @@ static void rx_symbol(vfc_ans_t *v)
             else if (v->sw_ones >= SW_ONES && ++v->sw_zeros == SW_ZEROS) v->rx_sw = k - 7;
         }
         v->nbits += 2;
-        if (v->rx_sw >= 0 && k == v->rx_sw + SEQ2_AFTER_SW && v->state == VFCA_WAIT) {
+        /* An overlapping caller can reach this point before we finish T1. */
+        if (v->rx_sw >= 0 && k >= v->rx_sw + SEQ2_AFTER_SW && v->state == VFCA_WAIT) {
             /* our R: the rates the line carries, from the receiver's error
              * on the caller's training 1 (we silent) and our echo's residue */
             v->line_db10 = (int16_t)vfc_line_db10(v->rx.q.mse, v->res_n ? v->res_acc / v->res_n : -1,
                                                   v->far_n ? v->far_acc / v->far_n : 0);
-            v->r_ours = (uint16_t)vfc_r_of(vfc_rates_for(v->line_db10, v->max_bps));
+            v->r_ours = v->rx.b3200 ? VFC_RATE_14400 : (uint16_t)vfc_r_of(vfc_rates_for(v->line_db10, v->max_bps));
             v->seq2.r = v->r_ours;
             /* (0.9.0) the caller's clock: a Rockwell's, ours at it */
             v->clock_ppm = (int16_t)vfc_clock_ppm(&v->rx.q);
-            v->rockwell = (uint8_t)(v->webtv_t1 && v->clock_ppm >= VFC_RW_PPM_MIN && v->clock_ppm <= VFC_RW_PPM_MAX);
+            v->rockwell = (uint8_t)(!v->rx.b3200 && v->webtv_t1 &&
+                                    v->clock_ppm >= VFC_RW_PPM_MIN && v->clock_ppm <= VFC_RW_PPM_MAX);
             tx_begin(v, VFC_S2_LEN);
             if (v->rockwell) vfc_mod_rockwell(&v->mod);
             enter(v, VFCA_SEQ2);
@@ -608,6 +624,7 @@ static void rx_symbol(vfc_ans_t *v)
                     fail(v, VFCA_ERR_BAD_E);
                     return;
                 }
+                if (v->rx.b3200) rt = &vfc_3200_14400;
                 v->rate = rt;
                 v->seq2.e = (uint16_t)vfc_e_of(rt);     /* our E: the transmitter on our R's next block end */
                 vfc_shell_init(&v->shell, rt);
@@ -672,10 +689,13 @@ static void s_watch(vfc_ans_t *v, int16_t rx)
 {
     v->e_acc += (int32_t)rx * rx;
     if (++v->e_n < E_BLOCK) return;
-    if (v->t >= E_SETTLE && v->t >= ec_from(v) && v->sym < v->t1_sw) {
+    /* Overlapping training: use the frozen canceller and the WebTV
+     * floor after the channel tail. S-bar and known symbols verify lock. */
+    if (!v->rx.b3200 && v->t >= E_SETTLE && v->t >= ec_from(v) && v->sym < v->t1_sw) {
         v->e_base += v->e_acc; v->e_blocks++;
-    } else if (v->sym >= v->t1_sw && v->e_blocks > 0) {
-        int64_t base = v->e_base / v->e_blocks, floor = E_FLOOR;
+    } else if (v->rx.b3200 ? v->t1_n >= MS8(60) : v->sym >= v->t1_sw && v->e_blocks > 0) {
+        int64_t base = v->rx.b3200 ? 0 : v->e_base / v->e_blocks;
+        int64_t floor = v->rx.b3200 ? S_FLOOR_WEBTV : E_FLOOR;
         if ((v->webtv_on || in_silence(v)) && v->res_n > 0) {
             base = v->res_acc * E_BLOCK / v->res_n; floor = S_FLOOR_WEBTV;
         }
@@ -819,7 +839,6 @@ static void s800_rx(vfc_ans_t *v, int16_t rx)
 static int rn_restart(vfc_ans_t *v, int16_t rx)
 {
     int32_t gap, at, left;
-    int delay, cap;
     uint16_t count;
     uint8_t retry;
     uint32_t symbols;
@@ -836,10 +855,8 @@ static int rn_restart(vfc_ans_t *v, int16_t rx)
      * Keep the request history and the configured line, not the old
      * equaliser, scramblers, frame counters or negotiated rate. */
     left = MS8(RN_WAIT_MS) - v->t;
-    delay = v->echo_delay; cap = v->max_bps;
     count = v->rn_n; at = v->rn_at; retry = v->rn_retry; symbols = v->rn_sym;
-    vfc_ans_init(v, v->gain, v->get, v->put, v->user);
-    vfc_ans_line(v, delay, cap);
+    ans_init(v, v->gain, v->get, v->put, v->user, 1);
     v->rn_left = left;
     v->rn_n = count; v->rn_at = at; v->rn_retry = retry; v->rn_sym = symbols;
     enter(v, VFCA_S800);
@@ -861,7 +878,7 @@ static int rn_restart(vfc_ans_t *v, int16_t rx)
 static int16_t tick_state(vfc_ans_t *v, int16_t rx);
 static int ec_mu(const vfc_ans_t *v)
 {
-    if (v->state != VFCA_T1 || v->sym >= v->t1_sw || v->t < ec_from(v)) return -1;
+    if (v->rx.b3200 || v->state != VFCA_T1 || v->sym >= v->t1_sw || v->t < ec_from(v)) return -1;
     return v->t < ec_from(v) + EC_FAST_N ? 2 : 5;
 }
 
@@ -880,7 +897,7 @@ int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx)
     ecdly_put(&v->ecd, v->last_tx);
     e = ec_tick(&v->ec, ecdly_ref(&v->ecd, 0), rx, ec_mu(v));
     ecdly_next(&v->ecd);
-    if (v->state == VFCA_T1 && v->sym < v->t1_sw) {
+    if (!v->rx.b3200 && v->state == VFCA_T1 && v->sym < v->t1_sw) {
         if (v->echo_delay < 0 && v->t >= 1 && v->t <= ECDLY_SAMPLES && ecdly_measure(&v->ecd, v->t, rx, 1))
             ec_init(&v->ec);
         if (v->t >= ec_from(v) + RES_FROM) { v->res_acc += (int32_t)e * e; v->res_n++; }
@@ -928,11 +945,19 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         }
         /* our training 1, A0 + 703.5 ms (5.3): from this sample */
         if (v->onset_at < 0 && !v->rn_left) { fail(v, VFCA_ERR_ONSET); break; }
-        tx_begin(v, VFC_S1_LEN);
         v->zeros = 0;
         /* the switch and the WebTV adaptations, fixed for the start-up:
          * the frames have ended */
         v->webtv_on = (uint8_t)(v->webtv && v->webtv_t1);
+        /* Observed WebTV restart profile, not a general C3 bit assignment. */
+        if (v->rn_left && v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
+            v->cf_n[3] >= 2 && v->cf[3] == 0x01a01e13u) {
+            vfc_rx_3200(&v->rx);
+        } else if (v->rn_left) {
+            ec_init(&v->ec);
+            vfc_ans_line(v, v->echo_delay, v->max_bps);
+        }
+        tx_begin(v, VFC_S1_LEN);
         v->t1_sw = v->webtv_on ? T1_SWITCH_WEBTV : T1_SWITCH;
         v->t1_n = 0;
         enter(v, VFCA_T1);
@@ -945,7 +970,7 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         }
         y = vfc_mod_out(&v->mod);
         if (!v->s_heard) s_watch(v, rx);
-        if ((v->s_heard && v->t >= v->t_end) || v->zeros >= ZEROS_CUT) enter(v, VFCA_WAIT);
+        if ((!v->rx.b3200 && v->s_heard && v->t >= v->t_end) || v->zeros >= ZEROS_CUT) enter(v, VFCA_WAIT);
         break;
     case VFCA_WAIT:
         /* our training's last symbols ring out; the caller trains (a

@@ -59,6 +59,7 @@ typedef struct {
     uint16_t scale;         /* the unit over 14400's, Q15 */
 } vfc_rate_t;
 extern const vfc_rate_t vfc_rates[VFC_NRATES];      /* 14400 first, 2400 a step */
+extern const vfc_rate_t vfc_3200_14400;
 #define VFC_R14400 (&vfc_rates[0])
 /* the rate of bps; NULL: none */
 const vfc_rate_t *vfc_rate_of_bps(int bps);
@@ -208,6 +209,7 @@ typedef struct {
                                (a Rockwell's clock: floor(77 n / 180)) */
     uint8_t  ph;            /* the next sample's n mod 49 (180) */
     uint8_t  r7;            /* ... and 3 n mod 7 (77 n mod 180) */
+    uint8_t  b3200;         /* 3200 baud on 1920 Hz */
     uint8_t  rw;            /* 1: a Rockwell V.FC modem's clock (vfc_mod_rockwell) */
     int16_t  gain;          /* Q12 */
 } vfc_mod_t;
@@ -221,6 +223,8 @@ void    vfc_mod_init(vfc_mod_t *m, int gain_q12);
  * clock"); the same symbols, its own pulse (a shaped root raised cosine,
  * tools/gen_tabs.py), the same level */
 void    vfc_mod_rockwell(vfc_mod_t *m);
+/* After init, before the first sample, for overlapping WebTV restarts. */
+void    vfc_mod_3200(vfc_mod_t *m);
 /* 1: the next sample needs a symbol not yet pushed. A symbol not pushed
  * when its sample comes is zero (a segment's end rings out). */
 static inline int vfc_mod_want(const vfc_mod_t *m) { return m->khi >= m->nsym; }
@@ -388,6 +392,7 @@ unsigned vfc_tdem_put(vfc_tdem_t *d, unsigned q);
 typedef struct {
     qamrx_t   q;
     sdet_t    sd;
+    uint8_t   b3200;
     const v34_params_t *shell;
     const vfc_rate_t *rate;     /* data mode's (vfc_rx_data_begin) */
     int64_t   rx_inv;           /* the rate's z conj(RX_U) to Q8 lattice units (vfc_rx.c) */
@@ -438,6 +443,8 @@ typedef struct {
 #define VFC_CD_SYMS 1024
 #define VFC_CD_REPS 3
 
+/* Select 3200 baud on 1920 Hz after init, before listening for S. */
+void     vfc_rx_3200(vfc_rx_t *r);
 /* far_poly: the far transmitter's scrambler (V34_GPC: the caller); put
  * gets the data bits. shell (vfc_shell_init for data mode's rate) must
  * outlive r */

@@ -87,9 +87,9 @@ rw_scale = math.sqrt(sum(abs(v) ** 2 for v in g.values()) / sum(rw_pulse(m) ** 2
 
 taps_rw = []
 ntaps_rw = []
-for p in range(NPH_RW):
-    f7 = 7.0 * ((77 * p) % 180) / 180.0
-    c = complex(math.cos(2 * math.pi * 11 * p / 45), math.sin(2 * math.pi * 11 * p / 45))
+def shaped_taps(p, step, period, carrier):
+    f7 = 7.0 * ((step * p) % period) / period
+    c = complex(math.cos(carrier), math.sin(carrier))
     row = []
     j = 0
     while f7 + 7 * j - 60 <= 60:
@@ -97,10 +97,19 @@ for p in range(NPH_RW):
         row.append((int(round(h.real)), int(round(h.imag))))
         j += 1
     assert len(row) <= NTAP
+    return row
+
+
+for p in range(NPH_RW):
+    row = shaped_taps(p, 77, 180, 2 * math.pi * 11 * p / 45)
     ntaps_rw.append(len(row))
-    while len(row) < NTAP:
-        row.append((0, 0))
-    taps_rw.append(row)
+    taps_rw.append(row + [(0, 0)] * (NTAP - len(row)))
+
+# WebTV restart: 3200 symbols/s on 1920 Hz at 8 kHz.
+taps_3200 = []
+for p in range(25):
+    row = shaped_taps(p, 2, 5, 2 * math.pi * 6 * p / 25)
+    taps_3200.append(row + [(0, 0)] * (NTAP - len(row)))
 
 # Every rate's constellation (spec 7.4 for 14400; vfc/README.md, "Rates",
 # for the rest): first-quadrant point pairs, each pair's two points and their
@@ -243,9 +252,9 @@ def mean_energy(q, M, Ks):
 U_RE, U_IM = 385, 192           # vfc.h VFC_U_RE, VFC_U_IM: 14400's unit, Q11
 rates = []
 e14400 = None
-for bps, q, M in RATES:
-    B = bps * 7 // 600
-    assert B * 600 == bps * 7
+assert all(b * 7 % 600 == 0 for b, _, _ in RATES)
+# 40 symbols at 3200 baud carry 180 bits at 14400 bit/s.
+for bps, q, M, B in [(b, q, m, b * 7 // 600) for b, q, m in RATES] + [(14400, 0, 6, 180)]:
     kmax = -(-(B - 5 * (16 + 8 * q)) // 5)
     e = B - 5 * (16 + 8 * q + kmax - 1)
     assert 1 <= e <= 5
@@ -266,7 +275,8 @@ for bps, q, M in RATES:
     rates.append((bps, q, M, kmax, e, npairs, lim, 1 << RATE_BIT[bps], ure, uim, scale, float(E)))
 assert rates[0][8:11] == (U_RE * 16, U_IM * 16, 32768)
 
-peak = max(max(abs(a), abs(b)) for row in taps + taps_rw for a, b in row)
+rate_3200 = rates.pop()
+peak = max(max(abs(a), abs(b)) for row in taps + taps_rw + taps_3200 for a, b in row)
 assert peak < 8192, peak
 
 out = sys.stdout
@@ -301,6 +311,13 @@ for p, row in enumerate(taps_rw):
         out.write("        " + " ".join("{%6d, %6d}," % t for t in row[i:i + 6]) + "\n")
     out.write("    },\n")
 out.write("};\n\n")
+out.write("const int16_t vfc_pb_3200[VFC_PB_3200_PH][VFC_PB_TAPS][2] = {\n")
+for p, row in enumerate(taps_3200):
+    out.write("    { /* %d */\n" % p)
+    for i in range(0, NTAP, 6):
+        out.write("        " + " ".join("{%6d, %6d}," % t for t in row[i:i + 6]) + "\n")
+    out.write("    },\n")
+out.write("};\n\n")
 out.write("/* [pair][coset] -> (x, y): every rate's points (vfc.h vfc_rates; pairs\n")
 out.write(" * 0-4 are 14400's rings, spec 7.4) */\n")
 out.write("const int8_t vfc_pts[VFC_NPAIRS][8][2] = {\n")
@@ -320,3 +337,4 @@ out.write("const vfc_rate_t vfc_rates[VFC_NRATES] = {\n")
 for r in rates:
     out.write("    { %5d, %d, %d, %2d, %d, %2d, %2d, 0x%04X, %4d, %4d, %5d },\n" % r[:11])
 out.write("};\n")
+out.write("const vfc_rate_t vfc_3200_14400 = { %5d, %d, %d, %2d, %d, %2d, %2d, 0x%04X, %4d, %4d, %5d };\n" % rate_3200[:11])

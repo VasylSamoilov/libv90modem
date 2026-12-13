@@ -26,6 +26,16 @@ a V.FC caller's retrains starting with a full WebTV restart
   retrain 2: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
   retrain 3: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
+a V.FC caller's retrains with overlapping WebTV training at 3200 baud
+  retrain 1: retraining from 0.047 s after its request, moving again at 7.952 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
+  retrain 2: retraining from 0.051 s after its request, moving again at 0.151 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
+  retrain 3: retraining from 0.051 s after its request, moving again at 0.148 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
+  retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
+a V.FC caller's retrains with a shorter S at 3200 baud
+  retrain 1: retraining from 0.047 s after its request, moving again at 7.902 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
+  retrain 2: retraining from 0.051 s after its request, moving again at 0.151 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
+  retrain 3: retraining from 0.051 s after its request, moving again at 0.151 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
+  retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
 a V.FC caller's retrains at the deadline
 the start-up's diagnosis (v90m_get_vfc_start)
   no E: VFCA_ERR_NO_E at 9.68 s; switch heard 8191, R 88C5, ours FFC5 (line 38.6 dB), misses 0, our switch 8191, the mark 0 (C0 the WebTV's 0), last 64 bits 6D850D9863572A57
@@ -97,4 +107,4 @@ the link supervisor (14400: VFC_SUP_SIGMA is set for its limit)
     shadow: sup_step, give_up (cause 3); SNR 15.2 mean 16.4 margin -0.7, evidence 001
     shadow: sup_dead, give_up (cause 4); SNR -8.5 mean -6.3 margin -23.4, evidence 039
     vfc_lost, give_up (cause 4); SNR -8.5 mean -8.5 margin -25.6, evidence 039
-test_vfc_api: 817 checks, 0 failures
+test_vfc_api: 997 checks, 0 failures

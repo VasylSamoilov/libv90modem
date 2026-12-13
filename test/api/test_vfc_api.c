@@ -254,7 +254,7 @@ static void restart_deadline(void)
     CHECK_EQ_I(connects, 1); CHECK_EQ_I(stops, 1); CHECK_EQ_I(moves, 1);
 }
 
-enum { RT_SHORT, RT_RESTART, RT_DEADLINE };
+enum { RT_SHORT, RT_RESTART, RT_3200, RT_3200_SHORT_S, RT_DEADLINE };
 static void test_retrain(int restart)
 {
     static const char to_an[] = "V.FC after its retrain, caller to answerer\r\n";
@@ -265,7 +265,10 @@ static void test_retrain(int restart)
     v90m_diag d;
     long k, at = -1;
     int err, i;
-    printf("a V.FC caller's retrains%s\n", restart == RT_DEADLINE ? " at the deadline" : restart ? " starting with a full WebTV restart" : "");
+    int overlap = restart == RT_3200 || restart == RT_3200_SHORT_S;
+    printf("a V.FC caller's retrains%s\n", restart == RT_3200_SHORT_S ? " with a shorter S at 3200 baud" :
+           restart == RT_3200 ? " with overlapping WebTV training at 3200 baud" :
+           restart == RT_DEADLINE ? " at the deadline" : restart ? " starting with a full WebTV restart" : "");
     an_a = v90m_async_create(&err); cl_a = v90m_async_create(&err);
     v90m_cfg_default(&c);
     c.modulations |= V90M_MOD_VFC;
@@ -287,11 +290,19 @@ static void test_retrain(int restart)
     for (i = 1; restart != RT_DEADLINE && i <= 4; i++) {
         uint32_t original = cl.c_cf[0];
         long req = -1, back = -1;
-        int saw_rt = 0, full = restart == RT_RESTART && i == 1, decoy_checked = 0;
+        int saw_rt = 0, full = (restart == RT_RESTART || overlap) && i == 1, decoy_checked = 0;
         CHECK_EQ_I(vfccall_retrain(&cl), 0);
         for (k = 0; k < 8000L * (full ? 16 : 3); k++) {
             if (full && k == 2 * 8000) {
                 vfccall_restart_webtv(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
+                if (overlap) {
+                    cl.c_cf[3] = 0x01a01e13u;
+                    /* The shorter S puts its switch before our zeros end. */
+                    cl.t1_s = restart == RT_3200 ? 336 : 180;
+                    cl.t1_sw = cl.t1_s + VFC_SBAR_LEN + 7936;
+                    vfccall_rate(&cl, &vfc_3200_14400);
+                    vfc_rx_3200(&cl.rx);
+                }
                 vfccall_late(&cl, 2174);
                 cl.s2.ones2 = 8; cl.wait_sync = 1;
             }
@@ -325,6 +336,11 @@ static void test_retrain(int restart)
             CHECK_EQ_I(log.retrain_retries, full ? 2 : 0);
             if (full) {
                 CHECK(decoy_checked);
+                if (overlap) {
+                    CHECK_EQ_I(log.r_ours, VFC_RATE_14400);
+                    CHECK_EQ_I(log.rx_sw, 7936);
+                    CHECK(log.s_ms >= 60 && log.s_ms < 200);
+                }
                 CHECK(log.webtv && log.c0_webtv);
                 CHECK_EQ_I(log.r_far, cl.s2.r);
                 CHECK(cl.a0_heard > 0);
@@ -1182,6 +1198,8 @@ int main(void)
     test_call();
     test_retrain(RT_SHORT);
     test_retrain(RT_RESTART);
+    test_retrain(RT_3200);
+    test_retrain(RT_3200_SHORT_S);
     test_retrain(RT_DEADLINE);
     start_diag();
     webtv_lapm(0, V90M_EC_CONNECTED);

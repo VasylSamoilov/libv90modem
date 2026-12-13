@@ -10,6 +10,9 @@
 #define VFC_PB_TAPS 18
 extern const uint8_t vfc_pb_n[VFC_PB_PH];
 extern const int16_t vfc_pb[VFC_PB_PH][VFC_PB_TAPS][2];
+/* 3200 baud on 1920 Hz: 10 symbols and 6 carrier cycles in 25 samples. */
+#define VFC_PB_3200_PH 25
+extern const int16_t vfc_pb_3200[VFC_PB_3200_PH][VFC_PB_TAPS][2];
 /* the same at a Rockwell V.FC modem's clock (vfc_mod_rockwell): one row per
  * sample phase n mod 180 */
 #define VFC_PB_RW_PH 180

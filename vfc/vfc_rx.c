@@ -29,6 +29,7 @@ typedef char rx_ref_check[QRX_REF == 2 * VFC_ONE ? 1 : -1];
 void vfc_rx_init(vfc_rx_t *r, const v34_params_t *shell, int far_poly, v34_putbit_fn put, void *user)
 {
     unsigned w, sp;
+    r->b3200 = 0;
     qamrx_init(&r->q, 3429, 4, 7);             /* 1959.18 Hz = 4 / 7 of the symbol rate */
     sdet_init(&r->sd, 3429, 4, 7);
     r->shell = shell; r->put = put; r->user = user;
@@ -40,11 +41,18 @@ void vfc_rx_init(vfc_rx_t *r, const v34_params_t *shell, int far_poly, v34_putbi
     vfc_rx_data_begin(r, VFC_R14400);
 }
 
+void vfc_rx_3200(vfc_rx_t *r)
+{
+    r->b3200 = 1;
+    qamrx_init(&r->q, 3200, 3, 5);
+    sdet_init(&r->sd, 3200, 3, 5);
+}
+
 void vfc_rx_sync(vfc_rx_t *r, int sym_q1)
 {
-    /* sym_q1 / 2 symbols after the boundary is 7 sym_q1 / 6 samples; the
+    /* sym_q1 / 2 symbols after the boundary at 7/3 or 5/2 samples per symbol; the
      * detector fired SDET_DELAY + 1 samples after it reached the input */
-    int32_t d = (int32_t)(((int64_t)sym_q1 * 7 * 256) / 6) - (SDET_DELAY(&r->sd) + 1) * 256;
+    int32_t d = (r->b3200 ? sym_q1 * 320 : (int32_t)(((int64_t)sym_q1 * 7 * 256) / 6)) - (SDET_DELAY(&r->sd) + 1) * 256;
     qamrx_sync(&r->q, d);
 }
 
