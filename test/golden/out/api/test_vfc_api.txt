@@ -88,6 +88,8 @@ the start-up's diagnosis (v90m_get_vfc_start)
     its clock -15 ppm, a Rockwell's 0
 WebTV short request at 14400 bit/s, stopped at sample 490, resumed at 1128
 WebTV short request at 16800 bit/s, stopped at sample 490, resumed at 1128
+WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
+WebTV short request at 14400 bit/s, stopped at sample 489, resumed at 1127
 our caller and our answerer, both with V.FC, the answerer forced to it
   moving at 9.27 s: caller V.FC 28800/28800, answerer V.FC 28800/28800; caller's diag V.FC, data
   caller's log: valid 1, alternation at 861 ms, other 0; C x 6 4 4 4 11
@@ -129,4 +131,4 @@ the link supervisor (14400: VFC_SUP_SIGMA is set for its limit)
     shadow: sup_step, give_up (cause 3); SNR 15.2 mean 16.4 margin -0.7, evidence 001
     shadow: sup_dead, give_up (cause 4); SNR -8.5 mean -6.3 margin -23.4, evidence 039
     vfc_lost, give_up (cause 4); SNR -8.5 mean -8.5 margin -25.6, evidence 039
-test_vfc_api: 1421 checks, 0 failures
+test_vfc_api: 1463 checks, 0 failures
