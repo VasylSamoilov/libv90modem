@@ -1,7 +1,7 @@
 prefix
-  size   8 of 504: the prefix, the rest untouched: yes
-  size 144 of 504: the prefix, the rest untouched: yes
-  size 308 of 504: the prefix, the rest untouched: yes
+  size field only: prefix matches, rest untouched: yes
+  before k56: prefix matches, rest untouched: yes
+  before negotiation: prefix matches, rest untouched: yes
 options_field
   every option valid in .options: yes; (0.9.0) every bit there is one
   V90M_OPT_NEG_EVENTS in .modulations / in .options: 6 / 6 negotiation events, the caller heard the same
