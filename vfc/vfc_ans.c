@@ -433,9 +433,8 @@ static void rn_begin(vfc_ans_t *v, int32_t k)
 /* On 3429-baud WebTV calls a short hold (56 or 57 symbols observed)
  * can go straight into a reversal and R. The hold alone also opens a
  * cleardown. Keep receiving data until four complete, aligned copies of
- * the observed 14400/16800 offer follow the descrambler's settling time.
+ * one valid offer follow the descrambler's settling time.
  * The training decoder is free during data. Keep its phase for E. */
-#define WEBTV_SHORT_R 0x89c5u
 static void rn_short_watch(vfc_ans_t *v, int32_t k, int prev_x, int prev_y)
 {
     const qamrx_t *q = &v->rx.q;
@@ -458,16 +457,21 @@ static void rn_short_watch(vfc_ans_t *v, int32_t k, int prev_x, int prev_y)
     i = v->short_n++;
     /* Skip the reversal and two words (32 bits > RN_SYNC). */
     if (i < VFC_CD_REV + 16) return;
-    if (b != ((WEBTV_SHORT_R >> (2u * ((i - VFC_CD_REV) & 7u))) & 3u)) {
-        v->short_n = 0;
-        return;
-    }
+    /* In data mode rn_win is idle. Four words overwrite all 64 bits,
+     * including any previous exchange. Keep the same bit order as rn_rx. */
+    v->rn_win = (v->rn_win >> 2) | (uint64_t)b << 62;
     if (v->short_n == VFC_CD_REV + 16 + 4 * 8) {
+        uint16_t r = (uint16_t)v->rn_win;
+        if (!vfc_rate_ok(r) || !(r & v->r_ours & VFC_RATE_BITS) ||
+            v->rn_win != 0x0001000100010001ULL * r) {
+            v->short_n = 0;
+            return;
+        }
         rn_begin(v, k);
         v->short_r = 1;
         v->rn_rx = 1;
-        v->rn_r = WEBTV_SHORT_R;
-        v->rn_win = 0x0001000100010001ULL * WEBTV_SHORT_R;
+        v->rn_r = r;
+        v->rn_win = 0x0001000100010001ULL * r;
         v->rn_bits = v->tdem.n;
     }
 }

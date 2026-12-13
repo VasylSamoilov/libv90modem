@@ -576,13 +576,16 @@ In seven recordings the caller held one point for 56 or 57 symbols,
 reversed and sent R `89C5` (14400 and 16800 bit/s) without waiting for
 our answer. The ordinary 128-symbol detector missed this request. Where
 a full retrain followed, the caller repeated R for about 2.8 seconds
-before returning to a held carrier.
+before returning to a held carrier. In a later recording the caller
+reached 16800 and sent another short request 21 seconds after the
+first. The new R was `8BC5`, adding 19200 bit/s.
 
 During 3429-baud data with the WebTV mark, matching C0 and WebTV training
 enabled, a run of 48 to 64 phase steps can start a check. We require
 four opposite points above the carrier floor. After the eight-symbol
 reversal and two words for descrambler settling, the next four aligned
-words must all be `89C5`. The data receiver keeps running until then.
+words must match, form a valid R and offer at least one rate in common
+with our R. The data receiver keeps running until then.
 A cleardown uses a similar preamble but offers no rates.
 
 The answerer continues the differential decoder from this R and uses
@@ -592,7 +595,8 @@ the short offer and permits a full restart. This counts as one retrain
 with one deadline. LAPM timers are unchanged.
 
 Replay verifies detection only. Simulation checks queued LAPM data
-in both directions at both rates and a fallback to a full restart.
+in both directions across successive changes from 14400 to 16800,
+19200 and back to 14400 bit/s. A separate test covers a full restart.
 Live recovery and the cause of carrier loss after a full restart
 remain unverified.
 

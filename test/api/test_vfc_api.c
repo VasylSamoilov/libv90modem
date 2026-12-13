@@ -1147,7 +1147,7 @@ static void ec_put(void *p, int bit)
 }
 /* The short preamble alone must not stop the link. A cleardown has
  * exactly this preamble but its R offers no rates. */
-static void short_control(uint16_t word, int webtv)
+static void short_control(uint16_t word, int webtv, uint16_t last)
 {
     v90m_cfg cfg;
     v90m_state s;
@@ -1155,6 +1155,7 @@ static void short_control(uint16_t word, int webtv)
     int n, err;
     v90m_cfg_default(&cfg);
     cfg.modulations |= V90M_MOD_VFC;
+    cfg.max_down_bps = cfg.max_up_bps = 19200;
     an = v90m_create(&cfg, &err);
     CHECK(an != NULL);
     if (!an) return;
@@ -1173,6 +1174,8 @@ static void short_control(uint16_t word, int webtv)
     cl.rt_early_r = word;
     CHECK_EQ_I(vfccall_retrain(&cl), 0);
     for (n = 0; n < 8000; n++) {
+        /* Replace only the last of the four checked words and onward. */
+        if (last && cl.rt_sym >= VFC_CD_PRE + VFC_CD_REV + 5 * 8) cl.rt_early_r = last;
         step();
         v90m_get_state(an, &s);
         if (s.end || s.retraining) break;
@@ -1187,7 +1190,7 @@ static void short_control(uint16_t word, int webtv)
 
 /* Interrupt traffic in both directions. The caller sends its R before
  * hearing ours. Stop each LAPM endpoint only when its own modem stops. */
-static void early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps)
+static int16_t early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps, uint16_t offer, int request)
 {
     uint8_t up[1024], down[1024], dst[1024], tx;
     v90m_state s;
@@ -1200,7 +1203,7 @@ static void early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps)
     CHECK_EQ_I(v90m_ec_write(a->ec, down, sizeof down), sizeof down);
     CHECK_EQ_I(v90m_ec_write(c->ec, up, sizeof up), sizeof up);
     cl.rt_bps = (uint16_t)bps;
-    cl.rt_early_r = 0x89c5;
+    cl.rt_early_r = offer;
     for (n = 0; n < 3 * 8000; n++) {
         if (n == 150) {
             CHECK_EQ_I(vfccall_retrain(&cl), 0);
@@ -1235,12 +1238,13 @@ static void early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps)
     CHECK(stopped > 150 && stopped < 950 && back > stopped && back < 4150);
     CHECK(s.moving && !s.end && s.tx_bps == bps && s.rx_bps == bps);
     CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
-    CHECK_EQ_I(log.retrain_requests, 1);
+    CHECK_EQ_I(log.retrain_requests, request);
     CHECK_EQ_I(log.retrain_r, cl.rt_early_r);
     CHECK_EQ_I(log.retrain_e, cl.rt_e_sent);
     CHECK(n < 3 * 8000);
     CHECK(v90m_ec_read(a->ec, dst, sizeof dst) == sizeof dst && !memcmp(up, dst, sizeof up));
     CHECK(v90m_ec_read(c->ec, dst, sizeof dst) == sizeof dst && !memcmp(down, dst, sizeof down));
+    return rx;
 }
 
 static void webtv_lapm(int delay_ms, int expected, int restart_bps)
@@ -1304,7 +1308,14 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps)
         CHECK_EQ_I(sent, 1);
         CHECK_EQ_I(v90m_ec_read(a.ec, &got, 1), 1); CHECK_EQ_I(got, y);
         CHECK_EQ_I(v90m_ec_read(c.ec, &got, 1), 1); CHECK_EQ_I(got, x);
-        if (restart_bps) early_lapm(&a, &c, rx, restart_bps);
+        if (restart_bps) {
+            rx = early_lapm(&a, &c, rx, restart_bps, 0x89c5, 1);
+            /* Same call, same LAPM state. The next R adds 19200. */
+            if (restart_bps == 16800) {
+                rx = early_lapm(&a, &c, rx, 19200, 0x8bc5, 2);
+                early_lapm(&a, &c, rx, 14400, VFC_RATE_14400, 3);
+            }
+        }
     }
 done:
     v90m_destroy(an);
@@ -1325,9 +1336,11 @@ int main(void)
     test_retrain(RT_FALLBACK);
     test_retrain(RT_DEADLINE);
     start_diag();
-    short_control(VFC_RATE_NONE, 1);
-    short_control(0x89c4, 1);  /* corrupted R */
-    short_control(0x89c5, 0);  /* ordinary caller */
+    short_control(VFC_RATE_NONE, 1, 0);
+    short_control(0x89c5, 1, 0x8bc5);  /* three identical words, then a different valid R */
+    short_control(0x8c85, 1, 0);       /* 21600 only, above our ceiling */
+    short_control(0x89c4, 1, 0);  /* corrupted R */
+    short_control(0x89c5, 0, 0);  /* ordinary caller */
     webtv_lapm(0, V90M_EC_CONNECTED, 14400);
     webtv_lapm(0, V90M_EC_CONNECTED, 16800);
     webtv_lapm(719, V90M_EC_CONNECTED, 0);
