@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.29 (2026-12-13)
 
 - V.FC accepts successive short WebTV requests with different rate offers.
   The answerer checks four identical valid words and requires a shared
