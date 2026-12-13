@@ -585,23 +585,32 @@ The host keeps the same connection with data stopped. The original
 30-second retrain deadline covers the whole exchange. With no measured
 onset in the new exchange, the onset diagnostic is -1.
 
-On two such restarts, the WebTV mark and repeated C3 values
-`0x01a01e13` and `0x01000ec3`
-accompanied a change to 3200 baud on 1920 Hz. The caller began S about
-120 ms into our training. Measuring echo delay again during this overlap
-picked up the caller. For this restart only, the answerer keeps the
+On three such restarts the caller changed to 3200 baud on 1920 Hz.
+We have to choose our transmit clock before hearing its S. C3 varied
+across all three recordings. For full restarts with WebTV mode active,
+WebTV C0 and repeated C3, the answerer recognizes the following frames
+when each is received at least twice. These are C1 `0x01125e25`, C2 `0x01c5ce02`
+and the mark `0x01700e08` after C3. It also accepts the two previously
+recognized C3 values (`0x01a01e13` and `0x01000ec3`) under the original
+conditions. The same C1 and C2 occur at initial startup, where this rule
+does not apply. These frames identify an observed caller profile. We
+do not know which bits, if any, specify the baud rate.
+
+The caller began S about 120 ms into our training. Measuring echo delay
+again during this overlap picked up the caller.
+For this restart only, the answerer keeps the
 trained echo path fixed, starts watching for S after 60 ms and completes
 its own training even when the caller starts early. Sequence 2 waits for
-both our zeros to end and the caller's switch plus 56 symbols. The C3
-match identifies this observed profile only. Its individual bit meanings
-are unknown.
+both our zeros to end and the caller's switch plus 56 symbols.
 
 Replay verified S-bar and the switch at symbol 7936 with zero known
-symbol errors. Neither recording contains a response to a 3200-baud answer.
+symbol errors. None of the three recordings contains a response to a
+3200-baud answer.
 We assume the same clock both ways and offer only 14400 bit/s. That
 gives 36 bits per eight symbols, using 20 shell bits and six rings.
 The simulated caller checks data both ways with two S lengths, including
-a switch before our zeros end. A live caller still needs to confirm the
+a switch before our zeros end. A different C2 with the third C3 keeps
+the original clock in simulation. A live caller still needs to confirm the
 answer waveform, rate exchange and data mapping.
 
 The API test sends two matching frames, a run of mismatches and then
