@@ -127,4 +127,7 @@ static int snr_den(const answer_t *a, int64_t *num, int64_t *den)
 /* V.34 after V.90 Phase 2 has that Phase 2's figure */
 static int rtd(const answer_t *a) { return a->v8.selected == V8_SEL_V90 ? a->p2.rtd : a->v34.p2.rtd; }
 
-const ans_scheme_t ans_v34 = { tick, cleardown, retrain, moving, snr_den, rtd, NULL, 0 };
+static int renegotiate(answer_t *a) { return v34ans_renegotiate(&a->v34, 0); }
+/* the caller's S heard (DX_RN_S), else ours: rate_down's */
+static int reneg_cev(const answer_t *a) { return v34dx_reneg_cev(&a->v34.dx); }
+const ans_scheme_t ans_v34 = { tick, cleardown, retrain, moving, snr_den, rtd, NULL, renegotiate, reneg_cev, 0 };
