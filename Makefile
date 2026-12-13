@@ -372,6 +372,27 @@ $(BUILD)/libtest.a: $(T_OBJ)
 	rm -f $@ && $(AR) rcs $@ $(T_OBJ)
 $(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
 	rm -f $@ && $(ARM_AR) rcs $@ $(ARM_T_OBJ)
+# The host's recorders and benches (rec_*, bench_*) link libtest.a too, and
+# the V.42 and API sources compiled once each (libv42test.a, libapitest.a),
+# instead of compiling the whole tree again for every program. The flags are
+# the ones those programs compiled the sources with (T_CFLAGS, and -Iv42 or
+# -Iinclude -Iapi, which only add include directories searched after the
+# others), so the code is the same; only what is linked, and where, differs.
+V42T_OBJ := $(patsubst %.c,$(BUILD)/tobj42/%.o,$(V42_SRC))
+APIT_OBJ := $(patsubst %.c,$(BUILD)/tobjapi/%.o,$(API_SRC))
+$(BUILD)/tobj42/%.o: %.c $(HDRS) $(LIB_HDR) $(wildcard v42/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(T_CFLAGS) -Iv42 -c -o $@ $<
+$(BUILD)/tobjapi/%.o: %.c $(HDRS) $(LIB_HDR) $(wildcard v42/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -c -o $@ $<
+$(BUILD)/libv42test.a: $(V42T_OBJ)
+	rm -f $@ && $(AR) rcs $@ $(V42T_OBJ)
+$(BUILD)/libapitest.a: $(APIT_OBJ)
+	rm -f $@ && $(AR) rcs $@ $(APIT_OBJ)
+T_LIBS   := $(BUILD)/libtest.a
+T42_LIBS := $(BUILD)/libv42test.a $(BUILD)/libtest.a
+TAPI_LIBS := $(BUILD)/libapitest.a $(BUILD)/libv42test.a $(BUILD)/libtest.a
 $(BUILD)/test_%: test/test_%.c $(BUILD)/libtest.a $(HDRS)
 	$(CC) $(T_CFLAGS) -o $@ $< $(BUILD)/libtest.a $(LDLIBS)
 $(BUILD)/arm_test_%: test/test_%.c $(BUILD)/arm/libtest.a $(HDRS)
@@ -838,13 +859,13 @@ bench-v90: $(BUILD)/rec_v90 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm $(BUILD)/b
 	$(abspath $(BUILD))/bench_api $(V90_REC)
 	LD_LIBRARY_PATH=$(BUILD) $(abspath $(BUILD))/bench_api.so $(V90_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_api.arm $(V90_REC)
-$(BUILD)/rec_v90: tools/rec_v90.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90: tools/rec_v90.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90.c $(T_LIBS) $(LDLIBS)
 # bench_v90 and rec_x2 have V.42 for -e and EC (rig/ec_side.h)
-$(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
+$(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iv42 -o $@ rig/bench_v90.c $(T42_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90.arm: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iv42 -static -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
@@ -870,9 +891,9 @@ bench-x2: $(BUILD)/rec_x2 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_x2 40 0 $(X2_REC) $(X2_ARGS) | tail -3
 	$(abspath $(BUILD))/bench_v90 -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
-$(BUILD)/rec_x2: tools/rec_x2.c rig/ec_side.h $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
+$(BUILD)/rec_x2: tools/rec_x2.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ tools/rec_x2.c $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iv42 -o $@ tools/rec_x2.c $(T42_LIBS) $(LDLIBS)
 .PHONY: bench-x2 cost-x2
 cost-x2: bench-x2 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 15)) $(X2_REC) > $(BUILD)/x2_a.rec; head -c $$((8000 * 16)) $(X2_REC) > $(BUILD)/x2_b.rec; \
@@ -924,9 +945,9 @@ bench-k56: $(BUILD)/rec_k56 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_k56 40 0 $(K56_REC) $(K56_ARGS) | tail -2
 	$(abspath $(BUILD))/bench_v90 -k $(K56_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -k $(K56_REC)
-$(BUILD)/rec_k56: tools/rec_k56.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_k56: tools/rec_k56.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_k56.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_k56.c $(T_LIBS) $(LDLIBS)
 .PHONY: bench-k56 cost-k56
 cost-k56: bench-k56 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 20)) $(K56_REC) > $(BUILD)/k56_a.rec; head -c $$((8000 * 21)) $(K56_REC) > $(BUILD)/k56_b.rec; \
@@ -982,12 +1003,12 @@ bench-v34: $(BUILD)/rec_v34 $(BUILD)/bench_v34 $(BUILD)/bench_v34.arm
 	 t=$$($(QEMU) $(abspath $(BUILD))/bench_v34.arm -s $(V34M_REC) | sed -n 's/^tx hash //p'); \
 	 [ -n "$$h" ] && [ "$$h" = "$$t" ] && [ "$$h" = "$$r" ] || { echo "bench_v34 -s: recorder $$r, host $$h, target $$t"; exit 1; }; \
 	 echo "bench_v34 -s (the echo moved at 10 s): recorder, host and target sent the same, tx hash $$h"
-$(BUILD)/rec_v34: tools/rec_v34.c rig/v34glue.h $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v34: tools/rec_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v34.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v34: rig/bench_v34.c rig/v34glue.h $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v34.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v34: rig/bench_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v34.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v34.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v34.arm: rig/bench_v34.c rig/v34glue.h $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v34.c $(MODEM_SRC) $(LDLIBS)
@@ -1018,12 +1039,12 @@ cost-v90a: $(BUILD)/rec_v90a $(BUILD)/bench_v90a.arm $(CNT_DEP)
 	   echo "V.90 downstream receiver, $$p ppm: data mode $$((d - c)) ARM instructions per second of line (second 3 to 4);" \
 	        "Sd and TRN1d (0.7 s) $$((b - a))"; \
 	 done
-$(BUILD)/rec_v90a: tools/rec_v90a.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90a: tools/rec_v90a.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90a.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v90a: rig/bench_v90a.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90a.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v90a: rig/bench_v90a.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90a.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90a.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90a.arm: rig/bench_v90a.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90a.c $(MODEM_SRC) $(LDLIBS)
@@ -1170,21 +1191,21 @@ cost-bell: $(BUILD)/rec_bell $(BUILD)/bench_bell.arm $(CNT_DEP)
 	   | awk -v m=$$m '{ \
 	       printf "Bell %s caller: %d ARM instructions to data mode, %d in its first second, %d after\n", m == 212 ? "212A" : "103", $$1, $$2, $$3 }'; \
 	 done
-$(BUILD)/rec_bell: tools/rec_bell.c $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_bell: tools/rec_bell.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_bell.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_bell: rig/bench_bell.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -o $@ tools/rec_bell.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_bell: rig/bench_bell.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_bell.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_bell.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_bell.arm: rig/bench_bell.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_bell.c $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/rec_v90c: tools/rec_v90c.c test/v90link.h $(SIM_SRC) $(MODEM_SRC) $(HDRS)
+$(BUILD)/rec_v90c: tools/rec_v90c.c test/v90link.h $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Itest -o $@ tools/rec_v90c.c $(SIM_SRC) $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/bench_v90c: rig/bench_v90c.c $(MODEM_SRC) $(HDRS)
+	$(CC) $(T_CFLAGS) -Itest -o $@ tools/rec_v90c.c $(T_LIBS) $(LDLIBS)
+$(BUILD)/bench_v90c: rig/bench_v90c.c $(T_LIBS) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90c.c $(MODEM_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90c.c $(T_LIBS) $(LDLIBS)
 $(BUILD)/bench_v90c.arm: rig/bench_v90c.c $(MODEM_SRC) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90c.c $(MODEM_SRC) $(LDLIBS)
@@ -1310,12 +1331,12 @@ cost-hst: $(BUILD)/rec_hst $(BUILD)/bench_hst $(BUILD)/bench_hst.arm $(CNT_DEP)
 	 c=$$($(ARMCOUNT) -m $$pc $(abspath $(BUILD))/bench_hst.arm -p $$s \
 	    | awk '{ print $$2 + 0 }'); \
 	 echo "cost-hst: the 0x3R parallel decode $$(awk -v c=$$c -v l=$$loop -v b=$$back -v f=$$frx 'BEGIN { printf "%.2f", (c * 50 - l + b - f) / 1e6 }') M/s for 20 ms, the whole modem ($$c ARM instructions in its 20 ms for the forward receiver alone, $$((c * 50 - loop)) a second; with the rest of holding back, $$((back - frx)): holding back less the forward receiver in data at 14400, $$frx)"
-$(BUILD)/rec_hst: tools/rec_hst.c rig/hst_side.h $(SIM_SRC) $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+$(BUILD)/rec_hst: tools/rec_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_hst.c $(API_SRC) $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
-$(BUILD)/bench_hst: rig/bench_hst.c rig/hst_side.h $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_hst.c $(TAPI_LIBS) $(LDLIBS)
+$(BUILD)/bench_hst: rig/bench_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ rig/bench_hst.c $(API_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ rig/bench_hst.c $(TAPI_LIBS) $(LDLIBS)
 $(BUILD)/bench_hst.arm: rig/bench_hst.c rig/hst_side.h $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iinclude -Iapi -static -o $@ rig/bench_hst.c $(API_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
@@ -1365,9 +1386,9 @@ $(BUILD)/bench_spec.arm: $(SPEC_SRC) include/v90modem.h api/v90m_spec.h modem/si
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) -Iinclude -static -o $@ $(SPEC_SRC) $(LDLIBS)
 # a simulated call of the library's caller, recorded at the answerer as v90d
 # records real ones (tools/rec_orig.c; host only)
-$(BUILD)/rec_orig: tools/rec_orig.c $(SIM_SRC) $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
+$(BUILD)/rec_orig: tools/rec_orig.c $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_orig.c $(API_SRC) $(SIM_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
+	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_orig.c $(TAPI_LIBS) $(LDLIBS)
 # ---- the answerer in V.92 (PCM upstream) on the target: tools/rec_orig v92
 # records the library's caller (2 km, +100 ppm, the answerer's own V.92
 # upstream line), rig/bench_v92a replays it into an answerer set up as
