@@ -61,6 +61,9 @@ static int16_t tick(answer_t *a, int16_t rx)
             ans_rt_begin(a, &ans_rt_vfc, WHY_FAR);
             if (a->phase == ANS_FAILED) return 0;
         } else if (a->retraining && vfc_ans_data(v) && !v->clr) {
+            /* A completed short rate exchange stays in the public count
+             * but returns its slot. Full training retains its charge. */
+            if (v->short_r && a->rt_recent > 0) a->rt_recent--;
             a->retraining = 0; a->bitrate = v->rate->bps;
         } else if (!a->retraining && vfc_ans_data(v)) ans_rt_data_tick(a, &ans_rt_vfc);
     }

@@ -594,6 +594,29 @@ the offer and holds the carrier for 128 symbols, the answerer discards
 the short offer and permits a full restart. This counts as one retrain
 with one deadline. LAPM timers are unchanged.
 
+Two calls lost carrier shortly after moving to 19200 bit/s at different
+answer levels. Both callers increased data amplitude from their 14400
+baseline by about 5.6% at 16800 and 13.6% at 19200. The ordinary
+constant-power reference put outer points near the wrong decision
+boundaries. After a short exchange we scale the receive lattice to
+match those steps. At 55 seconds the decision SNR in the two replays
+rose from 23.5 and 23.6 dB to 41.5 and 41.6 dB. This measures the fit
+to our receiver's decisions. The physical line noise is unchanged.
+
+In the other direction the answerer keeps the working 16800 level
+and mirrors the relative step at 19200 (+7.5% amplitude, about 0.63 dB).
+This improved recovery of supervisory frames in simulated interference.
+The caller's receive calibration and the cause of the drops are unknown.
+The normal rate offer and manual limits still apply. Both adjustments
+require WebTV adaptations enabled, WebTV C0, repeated C1 `01125e25`,
+repeated C2 `01c5ce02` or `01b5de02`, and repeated post-C3 mark
+`01700e08`. The 3200-baud restart rules are unchanged.
+
+A successful short exchange returns its slot in the retrain limit when
+data resumes. The public counts still include it. Simulation checks
+successive requests at both transmit levels with 1024 bytes each way
+per exchange, including a return to 14400 and a separate capped run.
+
 Replay verifies detection only. Simulation checks queued LAPM data
 in both directions across successive changes from 14400 to 16800,
 19200 and back to 14400 bit/s. A separate test covers a full restart.

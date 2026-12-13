@@ -212,6 +212,7 @@ typedef struct {
     int16_t  line_db10;             /* -1: not yet */
     uint16_t r_ours;                /* 0 until our sequence 2 begins */
     const vfc_rate_t *rate;
+    vfc_rate_t short_tx, short_rx; /* per-direction WebTV data units */
     /* the receiver */
     v34_params_t shell;
     vfc_rx_t rx;

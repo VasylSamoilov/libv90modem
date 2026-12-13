@@ -477,7 +477,8 @@ int16_t vfccall_tick(vfccall_t *c, int16_t x)
             }
             if (c->rt == 2 && !rt_push(c)) continue;
             if (c->rt == 4) { vfc_mod_push(&c->mod, 0, 0); continue; }
-            vfc_mod_push_pt(&c->mod, c->rate, vfc_enc_symbol(&c->enc), (c->trn.q + 2u) & 3u);
+            vfc_mod_push_pt(&c->mod, c->tx_units && c->tx_units->bps == c->rate->bps ? c->tx_units : c->rate,
+                            vfc_enc_symbol(&c->enc), (c->trn.q + 2u) & 3u);
         }
         y = vfc_mod_out(&c->mod);
         break;

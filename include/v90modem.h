@@ -64,8 +64,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 8
-#define V90M_VERSION_PATCH 29
-/* "0.8.29": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 30
+/* "0.8.30": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -302,7 +302,8 @@ typedef enum {
  * the Courier's"; not yet confirmed live): v90m_state.retraining and data
  * stopped until both ways move again, at the rate its E names, counted in
  * v90m_stats.retrains; one not done in 30 s, or a fourth in a row (one
- * forgotten a minute of data), ends V90M_END_RETRAIN_FAILED. We never ask
+ * forgotten a minute of data), ends V90M_END_RETRAIN_FAILED. A completed
+ * short WebTV exchange frees its slot in that limit. We never ask
  * for a retrain; calling, a request is not answered. (0x4000 is also V90M_OPT_HST_FWD_FULL, by chance: an option of
  * .options, not of .modulations; the two words are never mixed. 0x2000
  * stays invalid in .modulations: V90M_OPT_DECISION_EVENTS's.) */
@@ -747,7 +748,9 @@ typedef enum {
  * clock (3422.22 baud, D-Modem's) gets our sequence 2 and data at its
  * clock (v90m_vfc_start.rockwell); with the bit, ours (3428.57), as
  * before. The bit also disables the one repeat of the rate delimiter
- * for a WebTV stalled on ones after six records. Ignored when calling. */
+ * for a WebTV stalled on ones after six records. This option also disables
+ * the data amplitude adjustments after short rate exchanges on two WebTV
+ * profiles (including +0.63 dB transmit at 19200). Ignored when calling. */
 #define V90M_OPT_NO_VFC_WEBTV_T1 0x0001u
 
 /* (0.9.0) An option, in v90m_cfg.options only (in .modulations 0x0010 is
