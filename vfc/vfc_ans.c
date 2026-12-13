@@ -286,8 +286,10 @@ void vfc_ans_init(vfc_ans_t *v, int gain_q12, v34_getbit_fn get, v34_putbit_fn p
     v->rx_data_at = -1; v->known_bad = 0;
     v->s_late = 0; v->s_drops = 0; v->drop_bad = 0;
     vfc_msgrx_init(&v->msg);
-    v->post_ones = v->r_repeat = 0;
+    v->post_ones = v->r_repeat = v->msg_repeated = 0;
     v->clock_ppm = 0; v->rockwell = 0;
+    v->rn_c0_run = 0; v->rn_c0_at = 0;
+    v->rn_left = 0;
     v->rn_n = 0; v->rn_at = -1; v->rn_sym = 0; v->rn_retry = 0; v->rn_e_at = -1;
     v->rn_rx = 0; v->rn_q = 0; v->rn_rev = 0; v->rn_r = v->rn_e = 0; v->rn_win = 0; v->rn_bits = 0;
     /* our sequence 2 (6.2): 506 ones, the message, 36 ones, 01010101,
@@ -404,6 +406,8 @@ static void rn_begin(vfc_ans_t *v, int32_t k)
 {
     const qamrx_t *q = &v->rx.q;
     enter(v, VFCA_RN);
+    vfc_f8rx_init(&v->f8, 1025, V34_GPC);
+    v->rn_c0_run = 0; v->rn_c0_at = 0;
     v->rn_at = k;
     if (v->rn_n < UINT16_MAX) v->rn_n++;
     v->rn_sym = 0; v->rn_retry = 0; v->rn_e_at = -1;
@@ -566,7 +570,7 @@ static void rx_symbol(vfc_ans_t *v)
                 if (v->webtv_t1 && !vfc_msgrx_done(&v->msg)) vfc_msgrx_bit(&v->msg, bit);
                 else if (v->webtv_on && v->msg.n == VFC_MSG_BLOCKS && !(v->post_ones & 0x8000u)) {
                     if (!bit) v->post_ones |= 0x8000u;
-                    else if (v->post_ones < R_WAIT_ONES) v->post_ones++;
+                    else if (v->post_ones < 2 * R_WAIT_ONES) v->post_ones++;
                 }
                 continue;
             }
@@ -608,6 +612,7 @@ static void rx_symbol(vfc_ans_t *v)
                 v->seq2.e = (uint16_t)vfc_e_of(rt);     /* our E: the transmitter on our R's next block end */
                 vfc_shell_init(&v->shell, rt);
                 /* frame 0 is the symbol after its E's last (7.7) */
+                if (v->rn_left) v->rn_rx = 2; /* full retrain, new E */
                 v->rx_data_at = k + 1;
                 v->e_acc = 0; v->e_n = 0; v->e_blocks = 0;     /* now lost_watch's */
                 vfc_rx_data_begin(&v->rx, rt);
@@ -795,7 +800,7 @@ static void s800_rx(vfc_ans_t *v, int16_t rx)
         v->os_x[v->os_pos] = rx;
         v->os_pos = (uint16_t)(v->os_pos + 1 == OS_RING ? 0 : v->os_pos + 1);
     }
-    if (v->onset_at < 0 && (v->rev_st == VFC_REV_WATCH || v->a8.n > ONSET_FROM_REV)
+    if (!v->rn_left && v->onset_at < 0 && (v->rev_st == VFC_REV_WATCH || v->a8.n > ONSET_FROM_REV)
         && tone_tick(&v->t1425, rx) && v->t1425.on) {
         v->onset_at = v->onset_blk = v->a8.n - 2 * 160;
         if (v->rev_st == VFC_REV_PLACED) {
@@ -805,6 +810,46 @@ static void s800_rx(vfc_ans_t *v, int16_t rx)
         (void)vfc_a8_place_a0(&v->a8, v->onset_at + A0_AFTER_ONSET);
     }
     if (v->t1_at < 0 && vfc_a8_a0(&v->a8) >= 0) v->t1_at = vfc_a8_a0(&v->a8) + VFC_A8_T1_AFTER_A0;
+}
+
+/* A WebTV can abandon the short retrain and return to the 1025 Hz
+ * channel. Require three identical startup C0s, 40 bits at 1600 bit/s
+ * apart (allow one symbol of timing movement). Never interrupt a rate
+ * agreement or cleardown. The ordinary R/E path runs until confirmed. */
+static int rn_restart(vfc_ans_t *v, int16_t rx)
+{
+    int32_t gap, at, left;
+    int delay, cap;
+    uint16_t count;
+    uint8_t retry;
+    uint32_t symbols;
+    if (!v->webtv_on || !v->cf_n[0] || v->cf[0] != VFC_C0_WEBTV ||
+        v->clr || v->far_cd || v->rn_r || v->rn_e || v->t >= MS8(RN_WAIT_MS) ||
+        !vfc_f8rx_tick(&v->f8, rx)) return 0;
+    gap = v->t - v->rn_c0_at;
+    v->rn_c0_at = v->t;
+    if (v->f8.frame != v->cf[0]) { v->rn_c0_run = 0; return 0; }
+    if (gap < 190 || gap > 210) v->rn_c0_run = 0;
+    if (++v->rn_c0_run < 3) return 0;
+
+    /* Reacquire both directions without leaving the host's retrain.
+     * Keep the request history and the configured line, not the old
+     * equaliser, scramblers, frame counters or negotiated rate. */
+    left = MS8(RN_WAIT_MS) - v->t;
+    delay = v->echo_delay; cap = v->max_bps;
+    count = v->rn_n; at = v->rn_at; retry = v->rn_retry; symbols = v->rn_sym;
+    vfc_ans_init(v, v->gain, v->get, v->put, v->user);
+    vfc_ans_line(v, delay, cap);
+    v->rn_left = left;
+    v->rn_n = count; v->rn_at = at; v->rn_retry = retry; v->rn_sym = symbols;
+    enter(v, VFCA_S800);
+    vfc_f8rx_init(&v->f8, 1025, V34_GPC);
+    /* The caller is already waiting for A0. Start our 2400 Hz channel
+     * directly, skipping answer tone, marker and probe. */
+    v->a8.n = VFC_A8_CHAN;
+    (void)vfc_a8_place_a0(&v->a8, VFC_A8_CHAN + A0_AFTER_ONSET);
+    v->t1_at = vfc_a8_a0(&v->a8) + VFC_A8_T1_AFTER_A0;
+    return 1;
 }
 
 /* the echo canceller (spec 5.2: the caller is silent through our training
@@ -824,6 +869,10 @@ int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx)
 {
     int16_t y, e;
     if (v->state == VFCA_FAILED) return 0;
+    if (v->rn_left && (v->clr || --v->rn_left == 0)) {
+        fail(v, VFCA_ERR_RETRAIN);
+        return 0;
+    }
     if (v->t < INT32_MAX) v->t++;
     if (v->t1_n >= 0 && v->t1_n < INT32_MAX) v->t1_n++;
     /* our echo out: what we sent ecd.delay samples before the last tick's
@@ -878,7 +927,7 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
             break;
         }
         /* our training 1, A0 + 703.5 ms (5.3): from this sample */
-        if (v->onset_at < 0) { fail(v, VFCA_ERR_ONSET); break; }
+        if (v->onset_at < 0 && !v->rn_left) { fail(v, VFCA_ERR_ONSET); break; }
         tx_begin(v, VFC_S1_LEN);
         v->zeros = 0;
         /* the switch and the WebTV adaptations, fixed for the start-up:
@@ -916,14 +965,17 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
              * (its rate then ours: rx_symbol); E_AFTER_SW bounds it */
             if (!v->e_far && v->seq2.r_reps < UINT16_MAX
                 && i == (uint32_t)v->seq2.ones1 + VFC_MSG_BITS + v->seq2.ones2 + 8u + 16u * v->seq2.r_reps) {
-                /* At a whole R boundary give a stalled WebTV one fresh
-                 * delimiter. Keep the scrambler, clock, offer and original
-                 * E deadline. A single zero after the records rules it out. */
-                if (!v->r_repeat && !v->r_far && v->post_ones == R_WAIT_ONES &&
-                    v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV) {
-                    uint32_t after_msg = (uint32_t)v->seq2.ones1 + VFC_MSG_BITS;
-                    v->r_repeat = (uint16_t)((i - after_msg) / 2u);
-                    i = after_msg;
+                /* A WebTV may still be sending only ones after the fresh
+                 * delimiter. Once more, include the complete message and
+                 * its lead-in. Keep the scrambler, rates and E deadline.
+                 * Any zero sets bit 15 and disqualifies both attempts. */
+                unsigned wait = v->r_repeat ? 2 * R_WAIT_ONES : R_WAIT_ONES;
+                if (!v->msg_repeated && !v->r_far && v->post_ones >= wait &&
+                    !(v->post_ones & 0x8000u) && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV) {
+                    uint32_t from = v->r_repeat ? 0 : (uint32_t)v->seq2.ones1 + VFC_MSG_BITS;
+                    v->msg_repeated = v->r_repeat != 0;
+                    v->r_repeat += (uint16_t)((i - from) / 2u);
+                    i = from;
                     v->seq2.r_reps = R_REPS;
                 } else v->seq2.r_reps++;
             }
@@ -933,6 +985,7 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
                  * 2267), at j^m, m = qE - 2 (7.6) */
                 vfc_enc_init(&v->enc, &v->shell, v->rate, V34_GPA, v->get, v->user);
                 v->sym = 0;
+                v->rn_left = 0;
                 enter(v, VFCA_DATA);
                 break;
             }
@@ -945,7 +998,7 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         y = vfc_mod_out(&v->mod);
         break;
     case VFCA_RN:
-        /* (0.9.0) our answer to the caller's retrain request, then data */
+        if (rn_restart(v, rx)) return 0;
         while (vfc_mod_want(&v->mod) && v->state == VFCA_RN) (void)rn_push(v);
         /* fall through */
     case VFCA_DATA:

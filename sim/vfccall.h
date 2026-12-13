@@ -61,7 +61,8 @@ typedef struct {
     vfc_seq2_t s2;
     /* Test a caller waiting on ones for a fresh rate delimiter and two
      * matching R words. Zero keeps the normal fixed schedule. */
-    unsigned wait_sync, syncs;
+    unsigned wait_sync, syncs, messages;
+    vfc_msgrx_t msg;
     const vfc_rate_t *rate;     /* its R's fastest and its E's (vfccall_rate) */
     vfc_tdem_t tdem;            /* our sequence 2's differential segment */
     uint64_t   win;             /* ... its bits, the newest in bit 63 */
@@ -176,6 +177,8 @@ void    vfccall_late(vfccall_t *c, int32_t s2_abs_more);
  * receiver's data from the symbol after our E. Returns 0, or -1 (not in
  * data mode, or one under way) */
 int     vfccall_retrain(vfccall_t *c);
+/* A WebTV abandoning its short retrain for another 1025 Hz startup. */
+void    vfccall_restart_webtv(vfccall_t *c, v34_getbit_fn get, v34_putbit_fn put, void *user);
 int16_t vfccall_tick(vfccall_t *c, int16_t rx);
 /* 1 once it decodes our data (its sequence 2 sent, ours received) */
 static inline int vfccall_data(const vfccall_t *c) { return c->stage == 4 && c->rx_stage == 4 && (c->rt == 0 || c->rt == 3); }

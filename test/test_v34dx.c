@@ -661,6 +661,34 @@ int main(void)
         report(k < 0 ? "B1 level -6.25%" : k > 0 ? "B1 level +6.25%" : "B1 level unchanged");
     }
 
+    /* An asymmetric WebTV link. The peer renegotiates periodically,
+     * changing level at the return from E to B1. Each exchange must
+     * finish at the first B1, with the original rates and data intact. */
+    for (k = -1; k <= 1; k++) {
+        int j;
+        mkcfg(&a, &c, 5, 1, 0, &CLEAN);
+        a.max_tx_rate = 28800;
+        pair_init(&a, &c, &CLEAN);
+        CHECK_EQ_I(pair_to_data(8000), 1);
+        for (j = 1; j <= 4; j++) {
+            long end = P.n + 8000;
+            int next = P.c.tx_starts + 1;
+            CHECK_EQ_I(v34dx_renegotiate(&P.c, 0), 0);
+            while (P.c.tx_starts < next && P.n < end) pair_run(1);
+            CHECK_EQ_I(P.c.tx_starts, next);
+            P.c.tx_dg += k * P.c.tx_dg / 16;
+            CHECK_EQ_I(pair_to_data(2500), 1);
+            CHECK_EQ_I(P.c.tx_starts, next);
+            CHECK_EQ_I(P.a.n_reneg, j);
+            CHECK_EQ_I(P.a.rx_rate, 33600); CHECK_EQ_I(P.a.tx_rate, 28800);
+            sinks_reset(); pair_run(16000);
+            CHECK(P.a.state == DX_DATA && P.c.state == DX_DATA);
+            CHECK(P.ua.sink.n > 60000 && P.uc.sink.n > 50000);
+            CHECK_EQ_I(P.ua.sink.errs, 0); CHECK_EQ_I(P.uc.sink.errs, 0);
+        }
+        report(k < 0 ? "peer B1 level -6.25%" : k > 0 ? "peer B1 level +6.25%" : "peer B1 level unchanged");
+    }
+
     /* ---- a short B1 (0.8.16), either role: the far end's B1 ones for 8
      * of its mapping frames (at least half of any data frame), then other
      * bits to the frame's end, frame and superframe kept (a D-Modem build of

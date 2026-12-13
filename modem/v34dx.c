@@ -589,7 +589,12 @@ static V90M_INLINE_ALWAYS void rx_symbol(v34dx_t *p, v34slip_t *sl)
         break;
     case RX_DATA: {
         int was_ready = p->up.rx_ready;
-        if (!was_ready && !p->in_reneg && p->up.vrx.nsteps == 4 && p->up.vrx.xd_w == 8)
+        /* The same E-to-B1 level step can recur when an asymmetric
+         * 33600 caller renegotiates. Correct the first mapping frame
+         * before the B1 verdict, also on the one retry in b1_rule. */
+        if (!was_ready && p->up.vrx.nsteps == 4 && p->up.vrx.xd_w == 8 &&
+            (!p->in_reneg || (p->cfg.answer && p->rx_rate == 33600 && p->tx_rate < p->rx_rate &&
+             ((p->stop_note & DX_NOTE_FAR) || (p->up_flags2 & DX_B1_RETRY)))))
             v34up_b1_gain(&p->up);
         /* the error watch's symbols over the limit in a row, as they stood
          * before this one (an alarm clears them) */

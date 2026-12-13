@@ -89,7 +89,7 @@ static int compare(const uint8_t *got, uint32_t n_got, uint32_t seed, uint32_t n
  * hear an S in our echo and the noise: VFCA_ERR_NO_S), and one with no E
  * (VFCA_ERR_NO_E at its switch + E_AFTER_SW_WEBTV) */
 enum { PEER_COURIER, PEER_WEBTV, PEER_NO_E, PEER_NO_SWITCH, PEER_WEBTV_OFF, PEER_MARK_OFF,
-       PEER_LATE, PEER_LATE_12, PEER_LATE_SILENT, PEER_LATE_NO_E, PEER_RETRY, PEER_STUCK,
+       PEER_LATE, PEER_LATE_12, PEER_LATE_SILENT, PEER_LATE_NO_E, PEER_RETRY, PEER_MESSAGE, PEER_STUCK,
        PEER_PLAIN_LATE, PEER_PLAIN_LATE_OFF, PEER_DECOY, PEER_DECOY_OFF };
 /* (0.8.13) a caller in a Courier's layout and frames, no mark, that
  * trains after us and sends its E late (as D-Modem trains, on a local SIP
@@ -101,7 +101,7 @@ enum { PEER_COURIER, PEER_WEBTV, PEER_NO_E, PEER_NO_SWITCH, PEER_WEBTV_OFF, PEER
 static int plain_late(int peer) { return peer >= PEER_PLAIN_LATE; }
 static int adapt_off(int peer) { return peer == PEER_PLAIN_LATE_OFF || peer == PEER_DECOY_OFF; }
 #define LATE_ABS 18000
-static int late(int peer) { return peer == PEER_RETRY || peer == PEER_STUCK || peer == PEER_LATE || peer == PEER_LATE_12 || peer == PEER_LATE_SILENT || peer == PEER_LATE_NO_E; }
+static int late(int peer) { return peer == PEER_RETRY || peer == PEER_MESSAGE || peer == PEER_STUCK || peer == PEER_LATE || peer == PEER_LATE_12 || peer == PEER_LATE_SILENT || peer == PEER_LATE_NO_E; }
 typedef struct { const char *name; double echo_db, c_echo_db, noise, foff, ppm; int mulaw, delay, off3429, rate, max, peer; } call_case;
 
 /* the frame a WebTV sends after its C3 (sim/vfccall.c) */
@@ -133,10 +133,10 @@ static void test_offer(const call_case *cc, unsigned expected_r)
         vfccall_late(&c, LATE_ABS);
         c.tx_gain = cc->peer == PEER_LATE_12 ? 1029 : 2053;    /* -12 dB, -6 dB */
     }
-    if (cc->peer == PEER_RETRY || cc->peer == PEER_STUCK) {
+    if (cc->peer == PEER_RETRY || cc->peer == PEER_MESSAGE || cc->peer == PEER_STUCK) {
         vfccall_late(&c, 2174);
         c.s2.ones2 = 8;
-        c.wait_sync = cc->peer == PEER_RETRY ? 2 : 3;
+        c.wait_sync = cc->peer == PEER_RETRY ? 2 : cc->peer == PEER_MESSAGE ? 3 : 4;
     }
     mute_caller = cc->peer == PEER_LATE_SILENT;
     c.rev800 = rev800;
@@ -280,7 +280,9 @@ static void test_offer(const call_case *cc, unsigned expected_r)
                v.rx_data_at >= 0 ? (int)(v.rx_data_at - 1 - v.rx_sw) : -1, (unsigned)v.known_bad);
         CHECK(v.s_at > (8373 + 271) * 7 / 3);
         if (c.wait_sync) {
-            CHECK_EQ_I(c.syncs, 2);
+            CHECK_EQ_I(c.syncs, cc->peer == PEER_RETRY ? 2 : 3);
+            CHECK_EQ_I(v.msg_repeated, cc->peer != PEER_RETRY);
+            CHECK_EQ_I(c.messages, cc->peer == PEER_RETRY ? 1 : 2);
             CHECK_EQ_I(v.msg.n, 6);
             if (cc->peer == PEER_STUCK) {
                 CHECK_EQ_I(v.state, VFCA_FAILED); CHECK_EQ_I(v.err, VFCA_ERR_NO_E);
@@ -700,7 +702,10 @@ int main(void)
         cc.name = "late WebTV, misses first rate delimiter";
         cc.peer = PEER_RETRY;
         test_offer(&cc, VFC_RATE_ALL);
-        cc.name = "late WebTV, ignores both delimiters";
+        cc.name = "late WebTV, waits for the message again";
+        cc.peer = PEER_MESSAGE;
+        test_offer(&cc, VFC_RATE_ALL);
+        cc.name = "late WebTV, ignores all three delimiters";
         cc.peer = PEER_STUCK;
         test_call(&cc);
     }

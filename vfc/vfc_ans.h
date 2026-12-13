@@ -242,7 +242,8 @@ typedef struct {
     uint8_t  s_drops;
     uint16_t drop_bad;
     vfc_msgrx_t msg;
-    uint16_t post_ones;             /* initial ones after record six, up to 4096; bit 15 ends the count */
+    uint16_t post_ones;             /* initial ones after record six, up to 8192; bit 15 ends the count */
+    uint8_t  msg_repeated;          /* one final repeat including the six records */
     uint16_t r_repeat;              /* symbols skipped back in the R sequence, zero until retried */
     /* (0.9.0) the caller's clock (vfc/README.md, "A Rockwell caller's
      * clock"): its symbols against ours, ppm (positive: its longer), as our
@@ -261,6 +262,9 @@ typedef struct {
      * row, to 2) and its R and E read (rn_win the bits, the newest in bit
      * 63, rn_bits how many), 2 its data again; rn_r, rn_e its R and E (0
      * none), kept for the log */
+    int32_t  rn_left;               /* full restart only: samples left of the original retrain */
+    int32_t  rn_c0_at;              /* last matching C0, samples into the retrain */
+    uint8_t  rn_c0_run;             /* consecutive copies at 40-bit spacing */
     uint16_t rn_n;
     int32_t  rn_at;
     uint32_t rn_sym;

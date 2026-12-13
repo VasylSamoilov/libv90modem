@@ -570,6 +570,28 @@ both ways move again (v90d holds V.42 and PPP while it runs),
 `v90m_stats.retrains` counted, three in a row at most with one forgotten a
 minute of data (V.90's rule), the fourth `V90M_END_RETRAIN_FAILED`.
 
+### WebTV restarting during a retrain
+
+A field caller returned to the 1025 Hz channel while we were sending R.
+It repeated its original C0 every 25 ms. During a retrain the answerer
+now listens for three copies of the WebTV C0 spaced 200 ± 10 samples
+apart at 8 kHz. This requires the WebTV mark and matching C0 at startup,
+the WebTV adaptations enabled, no R or E received in this retrain and
+neither end clearing down.
+
+When confirmed, we start the 2400 Hz channel directly and send A0 through
+A6. Both receivers have to train again and a valid E is still required.
+The host keeps the same connection with data stopped. The original
+30-second retrain deadline covers the whole exchange. With no measured
+onset in the new exchange, the onset diagnostic is -1.
+
+The API test sends two matching frames, a run of mismatches and then
+matching frames. It checks that we wait for confirmation, resume in both
+directions and keep the original retrain count. A separate caller switches
+back to C0 after 28 seconds and reaches the original deadline. A replay can
+verify detection, but only a live test can establish whether the caller
+accepts this answer.
+
 ### How far it is verified
 
 At 14400 bit/s and 50 ppm, `test_ans` models a caller requiring 128
@@ -871,15 +893,17 @@ answerer counts the initial ones after six complete records. Any zero
 ends the count. After 4096 bits (2048 symbols, longer than the observed
 pause), at the next complete R boundary, if neither R nor E has arrived,
 the answerer sends the 36 ones and `01010101` again, then the same R.
-The differential encoder and scrambler keep running. The original
-deadline and E validation apply. There is at most one repeat.
+A later field call continued sending ones after that retry. At 8192
+uninterrupted ones the answerer now makes one final attempt at a whole
+R boundary, including the lead-in, all six records, the delimiter and
+the same rate offer. Both attempts keep the differential encoder and
+scrambler running. The original E deadline and validation apply.
 
-`test_ans` exercises a simulated caller that waits for a fresh delimiter
-and two matching R words, and another that ignores both attempts.
-`VFC_START=1` in v90m-replay reports the count and the repeat. Replaying
-the three calls triggers the repeat only on the stalled call. A recording
-cannot respond to the changed waveform. The missed delimiter is a
-hypothesis pending a live test.
+`test_ans` checks callers that respond to the first retry, respond after
+the complete message, or ignore all attempts. It checks the number of
+messages and delimiters received. The public count remains capped at
+4096. The retry flag covers either retry. The cause of the stall and
+the effectiveness of sending the full message still need a live test.
 
 ## A Rockwell caller's clock
 

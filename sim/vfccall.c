@@ -34,6 +34,7 @@ static const uint8_t step_of[4] = { 3, 0, 2, 1 };       /* spec 3.4: first | sec
 void vfccall_init(vfccall_t *c, v34_getbit_fn get, v34_putbit_fn put, void *user)
 {
     memset(c, 0, sizeof *c);
+    vfc_msgrx_init(&c->msg);
     c->n0 = -1;
     memcpy(c->c_cf, c_default, sizeof c->c_cf);
     c->ch_n = -30; c->ch_k = 0;
@@ -59,6 +60,14 @@ void vfccall_webtv(vfccall_t *c)
     c->c_cf[0] = WEBTV_C0;
     c->cx = WEBTV_CX; c->cx_reps = 5;
     c->ours_sw_at = RX_PRE + 7936;
+}
+
+void vfccall_restart_webtv(vfccall_t *c, v34_getbit_fn get, v34_putbit_fn put, void *user)
+{
+    vfccall_init(c, get, put, user);
+    vfccall_webtv(c);
+    c->n0 = 0;
+    c->n = C_800_LEN + C_CH_GAP - 1;
 }
 
 void vfccall_late(vfccall_t *c, int32_t s2_abs_more)
@@ -295,6 +304,13 @@ static void receive(vfccall_t *c, int16_t x)
                 c->win = (c->win >> 1) | ((uint64_t)((b >> i) & 1u) << 63);
                 if (++c->nbits < 64 + 23) continue;
                 e = (unsigned)(c->win >> 48);
+                if (c->wait_sync) {
+                    vfc_msgrx_bit(&c->msg, (b >> i) & 1u);
+                    if (vfc_msgrx_done(&c->msg)) {
+                        if (vfc_msgrx_zero(&c->msg)) c->messages++;
+                        vfc_msgrx_init(&c->msg);
+                    }
+                }
                 if (c->wait_sync && (uint32_t)c->win == 0xAAFFFFFFu &&
                     ((c->win >> 32) & 0xFFFFu) == e && vfc_rate_ok(e))
                     c->syncs++;
