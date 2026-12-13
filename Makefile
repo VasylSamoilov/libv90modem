@@ -454,10 +454,10 @@ test-arm: $(addprefix $(BUILD)/arm_,$(TESTS))
 	 if tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops; \
 	 then echo "ALL ARM TESTS PASS"; else echo "ARM TESTS FAILED"; exit 1; fi
 # (its output also in $(BUILD)/log/api/, for tools/golden.sh)
+# PAR at a time through tools/par-run.sh (8 without PAR); make check with
+# PAR runs them in test-all's pool instead
 test-api: $(addprefix $(BUILD)/api_,$(API_TESTS))
-	@mkdir -p $(BUILD)/log/api; fail=0; for t in $(API_TESTS); do \
-	   $(abspath $(BUILD))/api_$$t > $(BUILD)/log/api/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/api/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@PAR=$(or $(PAR),8) PAR_API_KEYS=1 tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/api_,$(API_TESTS))
 # ARM_SKIP's lines arm/api_<test> leave that program out (tools/ports-slow.txt).
 # PAR at a time through tools/par-run.sh (logs in $(BUILD)/arm_api_log), and
 # under PAR_SHARD=K/N only the K-th share of them, as check-arm's programs:
@@ -485,10 +485,14 @@ SUB_LIST = $$(for d in $(SUBS); do $(MAKE) -s --no-print-directory -C $$d BUILD=
 # every host program of every directory: with PAR, in one pool of PAR at a
 # time (tools/par-run.sh; logs in $(BUILD)/log); else each directory in turn
 ifneq ($(PAR),)
-test-all: $(addprefix $(BUILD)/,$(TESTS)) $(SUB_PROGS)
-	@echo "== running host tests, all directories, $(PAR) at a time =="
+# The API tests run in the same pool (keys api/<test>, logs in
+# $(BUILD)/log/api/ as test-api writes them): one after another they took
+# some 8 of make check's 12 minutes on 4 CPUs (0.8.32)
+test-all: $(addprefix $(BUILD)/,$(TESTS)) $(SUB_PROGS) $(addprefix $(BUILD)/api_,$(API_TESTS))
+	@echo "== running host tests, all directories and the API tests, $(PAR) at a time =="
 	@subs=$(call SUB_LIST,print-tests) || exit 1; \
-	 if PAR=$(PAR) tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/,$(TESTS)) $$subs; \
+	 if PAR=$(PAR) PAR_API_KEYS=1 tools/par-run.sh $(abspath $(BUILD))/log "" "" $(addprefix $(abspath $(BUILD))/,$(TESTS)) $$subs \
+	      $(addprefix $(abspath $(BUILD))/api_,$(API_TESTS)); \
 	 then echo "ALL TESTS PASS"; else echo "TESTS FAILED"; exit 1; fi
 else
 test-all: test
@@ -498,7 +502,7 @@ endif
 test-times:
 	@tools/par-run.sh --merge $(BUILD)/test-times.txt tools/test-times.txt && echo "tools/test-times.txt: from $(BUILD)/test-times.txt"
 
-check: test-all test-api test-examples test-fixtures check-symbols check-soname check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+check: test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -509,9 +513,7 @@ P2D_FORCE_TESTS := api_test_phase2
 .PHONY: check-3429-force
 check-3429-force:
 	@$(MAKE) -s BUILD=$(BUILD)/force EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DP2D_3429_TILT_DB10=-1000 -DP2D_3429_FORCE=1)" $(addprefix $(BUILD)/force/,$(P2D_FORCE_TESTS))
-	@echo "== the bench's 3429 build (P2D_3429_FORCE) =="; mkdir -p $(BUILD)/log/force; fail=0; for t in $(P2D_FORCE_TESTS); do \
-	   $(abspath $(BUILD))/force/$$t > $(BUILD)/log/force/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/force/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@echo "== the bench's 3429 build (P2D_3429_FORCE) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-force.txt tools/par-run.sh $(abspath $(BUILD))/log/force "" "" $(addprefix $(abspath $(BUILD))/force/,$(P2D_FORCE_TESTS))
 # HST's BinModem profile (-DHST_PROFILE_BM; docs/history/hst-facts.md
 # "Training"), a test build only: HST_BM_TESTS, library code and all, built
 # with it in $(BUILD)/bm and run there; their logs in $(BUILD)/log/bm, their
@@ -521,9 +523,7 @@ HST_BM_TESTS := test_hst_fwd test_hstcall api_test_answer_hst_1 api_test_answer_
 .PHONY: check-hst-bm
 check-hst-bm:
 	@$(MAKE) -s BUILD=$(BUILD)/bm EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DHST_PROFILE_BM)" $(addprefix $(BUILD)/bm/,$(HST_BM_TESTS))
-	@echo "== the BinModem profile (HST_PROFILE_BM) =="; mkdir -p $(BUILD)/log/bm; fail=0; for t in $(HST_BM_TESTS); do \
-	   $(abspath $(BUILD))/bm/$$t > $(BUILD)/log/bm/$$t.log 2>&1 || fail=1; cat $(BUILD)/log/bm/$$t.log; \
-	 done; [ $$fail -eq 0 ]
+	@echo "== the BinModem profile (HST_PROFILE_BM) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-bm.txt tools/par-run.sh $(abspath $(BUILD))/log/bm "" "" $(addprefix $(abspath $(BUILD))/bm/,$(HST_BM_TESTS))
 # A packet bearer's faults (sim/impair, test/callpair.h), the long runs, not
 # in make check: bearer-soak, every profile through 900 s of data mode of
 # each modulation (test/api/test_bearer.c -DBEARER_SOAK, the HT802v2 events

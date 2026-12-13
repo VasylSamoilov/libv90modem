@@ -16,6 +16,10 @@
 # merged into what that file held; `make test-times` copies them into
 # tools/test-times.txt, which a run never writes.
 #
+# PAR_API_KEYS=1 keys a program named api_<name> that is not in a
+# subdirectory as api/<name> (the API tests in the host pool: their logs in
+# LOGDIR/api/<name>.log, where tools/golden.sh reads them).
+#
 # PAR_SKIP names a file of keys (without ":ARG"), one per line, as
 # tools/ports-slow.txt lists them: those entries are left out, and a line
 # says how many.
@@ -61,7 +65,7 @@ map=$logdir/entries.txt
 skipf=${PAR_SKIP:-/dev/null}
 [ -r "$skipf" ] || { echo "par-run: cannot read PAR_SKIP $skipf" >&2; exit 1; }
 nall=$#
-printf '%s\n' "$@" | awk -v subs="$subs" -v skipf="$skipf" '
+printf '%s\n' "$@" | awk -v subs="$subs" -v skipf="$skipf" -v apik="${PAR_API_KEYS:-}" '
 BEGIN { n = split(subs, s, " "); for (i = 1; i <= n; i++) sub_[s[i]] = 1
         while ((getline l < skipf) > 0) if (l != "" && l !~ /^#/) skip[l] = 1 }
 {
@@ -70,6 +74,7 @@ BEGIN { n = split(subs, s, " "); for (i = 1; i <= n; i++) sub_[s[i]] = 1
     m = split(p, c, "/"); k = c[m]
     if (m >= 2 && (c[m - 1] in sub_)) k = c[m - 1] "/" k
     else if (m >= 3 && c[m - 1] == "build" && (c[m - 2] in sub_)) k = c[m - 2] "/" k
+    else if (apik != "" && k ~ /^api_/) k = "api/" substr(k, 5)
     if (k in skip) next
     print e, k a
 }' > "$map" || exit 1
