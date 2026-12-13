@@ -1,0 +1,766 @@
+soname 0.8
+type v90m_cfg size 88 align 8
+field v90m_cfg.role 0 4
+field v90m_cfg.modulations 4 4
+field v90m_cfg.alaw 8 4
+field v90m_cfg.codec_linear_rx 12 4
+field v90m_cfg.tx_level 16 4
+field v90m_cfg.max_tx_code 20 4
+field v90m_cfg.max_down_bps 24 4
+field v90m_cfg.max_up_bps 28 4
+field v90m_cfg.echo_delay 32 4
+field v90m_cfg.getbit 40 8
+field v90m_cfg.putbit 48 8
+field v90m_cfg.on_event 56 8
+field v90m_cfg.send_ci 64 4
+field v90m_cfg.k56_shift 68 4
+field v90m_cfg.user 72 8
+field v90m_cfg.options 80 4
+field v90m_cfg.qc_level_db10 84 4
+type v90m_align size 16 align 16
+type v90m_state size 36 align 4
+field v90m_state.connected 0 4
+field v90m_state.moving 4 4
+field v90m_state.retraining 8 4
+field v90m_state.modulation 12 4
+field v90m_state.tx_bps 16 4
+field v90m_state.rx_bps 20 4
+field v90m_state.used_v8 24 4
+field v90m_state.odp_bypass 28 4
+field v90m_state.end 32 4
+type v90m_stats size 36 align 4
+field v90m_stats.modulation 0 4
+field v90m_stats.tx_bps 4 4
+field v90m_stats.rx_bps 8 4
+field v90m_stats.snr_db10 12 4
+field v90m_stats.rtd 16 4
+field v90m_stats.echo_delay 20 4
+field v90m_stats.retrains 24 4
+field v90m_stats.renegotiations 28 4
+field v90m_stats.reversals 32 4
+type v90m_diag size 20 align 4
+field v90m_diag.error 0 4
+field v90m_diag.phase 4 4
+field v90m_diag.selected 8 4
+field v90m_diag.data_reached 12 4
+field v90m_diag.sd_phase48 16 4
+type v90m_v34_cap size 12 align 4
+field v90m_v34_cap.proj_bps 0 4
+field v90m_v34_cap.ask_bps 4 4
+field v90m_v34_cap.capped 8 4
+type v90m_restarts size 32 align 4
+field v90m_restarts.reneg_ours 0 4
+field v90m_restarts.reneg_far 4 4
+field v90m_restarts.retrain_ours 8 4
+field v90m_restarts.retrain_far 12 4
+field v90m_restarts.retrain_host 16 4
+field v90m_restarts.last 20 4
+field v90m_restarts.last_retrain 24 4
+field v90m_restarts.last_ms 28 4
+type v90m_k56 size 36 align 4
+field v90m_k56.offered 0 4
+field v90m_k56.exchanged 4 4
+field v90m_k56.chosen 8 4
+field v90m_k56.declined 12 4
+field v90m_k56.agreed 16 4
+field v90m_k56.profile 20 4
+field v90m_k56.law 24 4
+field v90m_k56.trn1b 28 4
+field v90m_k56.js_words 32 4
+type v90m_x2 size 40 align 4
+field v90m_x2.offered 0 4
+field v90m_x2.law 4 4
+field v90m_x2.marker 8 4
+field v90m_x2.retrains_far 12 4
+field v90m_x2.retrains_ours 16 4
+field v90m_x2.rec_w0 20 4
+field v90m_x2.rec_w1 24 4
+field v90m_x2.asked_index 28 4
+field v90m_x2.cap_ignored 32 4
+field v90m_x2.up_bps 36 4
+type v90m_qc size 40 align 4
+field v90m_qc.heard 0 4
+field v90m_qc.uqts 4 4
+field v90m_qc.lapm 8 4
+field v90m_qc.accepted 12 4
+field v90m_qc.level_db10 16 4
+field v90m_qc.toneq_ms 20 4
+field v90m_qc.fallback 24 4
+field v90m_qc.bypass 28 4
+field v90m_qc.short_p2 32 4
+field v90m_qc.v8bis_ack 36 4
+type v90m_data_end size 48 align 4
+field v90m_data_end.check 0 4
+field v90m_data_end.stage 4 4
+field v90m_data_end.retrain_phase 8 4
+field v90m_data_end.reneg_far 12 4
+field v90m_data_end.reneg_ms 16 4
+field v90m_data_end.tx_again 20 4
+field v90m_data_end.rx_again 24 4
+field v90m_data_end.far_ask_bps 28 4
+field v90m_data_end.our_rx_bps 32 4
+field v90m_data_end.snr_db10 36 4
+field v90m_data_end.level_db10 40 4
+field v90m_data_end.quiet_ms 44 4
+type v90m_negotiation size 28 align 4
+field v90m_negotiation.far_menu 0 4
+field v90m_negotiation.cm_modes 4 4
+field v90m_negotiation.cm_pcm 8 4
+field v90m_negotiation.jm_modes 12 4
+field v90m_negotiation.jm_pcm 16 4
+field v90m_negotiation.trying 20 4
+field v90m_negotiation.basis 24 4
+type v90m_step size 24 align 8
+field v90m_step.size 0 8
+field v90m_step.step 8 4
+field v90m_step.step_ms 12 4
+field v90m_step.ans_ms 16 4
+type v90m_line_events size 12 align 4
+field v90m_line_events.gaps_host 0 4
+field v90m_line_events.slips_host 4 4
+field v90m_line_events.hints 8 4
+type v90m_link_counts size 40 align 8
+field v90m_link_counts.size 0 8
+field v90m_link_counts.peer_busy 8 4
+field v90m_link_counts.i_sent 12 4
+field v90m_link_counts.i_again 16 4
+field v90m_link_counts.rej_sent 20 4
+field v90m_link_counts.rej_got 24 4
+field v90m_link_counts.bad 28 4
+field v90m_link_counts.t401 32 4
+field v90m_link_counts.reserved0 36 4
+type v90m_decision size 144 align 8
+field v90m_decision.size 0 8
+field v90m_decision.seq 8 4
+field v90m_decision.ms 12 4
+field v90m_decision.modulation 16 4
+field v90m_decision.cause 20 4
+field v90m_decision.action 24 4
+field v90m_decision.rule 28 4
+field v90m_decision.shadow 32 4
+field v90m_decision.rx_bps 36 4
+field v90m_decision.tx_bps 40 4
+field v90m_decision.rx_bps_to 44 4
+field v90m_decision.snr_db10 48 4
+field v90m_decision.avg_db10 52 4
+field v90m_decision.margin_db10 56 4
+field v90m_decision.fit_bps 60 4
+field v90m_decision.step_db10 64 4
+field v90m_decision.best_db10 68 4
+field v90m_decision.level_db10 72 4
+field v90m_decision.below_best_s 76 4
+field v90m_decision.since_hole_ms 80 4
+field v90m_decision.evid 84 4
+field v90m_decision.echo_move 88 4
+field v90m_decision.link 96 40
+field v90m_decision.conn 136 4
+type v90m_echo size 48 align 8
+field v90m_echo.size 0 8
+field v90m_echo.valid 8 4
+field v90m_echo.in_db10 12 4
+field v90m_echo.res_db10 16 4
+field v90m_echo.near_delay 20 4
+field v90m_echo.near_peak 24 4
+field v90m_echo.near_loss_db10 28 4
+field v90m_echo.far_delay 32 4
+field v90m_echo.far_peak 36 4
+field v90m_echo.far_loss_db10 40 4
+field v90m_echo.reserved0 44 4
+type v90m_vfc size 96 align 8
+field v90m_vfc.size 0 8
+field v90m_vfc.valid 8 4
+field v90m_vfc.c 12 20
+field v90m_vfc.c_copies 32 20
+field v90m_vfc.c_other 52 4
+field v90m_vfc.a 56 28
+field v90m_vfc.idle_bits 84 4
+field v90m_vfc.onset_ms 88 4
+field v90m_vfc.reserved0 92 4
+type v90m_vfc_start size 168 align 8
+field v90m_vfc_start.size 0 8
+field v90m_vfc_start.valid 8 4
+field v90m_vfc_start.error 12 4
+field v90m_vfc_start.rx_sw 16 4
+field v90m_vfc_start.r_far 20 4
+field v90m_vfc_start.r_ours 24 4
+field v90m_vfc_start.line_db10 28 4
+field v90m_vfc_start.known_bad 32 4
+field v90m_vfc_start.t1_sw 36 4
+field v90m_vfc_start.webtv 40 4
+field v90m_vfc_start.c0_webtv 44 4
+field v90m_vfc_start.c0 48 4
+field v90m_vfc_start.cx 52 4
+field v90m_vfc_start.win 56 8
+field v90m_vfc_start.win_bits 64 4
+field v90m_vfc_start.reserved0 68 4
+field v90m_vfc_start.s_ms 72 4
+field v90m_vfc_start.s_dbm10 76 4
+field v90m_vfc_start.res_dbm10 80 4
+field v90m_vfc_start.e_after_sw 84 4
+field v90m_vfc_start.s_late 88 4
+field v90m_vfc_start.s_drops 92 4
+field v90m_vfc_start.drop_bad 96 4
+field v90m_vfc_start.n_rec 100 4
+field v90m_vfc_start.rec 104 24
+field v90m_vfc_start.clock_ppm 128 4
+field v90m_vfc_start.rockwell 132 4
+field v90m_vfc_start.post_ones 136 4
+field v90m_vfc_start.r_repeated 140 4
+field v90m_vfc_start.retrain_requests 144 4
+field v90m_vfc_start.retrain_retries 148 4
+field v90m_vfc_start.retrain_rx 152 4
+field v90m_vfc_start.retrain_r 156 4
+field v90m_vfc_start.retrain_e 160 4
+field v90m_vfc_start.retrain_symbols 164 4
+type v90m_status size 504 align 8
+field v90m_status.size 0 8
+field v90m_status.state 8 36
+field v90m_status.stats 44 36
+field v90m_status.diag 80 20
+field v90m_status.v34_cap 100 12
+field v90m_status.restarts 112 32
+field v90m_status.k56 144 36
+field v90m_status.x2 180 40
+field v90m_status.qc 220 40
+field v90m_status.data_end 260 48
+field v90m_status.negotiation 308 28
+field v90m_status.line 336 12
+field v90m_status.pad_080 348 4
+field v90m_status.tx_sym_rate 352 4
+field v90m_status.rx_sym_rate 356 4
+field v90m_status.echo 360 48
+field v90m_status.vfc 408 96
+type v90m_info0 size 36 align 4
+field v90m_info0.bits 0 4
+field v90m_info0.sr2743 4 4
+field v90m_info0.sr2800 8 4
+field v90m_info0.sr3429 12 4
+field v90m_info0.allow3429 16 4
+field v90m_info0.max_sr_diff 20 4
+field v90m_info0.c1664 24 4
+field v90m_info0.v92 28 4
+field v90m_info0.up3429 32 4
+type v90m_p2_rate size 12 align 4
+field v90m_p2_rate.max_rate 0 4
+field v90m_p2_rate.hi_carrier 4 4
+field v90m_p2_rate.preemph 8 4
+type v90m_phase2_t size 280 align 8
+field v90m_phase2_t.size 0 8
+field v90m_phase2_t.mode 8 4
+field v90m_phase2_t.short_p2 12 4
+field v90m_phase2_t.info0_exchanged 16 4
+field v90m_phase2_t.ours 20 36
+field v90m_phase2_t.peer 56 36
+field v90m_phase2_t.info1d 92 72
+field v90m_phase2_t.info1d_min_pwr_red 164 4
+field v90m_phase2_t.info1d_add_pwr_red 168 4
+field v90m_phase2_t.info1d_freq_off 172 4
+field v90m_phase2_t.info1d_table17 176 4
+field v90m_phase2_t.info1d_pcm_up 180 4
+field v90m_phase2_t.up_sr 184 4
+field v90m_phase2_t.up_sym_rate 188 4
+field v90m_phase2_t.up_hi_carrier 192 4
+field v90m_phase2_t.up_preemph 196 4
+field v90m_phase2_t.up_max_rate 200 4
+field v90m_phase2_t.down_sr 204 4
+field v90m_phase2_t.info1a_hi_carrier 208 4
+field v90m_phase2_t.info1a_preemph 212 4
+field v90m_phase2_t.info1a_max_rate 216 4
+field v90m_phase2_t.info1a_md_len 220 4
+field v90m_phase2_t.info1a_uinfo 224 4
+field v90m_phase2_t.info1a_freq_off 228 4
+field v90m_phase2_t.probed 232 4
+field v90m_phase2_t.tilt_valid 236 4
+field v90m_phase2_t.tilt_db10 240 4
+field v90m_phase2_t.build_tilt_db10 244 4
+field v90m_phase2_t.build_force3429 248 4
+field v90m_phase2_t.up_bps 252 4
+field v90m_phase2_t.down_bps 256 4
+field v90m_phase2_t.mp_up_max_bps 260 4
+field v90m_phase2_t.mp_up_rates 264 4
+field v90m_phase2_t.cp_up_rates 268 4
+field v90m_phase2_t.cp_down_bps 272 4
+field v90m_phase2_t.reserved0 276 4
+type v90m_spec_t size 65552 align 4
+field v90m_spec_t.start_ms 0 4
+field v90m_spec_t.n 4 2
+field v90m_spec_t.frozen 6 1
+field v90m_spec_t.reserved0 7 1
+field v90m_spec_t.fed 8 4
+field v90m_spec_t.hop 12 2
+field v90m_spec_t.reserved1 14 2
+field v90m_spec_t.win 16 512
+field v90m_spec_t.work 528 1024
+field v90m_spec_t.lvl 1552 64000
+type v90m_ec_cfg size 136 align 4
+field v90m_ec_cfg.originator 0 4
+field v90m_ec_cfg.detect 4 4
+field v90m_ec_cfg.fallback 8 4
+field v90m_ec_cfg.t400_ms 12 4
+field v90m_ec_cfg.establish_ms 16 4
+field v90m_ec_cfg.comp_policy 20 4
+field v90m_ec_cfg.lapm 24 84
+field v90m_ec_cfg.lapm.use_xid 24 4
+field v90m_ec_cfg.lapm.k_tx 28 4
+field v90m_ec_cfg.lapm.k_rx 32 4
+field v90m_ec_cfg.lapm.n401_tx 36 4
+field v90m_ec_cfg.lapm.n401_rx 40 4
+field v90m_ec_cfg.lapm.fcs32 44 4
+field v90m_ec_cfg.lapm.v42bis_tx 48 4
+field v90m_ec_cfg.lapm.v42bis_rx 52 4
+field v90m_ec_cfg.lapm.v42bis_p1 56 4
+field v90m_ec_cfg.lapm.v42bis_p2 60 4
+field v90m_ec_cfg.lapm.v44_tx 64 4
+field v90m_ec_cfg.lapm.v44_rx 68 4
+field v90m_ec_cfg.lapm.v44_p1_tx 72 4
+field v90m_ec_cfg.lapm.v44_p1_rx 76 4
+field v90m_ec_cfg.lapm.v44_p2_tx 80 4
+field v90m_ec_cfg.lapm.v44_p2_rx 84 4
+field v90m_ec_cfg.lapm.v44_p3_tx 88 4
+field v90m_ec_cfg.lapm.v44_p3_rx 92 4
+field v90m_ec_cfg.lapm.t401_ms 96 4
+field v90m_ec_cfg.lapm.t403_ms 100 4
+field v90m_ec_cfg.lapm.n400 104 4
+field v90m_ec_cfg.mnp 108 28
+field v90m_ec_cfg.mnp.enable 108 4
+field v90m_ec_cfg.mnp.k 112 4
+field v90m_ec_cfg.mnp.n401 116 4
+field v90m_ec_cfg.mnp.opt 120 4
+field v90m_ec_cfg.mnp.framing 124 4
+field v90m_ec_cfg.mnp.t401_min_ms 128 4
+field v90m_ec_cfg.mnp.n400 132 4
+type v90m_ec_status size 304 align 8
+field v90m_ec_status.state 0 4
+field v90m_ec_status.reason 4 4
+field v90m_ec_status.k_tx 8 4
+field v90m_ec_status.k_rx 12 4
+field v90m_ec_status.n401_tx 16 4
+field v90m_ec_status.n401_rx 20 4
+field v90m_ec_status.comp_alg 24 4
+field v90m_ec_status.comp_tx 28 4
+field v90m_ec_status.comp_rx 32 4
+field v90m_ec_status.enc_on 36 4
+field v90m_ec_status.dec_on 40 4
+field v90m_ec_status.alg_on 44 4
+field v90m_ec_status.comp_n2 48 4
+field v90m_ec_status.comp_n7 52 4
+field v90m_ec_status.v44_n2_tx 56 4
+field v90m_ec_status.v44_n7_tx 60 4
+field v90m_ec_status.v44_n8_tx 64 4
+field v90m_ec_status.v44_n2_rx 68 4
+field v90m_ec_status.v44_n7_rx 72 4
+field v90m_ec_status.v44_n8_rx 76 4
+field v90m_ec_status.fcs32 80 4
+field v90m_ec_status.tx_queued 88 8
+field v90m_ec_status.rx_avail 96 8
+field v90m_ec_status.unacked 104 4
+field v90m_ec_status.rx_frames 112 8
+field v90m_ec_status.rx_frames_bad 120 8
+field v90m_ec_status.tx_i 128 8
+field v90m_ec_status.tx_i_retx 136 8
+field v90m_ec_status.rx_i 144 8
+field v90m_ec_status.rx_i_dropped 152 8
+field v90m_ec_status.tx_rej 160 8
+field v90m_ec_status.rx_rej 168 8
+field v90m_ec_status.t401_expiries 176 8
+field v90m_ec_status.violations 184 8
+field v90m_ec_status.comp_in 192 8
+field v90m_ec_status.comp_out 200 8
+field v90m_ec_status.decomp_in 208 8
+field v90m_ec_status.decomp_out 216 8
+field v90m_ec_status.async_overruns 224 8
+field v90m_ec_status.async_framing 232 8
+field v90m_ec_status.protocol 240 4
+field v90m_ec_status.mnp_framing 244 4
+field v90m_ec_status.mnp_opt 248 4
+field v90m_ec_status.mnp_streamlined 252 4
+field v90m_ec_status.hst 256 4
+field v90m_ec_status.hst_rates 260 4
+field v90m_ec_status.hst_back300 264 4
+field v90m_ec_status.attn_tx 268 4
+field v90m_ec_status.attn_rx 272 4
+field v90m_ec_status.rx_unknown 280 8
+field v90m_ec_status.rx_unknown_id 288 4
+field v90m_ec_status.peer_ld_reason 292 4
+field v90m_ec_status.peer_busy 296 4
+type v90m_link_status size 32 align 4
+field v90m_link_status.state 0 4
+field v90m_link_status.blocked 4 4
+field v90m_link_status.limit 8 4
+field v90m_link_status.normal 12 4
+field v90m_link_status.stalls 16 4
+field v90m_link_status.polls 20 4
+field v90m_link_status.cuts 24 4
+field v90m_link_status.raises 28 4
+type v90m_hst_info size 32 align 4
+field v90m_hst_info.via 0 4
+field v90m_hst_info.their_flags 4 4
+field v90m_hst_info.their_rates 8 4
+field v90m_hst_info.their_f1 12 4
+field v90m_hst_info.our_flags 16 4
+field v90m_hst_info.our_rates 20 4
+field v90m_hst_info.our_f1 24 4
+field v90m_hst_info.trigger 28 4
+type v90m_role size 4
+enum v90m_role.V90M_ROLE_ANSWER 0
+enum v90m_role.V90M_ROLE_ORIGINATE 1
+type v90m_conn size 4
+enum v90m_conn.V90M_CONN_NONE 0
+enum v90m_conn.V90M_CONN_V21 1
+enum v90m_conn.V90M_CONN_V22 2
+enum v90m_conn.V90M_CONN_V22BIS 3
+enum v90m_conn.V90M_CONN_V90 4
+enum v90m_conn.V90M_CONN_V34 5
+enum v90m_conn.V90M_CONN_V32BIS 6
+enum v90m_conn.V90M_CONN_V92 7
+enum v90m_conn.V90M_CONN_BELL103 8
+enum v90m_conn.V90M_CONN_BELL212A 9
+enum v90m_conn.V90M_CONN_X2 10
+enum v90m_conn.V90M_CONN_K56FLEX 11
+enum v90m_conn.V90M_CONN_HST 12
+enum v90m_conn.V90M_CONN_V23 13
+enum v90m_conn.V90M_CONN_VFC 14
+enum v90m_conn.V90M_CONN_V32 15
+enum v90m_conn.V90M_CONN_V32TERBO 16
+type v90m_event size 4
+enum v90m_event.V90M_EV_CONNECTED 1
+enum v90m_event.V90M_EV_RATES 2
+enum v90m_event.V90M_EV_DATA_STOPPED 3
+enum v90m_event.V90M_EV_DATA_MOVING 4
+enum v90m_event.V90M_EV_ENDED 5
+enum v90m_event.V90M_EV_NEGOTIATION 6
+enum v90m_event.V90M_EV_DECISION 7
+type v90m_end size 4
+enum v90m_end.V90M_END_NONE 0
+enum v90m_end.V90M_END_FAILED 1
+enum v90m_end.V90M_END_LOST 2
+enum v90m_end.V90M_END_CLEARDOWN_FAR 3
+enum v90m_end.V90M_END_CLEARDOWN_OURS 4
+enum v90m_end.V90M_END_NO_ANSWER_TONE 5
+enum v90m_end.V90M_END_NO_JM 6
+enum v90m_end.V90M_END_NO_COMMON 7
+enum v90m_end.V90M_END_RETRAIN_FAILED 8
+enum v90m_end.V90M_END_X2_FAILED 9
+enum v90m_end.V90M_END_K56_FAILED 10
+enum v90m_end.V90M_END_HST_FAILED 11
+type v90m_phase size 4
+enum v90m_phase.V90M_PHASE_NONE 0
+enum v90m_phase.V90M_PHASE_TONE 1
+enum v90m_phase.V90M_PHASE_V8 2
+enum v90m_phase.V90M_PHASE_PHASE2 3
+enum v90m_phase.V90M_PHASE_PHASE3 4
+enum v90m_phase.V90M_PHASE_PHASE4 5
+enum v90m_phase.V90M_PHASE_TRAIN 6
+enum v90m_phase.V90M_PHASE_DATA 7
+type v90m_cause size 4
+enum v90m_cause.V90M_CAUSE_NONE 0
+enum v90m_cause.V90M_CAUSE_FAR 1
+enum v90m_cause.V90M_CAUSE_OURS 2
+enum v90m_cause.V90M_CAUSE_RX_ERRORS 3
+enum v90m_cause.V90M_CAUSE_RX_LOST 4
+enum v90m_cause.V90M_CAUSE_HOST 5
+enum v90m_cause.V90M_CAUSE_RX_FRAMES 6
+enum v90m_cause.V90M_CAUSE_B1 7
+enum v90m_cause.V90M_CAUSE_RATE_UP 8
+enum v90m_cause.V90M_CAUSE_TX_AGAIN 9
+type v90m_stop size 4
+enum v90m_stop.V90M_STOP_NONE 0
+enum v90m_stop.V90M_STOP_SIGNAL 1
+enum v90m_stop.V90M_STOP_B1 2
+enum v90m_stop.V90M_STOP_RATE 3
+enum v90m_stop.V90M_STOP_CLEARDOWN_FAR 4
+enum v90m_stop.V90M_STOP_CLEARDOWN_OURS 5
+enum v90m_stop.V90M_STOP_RETRAINS 6
+enum v90m_stop.V90M_STOP_RETRAIN_FAILED 7
+enum v90m_stop.V90M_STOP_OTHER 8
+type v90m_stage size 4
+enum v90m_stage.V90M_STAGE_NONE 0
+enum v90m_stage.V90M_STAGE_DATA 1
+enum v90m_stage.V90M_STAGE_RENEG_S 2
+enum v90m_stage.V90M_STAGE_RENEG_TRAIN 3
+enum v90m_stage.V90M_STAGE_RENEG_MP 4
+enum v90m_stage.V90M_STAGE_RENEG_B1 5
+enum v90m_stage.V90M_STAGE_RETRAIN 6
+type v90m_basis size 4
+enum v90m_basis.V90M_BASIS_NONE 0
+enum v90m_basis.V90M_BASIS_TRYING 1
+enum v90m_basis.V90M_BASIS_HEARD 2
+enum v90m_basis.V90M_BASIS_V8 3
+enum v90m_basis.V90M_BASIS_QC 4
+type v90m_rule size 4
+enum v90m_rule.V90M_RULE_NONE 0
+enum v90m_rule.V90M_RULE_B1_OURS_STEP 1
+enum v90m_rule.V90M_RULE_B1_FAR_RETRAIN 2
+enum v90m_rule.V90M_RULE_B1_FAIL 3
+enum v90m_rule.V90M_RULE_DEAD 4
+enum v90m_rule.V90M_RULE_SLOW_FRAMES 5
+enum v90m_rule.V90M_RULE_RESYNC 6
+enum v90m_rule.V90M_RULE_RESYNC_BYPASS 7
+enum v90m_rule.V90M_RULE_RESYNC_F19 8
+enum v90m_rule.V90M_RULE_DROP 9
+enum v90m_rule.V90M_RULE_LOST 10
+enum v90m_rule.V90M_RULE_FRAMES 11
+enum v90m_rule.V90M_RULE_HOST_SLIP 12
+enum v90m_rule.V90M_RULE_HOST_SLIP_BYPASS 13
+enum v90m_rule.V90M_RULE_HOST_SLIP_REFUSED 14
+enum v90m_rule.V90M_RULE_UP_STEP 15
+enum v90m_rule.V90M_RULE_FAR_RESTORE 16
+enum v90m_rule.V90M_RULE_UP_REFUSED 17
+enum v90m_rule.V90M_RULE_V90A_LEVEL 18
+enum v90m_rule.V90M_RULE_V90A_COLLAPSE 19
+enum v90m_rule.V90M_RULE_V90A_REGRACE 20
+enum v90m_rule.V90M_RULE_V90A_SPENT 21
+enum v90m_rule.V90M_RULE_V90A_NOISE 22
+enum v90m_rule.V90M_RULE_V90A_UP 23
+enum v90m_rule.V90M_RULE_V32_DROP 24
+enum v90m_rule.V90M_RULE_V32_UP 25
+enum v90m_rule.V90M_RULE_V32_RETRAIN 26
+enum v90m_rule.V90M_RULE_V32_GIVE_UP 27
+enum v90m_rule.V90M_RULE_X2_B1 28
+enum v90m_rule.V90M_RULE_X2_FRAMES 29
+enum v90m_rule.V90M_RULE_X2_LOST 30
+enum v90m_rule.V90M_RULE_X2_DEAF 31
+enum v90m_rule.V90M_RULE_V22_NO_SYNC 32
+enum v90m_rule.V90M_RULE_V22_NO_ANSWER 33
+enum v90m_rule.V90M_RULE_V22_LOST 34
+enum v90m_rule.V90M_RULE_HST_ASK 35
+enum v90m_rule.V90M_RULE_SUP_DEAD 36
+enum v90m_rule.V90M_RULE_SUP_LOST 37
+enum v90m_rule.V90M_RULE_SUP_SLIP 38
+enum v90m_rule.V90M_RULE_SUP_HOLE 39
+enum v90m_rule.V90M_RULE_SUP_STEP 40
+enum v90m_rule.V90M_RULE_SUP_LONG 41
+enum v90m_rule.V90M_RULE_SUP_UNKNOWN 42
+enum v90m_rule.V90M_RULE_SUP_NOISE 43
+enum v90m_rule.V90M_RULE_SUP_ROOM 44
+enum v90m_rule.V90M_RULE_ECHO_WAIT 45
+enum v90m_rule.V90M_RULE_ECHO_B1_WAIT 46
+enum v90m_rule.V90M_RULE_ECHO_MOVED 47
+enum v90m_rule.V90M_RULE_ECHO_B1_RESUME 48
+enum v90m_rule.V90M_RULE_ECHO_TX_SLIP 49
+enum v90m_rule.V90M_RULE_ECHO_RENEG 50
+enum v90m_rule.V90M_RULE_V32_SLIP 51
+enum v90m_rule.V90M_RULE_NOISY_TRAINING 52
+enum v90m_rule.V90M_RULE_V92_OFF 53
+enum v90m_rule.V90M_RULE_V92_MILD 54
+enum v90m_rule.V90M_RULE_V92_FRAMES 55
+enum v90m_rule.V90M_RULE_V90A_SLIP 56
+enum v90m_rule.V90M_RULE_HST_CAP 57
+enum v90m_rule.V90M_RULE_HST_QUIETER 58
+enum v90m_rule.V90M_RULE_HST_LOUDER 59
+enum v90m_rule.V90M_RULE_VFC_LOST 60
+enum v90m_rule.V90M_RULE_V90D_SLIP 61
+enum v90m_rule.V90M_RULE_V92D_SLIP 62
+enum v90m_rule.V90M_RULE_V34_SLIP 63
+enum v90m_rule.V90M_RULE_ECHO_ARMED 64
+enum v90m_rule.V90M_RULE_V92_NO_RATE 65
+enum v90m_rule.V90M_RULE_VFC_TX_TRIAL 66
+enum v90m_rule.V90M_RULE_VFC_TX_RESTORE 67
+type v90m_action size 4
+enum v90m_action.V90M_ACT_NONE 0
+enum v90m_action.V90M_ACT_COAST 1
+enum v90m_action.V90M_ACT_REPAIR 2
+enum v90m_action.V90M_ACT_RENEG_SAME 3
+enum v90m_action.V90M_ACT_RATE_DOWN 4
+enum v90m_action.V90M_ACT_RETRAIN 5
+enum v90m_action.V90M_ACT_RATE_UP 6
+enum v90m_action.V90M_ACT_GIVE_UP 7
+define V90M_OK 0
+define V90M_EINVAL -1
+define V90M_ENOTSUP -2
+define V90M_ENOMEM -3
+define V90M_ESTATE -4
+define V90M_MOD_V21 1
+define V90M_MOD_V22 2
+define V90M_MOD_V32BIS 4
+define V90M_MOD_V34 8
+define V90M_MOD_V90 16
+define V90M_MOD_V92 32
+define V90M_MOD_BELL103 64
+define V90M_MOD_BELL212A 128
+define V90M_MOD_X2 256
+define V90M_MOD_K56 512
+define V90M_MOD_HST 1024
+define V90M_MOD_V23 2048
+define V90M_MOD_V32TERBO 4096
+define V90M_MOD_VFC 16384
+define V90M_OPT_V34_TX_CAP 65536
+define V90M_OPT_K56_V2_ONLY 131072
+define V90M_OPT_K56_V1 262144
+define V90M_OPT_HST_XID 524288
+define V90M_OPT_NO_QC 1048576
+define V90M_OPT_NEG_EVENTS 2097152
+define V90M_OPT_DECISION_EVENTS 8192
+define V90M_OPT_X2_SERVER_RETRAIN 4194304
+define V90M_OPT_X2_ALAW 33554432
+define V90M_OPT_X2_UP31200 134217728
+define V90M_OPT_K56_REAL 8388608
+define V90M_OPT_K56_V1_NO_TRN1B 16777216
+define V90M_OPT_K56_ALAW 67108864
+define V90M_OPT_K56_58_60 268435456
+define V90M_OPT_V23_HALF 536870912
+define V90M_OPT_V23_CALLER_FWD 1073741824
+define V90M_OPT_V34_NO_3429 2147483648
+define V90M_OPT_NO_V8 32768
+define V90M_OPT_HST_FWD_FULL 16384
+define V90M_OPT_HST_FULL_LEVEL 2048
+define V90M_OPT_ECHO_SEARCH 1024
+define V90M_OPT_NO_ECHO_SEARCH 2
+define V90M_OPT_V32_SLIP_REPAIR 4096
+define V90M_OPT_RETRAIN_CLEAN 64
+define V90M_OPT_V92_RATE_UP 32
+define V90M_OPT_V92_UP_LC 4
+define V90M_OPT_V90_SLIP_REPAIR 512
+define V90M_OPT_UP_SLIP_REPAIR 256
+define V90M_OPT_HST_ADAPT 128
+define V90M_OPT_CLICK_RENEG 8
+define V90M_OPT_NO_VFC_WEBTV_T1 1
+define V90M_OPT_V23_EARLY 16
+define V90M_TX_LEVEL_MAX 16384
+define V90M_HAS_SET_LEGACY 1
+define V90M_V8_V34 2
+define V90M_V8_V34HD 4
+define V90M_V8_V32 8
+define V90M_V8_V22 16
+define V90M_V8_V17 32
+define V90M_V8_V29 64
+define V90M_V8_V27TER 128
+define V90M_V8_V26TER 256
+define V90M_V8_V26BIS 512
+define V90M_V8_V23 1024
+define V90M_V8_V23HD 2048
+define V90M_V8_V21 4096
+define V90M_V8_PCM_ANALOG 1
+define V90M_V8_PCM_DIGITAL 2
+define V90M_V8_PCM_V91 4
+define V90M_LINE_GAP_MAX 8000
+define V90M_LINE_SLIP_MAX 480
+define V90M_EVID_STEP 1
+define V90M_EVID_LEVEL 2
+define V90M_EVID_COLLAPSE 4
+define V90M_EVID_DEAD 8
+define V90M_EVID_LOST 16
+define V90M_EVID_HOLE 32
+define V90M_EVID_HOST_GAP 64
+define V90M_EVID_HOST_SLIP 128
+define V90M_EVID_FRAMES 256
+define V90M_EVID_B1_BAD 512
+define V90M_EVID_TX_SLIP 1024
+define V90M_EVID_ECHO_MOVED 2048
+define V90M_NA -32768
+define V90M_HAS_VFC_RETRAIN 1
+define V90M_HAS_VFC_R_REPEATED 1
+define V90M_P2_V34 0
+define V90M_P2_V90 1
+define V90M_P2_V92 2
+define V90M_SPEC_BANDS 64
+define V90M_SPEC_RATE 50
+define V90M_SPEC_SECS 20
+define V90M_SPEC_SLICES 1000
+define V90M_SPEC_HDR 14
+define V90M_COMP_AUTO 0
+define V90M_COMP_ALWAYS 1
+define V90M_COMP_NEVER 2
+define V90M_HST_VIA_NONE 0
+define V90M_HST_VIA_LR 1
+define V90M_HST_VIA_XID 2
+define V90M_HST_BY_NONE 0
+define V90M_HST_BY_DM 1
+define V90M_HST_BY_CARRIER 2
+define V90M_BRK_NONDESTRUCTIVE_INSEQ 0
+define V90M_BRK_NONDESTRUCTIVE_EXPEDITED 64
+define V90M_BRK_DESTRUCTIVE_EXPEDITED 192
+func v90m_action_name
+func v90m_async_create
+func v90m_async_destroy
+func v90m_async_frame_errors
+func v90m_async_getbit
+func v90m_async_init
+func v90m_async_mem_size
+func v90m_async_putbit
+func v90m_async_read
+func v90m_async_reset
+func v90m_async_tx_pending
+func v90m_async_write
+func v90m_basis_name
+func v90m_cause_name
+func v90m_cfg_default
+func v90m_cleardown
+func v90m_conn_name
+func v90m_create
+func v90m_destroy
+func v90m_ec_abort
+func v90m_ec_cfg_default
+func v90m_ec_create
+func v90m_ec_destroy
+func v90m_ec_get_break
+func v90m_ec_get_hst_info
+func v90m_ec_get_link_status
+func v90m_ec_get_status
+func v90m_ec_init
+func v90m_ec_line_restored
+func v90m_ec_line_stopped
+func v90m_ec_link_hst
+func v90m_ec_mem_size
+func v90m_ec_read
+func v90m_ec_read_avail
+func v90m_ec_release
+func v90m_ec_reset
+func v90m_ec_rx_bit
+func v90m_ec_send_break
+func v90m_ec_set_rates
+func v90m_ec_state
+func v90m_ec_tick
+func v90m_ec_tick_modem
+func v90m_ec_tx_bit
+func v90m_ec_tx_busy
+func v90m_ec_tx_idle
+func v90m_ec_write
+func v90m_ec_write_space
+func v90m_err_name
+func v90m_g711_decode
+func v90m_g711_encode
+func v90m_get_conn
+func v90m_get_data_end
+func v90m_get_decision
+func v90m_get_diag
+func v90m_get_echo
+func v90m_get_k56
+func v90m_get_mp_snr
+func v90m_get_negotiation
+func v90m_get_phase2
+func v90m_get_qc
+func v90m_get_restarts
+func v90m_get_state
+func v90m_get_stats
+func v90m_get_status
+func v90m_get_step
+func v90m_get_v34_cap
+func v90m_get_vfc
+func v90m_get_vfc_start
+func v90m_get_x2
+func v90m_init
+func v90m_line_gap
+func v90m_line_hint
+func v90m_line_slip
+func v90m_link_report
+func v90m_mem_size
+func v90m_phase_name
+func v90m_process_g711
+func v90m_process_lin_rx
+func v90m_process_linear
+func v90m_renegotiate
+func v90m_reset
+func v90m_retrain
+func v90m_rule_name
+func v90m_set_legacy
+func v90m_spec_attach
+func v90m_spec_freeze
+func v90m_spec_init
+func v90m_spec_put
+func v90m_spec_write
+func v90m_stage_name
+func v90m_stop_name
+func v90m_v23_rts
+func v90m_v23_turn
+func v90m_version

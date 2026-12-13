@@ -239,6 +239,40 @@ check-soname: $(SHARED)
 	 got=$$($(READELF) -d $(SHARED) | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p'); \
 	 if [ "$$got" != "$(NAME).so.$$want" ]; then echo "soname: SONAME [$$got], want $(NAME).so.$$want"; exit 1; fi; \
 	 echo "soname: $$got"
+# The public ABI (tools/abi.py): every struct's size, alignment and member
+# offsets, every enumerator and V90M_* constant, every v90m_* function, as
+# the target's compiler lays them out, against test/golden/abi-<arch>.txt.
+# A change that breaks a program built against the recorded header (a
+# member moved, a struct grown that has no leading size member, a value or
+# function gone) fails unless the soname moved too; additions ask for a
+# re-record (make abi-record). Without that file, or without python3, the
+# check says so and passes. check-abi-arm is the same for the ARM build,
+# run under qemu (make abi-record-arm writes its file).
+ABI_ARCH     := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+ABI_ARM_ARCH := $(shell $(ARM_CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+.PHONY: check-abi abi-record check-abi-arm abi-record-arm
+$(BUILD)/abi-probe.c: include/v90modem.h tools/abi.py
+	@mkdir -p $(BUILD)
+	python3 -I tools/abi.py probe include/v90modem.h > $@
+$(BUILD)/abi.txt: $(BUILD)/abi-probe.c
+	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-probe $<
+	{ echo "soname $(SOVER)"; $(BUILD)/abi-probe; } > $@
+$(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c
+	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-probe.arm $<
+	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-probe.arm; } > $@
+abi_check = g=test/golden/abi-$(2).txt; \
+	 if ! command -v python3 >/dev/null 2>&1; then echo "abi: python3 not found, not checked"; exit 0; fi; \
+	 if [ ! -f $$g ]; then echo "abi: no $$g, not checked (make $(3))"; exit 0; fi; \
+	 $(MAKE) -s $(BUILD)/$(1) || exit 1; \
+	 python3 -I tools/abi.py compare $$g $(BUILD)/$(1) && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(2), .so.$(SOVER))"
+check-abi:
+	@$(call abi_check,abi.txt,$(ABI_ARCH),abi-record)
+check-abi-arm:
+	@$(call abi_check,abi-arm.txt,$(ABI_ARM_ARCH),abi-record-arm)
+abi-record: $(BUILD)/abi.txt
+	cp $(BUILD)/abi.txt test/golden/abi-$(ABI_ARCH).txt
+abi-record-arm: $(BUILD)/abi-arm.txt
+	cp $(BUILD)/abi-arm.txt test/golden/abi-$(ABI_ARM_ARCH).txt
 # one version: the Makefile's VERSION (the .so, the .pc) is the header's
 # V90M_VERSION_MAJOR.MINOR.PATCH, which v90m_version() is made from; and
 # the documentation places that name the version in force:
@@ -502,7 +536,7 @@ endif
 test-times:
 	@tools/par-run.sh --merge $(BUILD)/test-times.txt tools/test-times.txt && echo "tools/test-times.txt: from $(BUILD)/test-times.txt"
 
-check: test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+check: test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -593,7 +627,7 @@ test-fixtures: $(BUILD)/v90m-replay $(BUILD)/rec_orig $(BUILD)/rec_hst $(BUILD)/
 # each case of a SPLIT_TESTS program a run of its own (arm_test_p34:N);
 # ARM_SKIP=FILE leaves out the programs it lists (tools/ports-slow.txt)
 ARM_SKIP ?=
-check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) test-api-arm
+check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) test-api-arm check-abi-arm
 	@echo "== running ARM tests under $(QEMU), all directories =="
 	@subs=$(call SUB_LIST,print-tests-arm) || exit 1; \
 	 tops=$$($(ARM_ENTRIES)) || exit 1; \
