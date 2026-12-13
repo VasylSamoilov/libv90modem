@@ -1453,6 +1453,106 @@ static void test_coarse_timing(void)
     check_flow(&ab); check_flow(&ba);
 }
 
+static void det_char(v42ec_t *e, int c, int gap)
+{
+    int k;
+    while (gap-- > 0) v42ec_rx_bit(e, 1);
+    v42ec_rx_bit(e, 0);
+    for (k = 0; k < 8; k++) v42ec_rx_bit(e, (c >> k) & 1);
+    v42ec_rx_bit(e, 1);
+}
+
+static void odp_at_timeout(int rate, int timeout, unsigned elapsed, int gap)
+{
+    v42ec_cfg_t cfg;
+    v42ec_cfg_default(&cfg, 0);
+    cfg.t400_ms = timeout;
+    v42ec_init(&B, &cfg);
+    if (rate) v42ec_set_rates(&B, rate, rate);
+    det_char(&B, 0x11, 0);
+    det_char(&B, 0x91, gap);
+    v42ec_tick(&B, elapsed);
+}
+
+static void test_partial_odp(void)
+{
+    uint8_t buf[8];
+    int i;
+    /* A pair only buys time. A second pair is still required. */
+    odp_at_timeout(14400, 750, 750, 8);
+    CHECK_EQ_I(B.state, V42EC_DETECT);
+    CHECK_EQ_I(B.protocol, V42EC_PROTO_NONE);
+    det_char(&B, 0x11, 22);
+    v42ec_tick(&B, 4);
+    det_char(&B, 0x91, 22);
+    CHECK_EQ_I(B.protocol, V42EC_PROTO_LAPM);
+    CHECK_EQ_I(B.t400, -1);
+    CHECK_EQ_I(B.rxr.len, 0);
+
+    /* A missing stop bit breaks the pattern, even without another byte. */
+    odp_at_timeout(14400, 0, 750, 8);
+    CHECK_EQ_I(B.state, V42EC_DETECT);
+    for (i = 0; i < 10; i++) v42ec_rx_bit(&B, 0);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+    /* A single DC1 or equal parity does not earn a hold. */
+    setup();
+    v42ec_init(&B, &cb);
+    v42ec_set_rates(&B, 14400, 14400);
+    det_char(&B, 0x11, 0);
+    det_char(&B, 0x11, 8);
+    v42ec_tick(&B, 750);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+    v42ec_init(&B, &cb);
+    v42ec_set_rates(&B, 14400, 14400);
+    det_char(&B, 0x11, 0);
+    v42ec_tick(&B, 750);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+
+    /* No fourth character, no fresh hold. Include tick overshoot. */
+    odp_at_timeout(33600, 750, 753, 8);
+    CHECK_EQ_I(B.state, V42EC_DETECT);
+    v42ec_tick(&B, 2);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+    CHECK_EQ_I(v42ec_read(&B, buf, sizeof buf), 2);
+    CHECK_EQ_I(buf[0], 0x11); CHECK_EQ_I(buf[1], 0x91);
+    odp_at_timeout(14400, 750, UINT_MAX, 8);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+
+    /* With fallback disabled a timeout still disconnects. */
+    setup();
+    cb.fallback = 0;
+    v42ec_init(&B, &cb);
+    v42ec_set_rates(&B, 14400, 14400);
+    det_char(&B, 0x91, 0);
+    det_char(&B, 0x11, 8);
+    v42ec_tick(&B, 750);
+    CHECK_EQ_I(B.state, V42EC_DETECT);
+    v42ec_tick(&B, 5);
+    CHECK_EQ_I(B.state, V42EC_DISCONNECTED);
+    CHECK_EQ_I(B.reason, V42EC_R_NO_EC);
+
+    /* A mismatch ends the hold immediately, keeping the original bytes. */
+    odp_at_timeout(14400, 750, 750, 8);
+    det_char(&B, 'X', 8);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+    CHECK_EQ_I(v42ec_read(&B, buf, sizeof buf), 3);
+    CHECK_EQ_I(buf[0], 0x11); CHECK_EQ_I(buf[1], 0x91); CHECK_EQ_I(buf[2], 'X');
+    odp_at_timeout(14400, 750, 750, 8);
+    for (i = 0; i < 23; i++) v42ec_rx_bit(&B, 1);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+
+    /* Old pairs, slow/unknown rates and custom timers do not qualify. */
+    odp_at_timeout(14400, 750, 749, 8);
+    for (i = 0; i < 23; i++) v42ec_rx_bit(&B, 1);
+    v42ec_tick(&B, 1);
+    CHECK_EQ_I(B.state, V42EC_ASYNC);
+    odp_at_timeout(14400, 750, 750, 23); CHECK_EQ_I(B.state, V42EC_ASYNC);
+    odp_at_timeout(9600, 750, 750, 8); CHECK_EQ_I(B.state, V42EC_ASYNC);
+    odp_at_timeout(0, 750, 750, 8); CHECK_EQ_I(B.state, V42EC_ASYNC);
+    odp_at_timeout(14400, 1, 1, 8); CHECK_EQ_I(B.state, V42EC_ASYNC);
+    odp_at_timeout(14400, 900, 900, 8); CHECK_EQ_I(B.state, V42EC_ASYNC);
+}
+
 /* v42ec_tick with any ms: past INT_MAX it expires the timers, not
  * extends them */
 static void test_tick_huge(void)
@@ -1503,6 +1603,7 @@ int main(void)
     test_octet_pump();
     test_coarse_timing();
     test_tick_huge();
+    test_partial_odp();
 
     /* V.44: its own cases, then the data tests above once more with V.44
      * doing the compression */

@@ -25,7 +25,9 @@
  *   - Answerer: mark until the ODP, then the ADP "EC" at least ten times and
  *     on until the originator's flags or first frame arrive. Flags or a
  *     frame without any ODP also start the protocol phase. If T400 passes
- *     with neither, the endpoint goes to V42EC_ASYNC (or disconnects with
+ *     with neither, an alternating DC1 pair in progress can get up to
+ *     5 ms more once (default timer, known receive rate >= 14400).
+ *     Otherwise the endpoint goes to V42EC_ASYNC (or disconnects with
  *     V42EC_R_NO_EC when cfg.fallback is 0). Characters that arrived during
  *     the detection phase are then delivered to v42ec_read().
  *   - Originator: ODP until two ADPs or the answerer's flags (an answerer
@@ -249,8 +251,7 @@ typedef struct v42ec {
                                 LNA's reset flushes nothing (mnp.h, Breaks) */
     mnp2_rx_t hunt2;         /* MNP on, detection: the start-stop LR hunter */
     int tx_bps, rx_bps;      /* v42ec_set_rates; 0 = not given */
-    int t400_held;           /* MNP on: T400 ran out inside a start-stop frame and
-                                was held (V42EC_T400_LR_HOLD_MS) */
+    int t400_held;           /* One hold for an incomplete LR or ODP, never both. */
     /* the HST link (v42ec_set_link). Per call: hst_call, the modem has
      * said ON (latched: the call is HST to its end); link_none, it has
      * said NONE before any ON (latched: get is not asked again until the

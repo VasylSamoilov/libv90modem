@@ -73,6 +73,9 @@ typedef struct {
     int     last_char;      /* character completed by the last bit, or -1 */
 } v42det_rx_t;
 
+/* At least one complete alternating DC1 pair, still recent enough for
+ * another character with the longest gap observed on a CX93001. */
+int v42det_odp_pending(const v42det_rx_t *d);
 void v42det_rx_init(v42det_rx_t *d, int look_for_adp);
 /* Feed one line bit. Returns V42DET_NONE until the pattern is recognised,
  * then the result (also latched in d->result). d->last_char reports any

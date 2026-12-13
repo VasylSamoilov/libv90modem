@@ -91,4 +91,4 @@ the link supervisor (14400: VFC_SUP_SIGMA is set for its limit)
     shadow: sup_step, give_up (cause 3); SNR 15.2 mean 16.4 margin -0.7, evidence 001
     shadow: sup_dead, give_up (cause 4); SNR -8.5 mean -6.3 margin -23.4, evidence 039
     vfc_lost, give_up (cause 4); SNR -8.5 mean -8.5 margin -25.6, evidence 039
-test_vfc_api: 682 checks, 0 failures
+test_vfc_api: 720 checks, 0 failures
