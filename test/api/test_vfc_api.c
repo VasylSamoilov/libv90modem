@@ -254,7 +254,7 @@ static void restart_deadline(void)
     CHECK_EQ_I(connects, 1); CHECK_EQ_I(stops, 1); CHECK_EQ_I(moves, 1);
 }
 
-enum { RT_SHORT, RT_RESTART, RT_3200, RT_3200_SHORT_S, RT_PROFILE, RT_VARIANT, RT_OTHER_C2, RT_DEADLINE };
+enum { RT_SHORT, RT_RESTART, RT_3200, RT_3200_SHORT_S, RT_PROFILE, RT_VARIANT, RT_OTHER_C2, RT_FALLBACK, RT_DEADLINE };
 static void test_retrain(int restart)
 {
     static const char to_an[] = "V.FC after its retrain, caller to answerer\r\n";
@@ -265,9 +265,10 @@ static void test_retrain(int restart)
     v90m_diag d;
     long k, at = -1;
     int err, i;
-    int profile = restart == RT_PROFILE || restart == RT_VARIANT || restart == RT_OTHER_C2;
+    int profile = restart == RT_FALLBACK || restart == RT_PROFILE || restart == RT_VARIANT || restart == RT_OTHER_C2;
     int overlap = restart == RT_3200 || restart == RT_3200_SHORT_S || (profile && restart != RT_OTHER_C2);
     printf("a V.FC caller's retrains%s\n", restart == RT_PROFILE ? " with repeated WebTV frames at 3200 baud" :
+           restart == RT_FALLBACK ? " with a short R followed by a full restart" :
            restart == RT_VARIANT ? " with a different C3 at 3200 baud" :
            restart == RT_OTHER_C2 ? " with a different C2 at the original baud rate" :
            restart == RT_3200_SHORT_S ? " with a shorter S at 3200 baud" :
@@ -295,8 +296,17 @@ static void test_retrain(int restart)
         uint32_t original = cl.c_cf[0];
         long req = -1, back = -1;
         int saw_rt = 0, full = (restart == RT_RESTART || overlap || profile) && i == 1, decoy_checked = 0;
+        int fallback = full && restart == RT_FALLBACK;
+        if (fallback) cl.rt_early_r = 0x89c5;
         CHECK_EQ_I(vfccall_retrain(&cl), 0);
         for (k = 0; k < 8000L * (full ? 16 : 3); k++) {
+            if (fallback && k == 8000) {
+                v90m_vfc_start log;
+                CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
+                CHECK(s.retraining && !s.moving);
+                CHECK_EQ_I(log.retrain_r, cl.rt_early_r);
+                cl.rt_early_r = 0;  /* abandon R and hold the carrier */
+            }
             if (full && k == 2 * 8000) {
                 vfccall_restart_webtv(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
                 if (profile) {
@@ -343,7 +353,7 @@ static void test_retrain(int restart)
             v90m_vfc_start log;
             CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
             CHECK_EQ_I(log.retrain_requests, i);
-            CHECK_EQ_I(log.retrain_retries, full ? 2 : 0);
+            CHECK_EQ_I(log.retrain_retries, full && !fallback ? 2 : 0);
             if (full) {
                 CHECK(decoy_checked);
                 if (overlap) {
@@ -1135,7 +1145,105 @@ static void ec_put(void *p, int bit)
     ec_side *s = p;
     if (s->active) v90m_ec_rx_bit(s->ec, bit);
 }
-static void webtv_lapm(int delay_ms, int expected)
+/* The short preamble alone must not stop the link. A cleardown has
+ * exactly this preamble but its R offers no rates. */
+static void short_control(uint16_t word, int webtv)
+{
+    v90m_cfg cfg;
+    v90m_state s;
+    v90m_vfc_start log;
+    int n, err;
+    v90m_cfg_default(&cfg);
+    cfg.modulations |= V90M_MOD_VFC;
+    an = v90m_create(&cfg, &err);
+    CHECK(an != NULL);
+    if (!an) return;
+    cl_a = v90m_async_create(&err);
+    CHECK(cl_a != NULL);
+    if (!cl_a) { v90m_destroy(an); return; }
+    vfccall_init(&cl, v90m_async_getbit, v90m_async_putbit, cl_a);
+    if (webtv) vfccall_webtv(&cl);
+    a_rx = mute = 0;
+    for (n = 0; n < 20 * 8000; n++) {
+        step();
+        v90m_get_state(an, &s);
+        if (s.moving && vfccall_data(&cl)) break;
+    }
+    CHECK(n < 20 * 8000);
+    cl.rt_early_r = word;
+    CHECK_EQ_I(vfccall_retrain(&cl), 0);
+    for (n = 0; n < 8000; n++) {
+        step();
+        v90m_get_state(an, &s);
+        if (s.end || s.retraining) break;
+    }
+    CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
+    CHECK_EQ_I(log.retrain_requests, 0);
+    if (word == VFC_RATE_NONE) CHECK_EQ_I(s.end, V90M_END_CLEARDOWN_FAR);
+    else CHECK(s.moving && !s.end);
+    v90m_destroy(an);
+    v90m_async_destroy(cl_a);
+}
+
+/* Interrupt traffic in both directions. The caller sends its R before
+ * hearing ours. Stop each LAPM endpoint only when its own modem stops. */
+static void early_lapm(ec_side *a, ec_side *c, int16_t rx, int bps)
+{
+    uint8_t up[1024], down[1024], dst[1024], tx;
+    v90m_state s;
+    v90m_vfc_start log;
+    int n, stopped = 0, back = 0;
+    for (n = 0; n < (int)sizeof up; n++) {
+        up[n] = (uint8_t)(n * 27 + n / 3);
+        down[n] = (uint8_t)~up[n];
+    }
+    CHECK_EQ_I(v90m_ec_write(a->ec, down, sizeof down), sizeof down);
+    CHECK_EQ_I(v90m_ec_write(c->ec, up, sizeof up), sizeof up);
+    cl.rt_bps = (uint16_t)bps;
+    cl.rt_early_r = 0x89c5;
+    for (n = 0; n < 3 * 8000; n++) {
+        if (n == 150) {
+            CHECK_EQ_I(vfccall_retrain(&cl), 0);
+            c->active = 0;
+            v90m_ec_line_stopped(c->ec);
+        }
+        v90m_process_lin_rx(an, &rx, &tx, 1);
+        v90m_get_state(an, &s);
+        if (s.end) break;
+        if (s.retraining && a->active) {
+            stopped = n; a->active = 0;
+            v90m_ec_line_stopped(a->ec);
+        }
+        if (s.moving && !a->active) {
+            back = n; a->active = 1;
+            CHECK_EQ_I(v90m_ec_set_rates(a->ec, s.tx_bps, s.rx_bps), V90M_OK);
+            v90m_ec_line_restored(a->ec);
+        }
+        if (!c->active && vfccall_data(&cl)) {
+            c->active = 1;
+            CHECK_EQ_I(v90m_ec_set_rates(c->ec, bps, bps), V90M_OK);
+            v90m_ec_line_restored(c->ec);
+        }
+        rx = vfccall_tick(&cl, v90m_g711_decode(0, tx));
+        if (n % 8 == 7) {
+            if (a->active) v90m_ec_tick(a->ec, 1);
+            if (c->active) v90m_ec_tick(c->ec, 1);
+        }
+        if (back && c->active && v90m_ec_tx_idle(a->ec) && v90m_ec_tx_idle(c->ec)) break;
+    }
+    printf("WebTV short request at %d bit/s, stopped at sample %d, resumed at %d\n", bps, stopped, back);
+    CHECK(stopped > 150 && stopped < 950 && back > stopped && back < 4150);
+    CHECK(s.moving && !s.end && s.tx_bps == bps && s.rx_bps == bps);
+    CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
+    CHECK_EQ_I(log.retrain_requests, 1);
+    CHECK_EQ_I(log.retrain_r, cl.rt_early_r);
+    CHECK_EQ_I(log.retrain_e, cl.rt_e_sent);
+    CHECK(n < 3 * 8000);
+    CHECK(v90m_ec_read(a->ec, dst, sizeof dst) == sizeof dst && !memcmp(up, dst, sizeof up));
+    CHECK(v90m_ec_read(c->ec, dst, sizeof dst) == sizeof dst && !memcmp(down, dst, sizeof down));
+}
+
+static void webtv_lapm(int delay_ms, int expected, int restart_bps)
 {
     v90m_ec_cfg ec;
     v90m_cfg cfg;
@@ -1196,6 +1304,7 @@ static void webtv_lapm(int delay_ms, int expected)
         CHECK_EQ_I(sent, 1);
         CHECK_EQ_I(v90m_ec_read(a.ec, &got, 1), 1); CHECK_EQ_I(got, y);
         CHECK_EQ_I(v90m_ec_read(c.ec, &got, 1), 1); CHECK_EQ_I(got, x);
+        if (restart_bps) early_lapm(&a, &c, rx, restart_bps);
     }
 done:
     v90m_destroy(an);
@@ -1213,11 +1322,16 @@ int main(void)
     test_retrain(RT_PROFILE);
     test_retrain(RT_VARIANT);
     test_retrain(RT_OTHER_C2);
+    test_retrain(RT_FALLBACK);
     test_retrain(RT_DEADLINE);
     start_diag();
-    webtv_lapm(0, V90M_EC_CONNECTED);
-    webtv_lapm(719, V90M_EC_CONNECTED);
-    webtv_lapm(800, V90M_EC_ASYNC);
+    short_control(VFC_RATE_NONE, 1);
+    short_control(0x89c4, 1);  /* corrupted R */
+    short_control(0x89c5, 0);  /* ordinary caller */
+    webtv_lapm(0, V90M_EC_CONNECTED, 14400);
+    webtv_lapm(0, V90M_EC_CONNECTED, 16800);
+    webtv_lapm(719, V90M_EC_CONNECTED, 0);
+    webtv_lapm(800, V90M_EC_ASYNC, 0);
     both_vfc();
     ansam_answerer();
     ceilings();

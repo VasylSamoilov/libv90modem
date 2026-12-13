@@ -8,6 +8,14 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.FC now answers a short WebTV rate renegotiation request during
+  3429-baud data. If the caller abandons the offer, a full restart
+  can still proceed under the original deadline. Seven recordings
+  confirmed detection. Simulated LAPM transfers resumed at 14400 and
+  16800 bit/s. Live recovery remains unverified.
+
 ## 0.8.27 (2026-12-12)
 
 - V.FC recognizes overlapping 3200-baud training on full WebTV restarts

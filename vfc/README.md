@@ -570,13 +570,39 @@ both ways move again (v90d holds V.42 and PPP while it runs),
 `v90m_stats.retrains` counted, three in a row at most with one forgotten a
 minute of data (V.90's rule), the fourth `V90M_END_RETRAIN_FAILED`.
 
+### WebTV short rate renegotiation
+
+In seven recordings the caller held one point for 56 or 57 symbols,
+reversed and sent R `89C5` (14400 and 16800 bit/s) without waiting for
+our answer. The ordinary 128-symbol detector missed this request. Where
+a full retrain followed, the caller repeated R for about 2.8 seconds
+before returning to a held carrier.
+
+During 3429-baud data with the WebTV mark, matching C0 and WebTV training
+enabled, a run of 48 to 64 phase steps can start a check. We require
+four opposite points above the carrier floor. After the eight-symbol
+reversal and two words for descrambler settling, the next four aligned
+words must all be `89C5`. The data receiver keeps running until then.
+A cleardown uses a similar preamble but offers no rates.
+
+The answerer continues the differential decoder from this R and uses
+the existing exchange to confirm the rate with E. If the caller abandons
+the offer and holds the carrier for 128 symbols, the answerer discards
+the short offer and permits a full restart. This counts as one retrain
+with one deadline. LAPM timers are unchanged.
+
+Replay verifies detection only. Simulation checks queued LAPM data
+in both directions at both rates and a fallback to a full restart.
+Live recovery and the cause of carrier loss after a full restart
+remain unverified.
+
 ### WebTV restarting during a retrain
 
 A field caller returned to the 1025 Hz channel while we were sending R.
 It repeated its original C0 every 25 ms. During a retrain the answerer
 now listens for three copies of the WebTV C0 spaced 200 ± 10 samples
 apart at 8 kHz. This requires the WebTV mark and matching C0 at startup,
-the WebTV adaptations enabled, no R or E received in this retrain and
+the WebTV adaptations enabled, no outstanding R or accepted E and
 neither end clearing down.
 
 When confirmed, we start the 2400 Hz channel directly and send A0 through

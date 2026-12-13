@@ -134,6 +134,7 @@ typedef struct {
      * own; under it, a drop); rt_e_sent its E as sent */
     uint8_t    rt, rt_e_none;
     uint16_t   rt_bps;
+    uint16_t   rt_early_r;    /* nonzero: send this R after the short preamble without waiting for the answer */
     uint16_t   rt_min_alt;    /* require this many alternating symbols to hear the answer (0: default) */
     uint32_t   rt_sym;
     uint16_t   rt_alt, rt_r, rt_e, rt_e_sent;
