@@ -125,6 +125,47 @@ static void host_reneg(const char *name, unsigned mods, int conn, int by_answere
     done(&cl, &an);
 }
 
+/* v90m_cleardown from the answerer (by_answerer 1) or the caller, a second
+ * into data mode, and the line silent 5 ms after the clearing end's data
+ * stopped. That end's own cleardown is no renegotiation: it ends the call
+ * as V90M_END_CLEARDOWN_OURS and counts none, also when cut off. (The far
+ * end, whose call is lost in the cut, may count one.) answer_reneg_cev,
+ * unlike orig_reneg_cev, does not look at its engine's clearing flag; the
+ * end code is what keeps the answerer from counting. */
+static void cleardown_cut(const char *name, unsigned mods, int conn, int by_answerer)
+{
+    static end_t cl, an;
+    int16_t c_rx = 0, a_rx = 0;
+    int k, k_cd = -1, k_cut = -1, ended = 0;
+    v90m_stats sc, sa;
+    v90m_state s1, s2;
+    end_init(&cl, V90M_ROLE_ORIGINATE, mods);
+    end_init(&an, V90M_ROLE_ANSWER, mods);
+    if (cl.m && an.m) {
+        v90m_t *clearer = by_answerer ? an.m : cl.m;
+        const v90m_state *sc_ = by_answerer ? &s2 : &s1;
+        for (k = 0; k < 8000 * 70; k++) {
+            int16_t c_tx, a_tx;
+            v90m_process_linear(cl.m, &c_rx, &c_tx, 1);
+            v90m_process_linear(an.m, &a_rx, &a_tx, 1);
+            a_rx = k_cut >= 0 && k >= k_cut ? 0 : c_tx;
+            c_rx = k_cut >= 0 && k >= k_cut ? 0 : a_tx;
+            v90m_get_state(cl.m, &s1); v90m_get_state(an.m, &s2);
+            if (k_cd < 0 && s1.moving && s2.moving && s1.modulation == (v90m_conn)conn) k_cd = k + 8000;
+            if (k == k_cd) CHECK_EQ_I(v90m_cleardown(clearer), V90M_OK);
+            if (k_cd >= 0 && k > k_cd && k_cut < 0 && !sc_->moving) k_cut = k + 40;
+            if (k_cut >= 0 && s1.end != V90M_END_NONE && s2.end != V90M_END_NONE) { ended = 1; break; }
+        }
+        CHECK(k_cut >= 0); CHECK(ended);
+        v90m_get_stats(cl.m, &sc); v90m_get_stats(an.m, &sa);
+        printf("  %s cleardown, the %s's, cut off: ends %d / %d, renegotiations %u / %u\n", name,
+               by_answerer ? "answerer" : "caller", s1.end, s2.end, sc.renegotiations, sa.renegotiations);
+        CHECK_EQ_I(sc_->end, V90M_END_CLEARDOWN_OURS);
+        CHECK_EQ_I((by_answerer ? sa : sc).renegotiations, 0);
+    }
+    done(&cl, &an);
+}
+
 int main(void)
 {
     int cut, by;
@@ -140,6 +181,11 @@ int main(void)
         host_reneg("V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, by);
         host_reneg("V.92", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V92, by);
         host_reneg("V.32bis", V90M_MOD_V32BIS | V90M_MOD_V22, V90M_CONN_V32BIS, by);
+    }
+    for (by = 0; by < 2; by++) {
+        cleardown_cut("V.34", V90M_MOD_V34 | V90M_MOD_V22, V90M_CONN_V34, by);
+        cleardown_cut("V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, by);
+        cleardown_cut("V.92", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V92, by);
     }
     T_REPORT("renegotiations");
 }
