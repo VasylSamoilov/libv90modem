@@ -1,4 +1,4 @@
-soname 0.8
+soname 0.9
 type v90m_cfg size 88 align 8
 field v90m_cfg.role 0 4
 field v90m_cfg.modulations 4 4

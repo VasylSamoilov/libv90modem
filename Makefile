@@ -101,10 +101,10 @@
 # test peer and may use double; it is never installed.
 
 NAME     := libv90modem
-VERSION  := 0.8.32
-# the SONAME's version: MAJOR.MINOR while MAJOR is 0 (every 0.x changes the
-# ABI), MAJOR from 1.0
-SOVER    := $(shell echo '$(VERSION)' | awk -F. '{ print ($$1 == 0 ? $$1 "." $$2 : $$1) }')
+VERSION  := 0.9.0
+# Change this explicitly when the public ABI breaks. A release number
+# alone must never authorize a new layout in the ABI checks.
+SOVER    := 0.9
 
 CC       ?= cc
 CFLAGS   ?= -std=c99 -O2 -Wall -Wextra -Werror
@@ -236,8 +236,7 @@ check-symbols: $(STATIC)
 	      | grep -E '^v90m__' | grep -vE '^v90m__i_' || true); \
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines internal v90m__* names not renamed v90m__i_*:"; echo "$$bad" | head; exit 1; fi; \
 	 echo "symbols: $(STATIC) defines only v90m_* ($$($(NM) -g --defined-only $(STATIC) | grep -c ' _*v90m__i_') internal)"
-# the shared library's SONAME: libv90modem.so.MAJOR.MINOR while MAJOR is 0
-# (each 0.x has its own ABI), .so.MAJOR from 1.0 (DESIGN: spec D10)
+# Check the ELF SONAME against the ABI version used by the manifests.
 .PHONY: check-soname
 check-soname: $(SHARED)
 	@want='$(SOVER)'; \
@@ -250,30 +249,33 @@ check-soname: $(SHARED)
 # A change that breaks a program built against the recorded header (a
 # member moved, a struct grown that has no leading size member, a value or
 # function gone) fails unless the soname moved too; additions ask for a
-# re-record (make abi-record). Without that file, or without python3, the
-# check says so and passes. check-abi-arm is the same for the ARM build,
-# run under qemu (make abi-record-arm writes its file).
+# re-record (make abi-record). The x86_64 and ARM references are required.
+# check-abi-arm runs the cross-built probe under qemu.
 ABI_ARCH     := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
 ABI_ARM_ARCH := $(shell $(ARM_CC) -dumpmachine 2>/dev/null | cut -d- -f1)
-.PHONY: check-abi abi-record check-abi-arm abi-record-arm
+# Compare other targets when they have a reference. Do not require
+# Python on unrecorded targets. Build the common probe source only once.
+abi_enabled = $(or $(filter arm x86_64,$(1)),$(wildcard test/golden/abi-$(1).txt))
+.PHONY: check-abi abi-record check-abi-arm abi-record-arm .abi-force
 $(BUILD)/abi-probe.c: include/v90modem.h tools/abi.py
 	@mkdir -p $(BUILD)
-	python3 -I tools/abi.py probe include/v90modem.h > $@
-$(BUILD)/abi.txt: $(BUILD)/abi-probe.c
+	python3 -I tools/abi.py probe include/v90modem.h > $@.tmp && mv $@.tmp $@
+# Always use the requested compiler, flags and SOVER, even on a warm build.
+$(BUILD)/abi.txt: $(BUILD)/abi-probe.c .abi-force
 	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-probe $<
 	{ echo "soname $(SOVER)"; $(BUILD)/abi-probe; } > $@
-$(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c
+$(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c .abi-force
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-probe.arm $<
 	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-probe.arm; } > $@
-abi_check = g=test/golden/abi-$(2).txt; \
-	 if ! command -v python3 >/dev/null 2>&1; then echo "abi: python3 not found, not checked"; exit 0; fi; \
-	 if [ ! -f $$g ]; then echo "abi: no $$g, not checked (make $(3))"; exit 0; fi; \
-	 $(MAKE) -s $(BUILD)/$(1) || exit 1; \
-	 python3 -I tools/abi.py compare $$g $(BUILD)/$(1) && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(2), .so.$(SOVER))"
-check-abi:
-	@$(call abi_check,abi.txt,$(ABI_ARCH),abi-record)
-check-abi-arm:
-	@$(call abi_check,abi-arm.txt,$(ABI_ARM_ARCH),abi-record-arm)
+abi_check = g=test/golden/abi-$(1).txt; \
+	 if [ -z "$(1)" ]; then echo "abi: cannot identify compiler target"; exit 1; fi; \
+	 if [ -z "$<" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
+	 if [ ! -f $$g ]; then echo "abi: missing required $$g"; exit 1; fi; \
+	 python3 -I tools/abi.py compare $$g $< && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(1), .so.$(SOVER))"
+check-abi: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi.txt)
+	@$(call abi_check,$(ABI_ARCH),abi-record)
+check-abi-arm: $(if $(call abi_enabled,$(ABI_ARM_ARCH)),$(BUILD)/abi-arm.txt)
+	@$(call abi_check,$(ABI_ARM_ARCH),abi-record-arm)
 abi-record: $(BUILD)/abi.txt
 	cp $(BUILD)/abi.txt test/golden/abi-$(ABI_ARCH).txt
 abi-record-arm: $(BUILD)/abi-arm.txt
@@ -329,7 +331,7 @@ check-fixed:
 	@if [ -z "$(FIXED_CC)" ] || ! command -v "$(FIXED_CC)" >/dev/null 2>&1; then echo "check-fixed: no armv5 compiler (FIXED_CC=$(FIXED_CC))"; exit 1; fi
 	@$(MAKE) -s $(if $(findstring jobserver,$(MAKEFLAGS)),,-j16) fixed-objs
 	@tools/check-fixed.sh $(FIXED_NM) $(BUILD)/fixed $(FIXED_OBJ)
-$(SHARED): $(PIC_OBJ)
+$(SHARED): $(PIC_OBJ) Makefile
 	$(CC) -shared -Wl,-soname,$(NAME).so.$(SOVER) -o $@ $(PIC_OBJ) $(LDLIBS)
 	ln -sf $(NAME).so.$(VERSION) $(BUILD)/$(NAME).so.$(SOVER)
 	ln -sf $(NAME).so.$(SOVER) $(BUILD)/$(NAME).so

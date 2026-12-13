@@ -8,6 +8,23 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.9.0 (2026-12-13)
+
+- The shared library now uses `libv90modem.so.0.9`. Recompile and relink
+  applications with the new header. Keep the matching 0.8 runtime for
+  older binaries and never redirect the `.so.0.8` link to `.so.0.9`.
+  Public layouts match 0.8.32, but some earlier 0.8 releases used smaller
+  structures under the same SONAME. For example, from 0.8.2 to 0.8.32
+  `v90m_cfg` grew from 64 to 68 bytes on ARM and `v90m_ec_status` grew
+  from 296 to 304 bytes on x86-64. Static users can rebuild as usual.
+- The ABI version is now explicit. The build checks public layouts on
+  x86-64 and 32-bit ARM and fails if the corresponding reference is missing.
+- The V.FC receiver keeps distance calculations in range and uses a
+  table for trellis decoding. The V.32 slicer considers fewer candidates.
+  Caller and answerer state handling and parallel tests were reorganized.
+- Supervisor behavior and transmit levels are unchanged from 0.8.32.
+  The ISP traffic audit in #88 remains open.
+
 ## 0.8.32 (2026-12-13)
 
 - The error-control endpoint now adjusts the size of new LAPM and MNP
