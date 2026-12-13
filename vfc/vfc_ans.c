@@ -907,6 +907,20 @@ int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx)
     return y;
 }
 
+/* We must choose our training clock before the caller sends S. On full
+ * WebTV restarts C3 varies even when the caller sends the same 3200-baud
+ * training. Keep the two known C3 matches for incomplete frame logs.
+ * For other C3 values require repeated C1, C2 and the post-C3 mark. */
+static int webtv_restart_3200(const vfc_ans_t *v)
+{
+    if (!v->rn_left || !v->webtv_on || !v->cf_n[0] || v->cf[0] != VFC_C0_WEBTV || v->cf_n[3] < 2)
+        return 0;
+    if (v->cf[3] == 0x01a01e13u || v->cf[3] == 0x01000ec3u) return 1;
+    return v->cf_n[1] >= 2 && v->cf[1] == 0x01125e25u &&
+           v->cf_n[2] >= 2 && v->cf[2] == 0x01c5ce02u &&
+           v->cx_n >= 2 && v->cx == 0x01700e08u;
+}
+
 static int16_t tick_state(vfc_ans_t *v, int16_t rx)
 {
     int16_t y = 0;
@@ -949,10 +963,7 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         /* the switch and the WebTV adaptations, fixed for the start-up:
          * the frames have ended */
         v->webtv_on = (uint8_t)(v->webtv && v->webtv_t1);
-        /* Both repeated C3 values preceded overlapping 3200-baud training.
-         * Initial calls use other values. Keep the exact restart matches. */
-        if (v->rn_left && v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
-            v->cf_n[3] >= 2 && (v->cf[3] == 0x01a01e13u || v->cf[3] == 0x01000ec3u)) {
+        if (webtv_restart_3200(v)) {
             vfc_rx_3200(&v->rx);
         } else if (v->rn_left) {
             ec_init(&v->ec);
