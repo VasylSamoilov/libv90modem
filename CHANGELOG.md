@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.8.23 (2026-12-12)
 
 - At the default V.42 detection deadline, an answerer receiving at a
   known rate of 14400 bit/s or higher can wait up to 5 ms once for a

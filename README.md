@@ -14,7 +14,7 @@ It was written for v90d, a dial-up server that runs in a Grandstream HT802
 analogue telephone adapter, from the ITU-T recommendations. The HT802 has answered real modems (see "Tried on real modems").
 Both roles have also connected to a USR Courier with V.FC.
 
-**The API is not stable before version 1.0.** This is 0.8.22; what changed
+**The API is not stable before version 1.0.** This is 0.8.23; what changed
 from one version to the next is in `CHANGELOG.md`.
 
 ## How to use
@@ -381,7 +381,7 @@ clears down; `-m` picks what the caller offers:
 
 ```
 $ build/call_loop
-libv90modem 0.8.22
+libv90modem 0.8.23
 caller   CONNECT 38666/52000 V.92
 answerer CONNECT 52000/38666 V.92
 caller   got "hello from the answerer"
