@@ -29,7 +29,7 @@ int v42ec__lr_still_taken(const v42ec_t *e)
  * STX included) gets T400 as with MNP off. */
 int v42ec__lr_partly_in(const v42ec_t *e)
 {
-    const mnp2_rx_t *h = &e->hunt2;
+    const mnp2_rx_t *h = &e->phase.hunt2;
     return e->cfg.mnp.enable && e->sub == 0 && e->state == V42EC_DETECT && mnp2_rx_in_frame(h)
         && h->len >= 2 && h->buf[0] >= 2 && h->buf[0] <= 254 && h->buf[1] == 1;
 }
@@ -81,6 +81,7 @@ void v42ec__mnp_sync(v42ec_t *e)
          * data was discarded when it was asked for and what the user wrote
          * since goes now (mnp.h, Breaks). One frame resets at most once,
          * and this runs after every frame. */
+        if (e->state == V42EC_CONNECTED) e->phase.watch.seen = e->phase.watch.traffic = 0;
         e->seen_resets = m->resets;
         if (e->mnp_brk) e->mnp_brk = 0;
         else {
@@ -89,7 +90,9 @@ void v42ec__mnp_sync(v42ec_t *e)
         }
     }
     switch (m->state) {
-    case MNP_S_CONNECTED:    e->state = V42EC_CONNECTED; e->lr_cap_len = 0; break;
+    case MNP_S_CONNECTED:
+        if (e->state != V42EC_CONNECTED) v42ec__watch_start(e);
+        e->state = V42EC_CONNECTED; e->lr_cap_len = 0; break;
     case MNP_S_DISCONNECTED: v42ec__finish(e, e->reason_override ? e->reason_override : m->reason); return;
     default:                 e->state = V42EC_ESTABLISH; return;
     }
@@ -258,6 +261,7 @@ static void xid_commit(v42ec_t *e, hst_link_t *L, int by)
     mnp_start_xid(&e->l.mnp, &e->cfg.mnp.link, &x, L);
     if (e->tx_bps > 0) mnp_set_rates(&e->l.mnp, e->tx_bps, e->rx_bps);
     e->protocol = V42EC_PROTO_MNP;
+    v42ec__watch_start(e);
     e->state = V42EC_CONNECTED;
     e->t400 = e->t_est = -1;
     e->hst_call = 1;

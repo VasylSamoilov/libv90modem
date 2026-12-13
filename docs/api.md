@@ -48,8 +48,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 31 |
-| `const char *v90m_version(void)` | "0.8.31": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 8, 32 |
+| `const char *v90m_version(void)` | "0.8.32": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -1220,7 +1220,11 @@ are the supervisor's own there (`modem/sup34.c`, `modem/sup90d.c`,
 `modem/sup90a.c`, `modem/sup32.c`, `modem/suphst.c`, `modem/sup92d.c`),
 their records `shadow` 0, and nothing is shadowed.
 For V.FC in either role, distinguish shadow recommendations from the
-engine’s `vfc_lost` decision. The negotiated data rate can be any of the
+engine’s `vfc_lost` decision. A paired answerer also records
+`vfc_tx_trial` and `vfc_tx_restore` for the 19200 WebTV gain trial.
+[Automatic link supervision](error-control.md#automatic-link-supervision)
+describes the independent LAPM and MNP frame policy, its status getter
+and the paired tick. The negotiated data rate can be any of the
 seven rates from 14400 to 28800 bit/s.
 
 The causes (`rule`), in the order it names them when more than one shows,

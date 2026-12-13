@@ -93,6 +93,7 @@ enum {
     /* (0.8.12, #88) V.92's answerer: its design carries no upstream rate Ja enables (api/v90modem.c
      * norate_check, from answer_t.v92_norate) */
     SUPR_V92_NO_RATE,       /* PCM upstream given up for the call: a retrain to V.90 (retrain) */
+    SUPR_VFC_TX_TRIAL, SUPR_VFC_TX_RESTORE,
     SUPR_COUNT
 };
 

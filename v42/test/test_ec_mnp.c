@@ -276,6 +276,28 @@ static void odp_lapm(void)
            st[1] == V42EC_CONNECTED ? "connected" : "NOT CONNECTED", pr[1], h[0] == h[1] ? "the same as" : "DIFFERENT FROM");
 }
 
+/* Drop acknowledgments through two recovery attempts. */
+static void feedback_loss(void)
+{
+    mnp_peer_cfg pc = peer_cfg(3);
+    uint8_t data[512], got[512];
+    int i;
+    rig_init(&R, SRC_PEER, 1, 1, &pc);
+    rig_run(&R, 1500);
+    CHECK_EQ_I(v42ec_state(&R.e), V42EC_CONNECTED);
+    for (i = 0; i < 512; ++i) data[i] = (uint8_t)i;
+    R.cut = 1;
+    CHECK_EQ_I(v42ec_write(&R.e, data, sizeof data), sizeof data);
+    rig_run(&R, 2 * R.e.l.mnp.t401_ms + 500);
+    CHECK_EQ_I(R.e.phase.watch.cuts, 1);
+    CHECK_EQ_I(R.e.phase.watch.limit, 32);
+    R.cut = 0;
+    rig_run(&R, 5000);
+    CHECK_EQ_I(mnppeer_read(&R.p, got, sizeof got), sizeof got);
+    CHECK(!memcmp(data, got, sizeof data));
+    CHECK_EQ_I(v42ec_state(&R.e), V42EC_CONNECTED);
+}
+
 /* an LR in framing mode 2 or 3: MNP, our LR in that framing, then 2 KiB
  * each way */
 static void lr_mode(int framing)
@@ -398,9 +420,9 @@ static void lr_off(void)
     rig_run(&R, 760);
     CHECK_EQ_I(v42ec_state(&R.e), V42EC_ASYNC);
     CHECK_EQ_I(proto(&R.e), V42EC_PROTO_ASYNC);
-    CHECK_EQ_I((long)R.e.hunt2.frames, 0);
-    CHECK_EQ_I((long)R.e.hunt2.bad, 0);
-    CHECK_EQ_I(R.e.hunt2.len, 0);
+    CHECK_EQ_I((long)R.e.phase.hunt2.frames, 0);
+    CHECK_EQ_I((long)R.e.phase.hunt2.bad, 0);
+    CHECK_EQ_I(R.e.phase.hunt2.len, 0);
     CHECK(v42ec_read_avail(&R.e) > 0);
     printf("lr_off: MNP off, an LR in start-stop: start-stop at T400, as 0.6.0\n");
 }
@@ -790,7 +812,7 @@ static void t400_hold(void)
         st749 = v42ec_state(&R.e);
         rig_run(&R, 1);
         if (st749 == V42EC_DETECT && v42ec_state(&R.e) == V42EC_ASYNC) t_typed[on] = 750;
-        if (on) CHECK(mnp2_rx_in_frame(&R.e.hunt2));    /* the hunter was inside the "frame" */
+        if (on) CHECK(mnp2_rx_in_frame(&R.e.phase.hunt2));    /* the hunter was inside the "frame" */
         rig_run(&R, 1000);
         n_typed[on] = (int)v42ec_read(&R.e, got, sizeof got);
         CHECK_EQ_I(t_typed[on], 750);
@@ -836,6 +858,7 @@ static void rates_300(void)
 int main(void)
 {
     odp_lapm();
+    feedback_loss();
     lr_mode(2);
     lr_mode(3);
     odp_then_lr();

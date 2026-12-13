@@ -809,6 +809,7 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
     switch (type) {
     case C_RR:
         if (process_nr(l, nr, 0) < 0) return;
+        if (is_cmd && pf) l->rr_polls++;
         l->peer_busy = 0;
         if (final && was_rec) {
             /* 8.4.8: checkpoint reply; resume from N(R) */

@@ -226,6 +226,7 @@ int v42ec__dec_pending(const v42ec_t *e) { return dec_pending(e); }
 size_t v42ec__fill(v42ec_t *e, uint8_t *info, size_t room)
 {
     size_t n = 0, limit = e->txr.len;
+    if (e->phase.watch.limit && room > e->phase.watch.limit) room = e->phase.watch.limit;
     if (!e->comp_tx) return take_user(e, info, room);
     if (e->brk_tx_pend && limit > e->brk_tx_after) limit = e->brk_tx_after;
     for (;;) {
@@ -317,7 +318,7 @@ void v42ec_init(v42ec_t *e, const v42ec_cfg_t *cfg)
     v42hdlc_rx_set_fcs(&e->hrx, e->l.lapm.rx_fcs_mode);
     e->hst_orig = (uint8_t)(e->cfg.originator && e->cfg.mnp.enable != 0);     /* (v42ec_t.hst_orig) */
     e->cfg.mnp.enable = !e->cfg.originator && e->cfg.mnp.enable != 0;
-    if (e->cfg.mnp.enable) mnp2_rx_init(&e->hunt2, LR_MAX_BODY);
+    if (e->cfg.mnp.enable) mnp2_rx_init(&e->phase.hunt2, LR_MAX_BODY);
 
     if (e->cfg.detect) {
         e->state = V42EC_DETECT;
@@ -374,6 +375,7 @@ static void sync(v42ec_t *e)
         /* L-ESTABLISH: C-INIT both compression functions (V.42 bis 5.2, 5.3;
          * V.44 7.5) and
          * drop whatever the detection phase left in the receive buffer */
+        v42ec__watch_start(e);
         e->seen_established = e->l.lapm.established;
         e->seen_resets = e->l.lapm.resets;
         comp_init(e);
@@ -385,6 +387,7 @@ static void sync(v42ec_t *e)
         /* destructive break (8.13, V.42 bis 5.6; for V.44 by the same rule,
          * see v42/README.md): data in both directions is
          * discarded and the compression functions start again */
+        e->phase.watch.seen = e->phase.watch.traffic = 0;
         e->seen_resets = e->l.lapm.resets;
         ring_reset(&e->txr); ring_reset(&e->rxr);
         comp_init(e);
@@ -772,9 +775,9 @@ static void rx_line(v42ec_t *e, int bit, int poll)
         }
         /* MNP on, no ODP: an LR in start-stop characters (framing mode 2) */
         if (e->cfg.mnp.enable && e->sub == 0 && e->det_rx.last_char >= 0
-            && mnp2_rx_octet(&e->hunt2, (uint8_t)e->det_rx.last_char) == MNP2_RX_FRAME
-            && v42ec__is_lr(e->hunt2.buf, e->hunt2.len)) {
-            v42ec__mnp_pick(e, e->hunt2.buf, e->hunt2.len, 2);
+            && mnp2_rx_octet(&e->phase.hunt2, (uint8_t)e->det_rx.last_char) == MNP2_RX_FRAME
+            && v42ec__is_lr(e->phase.hunt2.buf, e->phase.hunt2.len)) {
+            v42ec__mnp_pick(e, e->phase.hunt2.buf, e->phase.hunt2.len, 2);
             return;
         }
         /* Fall back immediately if the partial pattern breaks. A complete
@@ -833,8 +836,108 @@ void v42ec_rx_octets(v42ec_t *e, const uint8_t *buf, size_t n)
 }
 
 /* ------------------------------------------------------------------- time */
+static void watch_reduce(v42watch_t *w)
+{
+    unsigned half = (w->limit + 1u) / 2;
+    if (half < 32) half = 32;
+    if (half >= w->limit) return;
+    if (!w->have_cut || w->now - w->changed >= 30000) w->backoff = 0;
+    else if (w->backoff < 3) w->backoff++;
+    w->changed = w->now; w->have_cut = 1;
+    w->limit = (uint16_t)half; w->cuts++;
+}
+
+/* Link feedback is independent of the modulation and of the local SNR.
+ * Count retry episodes, not frames in a go-back burst. Only change the
+ * size of NEW frames: retransmissions retain their sequence and bytes. */
+static void watch_tick(v42ec_t *e, unsigned ms)
+{
+    v42watch_t *w = &e->phase.watch;
+    unsigned ack, next_rx, rr = 0, recoveries, timeouts = 0, normal, timer, window;
+    int blocked, outstanding, moved, received, retry, poll;
+    uint32_t now = w->now += ms;
+
+    if (e->protocol == V42EC_PROTO_MNP) {
+        const mnp_t *m = &e->l.mnp;
+        ack = m->ack; next_rx = m->vr;
+        outstanding = m->vh != (uint8_t)(ack + 1);
+        blocked = !m->credit || m->attn_hold || m->busy || m->state != MNP_S_CONNECTED;
+        recoveries = (unsigned)m->retries;
+        normal = (unsigned)m->n401; timer = (unsigned)m->t401_ms;
+    } else {
+        const v42lapm_t *l = &e->l.lapm;
+        ack = l->va; next_rx = l->vr; rr = l->rr_polls;
+        outstanding = l->vh != l->va;
+        blocked = l->peer_busy || l->own_busy || l->state != V42LAPM_CONNECTED;
+        recoveries = (unsigned)l->no_progress;
+        timeouts = (uint32_t)l->t401_expiries;
+        normal = (unsigned)l->n401_tx; timer = (unsigned)l->cfg.t401_ms;
+    }
+    if (timer > 60000) timer = 60000;
+    window = timer * 3 + 500;
+    if (window < 3500) window = 3500;
+    moved = w->seen && ack != w->ack;
+    received = w->seen && next_rx != w->next_rx;
+    retry = outstanding && (recoveries > w->recoveries || timeouts != w->timeouts);
+    poll = rr != w->rr;
+    w->ack = (uint8_t)ack; w->next_rx = (uint8_t)next_rx; w->rr = (uint8_t)rr;
+    w->recoveries = recoveries; w->timeouts = timeouts;
+    w->normal = (uint16_t)normal;
+    if (!w->limit || w->limit > normal) w->limit = w->normal;
+    if (!w->seen || blocked || w->blocked || ms > window) {
+        w->seen = 1; w->blocked = (uint8_t)blocked;
+        w->retry_seen = w->poll_seen = w->acks = 0;
+        if (blocked || ms > window) w->traffic = 0;
+        w->clean = now;
+        w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
+        return;
+    }
+    if (moved || received) {
+        w->traffic = 1; w->last_progress = now; w->poll_seen = 0;
+        if (w->state == V42WATCH_POLL || (moved && w->state == V42WATCH_RETRY))
+            w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
+    } else if (now - w->last_progress > window) {
+        w->traffic = w->poll_seen = 0;
+        if (w->state == V42WATCH_POLL)
+            w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
+    }
+    if (!outstanding && w->state == V42WATCH_RETRY)
+        w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
+    if (moved || !outstanding) w->retry_seen = 0;
+    if (moved && w->acks < 255) w->acks++;
+    if (retry || (poll && !moved && !received)) { w->clean = now; w->acks = 0; }
+    if (retry && !moved) {
+        if (!w->retry_seen || now - w->first_retry > window) {
+            w->retry_seen = 1; w->first_retry = now;
+        } else if (now - w->first_retry >= 400 && w->state != V42WATCH_RETRY) {
+            /* HST uses two T401s to initiate short training. Cutting
+             * the frame too starves data on its narrow return channel
+             * during recovery (test_answer_hst, BinModem profile). */
+            if (w->state != V42WATCH_POLL && !e->hst_call) watch_reduce(w);
+            w->state = V42WATCH_RETRY; w->stalls++;
+        }
+    }
+    if (poll && w->traffic && !moved && !received && w->state != V42WATCH_RETRY) {
+        if (!w->poll_seen || now - w->first_poll > window) {
+            w->poll_seen = 1; w->first_poll = now;
+        } else if (now - w->first_poll >= 400 && w->state != V42WATCH_POLL) {
+            watch_reduce(w);
+            w->state = V42WATCH_POLL; w->polls++;
+        }
+    }
+    /* One quarter of the negotiated size per eight clean advances.
+     * A relapse doubles the observation time up to sixteen seconds. */
+    if (moved && w->limit < normal && w->acks >= 8 && now - w->clean >= (2000u << w->backoff)) {
+        unsigned up = w->limit + (normal + 3) / 4;
+        w->limit = (uint16_t)(up < normal ? up : normal);
+        w->raises++; w->clean = now; w->acks = 0;
+        w->state = up < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
+    }
+}
+
 void v42ec_line_stopped(v42ec_t *e)
 {
+    if (e->state == V42EC_CONNECTED) e->phase.watch.seen = 0;
     e->stopped = 1;
     e->stop_cut = e->hdlc_tx_on && e->htx.in_frame;
     e->stop_frames = e->htx.frames;
@@ -911,6 +1014,7 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
         v42lapm_tick(&e->l.lapm, ms);
         sync(e);
     }
+    if (!e->stopped && e->state == V42EC_CONNECTED) watch_tick(e, ms);
 }
 
 int v42ec_set_rates(v42ec_t *e, int tx_bps, int rx_bps)
