@@ -23,6 +23,21 @@ can be set on the command line; the default flags are
 make CC=arm-linux-gcc BUILD=build/arm
 ```
 
+On an x86 server that runs many calls, a build for that machine's own
+processor is faster:
+
+```
+make CFLAGS="-std=c99 -O3 -march=native -Wall -Wextra -Werror" BUILD=build/native
+```
+
+On an x86-64 host, this made V.90 answering about 28 % faster (61 to
+44 ms of CPU for a 20 s call) and x2 about 15 % faster (107 to 91 ms).
+The output was bit for bit the same: `make check`, the 241 golden
+outputs and the 29 bench hashes all pass with these flags. A build with
+`-march=native` runs only on processors with the build host's
+instruction set, so build it on the server (or set `-march` to the
+oldest processor it must run on).
+
 ## Install
 
 ```
