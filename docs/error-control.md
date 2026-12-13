@@ -146,6 +146,23 @@ endpoint goes to `V90M_EC_ASYNC` (start-stop, no correction) with
 `fallback` 1, or disconnects (`V90M_EC_R_NO_EC`) with `fallback` 0
 (`v42/v42.h`).
 
+**Partial ODP at the deadline.** A fast answerer can receive the first
+two DC1 characters of an originator detection pattern (ODP) in one
+decoder block and the next two in another. With the default T400
+(`t400_ms` 750 or 0) and a receive rate of at least 14400 bit/s supplied
+by `v90m_ec_set_rates`, the answerer allows up to 5 ms once to finish
+a pattern in progress. This applies across modulations using the normal
+V.42 detection path. The separate HST window and MNP frame hold still
+apply as before.
+
+The two most recent characters must be DC1 with alternating parity,
+with at most 22 marks between them and at most 22 since the last.
+Two more characters with those gaps take at most 64 bits. The full
+four-character pattern is still required to select LAPM by ODP.
+A broken pattern or an expired hold follows the configured fallback
+policy. Start-stop fallback preserves buffered characters. Silence,
+ordinary text and a lone DC1 get no extra time.
+
 **States** (`v90m_ec_state`): `V90M_EC_DETECT`, `V90M_EC_ESTABLISH`,
 `V90M_EC_CONNECTED`, `V90M_EC_ASYNC`, `V90M_EC_RELEASING`,
 `V90M_EC_DISCONNECTED`; the reason for the last is in

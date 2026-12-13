@@ -8,6 +8,13 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- At the default V.42 detection deadline, an answerer receiving at a
+  known rate of 14400 bit/s or higher can wait up to 5 ms once for a
+  partial originator detection pattern. This applies across modulations.
+  The complete pattern is still required. See [error control](docs/error-control.md).
+
 ## 0.8.22 (2026-12-12)
 
 - V.FC retraining now rejects weak points when checking for a phase

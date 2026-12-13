@@ -111,6 +111,18 @@ void v42det_rx_init(v42det_rx_t *d, int look_for_adp)
     d->last_char = -1;
 }
 
+static int odp_pair(const uint8_t *h)
+{
+    return (h[0] == DC1_EVEN && h[1] == DC1_ODD) ||
+           (h[0] == DC1_ODD && h[1] == DC1_EVEN);
+}
+
+int v42det_odp_pending(const v42det_rx_t *d)
+{
+    return !d->look_for_adp && d->result == V42DET_NONE && d->run >= 2 &&
+           d->rx.gap <= 22 && d->rx.ones <= 22 && odp_pair(d->hist);
+}
+
 int v42det_rx_bit(v42det_rx_t *d, int bit)
 {
     int c = v42async_rx_bit(&d->rx, bit);
@@ -142,8 +154,7 @@ int v42det_rx_bit(v42det_rx_t *d, int bit)
 
     if (!d->look_for_adp) {
         /* 7.2.1.3: at least four DC1s of alternating parity */
-        if ((h[0] == DC1_EVEN && h[1] == DC1_ODD) ||
-            (h[0] == DC1_ODD && h[1] == DC1_EVEN))
+        if (odp_pair(h))
             d->result = V42DET_ODP;
     } else {
         /* 7.2.1.2: the characters of at least two adjacent ADPs. Only the

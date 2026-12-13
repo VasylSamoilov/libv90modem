@@ -25,13 +25,15 @@
 typedef char v42ec_rxbuf_mnp[V42EC_RXBUF > MNP_MAX_K * MNP_MAX_N401 ? 1 : -1];
 
 /* ------------------------------------------------------------------ setup */
+#define T400_DEFAULT_MS 750
+
 void v42ec_cfg_default(v42ec_cfg_t *cfg, int originator)
 {
     memset(cfg, 0, sizeof *cfg);
     cfg->originator = originator ? 1 : 0;
     cfg->detect = 1;
     cfg->fallback = 1;
-    cfg->t400_ms = 750;
+    cfg->t400_ms = T400_DEFAULT_MS;
     cfg->establish_ms = 30000;
     cfg->comp_policy = V42COMP_AUTO;
     v42lapm_cfg_default(&cfg->lapm);
@@ -49,6 +51,11 @@ void v42ec_cfg_default(v42ec_cfg_t *cfg, int originator)
 
 /* what LAPM takes from a caller's XID, the codec must hold */
 typedef char v42_p3_take_check[V42LAPM_V44_P3_TAKE <= V44COMP_MAX_HISTORY ? 1 : -1];
+
+enum { T400_HOLD_LR = 1, T400_HOLD_ODP };
+/* Two more 10-bit characters with up to 22 marks each take at most
+ * 64 bits, within 5 ms at 14400 bit/s and above. */
+#define ODP_HOLD_MS 5
 
 /* --------------------------------------------- the compression procedures */
 /* What the endpoint asks of the procedure in use (comp_alg): one entry for
@@ -314,7 +321,7 @@ void v42ec_init(v42ec_t *e, const v42ec_cfg_t *cfg)
 
     if (e->cfg.detect) {
         e->state = V42EC_DETECT;
-        e->t400 = e->cfg.t400_ms > 0 ? e->cfg.t400_ms : 750;
+        e->t400 = e->cfg.t400_ms > 0 ? e->cfg.t400_ms : T400_DEFAULT_MS;
     } else {
         e->hdlc_tx_on = 1;
         start_protocol(e);
@@ -770,8 +777,10 @@ static void rx_line(v42ec_t *e, int bit, int poll)
             v42ec__mnp_pick(e, e->hunt2.buf, e->hunt2.len, 2);
             return;
         }
-        /* T400 was held for a frame that has ended without being an LR */
-        if (e->t400_held && e->t400 >= 0 && !v42ec__lr_partly_in(e)) {
+        /* Fall back immediately if the partial pattern breaks. A complete
+         * ODP above has already stopped T400 and cleared the buffer. */
+        if (e->t400 >= 0 && ((e->t400_held == T400_HOLD_LR && !v42ec__lr_partly_in(e)) ||
+                            (e->t400_held == T400_HOLD_ODP && !v42det_odp_pending(&e->det_rx)))) {
             enter_async(e);
             return;
         }
@@ -863,13 +872,23 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
     if (e->t400 >= 0 && !e->hst_call && ls != HST_LINK_UNDECIDED) {
         e->t400 -= (int)ms;
         if (e->t400 <= 0) {
+            int remaining = e->t400;
             /* 7.2.1.2, 7.2.1.3: no error-correcting peer; MNP on, an LR
              * still arriving in start-stop is waited for, once and at most
              * V42EC_T400_LR_HOLD_MS (v42.h) */
             e->t400 = -1;
             if (!e->t400_held && v42ec__lr_partly_in(e)) {
-                e->t400_held = 1;
+                e->t400_held = T400_HOLD_LR;
                 e->t400 = V42EC_T400_LR_HOLD_MS;
+                return;
+            }
+            /* Only the default detection window on a fast answering
+             * line. Count any overshoot in this tick against the hold. */
+            if (!e->t400_held && e->rx_bps >= 14400 && !e->cfg.originator &&
+                (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == T400_DEFAULT_MS) &&
+                remaining > -ODP_HOLD_MS && v42det_odp_pending(&e->det_rx)) {
+                e->t400_held = T400_HOLD_ODP;
+                e->t400 = ODP_HOLD_MS + remaining;
                 return;
             }
             if (e->cfg.originator) e->want_async = 1;   /* at the pattern boundary */

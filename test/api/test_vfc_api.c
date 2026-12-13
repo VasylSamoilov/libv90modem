@@ -1046,12 +1046,96 @@ static void start_diag(void)
     sd_close();
 }
 
+/* A WebTV layout with a late training and a 14400-only offer. Gate the
+ * endpoints at their own connects, as a host does, and clock T400 every
+ * eight samples. The delay before ODP is synthetic. */
+typedef struct { v90m_ec_t *ec; int active; } ec_side;
+static int ec_get(void *p)
+{
+    ec_side *s = p;
+    return s->active ? v90m_ec_tx_bit(s->ec) : 1;
+}
+static void ec_put(void *p, int bit)
+{
+    ec_side *s = p;
+    if (s->active) v90m_ec_rx_bit(s->ec, bit);
+}
+static void webtv_lapm(int delay_ms, int expected)
+{
+    v90m_ec_cfg ec;
+    v90m_cfg cfg;
+    v90m_state st;
+    v90m_vfc_start log;
+    ec_side a = {0}, c = {0};
+    int err, n, start = 0, ready = 0, sent = 0;
+    int16_t rx = 0;
+    uint8_t tx, x = 0x35, y = 0xCA, got = 0;
+
+    v90m_ec_cfg_default(&ec, 0);
+    a.ec = v90m_ec_create(&ec, &err);
+    v90m_ec_cfg_default(&ec, 1);
+    c.ec = v90m_ec_create(&ec, &err);
+    v90m_cfg_default(&cfg);
+    cfg.modulations = V90M_MOD_VFC | V90M_MOD_V34 | V90M_MOD_V32BIS |
+                      V90M_MOD_V22 | V90M_MOD_V21 | V90M_MOD_V23;
+    cfg.options = V90M_OPT_NO_V8;
+    cfg.tx_level = 3963;
+    cfg.getbit = ec_get; cfg.putbit = ec_put; cfg.user = &a;
+    an = v90m_create(&cfg, &err);
+    CHECK(an && a.ec && c.ec);
+    if (!an || !a.ec || !c.ec) goto done;
+    vfccall_init(&cl, ec_get, ec_put, &c);
+    vfccall_webtv(&cl); vfccall_late(&cl, 3543);
+    cl.rev800 = 170; cl.tx_gain = 2053;
+    for (n = 1; n <= 20 * 8000; n++) {
+        v90m_process_lin_rx(an, &rx, &tx, 1);
+        v90m_get_state(an, &st);
+        if (st.end) break;
+        if (!start && st.connected) {
+            start = n; a.active = 1;
+            CHECK_EQ_I(v90m_ec_set_rates(a.ec, st.tx_bps, st.rx_bps), V90M_OK);
+        }
+        if (!ready && vfccall_data(&cl)) ready = n;
+        if (!c.active && ready && n >= ready + delay_ms * 8) {
+            c.active = 1;
+            CHECK_EQ_I(v90m_ec_set_rates(c.ec, 14400, 14400), V90M_OK);
+        }
+        rx = vfccall_tick(&cl, v90m_g711_decode(0, tx));
+        if (n % 8 == 0) {
+            if (a.active) v90m_ec_tick(a.ec, 1);
+            if (c.active) v90m_ec_tick(c.ec, 1);
+        }
+        if (!sent && v90m_ec_state(a.ec) == V90M_EC_CONNECTED && v90m_ec_state(c.ec) == V90M_EC_CONNECTED) {
+            CHECK_EQ_I(v90m_ec_write(a.ec, &x, 1), 1);
+            CHECK_EQ_I(v90m_ec_write(c.ec, &y, 1), 1);
+            sent = 1;
+        }
+        if (start && n - start >= 2 * 8000) break;
+    }
+    CHECK(start && ready && st.connected && st.tx_bps == 14400 && st.rx_bps == 14400);
+    CHECK_EQ_I(v90m_get_vfc_start(an, &log, sizeof log), (int)sizeof log);
+    CHECK(log.webtv && log.c0_webtv && log.e_after_sw == 6040);
+    CHECK_EQ_I(v90m_ec_state(a.ec), expected);
+    CHECK_EQ_I(v90m_ec_state(c.ec), expected);
+    if (expected == V90M_EC_CONNECTED) {
+        CHECK_EQ_I(sent, 1);
+        CHECK_EQ_I(v90m_ec_read(a.ec, &got, 1), 1); CHECK_EQ_I(got, y);
+        CHECK_EQ_I(v90m_ec_read(c.ec, &got, 1), 1); CHECK_EQ_I(got, x);
+    }
+done:
+    v90m_destroy(an);
+    v90m_ec_destroy(a.ec); v90m_ec_destroy(c.ec);
+}
+
 int main(void)
 {
     test_cfg();
     test_call();
     test_retrain();
     start_diag();
+    webtv_lapm(0, V90M_EC_CONNECTED);
+    webtv_lapm(719, V90M_EC_CONNECTED);
+    webtv_lapm(800, V90M_EC_ASYNC);
     both_vfc();
     ansam_answerer();
     ceilings();
