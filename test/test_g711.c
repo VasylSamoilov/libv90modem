@@ -49,5 +49,14 @@ int main(void)
     CHECK_EQ_I(linear_to_ulaw(-100000), 0x00);
     CHECK_EQ_I(linear_to_ulaw(0), 0xFF);
 
+    /* test/test.h's exit status, which every program returns: a program
+     * that made no check fails as one with a failure does; one case run
+     * alone may make none (it may only report) */
+    CHECK_EQ_I(t_report_rc(0, 0, 0), 1);
+    CHECK_EQ_I(t_report_rc(3, 0, 0), 0);
+    CHECK_EQ_I(t_report_rc(3, 1, 0), 1);
+    CHECK_EQ_I(t_report_rc(0, 0, 12), 0);
+    CHECK_EQ_I(t_report_rc(0, 1, 12), 1);
+
     T_REPORT("g711");
 }

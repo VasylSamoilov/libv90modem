@@ -1,1 +1,1 @@
-g711: 19 checks, 0 failures
+g711: 24 checks, 0 failures
