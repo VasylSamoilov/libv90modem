@@ -8,6 +8,13 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.8.25 (2026-12-12)
+
+- V.FC answerers now listen during their own training on a WebTV restart
+  that switches to 3200 baud. The receiver retains the trained echo path.
+  A recording verified reception through the caller's training switch.
+  Return to 14400 bit/s data has been tested in simulation only.
+
 ## 0.8.24 (2026-12-12)
 
 - V.34 answerers now check for a signal level change at B1 during a

@@ -101,6 +101,12 @@ void vfccall_rate(vfccall_t *c, const vfc_rate_t *rate)
     vfc_shell_init(&c->sh, rate);
 }
 
+static void mod_begin(vfccall_t *c)
+{
+    vfc_mod_init(&c->mod, c->tx_gain);
+    if (c->rx.b3200) vfc_mod_3200(&c->mod);
+}
+
 /* its sequence 2: the two bits of its symbol k (ones before the differential segment) */
 static unsigned seq2_d(const vfccall_t *c, int k)
 {
@@ -115,7 +121,7 @@ static unsigned seq2_d(const vfccall_t *c, int k)
 static void s2_begin(vfccall_t *c)
 {
     if (c->s2_heard && c->stage == 2 && c->sym >= (uint32_t)(c->t1_sw + c->zeros_min)) {
-        c->stage = 3; vfc_mod_init(&c->mod, c->tx_gain); vfc_trn_init(&c->trn, V34_GPC, VFC_S2_LEN); c->sym = 0;
+        c->stage = 3; mod_begin(c); vfc_trn_init(&c->trn, V34_GPC, VFC_S2_LEN); c->sym = 0;
         c->abs_done = 0; c->abs_n = c->abs_extra + c->s2_abs_more;
     }
 }
@@ -123,7 +129,7 @@ static void s2_begin(vfccall_t *c)
 /* its training 1, from its first symbol */
 static void t1_begin(vfccall_t *c)
 {
-    c->stage = 1; vfc_mod_init(&c->mod, c->tx_gain); vfc_trn_init(&c->trn, V34_GPC, c->t1_s); c->sym = 0;
+    c->stage = 1; mod_begin(c); vfc_trn_init(&c->trn, V34_GPC, c->t1_s); c->sym = 0;
     c->abs_done = 0; c->abs_n = c->abs_extra;
 }
 
@@ -231,6 +237,8 @@ static void receive(vfccall_t *c, int16_t x)
     /* its zeros held past our sequence 2's S-bar (zeros_min): its
      * receiver already on our sequence 2 */
     if (c->rx_stage > 2) s2_begin(c);
+    /* The 3200 restart sends S about 120 ms into the answer's T1. */
+    if (c->rx.b3200 && !c->stage && c->a0_heard >= 0 && c->n >= c->a0_heard + 6360) t1_begin(c);
     /* a late caller (vfccall_late): its training 1 once ours has ended */
     if (c->t1_late && c->stage == 0 && c->ours_sw >= 0) {
         c->q_acc += (int32_t)x * x;
@@ -288,8 +296,12 @@ static void receive(vfccall_t *c, int16_t x)
         vfc_rx_known(&c->rx, q, QRX_EQ | QRX_CARRIER | (k > 300 ? QRX_TIMING : 0), k < 600 ? 10 : 11);
         if (k == RX_KNOWN - 1) vfc_tdem_init(&c->tdem, V34_GPA, q);
         /* its training 1: 25 ms after our switch reaches it (spec 5.3) */
-        if (c->ours_sw >= 0 && k == c->ours_sw + 74 && !c->t1_late) t1_begin(c);
-        if (c->ours_sw >= 0 && k == c->ours_sw + 200) { c->rx_stage = 2; sdet_init(&c->rx.sd, 3429, 4, 7); }
+        if (c->ours_sw >= 0 && k == c->ours_sw + 74 && !c->stage && !c->t1_late) t1_begin(c);
+        if (c->ours_sw >= 0 && k == c->ours_sw + 200) {
+            c->rx_stage = 2;
+            if (c->rx.b3200) sdet_init(&c->rx.sd, 3200, 3, 5);
+            else sdet_init(&c->rx.sd, 3429, 4, 7);
+        }
     } else if (c->rx_stage == 3) {
         /* our sequence 2 after its S-bar: known through the absolute
          * segment, then 4-point decisions to our E (vfc_call.c's) */

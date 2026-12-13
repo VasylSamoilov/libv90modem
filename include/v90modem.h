@@ -64,8 +64,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 8
-#define V90M_VERSION_PATCH 24
-/* "0.8.24": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 25
+/* "0.8.25": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */

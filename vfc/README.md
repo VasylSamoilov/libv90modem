@@ -585,6 +585,24 @@ The host keeps the same connection with data stopped. The original
 30-second retrain deadline covers the whole exchange. With no measured
 onset in the new exchange, the onset diagnostic is -1.
 
+On one such restart, the WebTV mark and repeated C3 `0x01a01e13`
+accompanied a change to 3200 baud on 1920 Hz. The caller began S about
+120 ms into our training. Measuring echo delay again during this overlap
+picked up the caller. For this restart only, the answerer keeps the
+trained echo path fixed, starts watching for S after 60 ms and completes
+its own training even when the caller starts early. Sequence 2 waits for
+both our zeros to end and the caller's switch plus 56 symbols. The C3
+match identifies this observed profile only. Its individual bit meanings
+are unknown.
+
+Replay verified S-bar and the switch at symbol 7936 with zero known
+symbol errors. The recording contains no response to a 3200-baud answer.
+We assume the same clock both ways and offer only 14400 bit/s. That
+gives 36 bits per eight symbols, using 20 shell bits and six rings.
+The simulated caller checks data both ways with two S lengths, including
+a switch before our zeros end. A live caller still needs to confirm the
+answer waveform, rate exchange and data mapping.
+
 The API test sends two matching frames, a run of mismatches and then
 matching frames. It checks that we wait for confirmation, resume in both
 directions and keep the original retrain count. A separate caller switches
