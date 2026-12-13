@@ -11,7 +11,7 @@ make check              # the test suite on the host (see testing.md)
 ```
 
 `make` builds, in `build/`, the static library `libv90modem.a`, the shared
-library `libv90modem.so.0.8.30` (with its `.so.0.8` and `.so` links; the
+library `libv90modem.so.0.8.31` (with its `.so.0.8` and `.so` links; the
 SONAME is `libv90modem.so.0.8`: before 1.0 each 0.x version has its own),
 the pkg-config file `libv90modem.pc`, and the two examples
 `build/answer_file` and `build/call_loop`. `CC`, `CFLAGS` and `BUILD`

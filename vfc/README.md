@@ -603,7 +603,13 @@ match those steps. At 55 seconds the decision SNR in the two replays
 rose from 23.5 and 23.6 dB to 41.5 and 41.6 dB. This measures the fit
 to our receiver's decisions. The physical line noise is unchanged.
 
-In the other direction the answerer keeps the working 16800 level
+Once the 800-baud frames identify either profile, the answerer uses
+the −10 dBm0 reference (4988 RMS units) for the modulator from training
+1 onward. The nominal data level is 7.1 dB below that reference.
+This leaves the configured answer tone, ID, 800-baud exchange and mute
+unchanged. The profile is checked again on a full restart.
+
+The answerer keeps the working 16800 level
 and mirrors the relative step at 19200 (+7.5% amplitude, about 0.63 dB).
 This improved recovery of supervisory frames in simulated interference.
 The caller's receive calibration and the cause of the drops are unknown.

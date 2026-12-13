@@ -356,10 +356,29 @@ void vfc_ans_start(vfc_ans_t *v, const ansam_t *ans)
     enter(v, VFCA_ANS);
 }
 
+/* Repeated startup frames shared by the WebTV calls that lost carrier
+ * after stepping up to 19200. C3 varies between calls. */
+static int webtv_frames(const vfc_ans_t *v)
+{
+    return v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
+           v->cf_n[1] >= 2 && v->cf[1] == 0x01125e25u &&
+           v->cf_n[2] >= 2 && v->cx_n >= 2 && v->cx == 0x01700e08u;
+}
+
+static int webtv_levels(const vfc_ans_t *v)
+{
+    return webtv_frames(v) && (v->cf[2] == 0x01c5ce02u || v->cf[2] == 0x01b5de02u);
+}
+
 /* our training 1, or sequence 2 (n_s), from its first symbol */
 static void tx_begin(vfc_ans_t *v, unsigned n_s)
 {
-    vfc_mod_init(&v->mod, v->gain);
+    /* The complete profile is available only after the 800-baud frames.
+     * Use v90d's -10 dBm0 reference for training and data. Keep the
+     * configured gain for the tone, ID and 800-baud channel, and mute. */
+    int gain = v->gain;
+    if (gain && webtv_levels(v)) gain = vfc_gain_of_level(4988);
+    vfc_mod_init(&v->mod, gain);
     if (v->rx.b3200) vfc_mod_3200(&v->mod);
     vfc_trn_init(&v->trn, V34_GPA, n_s);
     v->sym = 0;
@@ -484,15 +503,6 @@ static void rn_far_cd(vfc_ans_t *v)
     v->quiet = 0; v->hold = 0; v->gone = -1;
 }
 
-/* Repeated startup frames shared by the WebTV calls that lost carrier
- * after stepping up to 19200. C3 varies between calls. */
-static int webtv_frames(const vfc_ans_t *v)
-{
-    return v->webtv_on && v->cf_n[0] && v->cf[0] == VFC_C0_WEBTV &&
-           v->cf_n[1] >= 2 && v->cf[1] == 0x01125e25u &&
-           v->cf_n[2] >= 2 && v->cx_n >= 2 && v->cx == 0x01700e08u;
-}
-
 static void scale_units(vfc_rate_t *out, const vfc_rate_t *rt, int permille)
 {
     *out = *rt;
@@ -508,9 +518,7 @@ static void scale_units(vfc_rate_t *out, const vfc_rate_t *rt, int permille)
  * The training points, rate bits and mapping are unchanged. */
 static const vfc_rate_t *short_units(vfc_ans_t *v, const vfc_rate_t *rt)
 {
-    if (!v->short_r || !webtv_frames(v) ||
-        (v->cf[2] != 0x01c5ce02u && v->cf[2] != 0x01b5de02u) ||
-        (rt->bps != 16800 && rt->bps != 19200)) return rt;
+    if (!v->short_r || !webtv_levels(v) || (rt->bps != 16800 && rt->bps != 19200)) return rt;
 
     scale_units(&v->short_rx, rt, rt->bps == 16800 ? 1056 : 1136);
     if (rt->bps == 19200) {
