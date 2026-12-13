@@ -26,6 +26,17 @@ typedef char rx_ref_check[QRX_REF == 2 * VFC_ONE ? 1 : -1];
 #define SEARCH_ALL 40
 #define SEARCH_PAIRS (SEARCH_ALL / 8)
 
+/* vfc_priv.h; written out from vfc_trellis_next */
+const uint8_t vfc_rx_pred[32][4] = {
+    {   0,  51, 151, 164 }, {  16,  35, 135, 180 }, {  19,  32, 132, 183 }, {   3,  48, 148, 167 },
+    {  64, 115, 215, 228 }, {  80,  99, 199, 244 }, {  83,  96, 196, 247 }, {  67, 112, 212, 231 },
+    {  23,  36, 128, 179 }, {   7,  52, 144, 163 }, {   4,  55, 147, 160 }, {  20,  39, 131, 176 },
+    {  87, 100, 192, 243 }, {  71, 116, 208, 227 }, {  68, 119, 211, 224 }, {  84, 103, 195, 240 },
+    {  73, 122, 222, 237 }, {  74, 121, 221, 238 }, {  90, 105, 205, 254 }, {  89, 106, 206, 253 },
+    {   9,  58, 158, 173 }, {  10,  57, 157, 174 }, {  26,  41, 141, 190 }, {  25,  42, 142, 189 },
+    {  94, 109, 201, 250 }, {  93, 110, 202, 249 }, {  77, 126, 218, 233 }, {  78, 125, 217, 234 },
+    {  30,  45, 137, 186 }, {  29,  46, 138, 185 }, {  13,  62, 154, 169 }, {  14,  61, 153, 170 },};
+
 void vfc_rx_init(vfc_rx_t *r, const v34_params_t *shell, int far_poly, v34_putbit_fn put, void *user)
 {
     unsigned w, sp;
@@ -278,19 +289,21 @@ static unsigned put(vfc_rx_t *r, int32_t X, int32_t Y)
         }
         r->wh = r->nxt[(r->wh & ~1u) | hy][hs | hp << 1];
     }
-    /* add, compare, select: from each state, its four branches (s, p; Y0 is
-     * the state's w1, r = s ^ Y0) */
-    for (w = 0; w < 32; w++) nm[w] = UINT32_MAX;
+    /* add, compare, select, gathered: for each state its four predecessors
+     * (vfc_rx_pred, in the order w, then s | p << 1, ascending), the first
+     * of the smallest kept, and the best state the first of the smallest:
+     * as the branches scattered from each state in that order chose */
     for (w = 0; w < 32; w++) {
-        uint32_t m0 = r->pm[w];
-        unsigned y0 = w & 1u;
-        for (sp = 0; sp < 4; sp++) {
-            unsigned s = sp & 1u, p = sp >> 1, cc = (s ^ y0) | s << 1 | p << 2, ns = r->nxt[w][sp];
-            uint32_t m = m0 + bm[cc];
-            if (m < nm[ns]) { nm[ns] = m; prev[ns] = (uint8_t)w; lab[ns] = (uint8_t)cc; }
+        const uint8_t *pw = vfc_rx_pred[w];
+        uint32_t m = r->pm[pw[0] >> 3] + bm[pw[0] & 7u];
+        unsigned k = 0;
+        for (sp = 1; sp < 4; sp++) {
+            uint32_t m2 = r->pm[pw[sp] >> 3] + bm[pw[sp] & 7u];
+            if (m2 < m) { m = m2; k = sp; }
         }
+        nm[w] = m; prev[w] = (uint8_t)(pw[k] >> 3); lab[w] = (uint8_t)(pw[k] & 7u);
+        if (m < best_m) { best_m = m; best = w; }
     }
-    for (w = 0; w < 32; w++) if (nm[w] < best_m) { best_m = nm[w]; best = w; }
     for (w = 0; w < 32; w++) r->pm[w] = nm[w] - best_m;    /* every state is reached */
     {
         int32_t e = (int32_t)(best_m > 0x7FFFFF ? 0x7FFFFF : best_m);

@@ -319,6 +319,21 @@ static void test_line(const line_case *lc, int rockwell)
     CHECK(heard >= r_at && heard < r_at + CD_HEAR);
 }
 
+/* vfc_rx_pred, the Viterbi decoder's table of predecessors, is the
+ * trellis (vfc_trellis_next) backwards, in the order its comment gives */
+static void test_pred(void)
+{
+    unsigned w, sp, n[32] = { 0 }, bad = 0;
+    for (w = 0; w < 32; w++)
+        for (sp = 0; sp < 4; sp++) {
+            unsigned s = sp & 1u, p = sp >> 1, c = (s ^ (w & 1u)) | s << 1 | p << 2, ns = vfc_trellis_next(w, s, p);
+            if (n[ns] > 3 || vfc_rx_pred[ns][n[ns]++] != (w << 3 | c)) bad++;
+        }
+    for (w = 0; w < 32; w++) if (n[w] != 4) bad++;
+    printf("trellis backwards (vfc_rx_pred): %u differences\n", bad);
+    CHECK_EQ_I(bad, 0);
+}
+
 int main(void)
 {
     static const line_case lines[] = {
@@ -330,6 +345,7 @@ int main(void)
     };
     unsigned i;
     vfc_shell_init(&sh, VFC_R14400);
+    test_pred();
     test_p9_points();
     test_p7_points();
     test_noisy_points();
