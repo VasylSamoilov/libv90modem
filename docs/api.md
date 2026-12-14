@@ -2370,7 +2370,9 @@ every millisecond, and move user octets with write / read. With V.42bis or
 V.44 compression when both ends agree; falls back to start-stop (no error
 control) when the far end has no V.42 and fallback is on. Answering, with
 `mnp.enable` 1 (added in 0.7.0), a caller's MNP LR (start-stop or HDLC)
-leads to MNP (V.42 Annex A); an ODP still leads to LAPM. How to use it: [error-control.md](error-control.md).
+leads to MNP (V.42 Annex A). After an ODP, LAPM remains provisional
+during detection. A valid start-stop LR can still select MNP before
+LAPM establishment begins. See [error-control.md](error-control.md).
 
 ### `v90m_ec_cfg`
 

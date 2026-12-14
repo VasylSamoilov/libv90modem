@@ -329,7 +329,7 @@ static void lr_mode(int framing)
            lr2 ? "start-stop" : "HDLC", ok && up.h_out == up.h_in && down.h_out == down.h_in ? "intact" : "DAMAGED");
 }
 
-/* an ODP for T400, then an LR: the ODP wins, LAPM */
+/* An ODP followed by an HDLC LR keeps the existing LAPM preference. */
 static void odp_then_lr(void)
 {
     mnp_peer_cfg pc = peer_cfg(3);
@@ -341,6 +341,96 @@ static void odp_then_lr(void)
     CHECK(R.p.est_tries >= 1);
     CHECK_EQ_I(v42ec_state(&R.e), V42EC_ESTABLISH);
     printf("odp_then_lr: protocol %d (LAPM) after the peer's %d LRs\n", proto(&R.e), R.p.est_tries);
+}
+
+/* V.42 (1996) 7.2.1.2, A.6.4: the caller missed the ADP. Its LR and
+ * confirming LA use start-stop even when the data will use HDLC. */
+static void odp_then_startstop(void)
+{
+    static const uint8_t syn_lr[] = { 0x16, 0x10, 0x02 };
+    mnp_peer_cfg pc = peer_cfg(3);
+    stream_t up, down;
+    v42ec_status_t s;
+    int ok;
+    pc.odp_first = 1;
+    pc.lr_delay_ms = 1250;
+    pc.k = 4; pc.send_opt = 1; pc.opt = 3; pc.param9 = 1;
+    rig_init(&R, SRC_PEER, 1, 0, &pc);
+    R.p.est_framing = 2;
+    R.bps = 19200;
+    v42ec_set_rates(&R.e, R.bps, R.bps);
+    rig_run(&R, 1200);
+    CHECK_EQ_I(proto(&R.e), V42EC_PROTO_LAPM);
+    CHECK_EQ_I(v42ec_state(&R.e), V42EC_DETECT);
+    CHECK(R.e.t_est > 0);
+    rig_run(&R, 300);
+    v42ec_get_status(&R.e, &s);
+    CHECK_EQ_I(s.protocol, V42EC_PROTO_MNP);
+    CHECK_EQ_I(s.state, V42EC_CONNECTED);
+    CHECK_EQ_I(R.e.t_est, -1);
+    CHECK_EQ_I(s.mnp_framing, 3);
+    CHECK_EQ_I(s.comp_alg, V42EC_COMP_NONE);
+    CHECK(v42det_tx_boundary(&R.e.det_tx));
+    CHECK_EQ_I(R.p.est_tries, 1);
+    CHECK_EQ_I(mnppeer_state(&R.p), MNPP_CONNECTED);
+    CHECK(async_has(&R, syn_lr, 3));
+    CHECK_EQ_I(v42ec_read_avail(&R.e), 0);
+    if (s.state != V42EC_CONNECTED) return;
+    stream_init(&up, 123u); stream_init(&down, 987u);
+    ok = rig_data(&R, &up, &down, 2048, 5000);
+    CHECK(ok);
+    CHECK_EQ_I(up.h_out, up.h_in);
+    CHECK_EQ_I(down.h_out, down.h_in);
+    printf("odp_then_startstop: LR and LA in start-stop, MNP data in mode %d, 2 KiB each way %s\n",
+           s.mnp_framing, ok && up.h_out == up.h_in && down.h_out == down.h_in ? "intact" : "DAMAGED");
+}
+
+static void odp_in(rig_t *r)
+{
+    int i;
+    for (i = 0; i < 4; i++) {
+        char_in(r, (uint8_t)((i & 1) ? 0x91 : 0x11));
+        mark_in(r, 14);
+    }
+}
+
+/* A short LR finishes before the last of the ten required ADPs. */
+static void odp_short_lr(void)
+{
+    rig_init(&R, SRC_BITS, 1, 1, NULL);
+    odp_in(&R);
+    frame2_in(&R, lr_courier, sizeof lr_courier, 0);
+    rig_run(&R, 183);  /* 439 bits, LR complete at 438, tenth ADP ends at 448 */
+    CHECK_EQ_I(proto(&R.e), V42EC_PROTO_MNP);
+    CHECK_EQ_I(R.e.det_tx.patterns, 9);
+    rig_run(&R, 20);
+    CHECK_EQ_I(R.e.det_tx.patterns, 10);
+    CHECK(v42det_tx_boundary(&R.e.det_tx));
+    CHECK_EQ_I(R.out[448], 0);  /* start of SYN */
+}
+
+/* A bad checksum, a malformed request, MNP off or a protocol phase
+ * already under way must not replace LAPM. */
+static void odp_lr_guards(void)
+{
+    enum { OFF, BAD_FCS, BAD_CONST, NO_CREDIT, BAD_MODE, EXTRA_DATA, FLAGS, N_CASES };
+    int test, j;
+    for (test = 0; test < N_CASES; test++) {
+        uint8_t lr[sizeof lr_courier + 1] = { 0 };
+        memcpy(lr, lr_courier, sizeof lr_courier);
+        rig_init(&R, SRC_BITS, test != OFF, 1, NULL);
+        odp_in(&R);
+        mark_in(&R, 480);
+        if (test == BAD_CONST) lr[2] = 0;
+        if (test == BAD_MODE) lr[13] = 4;
+        if (test == NO_CREDIT) lr[16] = 0;
+        if (test == FLAGS) for (j = 0; j < 12; j++) flag_in(&R);
+        frame2_in(&R, lr, (int)sizeof lr_courier + (test == EXTRA_DATA), test == BAD_FCS);
+        rig_run(&R, 1000);
+        CHECK_EQ_I(R.max_proto & (1 << V42EC_PROTO_MNP), 0);
+        CHECK_EQ_I(proto(&R.e), V42EC_PROTO_LAPM);
+        CHECK_EQ_I(v42ec_state(&R.e), test == FLAGS ? V42EC_ESTABLISH : V42EC_DETECT);
+    }
 }
 
 /* no ODP, no LR: start-stop after T400, or NO_EC with fallback off */
@@ -862,6 +952,9 @@ int main(void)
     lr_mode(2);
     lr_mode(3);
     odp_then_lr();
+    odp_then_startstop();
+    odp_short_lr();
+    odp_lr_guards();
     nothing();
     junk();
     typed_syn();

@@ -2373,7 +2373,8 @@ typedef struct {
         int t401_ms, t403_ms, n400; /* t401_ms >= 1; t403_ms >= 0, 0 = off; n400 >= 1 */
     } lapm;
     /* MNP (V.42 Annex A), answering: a caller's LR, in start-stop or HDLC,
-     * leads to MNP; an ODP still leads to LAPM (protocol in the status).
+     * leads to MNP. After an ODP, a valid start-stop LR can still select
+     * MNP during detection, before LAPM establishment begins.
      * Calling (0.9.0): no LR of ours; enable lets v90m_ec_link_hst link the
      * endpoint for HST through the XID (V90M_MOD_HST) */
     struct {

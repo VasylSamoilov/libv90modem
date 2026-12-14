@@ -273,11 +273,20 @@ break of ours is still pending. `v90m_ec_get_break` returns 1 with `*opt`
 and `*len10ms` when a break came, in its place among the octets read, else
 0.
 
-**MNP** (V.42 Annex A; `cfg.mnp`, answering only, off by default). With
-`mnp.enable` 1, a caller's LR in start-stop (framing mode 2) or HDLC (mode
-3) in the detection phase starts an MNP link in LAPM's place; an ODP first
-still means LAPM, and a caller that sends neither gets start-stop at T400
-as before. `v90m_ec_status.protocol` says which (`V90M_EC_PROTO_*`).
+**MNP** (V.42, 1996 Annex A) is off by default. Set `cfg.mnp.enable = 1`
+on the answerer to accept a caller's link request (LR) in start-stop
+(framing mode 2) or HDLC (mode 3) during detection.
+
+A caller that sends the originator detection pattern (ODP) first may
+miss our answer pattern and try MNP instead (7.2.1.2). In that case
+`v90m_ec_status.protocol` initially reports LAPM. During detection only,
+a valid start-stop LR with a good checksum can change it to MNP. We
+finish the answer pattern and reply in start-stop even when the LR
+requests HDLC for data (A.6.4). Once that caller starts LAPM with flags
+or a frame, a later LR cannot change the protocol. This choice is
+independent of `cfg.fallback`, which controls uncorrected start-stop
+operation at T400.
+
 Breaks are LNs (types 1 to 3, the three `V90M_BRK_*`); `v90m_ec_release`
 sends LD 255 and the state is `V90M_EC_DISCONNECTED` at once: keep the bits
 moving until `v90m_ec_tx_busy` is 0.
