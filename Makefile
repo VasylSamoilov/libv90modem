@@ -564,7 +564,10 @@ endif
 test-times:
 	@tools/par-run.sh --merge $(BUILD)/test-times.txt tools/test-times.txt && echo "tools/test-times.txt: from $(BUILD)/test-times.txt"
 
-check: check-short-api test-all $(if $(PAR),,test-api) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+# With PAR, test-all owns the API tests and the shared log/entries.txt.
+# Keep the ordinary and sanitizer suites on the same list of targets.
+HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
+check: check-short-api $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -689,7 +692,7 @@ check-asan-hstlink:
 	@$(BUILD)/asan/api_test_ec_hstlink > $(BUILD)/asan/hstlink.log 2>&1 && $(BUILD)/asan/api_test_api > $(BUILD)/asan/api.log 2>&1 \
 	 && echo "ASAN HST LINK CLEAN" || { tail -30 $(BUILD)/asan/hstlink.log $(BUILD)/asan/api.log; echo "ASAN HST LINK FAILED"; exit 1; }
 check-ubsan:
-	@$(MAKE) -s BUILD=$(BUILD)/ubsan CC=$(UBSAN_CC) CFLAGS="$(UBSAN_FLAGS)" test-all test-api test-fixtures
+	@$(MAKE) -s BUILD=$(BUILD)/ubsan CC=$(UBSAN_CC) CFLAGS="$(UBSAN_FLAGS)" $(HOST_TEST_TARGETS) test-fixtures
 	@echo "ALL UBSAN CHECKS PASS"
 
 INTEROP := interop_v8_spandsp interop_v22bis_spandsp interop_v8orig_spandsp interop_orig_v22bis_spandsp

@@ -41,7 +41,13 @@ static void prefix(void)
 {
     v90m_cfg c; v90m_t *m; int err;
     v90m_status s, full;
-    size_t cut[3], k, i;
+    /* Name the boundaries in the shared output. Their byte offsets vary by ABI. */
+    static const struct { size_t bytes; const char *name; } cuts[] = {
+        { sizeof s.size, "size field only" },
+        { offsetof(v90m_status, k56), "before k56" },
+        { offsetof(v90m_status, negotiation), "before negotiation" }
+    };
+    size_t k, i;
     printf("prefix\n");
     v90m_cfg_default(&c);
     m = v90m_create(&c, &err);
@@ -50,17 +56,16 @@ static void prefix(void)
     memset(&full, 0, sizeof full);
     CHECK_EQ_I(v90m_get_status(m, &full, sizeof full), (int)sizeof full);
     CHECK_EQ_I(full.size, sizeof full);
-    cut[0] = sizeof s.size; cut[1] = offsetof(v90m_status, k56); cut[2] = offsetof(v90m_status, negotiation);
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < sizeof cuts / sizeof cuts[0]; k++) {
+        size_t cut = cuts[k].bytes;
         int ok = 1;
         memset(&s, 0xA5, sizeof s);
-        CHECK_EQ_I(v90m_get_status(m, &s, cut[k]), (int)sizeof s);
-        CHECK_EQ_I(s.size, cut[k]);
-        ok = memcmp((const uint8_t *)&s + sizeof s.size, (const uint8_t *)&full + sizeof s.size, cut[k] - sizeof s.size) == 0;
-        for (i = cut[k]; i < sizeof s; i++) ok &= ((const uint8_t *)&s)[i] == 0xA5;
+        CHECK_EQ_I(v90m_get_status(m, &s, cut), (int)sizeof s);
+        CHECK_EQ_I(s.size, cut);
+        ok = memcmp((const uint8_t *)&s + sizeof s.size, (const uint8_t *)&full + sizeof s.size, cut - sizeof s.size) == 0;
+        for (i = cut; i < sizeof s; i++) ok &= ((const uint8_t *)&s)[i] == 0xA5;
         CHECK(ok);
-        printf("  size %3lu of %lu: the prefix, the rest untouched: %s\n", (unsigned long)cut[k],
-               (unsigned long)sizeof s, ok ? "yes" : "no");
+        printf("  %s: prefix matches, rest untouched: %s\n", cuts[k].name, ok ? "yes" : "no");
     }
     {
         /* a later program's larger struct: the library's own part filled,

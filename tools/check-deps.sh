@@ -4,7 +4,8 @@
 # what is made from it. For each FILE below, `make -n -W FILE TARGETS`
 # (FILE taken as new) must name every one of its TARGETS (their compile or
 # link line, `-o TARGET `). The targets must be up to date first (make
-# check has built them), or every one would be named anyway.
+# check has built them), or every one would be named anyway. Also check
+# how many test runners write the sanitizer suite's shared log.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 B=${1:?usage: tools/check-deps.sh BUILD}
@@ -38,4 +39,16 @@ deps v90/test/v90_dec.h obj/v90/test/v90_dec.o
 deps test/test.h $API_T
 deps sim/mnppeer.h api_test_mnp_call api_test_ec_hstlink
 [ $fail -eq 0 ] && echo "deps: $n rebuilds named, each where its header changed"
+# With PAR, test-all already runs the API tests. A second runner can
+# replace entries.txt while the first runner is reading it. Check the
+# plan so the test needs neither a particular job order nor a full build.
+for par in '' 4; do
+    plan=$($MK -n --no-print-directory BUILD="$B" PAR="$par" SUBS= TESTS=test_g711 \
+        API_TESTS=test_getters_compat check-ubsan 2>&1) || { echo "deps: check-ubsan dry run failed"; exit 1; }
+    writers=$(printf '%s\n' "$plan" | grep -c 'tools/par-run[.]sh .*/ubsan/log ')
+    if [ "$writers" -ne 1 ]; then
+        echo "deps: check-ubsan PAR=$par has $writers runners writing the same log, expected one"
+        fail=1
+    fi
+done
 exit $fail
