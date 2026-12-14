@@ -2,7 +2,7 @@
 
 ## Upgrading from 0.8.x
 
-Recompile applications with the 0.9.1 header and relink them. Keep the
+Recompile applications with the 0.9.2 header and relink them. Keep the
 matching `.so.0.8` runtime for any old binaries until they are rebuilt.
 The two runtimes can coexist in one library directory. Never point
 `.so.0.8` at `.so.0.9`. Some earlier 0.8.x headers allocated less space
@@ -19,7 +19,7 @@ make check              # the test suite on the host (see testing.md)
 ```
 
 `make` builds, in `build/`, the static library `libv90modem.a`, the shared
-library `libv90modem.so.0.9.1` with its `.so.0.9` and `.so` links
+library `libv90modem.so.0.9.2` with its `.so.0.9` and `.so` links
 (SONAME `libv90modem.so.0.9`), the pkg-config file `libv90modem.pc`, and the two examples
 `build/answer_file` and `build/call_loop`. `CC`, `CFLAGS` and `BUILD`
 can be set on the command line; the default flags are
