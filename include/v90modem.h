@@ -1,6 +1,6 @@
 /* libv90modem: a software voice-band data modem (V.92, V.90, V.34, V.32bis,
  * V.22bis, V.22, V.21, Bell 212A, Bell 103, V.8) with V.42 error control
- * (LAPM, V.42bis, V.44). Both roles: answering (for V.90 / V.92 the digital,
+ * (LAPM, V.42bis, V.44, MNP and optional MNP5). Both roles: answering (for V.90 / V.92 the digital,
  * server side) and calling (for V.90 / V.92 the analogue, client side). The
  * calling role has been tried in simulation and against this library's own
  * answerer only, never against a real modem.
@@ -28,7 +28,7 @@
  * v90m_renegotiate, v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
  * v90m_get_v34_cap, v90m_get_restarts, v90m_get_k56, v90m_get_qc,
  * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
- * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
+ * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
  * (and anything on another object: every v90m_ec_*, v90m_async_* and v90m_spec_* function).
  * v90m_reset returns V90M_ESTATE and changes nothing. v90m_destroy takes effect at the end of
  * the sample under way: no event after it, the rest of the block is
@@ -43,7 +43,7 @@
  * NULL: every function checks the object it is given (and the struct that
  * v90m_get_state, v90m_get_stats, v90m_get_diag, v90m_get_v34_cap,
  * v90m_get_restarts, v90m_get_k56, v90m_get_qc, v90m_get_data_end,
- * v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_step and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
+ * v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
  * returning size_t or unsigned long 0, a void one does nothing; the three that
  * read as yes or no give the answer that ends a wait on them: v90m_ec_tx_idle
  * 1 (nothing is owed), v90m_ec_tx_busy and v90m_ec_get_break 0. A NULL buffer with a length above 0 is refused the same way:
@@ -1590,7 +1590,7 @@ const char *v90m_basis_name(v90m_basis b);
  * answer tone has gone by with no CM (HST's wait for its back channel,
  * V.22bis's wait, Bell 212A's 2225 Hz in it, V.21, V.23, V.23 early's
  * trial), or on what it heard (V.32bis on AA, V.21 on a 980 Hz mark,
- * Bell 103 on 1270 Hz, V.FC on its 800 Hz). Each one raises
+ * Bell 103 on 1270 Hz, early V.23 on 390 Hz, V.FC on its 800 Hz). Each raises
  * V90M_EV_NEGOTIATION (with V90M_OPT_NEG_EVENTS), whose trying it changes:
  * read this there for a log line. After V.8, and calling, step stays
  * V90M_CONN_NONE. Versioned by size as v90m_get_echo is: give
@@ -1610,7 +1610,10 @@ typedef struct {
 int      v90m_get_step(const v90m_t *m, v90m_step *s, size_t size);
 
 /* V.32 family, either role. At V32_ERR_TRAIN the last wait and receiver
- * remain available until reset. No received data bits are reported. */
+ * remain available until reset. No received data bits are reported.
+ * Safe in callbacks. Supply sizeof(v90m_v32_start). Returns the library's
+ * struct size and fills up to size bytes, or V90M_EINVAL for NULL or
+ * size below sizeof(size_t). Check present before reading other fields. */
 #define V90M_HAS_V32_START 1
 enum {
     V90M_V32_WAIT_NONE, V90M_V32_WAIT_S, V90M_V32_WAIT_S_AFTER_MT,
@@ -2338,8 +2341,9 @@ unsigned long v90m_async_frame_errors(const v90m_async_t *a);
  * One endpoint, on the bit pump of a connected modem: feed it the modem's
  * bits (v90m_ec_tx_bit from getbit, v90m_ec_rx_bit from putbit), tick it
  * every millisecond, and move user octets with write / read. With V.42bis or
- * V.44 compression when both ends agree; falls back to start-stop (no error
- * control) when the far end has no V.42 and fallback is on. */
+ * V.44 on LAPM and optional MNP5 on ordinary answering MNP links.
+ * Falls back to start-stop (no error control) when the peer has no
+ * V.42 and fallback is on. */
 typedef struct v90m_ec v90m_ec_t;
 
 /* The ranges: a value outside them is V90M_EINVAL from create, init and

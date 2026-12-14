@@ -1,6 +1,7 @@
 /* V.32bis / V.32 duplex modem, 2400 symbols/s on an 1800 Hz carrier, echo
  * cancelled: 14400, 12000, 9600 and 7200 bit/s trellis coded, 4800 bit/s
- * uncoded. Written from Recommendation V.32bis (02/91). Answer mode (v32_init)
+ * uncoded. V.32 also supports nonredundant 9600. See V.32bis (02/91)
+ * and V.32 (03/93). Answer mode (v32_init)
  * and call mode (v32_init_call). Fixed-point, sample-driven (8000 Hz, 16-bit
  * linear), no allocation: all state lives in the caller's v32_t. See
  * README.md. */
@@ -540,6 +541,7 @@ void    v32_init_call(v32_t *m, const v32_cfg *cfg);
  * (v32_rate_word_v32) and no renegotiation. For tests: our other mode
  * against a V.32 far end, which no independent peer here plays */
 void    v32_set_v32(v32_t *m);
+/* Same setup window. Require only nonredundant V.32 at 9600. */
 void    v32_set_uncoded(v32_t *m);
 int16_t v32_tick(v32_t *m, int16_t rx);
 /* data mode: start a retrain (7.2 answering, 7.1 calling). Returns 0, or -1
