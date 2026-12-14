@@ -13,6 +13,14 @@ opened or consulted for those procedures.
 For the optional ordinary MNP answer profile, see [MNP class 5](../docs/mnp5.md)
 for the wire references, peer vectors, activation and fallback rules.
 
+Once the endpoint enters async fallback, the receiver accepts an isolated
+V.14 stop-bit deletion. The zero in the stop position starts the next
+character. After a NUL, the receiver waits for that next stop bit before
+delivering both bytes. A second missing stop there counts as one framing
+error and the receiver waits for mark. A short space followed by mark can
+be indistinguishable from a NUL and 0xff. Detection and MNP framing still
+require stop bits. Transmit framing is unchanged.
+
 Portable C99, integer only, no allocation, no OS calls; every object is a
 caller-owned struct with arrays sized by compile-time maxima.
 

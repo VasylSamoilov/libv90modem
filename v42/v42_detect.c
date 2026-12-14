@@ -3,14 +3,14 @@
 #include "v42_detect.h"
 
 /* ------------------------------------------------ start-stop characters */
-enum { AS_IDLE = 0, AS_DATA, AS_STOP, AS_WAIT_MARK };
+enum { AS_IDLE = 0, AS_DATA, AS_STOP, AS_WAIT_MARK, AS_AFTER_ZERO };
 
 void v42async_rx_init(v42async_rx_t *r)
 {
     memset(r, 0, sizeof *r);
 }
 
-int v42async_rx_bit(v42async_rx_t *r, int bit)
+static int rx_bit(v42async_rx_t *r, int bit, int allow_deleted_stop)
 {
     bit &= 1;
     switch (r->state) {
@@ -18,6 +18,20 @@ int v42async_rx_bit(v42async_rx_t *r, int bit)
         if (bit) { if (r->ones < 30000) r->ones++; }
         else { r->state = AS_DATA; r->nbits = 0; r->ch = 0; }
         break;
+    case AS_AFTER_ZERO:
+        /* A NUL without a stop and a sustained break both begin with
+         * ten zeros. Hold the NUL until the following stop confirms
+         * the pair. Two consecutive deleted stops are not expected. */
+        if (r->nbits < 8) {
+            r->ch = (uint8_t)(r->ch | (bit << r->nbits++));
+            break;
+        }
+        if (bit) {
+            r->state = AS_IDLE;
+            return V42ASYNC_NUL_PREFIX | r->ch;
+        }
+        r->state = AS_WAIT_MARK;
+        return V42ASYNC_FRAMING;
     case AS_DATA:
         r->ch = (uint8_t)(r->ch | (bit << r->nbits));
         if (++r->nbits == 8) r->state = AS_STOP;
@@ -26,6 +40,15 @@ int v42async_rx_bit(v42async_rx_t *r, int bit)
         if (bit) {
             r->gap = r->ones; r->ones = 0; r->state = AS_IDLE;
             return r->ch;
+        }
+        /* V.14 overspeed: the next start occupies the stop position.
+         * Delay delivery only for the ambiguous all-space prefix. */
+        if (allow_deleted_stop) {
+            int c = r->ch;
+            r->gap = r->ones; r->ones = 0;
+            r->state = c ? AS_DATA : AS_AFTER_ZERO;
+            r->nbits = 0; r->ch = 0;
+            return c ? c : V42ASYNC_NONE;
         }
         /* no stop bit: drop it and wait for the line to return to mark so
          * a long space is reported once, not as a run of characters */
@@ -36,6 +59,16 @@ int v42async_rx_bit(v42async_rx_t *r, int bit)
         break;
     }
     return V42ASYNC_NONE;
+}
+
+int v42async_rx_bit(v42async_rx_t *r, int bit)
+{
+    return rx_bit(r, bit, 0);
+}
+
+int v42async_rx_data_bit(v42async_rx_t *r, int bit)
+{
+    return rx_bit(r, bit, 1);
 }
 
 void v42async_tx_init(v42async_tx_t *t)

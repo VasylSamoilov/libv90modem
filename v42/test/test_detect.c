@@ -235,6 +235,12 @@ static void test_async(void)
     CHECK_EQ_I(got, 0x43);
     CHECK_EQ_I(r.gap, 11);
 
+    /* A missing stop after a nonzero byte must still fail during
+     * detection and MNP, even though async data tolerates it. */
+    v42async_rx_init(&r);
+    for (i = 0; i < 10; i++) got = v42async_rx_bit(&r, "0101000100"[i] - '0');
+    CHECK_EQ_I(got, V42ASYNC_FRAMING);
+
     /* a break (long space) gives one framing error, no stream of NULs, and
      * reception resumes after the line returns to mark */
     v42async_rx_init(&r);

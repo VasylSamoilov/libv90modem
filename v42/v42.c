@@ -798,7 +798,13 @@ static void rx_line(v42ec_t *e, int bit, int poll)
     case V42EC_DISCONNECTED:
         return;
     case V42EC_ASYNC:
-        async_char(e, v42async_rx_bit(&e->det_rx.rx, bit));
+        r = v42async_rx_data_bit(&e->det_rx.rx, bit);
+        if (r >= V42ASYNC_NUL_PREFIX) {
+            async_char(e, 0);
+            e->det_rx.rx.gap = 0;
+            r &= 0xff;
+        }
+        async_char(e, r);
         return;
     case V42EC_DETECT:
         r = v42det_rx_bit(&e->det_rx, bit);
