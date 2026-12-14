@@ -165,6 +165,7 @@ void ans_start_v32(answer_t *a)
     c.no_auto_retrain = 0;
     v32_init(&a->u.v32, &c);
     if (a->cfg.v8_opts & ANS_V8_OPT_LEGACY) v32_set_v32(&a->u.v32);
+    if (a->cfg.v8_opts & ANS_V8_OPT_V32_NR) v32_set_uncoded(&a->u.v32);
     if (a->cfg.v8_opts & ANS_V8_OPT_V32_SLIP) v32_set_slip_repair(&a->u.v32, 1);
     ans_enter(a, ANS_V32); a->t = 0;
 }

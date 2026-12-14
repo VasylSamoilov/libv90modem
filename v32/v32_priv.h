@@ -4,6 +4,11 @@
 #include <stddef.h>
 #include "v32.h"
 
+void v32_nr_encode(v32_enc_t *e, int q, int *x, int *y);
+int v32_nr_slice(int x, int y, int unit, int *dx, int *dy);
+int v32_nr_decode(int label, int *prev);
+void v32_coding(v32_t *m, uint16_t word);
+
 extern const int8_t  v32_c4800[4][2], v32_c7200[16][2], v32_c9600[32][2],
                      v32_c12000[64][2], v32_c14400[128][2];
 extern const int16_t v32_txh[10][V32_TXL][2], v32_ech[10][V32_TXL][2];

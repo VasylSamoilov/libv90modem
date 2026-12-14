@@ -81,8 +81,7 @@ unsigned v32_word_rates(uint16_t w);
 #define V32_RW_B8    (1u << 7)
 int      v32_word_bis(uint16_t w);
 /* what a far end's rate signal offers: V.32bis's, all its rate bits; a V.32
- * modem's, 4800 (B5) and 9600 only with trellis coding (B6 and B8: the 9600
- * of Figure 2-3, V.32's Figure 3; V.32's nonredundant 9600 is not done) */
+ * modem's, 4800 (B5) and 9600 (B6). B8 selects the coding at 9600. */
 unsigned v32_word_rates_far(uint16_t w);
 /* a rate signal in V.32's format, for a V.32 far end: 4800 and 9600 of
  * `rates` (B5; B6 with B8), B4 clear; no rate: a cleardown (B4-6 0 0 0) */
@@ -147,7 +146,7 @@ typedef struct {
     v32_scr_t  scr;
     v32_enc_t  enc;
     int        rate;              /* data rate index for ONES / DATA */
-    uint16_t   rword; int rbit;   /* rate sequence being sent, next bit 0..15 */
+    uint16_t   rword; uint8_t uncoded; int rbit;   /* rate sequence being sent, next bit 0..15 */
     int        abcd;              /* last 4800 state sent */
     uint32_t   nsym;              /* symbols sent in this mode */
     v32_getbit_fn getbit; void *user;
@@ -270,7 +269,7 @@ typedef struct {
     /* the rates (V32_R*) an E may name: the highest of these in E is the
      * one taken. v32rx_init: V32_RALL; v32_init / v32_init_call: cfg.rates,
      * so that B13 and B14 from a far end are ignored unless terbo is ours */
-    uint8_t    e_rates;
+    uint8_t    e_rates, uncoded;
     /* data */
     int        rate;
     v32_vit_t  vit;
@@ -495,7 +494,7 @@ typedef struct {
     int32_t   snt_len;         /* symbols of S for NT */
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */
-    uint8_t   failed_state;       /* wait in progress on entry to V32S_FAILED */
+    uint8_t   force_uncoded, failed_state;       /* wait in progress on entry to V32S_FAILED */
     /* rate renegotiation (8), either mode, either role (v32_rn.c) */
     int       rn;              /* one is under way (data mode until the far E's 24 T are over) */
     int       rn_init;         /* 1: we began it (8.1), 0: the far end did (8.2) */
@@ -541,6 +540,7 @@ void    v32_init_call(v32_t *m, const v32_cfg *cfg);
  * (v32_rate_word_v32) and no renegotiation. For tests: our other mode
  * against a V.32 far end, which no independent peer here plays */
 void    v32_set_v32(v32_t *m);
+void    v32_set_uncoded(v32_t *m);
 int16_t v32_tick(v32_t *m, int16_t rx);
 /* data mode: start a retrain (7.2 answering, 7.1 calling). Returns 0, or -1
  * when not in data mode. */

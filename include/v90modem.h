@@ -930,6 +930,12 @@ int      v90m_reset(v90m_t *m, const v90m_cfg *cfg);
  * or V90M_ESTATE after start-up. Reset restores normal negotiation. */
 #define V90M_HAS_SET_LEGACY 1
 int      v90m_set_legacy(v90m_t *m, v90m_conn mode);
+
+/* Exact nonredundant 9600, either role. Only V90M_MOD_V32BIS, neither
+ * ceiling below 9600. Same timing, errors and reset as v90m_set_legacy.
+ * An automatic peer can also select this coding by R1 or R2. */
+#define V90M_HAS_V32_UNCODED 1
+int      v90m_set_v32_uncoded(v90m_t *m);
 void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: see the top */
 
 /* The line: n received samples in, n samples to send out. Any n, 1
@@ -1616,6 +1622,7 @@ typedef struct {
     int receiver;          /* 0 tone, 1 S, 2 conditioning, 3 decisions, 4 data */
     int turnaround;        /* MT or NT, including 64 symbols, 8000 Hz samples */
     int rate_word, repeats, e_word; /* most recent rate signal and E, 0 if absent */
+    int uncoded;           /* E confirmed 9600 without trellis coding */
 } v90m_v32_start;
 int      v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size);
 

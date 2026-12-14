@@ -80,7 +80,7 @@ static void init(v32_t *m, const v32_cfg *cfg, int call)
     m->t_ca = m->t_ac2 = 0; m->mt = 0;
     m->tone_ref = 0;
     m->ec_best = 0; m->ec_block = 0; m->ec_stall = 0; m->erle_db10 = 0; m->trn1_min = TRN1_MIN;
-    m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0;
+    m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0; m->force_uncoded = 0;
     m->connected = 0; m->bitrate = 0; m->retrains = 0; m->retraining = 0; m->rt_why = V32_WHY_FAR;
     m->call = call;
     m->t_rev1 = m->t_cc = m->t_rev2 = 0; m->nt = 0; m->snt_len = 0; m->pw_data = 0;
@@ -95,6 +95,7 @@ void v32_init_call(v32_t *m, const v32_cfg *cfg) { init(m, cfg, 1); }
 
 void v32_set_v32(v32_t *m)
 {
+    m->force_uncoded = 0;
     m->plain = 1; m->v32_only = 1;
     m->cfg.rates &= V32_R4800 | V32_R9600;
     if (!m->cfg.rates) m->cfg.rates = V32_R4800;
@@ -103,7 +104,23 @@ void v32_set_v32(v32_t *m)
 
 uint16_t v32_word_for(const v32_t *m, unsigned rates)
 {
-    return m->v32_only ? v32_rate_word_v32(rates) : v32_rate_word(rates);
+    if (!m->v32_only) return v32_rate_word(rates);
+    return v32_rate_word_v32(rates) & (m->tx.uncoded ? ~V32_RW_B8 : 0xffffu);
+}
+
+void v32_set_uncoded(v32_t *m)
+{
+    v32_set_v32(m);
+    m->cfg.rates = m->rx.e_rates = V32_R9600;
+    m->force_uncoded = m->rx.uncoded = m->tx.uncoded = 1;
+}
+
+/* The answerer's R1 advertises the highest capability. The caller may
+ * decline trellis in R2. Keep the rate index (2) independent of coding. */
+void v32_coding(v32_t *m, uint16_t word)
+{
+    int nr = m->force_uncoded || ((word & (1u << 9)) && !(word & V32_RW_B8));
+    m->rx.uncoded = m->tx.uncoded = (uint8_t)nr;
 }
 
 void v32_restart(v32_t *m, int why)
@@ -222,7 +239,7 @@ static void tx_control(v32_t *m)
                 m->erle_db10 = v32_db10(m->ec.pw_in, m->ec.pw_out);
                 m->ec_mu = -1;
                 v32_go(m, V32S_R1);
-                t->rword = m->plain ? v32_rate_word_v32(m->cfg.rates) : v32_rate_word(m->cfg.rates);   /* (ours: V.32bis's unless we are V.32) */
+                t->rword = m->plain ? v32_word_for(m, m->cfg.rates) : v32_rate_word(m->cfg.rates);   /* (ours: V.32bis's unless we are V.32) */
                 v32tx_set_mode(t, V32_TX_RATE);
                 m->rx.s_run = 0;
             }
@@ -337,7 +354,9 @@ static void rx_control(v32_t *m)
     case V32S_RXTRAIN:
         if (r->mode == V32_RX_DD4 && r->rate_seen >= 2) {
             /* R2 */
+            v32_coding(m, r->rate_word);
             m->r2_rates = v32_word_rates_far(r->rate_word) & m->cfg.rates;   /* (B13, B14: terbo, only when ours) */
+            if (m->force_uncoded && (r->rate_word & V32_RW_B8)) m->r2_rates = 0;
             m->v32_only = m->plain || !v32_word_bis(r->rate_word);        /* B4, B8: V.32's R2 */
             v32_go(m, V32S_S2);
             v32tx_set_mode(&m->tx, V32_TX_S);

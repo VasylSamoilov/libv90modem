@@ -198,6 +198,7 @@ typedef enum {
 /* V.34's slip watch (0.9.0, #68; V90M_OPT_UP_SLIP_REPAIR): e.v34w.slip, v34dx_tick_slip */
 #define ORIG_OPT_UP_SLIP     0x1000000u
 #define ORIG_OPT_LEGACY      0x2000000u  /* force V.22 or V.32 without bis */
+#define ORIG_OPT_V32_NR      0x4000000u
 /* orig_cfg.v23_opts (a field of its own: the high bits of modes are
  * other options), the numbers of ANS_V23_OPT_*, with V8_MOD_V23 or
  * V8_MOD_V23HD:

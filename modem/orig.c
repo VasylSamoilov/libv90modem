@@ -100,6 +100,7 @@ static void start_v32(orig_t *o)
     c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
     v32_init_call(&o->e.leg.v32, &c);
     if (o->cfg.opts & ORIG_OPT_LEGACY) v32_set_v32(&o->e.leg.v32);
+    if (o->cfg.opts & ORIG_OPT_V32_NR) v32_set_uncoded(&o->e.leg.v32);
     if (o->cfg.opts & ORIG_OPT_V32_SLIP) v32_set_slip_repair(&o->e.leg.v32, 1);
 }
 

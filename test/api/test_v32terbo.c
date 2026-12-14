@@ -123,8 +123,37 @@ static void conn_is(v90m_conn want)
     CHECK_EQ_I(c1, want); CHECK_EQ_I(c2, want);
 }
 
+static void uncoded(void)
+{
+    int force;
+    for (force = 1; force <= 3; force++) {
+        v90m_v32_start s;
+        c_rx = a_rx = 0;
+        end_init(&cl, V90M_ROLE_ORIGINATE, V90M_MOD_V32BIS, 0);
+        end_init(&an, V90M_ROLE_ANSWER, V90M_MOD_V32BIS, 0);
+        if (force & 1) CHECK_EQ_I(v90m_set_v32_uncoded(cl.m), V90M_OK);
+        if (force & 2) CHECK_EQ_I(v90m_set_v32_uncoded(an.m), V90M_OK);
+        CHECK(to_data(18 * 8000) > 0);
+        conn_is(V90M_CONN_V32);
+        CHECK_EQ_I(v90m_set_v32_uncoded(an.m), V90M_ESTATE);
+        CHECK_EQ_I(v90m_get_v32_start(an.m, &s, sizeof s), (int)sizeof s);
+        CHECK(s.uncoded); CHECK_EQ_I(s.e_word, 0xf311);
+        v90m_get_v32_start(cl.m, &s, sizeof s);
+        CHECK(s.uncoded); CHECK_EQ_I(s.e_word, 0xf311);
+        exchange("nonredundant V.32");
+        done();
+    }
+    end_init(&cl, V90M_ROLE_ORIGINATE, V90M_MOD_V32BIS, 4800);
+    end_init(&an, V90M_ROLE_ANSWER, BASE, 0);
+    CHECK_EQ_I(v90m_set_v32_uncoded(cl.m), V90M_EINVAL);
+    CHECK_EQ_I(v90m_set_v32_uncoded(an.m), V90M_EINVAL);
+    done();
+}
+
 int main(void)
 {
+    uncoded();
+
     v90m_state s1, s2;
     v90m_stats sc, sa;
     long k;

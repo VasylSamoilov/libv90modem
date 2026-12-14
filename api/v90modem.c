@@ -435,11 +435,24 @@ int v90m_set_legacy(v90m_t *m, v90m_conn mode)
           (mode == V90M_CONN_V32 && mods == V90M_MOD_V32BIS) ||
           (mode == V90M_CONN_BELL212A && !ORIGINATING(m) && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
         return V90M_EINVAL;
-    if (ORIGINATING(m)) m->u.o.cfg.opts |= ORIG_OPT_LEGACY;
+    if (ORIGINATING(m)) m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
     else {
+        m->u.a.cfg.v8_opts &= ~ANS_V8_OPT_V32_NR;
         m->u.a.cfg.v8_opts |= ANS_V8_OPT_LEGACY;
         if (mode == V90M_CONN_BELL212A) ans_start_v22(&m->u.a);
     }
+    return V90M_OK;
+}
+
+int v90m_set_v32_uncoded(v90m_t *m)
+{
+    int rc;
+    if (!m || (m->cfg.max_down_bps && m->cfg.max_down_bps < 9600)
+           || (m->cfg.max_up_bps && m->cfg.max_up_bps < 9600)) return V90M_EINVAL;
+    rc = v90m_set_legacy(m, V90M_CONN_V32);
+    if (rc != V90M_OK) return rc;
+    if (ORIGINATING(m)) m->u.o.cfg.opts |= ORIG_OPT_V32_NR;
+    else m->u.a.cfg.v8_opts |= ANS_V8_OPT_V32_NR;
     return V90M_OK;
 }
 
@@ -1815,6 +1828,7 @@ int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
         t.rate_word = v->rx.rate_word;
         t.repeats = v->rx.rate_seen;
         t.e_word = v->rx.e_word;
+        t.uncoded = v->rx.mode == V32_RX_DATA && v->rx.rate == 2 && v->rx.uncoded;
         switch (v->state == V32S_FAILED ? (v32_state)v->failed_state : v->state) {
         case V32S_R1: t.waiting = V90M_V32_WAIT_S; break;
         case V32S_WAIT: t.waiting = V90M_V32_WAIT_S_AFTER_MT; break;

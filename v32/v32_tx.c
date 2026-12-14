@@ -19,7 +19,7 @@ void v32tx_init(v32tx_t *t, int answer, int level, v32_getbit_fn getbit, void *u
     t->gain = (int32_t)(((int64_t)level << 12) / v32_tx_rms_q12);
     t->scr.reg = 0;
     t->enc.y = 0; t->enc.st = 0;
-    t->rate = 0; t->rword = 0; t->rbit = 0; t->abcd = 0;
+    t->uncoded = 0; t->rate = 0; t->rword = 0; t->rbit = 0; t->abcd = 0;
     t->nsym = 0;
     t->getbit = getbit; t->user = user;
 }
@@ -99,7 +99,8 @@ static void next_symbol(v32tx_t *t)
         n = 2 + t->rate;
         for (q = 0, i = 0; i < n; i++)
             q = (q << 1) | sbit(t, t->mode == V32_TX_DATA ? (t->getbit(t->user) & 1) : 1);
-        v32_encode(&t->enc, t->rate, q, &x, &y);        /* (V32_PQ units) */
+        if (t->rate == 2 && t->uncoded) v32_nr_encode(&t->enc, q, &x, &y);
+        else v32_encode(&t->enc, t->rate, q, &x, &y);        /* (V32_PQ units) */
         if (t->rate == 0) t->abcd = v32_label_abcd[t->enc.y];
         break;
     }

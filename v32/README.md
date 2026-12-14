@@ -855,3 +855,14 @@ AA through during the tone: if neither S1 nor SB1 of V.22bis is detected
 within Ta = 3000 +- 50 ms of USB1, continue with AC (i.e. `v32_init`). That
 timer belongs in answer.c's ANS_V22 legacy branch, next to the existing
 fall-back to V.21, and is not implemented or tested here.
+
+### Nonredundant V.32 at 9600
+
+The coding flag is independent of rate index 2. See ITU-T V.32 (03/1993)
+Table 1 and Figure 1 for the differential pair and rotated 16-point
+constellation, Tables 6 and 7 for the R and E words. Coordinates are
+doubled to match the existing A/B/C/D training scale. The receiver
+decides each axis at -4, 0 and 4 without a trellis delay. The R1/R2
+exchange determines coding and E must confirm it. Test vectors enumerate
+all 64 input and previous quadrant combinations. Caller tests transfer
+both directions across a retrain with either or both ends dedicated.

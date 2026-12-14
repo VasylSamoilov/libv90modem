@@ -203,6 +203,7 @@ typedef enum {
                                            calling plan C7): V90M_OPT_K56_58_60 */
 /* answer_cfg.v8_opts (0.9.0): */
 #define ANS_V8_OPT_LEGACY 0x2000u
+#define ANS_V8_OPT_V32_NR 0x4000u
 #define ANS_V8_OPT_NO_V8 0x01u  /* no V.8 at all: plain ANS, no CI/CM listened for, no JM,
                                    then the start-up of a caller without V.8
                                    (V90M_OPT_NO_V8). x2, K56flex (V.8bis) and V.92 Quick

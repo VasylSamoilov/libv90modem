@@ -2493,3 +2493,19 @@ capture is needed. On V32_ERR_TRAIN the wait distinguishes the caller's
 S before or after MT, R2 and E on answer, or R1, R3 and E on originate.
 A timeout identifies the unmet condition, not which end caused it.
 The longer synthetic matrix runs with `v32/build/test_caller --sweep`.
+
+### Selecting legacy profiles
+
+With `V90M_HAS_V32_UNCODED`, offer only `V90M_MOD_V32BIS` with both
+ceilings zero or at least 9600, then call `v90m_set_v32_uncoded(m)`
+after creation or each reset, before processing samples. Check for
+`V90M_OK`. This selects only nonredundant 9600 in either role. An automatic
+V.32-family peer can also accept the coding in R1 or R2. Check
+`v90m_get_conn(m) == V90M_CONN_V32` and `v90m_v32_start.uncoded`
+after E. The group in the basic state stays V.32bis.
+
+The general V.22 and V.32bis masks permit family fallback. A ceiling is
+an upper bound. There is no strict bis-only flag. The same applies to
+companion offers such as V.34 with x2 or K56flex and V.90 with V.92.
+A strict service can check the actual connection and rates before
+starting its application. Keep the normal mask for automatic service.

@@ -124,6 +124,7 @@ field v90m_v32_start.turnaround 20 4
 field v90m_v32_start.rate_word 24 4
 field v90m_v32_start.repeats 28 4
 field v90m_v32_start.e_word 32 4
+field v90m_v32_start.uncoded 36 4
 type v90m_line_events size 12 align 4
 field v90m_line_events.gaps_host 0 4
 field v90m_line_events.slips_host 4 4
@@ -627,6 +628,7 @@ define V90M_OPT_NO_VFC_WEBTV_T1 1
 define V90M_OPT_V23_EARLY 16
 define V90M_TX_LEVEL_MAX 16384
 define V90M_HAS_SET_LEGACY 1
+define V90M_HAS_V32_UNCODED 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
 define V90M_V8_V32 8
@@ -765,6 +767,7 @@ func v90m_reset
 func v90m_retrain
 func v90m_rule_name
 func v90m_set_legacy
+func v90m_set_v32_uncoded
 func v90m_spec_attach
 func v90m_spec_freeze
 func v90m_spec_init
