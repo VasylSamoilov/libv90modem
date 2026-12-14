@@ -775,12 +775,20 @@ a candidate for a mistake that the tests cannot see.
     answerer's second reversal, as it does at other Te steps on 0.8.10)
     from pass to fail. Not taken until those rows are made robust.
 21. **An unanswered reversal is sent again.** 6.2 gives no timer for CA.
-    No reversal in reply 1.5 s (3600 T) after ours: we reverse again (CA
-    to AC, then AC to CA), at most twice, and take the next reply as the
-    answer to the latest, from which MT and the turn-round are timed and
-    CA's even count runs. 4 s after the first reversal with none answered
-    the call ends (`V32_ERR_NO_TONE`), as with no repeats; the last repeat
-    has 1 s, past 64 T and a satellite hop's round trip.
+    After 1.5 s (3600 T) without a reply we reverse again (CA to AC,
+    then AC to CA), at most twice. As in AC1, the caller's 1800 Hz tone
+    must have been present for 64 T and our symbol count must be even.
+    Time MT and the turn-round from the latest reversal. The deadline
+    stays at 4 s from the first (`V32_ERR_NO_TONE`), even if AA drops out.
+22. **A reversal can arrive too soon.** MT and NT include the other end's
+    64 ± 2 T. Both roles ignore turns shorter than 60 T, allowing 2 T
+    more for detector timing. During CA we also ignore reversals below
+    the same tone-drop threshold used in AC2. On a USR 56K FAX EXT the
+    caller reversed early, fell silent, then sent AA again. Accepting the
+    early step put us in R1 waiting for S while the caller sent AA.
+    `test_startup` generates that interruption and checks both a returning
+    caller and one that stays silent. It also checks that either role can
+    hear a valid short turn immediately after a premature one.
 
 ## Wiring into modem/answer.c
 

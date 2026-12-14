@@ -151,7 +151,9 @@ void v32c_rx_control(v32_t *m)
         } else if (m->t_state > T_NO_AC) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_C_CC:
-        if (r->ac_rev && (int32_t)(r->ac_rev_t - m->t_cc) < m->cfg.echo_delay + BLANK) r->ac_rev = 0;
+        if (r->ac_rev && ((int32_t)(r->ac_rev_t - m->t_cc) < m->cfg.echo_delay + BLANK ||
+                          (int32_t)(r->ac_rev_t - V32_AC_LAT - m->t_cc) < TURN_MIN))
+            r->ac_rev = 0;
         if (r->ac_rev) {
             /* the second reversal: stop the counter, cease transmitting */
             int32_t rt;

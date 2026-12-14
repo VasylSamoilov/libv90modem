@@ -68,4 +68,4 @@
   echo attenuation after TRN: answerer 56.0 dB, caller 37.4 dB; connected at 14400 bit/s after 6.64 s
   3 s of data: caller -> answerer 42073 bits 0 errors, answerer -> caller 43141 bits 0 errors
   the caller misses 3 reversals: we sent 2 more, ended failed (error 1) 4.000 s after the first
-test_startup: 426 checks, 0 failures
+test_startup: 450 checks, 0 failures

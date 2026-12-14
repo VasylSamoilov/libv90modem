@@ -10,6 +10,9 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+- V.32 and V.32bis ignore phase reversals too early to be a reply during
+  startup. If the caller's 1800 Hz tone disappears, the answerer waits
+  for it to return before repeating within the existing four-second limit.
 - V.32 can select nonredundant 9600 in either role. Use
   `v90m_set_v32_uncoded` for a dedicated profile. `v90m_get_v32_start`
   reports the last training wait and coding confirmed by E.

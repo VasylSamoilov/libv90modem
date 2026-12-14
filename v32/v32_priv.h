@@ -50,14 +50,17 @@ extern const uint8_t v32_abcd_label[4], v32_label_abcd[4];
 #define TRN1_MAX   8192          /* 5.2.3: at most 8192 symbols */
 #define C_TRN_MIN  2560          /* the calling modem's TRN, at least (v32_call.c) */
 #define T_REVERSAL MS(4000)      /* CA (from our first reversal, repeats and all) / second AC unanswered */
+/* MT and NT include the far end's 64 +- 2 T even on a zero-delay line.
+ * Allow two more symbols for estimating the pulse centre at the receiver. */
+#define TURN_MIN   SYM2SAMP(60)
 /* The answerer's AC before its AC-CA reversal: 6.2 asks for at least 128 T,
  * an even count (and the caller's 1800 Hz seen 64 T). A Rockwell V.32bis
  * caller (a WebTV box) never answered a reversal after about 140 T of AC,
  * and a USR Courier missed one in four calls on the bench. Repeats of the
  * reversal: CA (or AC, after one repeat) with no reversal in reply REREV_T
- * after ours, reverse again and take the next reply as the answer to that
- * one, at most REREV_MAX times within T_REVERSAL (at 0, 1.5 and 3 s: the
- * last has 1 s, past 64 T and a satellite hop's round trip). A repeat comes
+ * after ours, reverse again when AA is present and time the next reply
+ * from that one, at most REREV_MAX repeats within T_REVERSAL (at 1.5 and
+ * 3 s for continuous AA). A repeat comes
  * after 1.5 s more of AC or CA, so a caller that qualifies AC for a while
  * before it listens for the reversal has had that by then. (AC1_MIN 512
  * would spare such a caller the 1.5 s, at 160 ms on every call; held at

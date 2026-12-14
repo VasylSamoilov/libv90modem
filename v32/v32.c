@@ -191,12 +191,14 @@ static void tx_control(v32_t *m)
             v32tx_set_mode(t, t->mode == V32_TX_CA ? V32_TX_AC : V32_TX_CA);
             m->t_ac2 = m->nsamp + V32_TX_DELAY;
             m->drop_run = 0;
-        } else if (!m->ca_len && m->seg >= REREV_T && m->rerev < REREV_MAX) {
+        } else if (!m->ca_len && m->seg >= REREV_T && m->rerev < REREV_MAX &&
+                   !(m->seg & 1) && m->rx.tone_run >= 128) {
             /* No reversal in reply REREV_T (an even count) after ours: the
              * caller missed it. Reverse again; the round trip is timed from
              * this one, and CA counted from it (T_REVERSAL still from the
              * first: t_state goes on). A reply to the one before would have
-             * to come a round trip of nearly 1.5 s late to be taken for it */
+             * to come a round trip of nearly 1.5 s late to be taken for it.
+             * If AA went away, qualify it again as in AC1 before repeating. */
             v32tx_set_mode(t, t->mode == V32_TX_CA ? V32_TX_AC : V32_TX_CA);
             m->t_ca = m->nsamp + V32_TX_DELAY;
             m->tone_ref = m->rx.tone_q;
@@ -303,21 +305,28 @@ static void rx_control(v32_t *m)
         if (m->t_state > T_NO_TONE) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_CA:
+        if (m->t_state > T_REVERSAL) { v32_fail(m, V32_ERR_NO_TONE); break; }
         if (!m->ca_len && r->rev_count) {
+            int32_t mt = (int32_t)(r->rev_t - RX_REV_LAT - m->t_ca);
+            int n;
+            /* An early AA-CC step can be followed by silence and fresh AA.
+             * Ignore reversals below the tone-drop threshold too: a weak
+             * residue in the gap can still trip the phase detector. */
+            if (mt < TURN_MIN || r->tone_q * 4 < m->tone_ref) {
+                r->rev_count = 0;
+                break;
+            }
             /* The caller's reversal: it left 64 T after ours (the latest,
              * t_ca) arrived there. Ours back (CA to AC) must leave 64 +- 2 T
              * after this one came in, and CA must be an even number of
              * symbols. */
-            int32_t arr = (int32_t)(r->rev_t - RX_REV_LAT);
-            int n;
-            m->mt = arr - (int32_t)m->t_ca;
+            m->mt = mt;
             /* (with I/O buffering between us and the line, the reversal
              * was there earlier and ours gets there later: echo_delay in all) */
             n = ((m->mt - m->cfg.echo_delay + SYM2SAMP(64)) * 3 + 10) / 20 * 2;      /* nearest even symbol count */
             if (n < (int)m->seg + 2) n = (int)((m->seg + 3) & ~1u);
             m->ca_len = n;
         }
-        if (m->t_state > T_REVERSAL) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_AC2:
         /* the caller stops when our second reversal reaches it: its tone drops */
