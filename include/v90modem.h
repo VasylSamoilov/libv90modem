@@ -2397,7 +2397,7 @@ enum { V90M_EC_DETECT = 0, V90M_EC_ESTABLISH, V90M_EC_CONNECTED, V90M_EC_ASYNC,
 enum { V90M_EC_R_NONE = 0, V90M_EC_R_LOCAL, V90M_EC_R_PEER_DISC, V90M_EC_R_PEER_DM,
        V90M_EC_R_N400, V90M_EC_R_PROTOCOL, V90M_EC_R_NEGOTIATION,
        V90M_EC_R_NO_EC = 16, V90M_EC_R_COMPRESSION, V90M_EC_R_NO_SABME };
-enum { V90M_EC_COMP_NONE = 0, V90M_EC_COMP_V42BIS, V90M_EC_COMP_V44 };
+enum { V90M_EC_COMP_NONE = 0, V90M_EC_COMP_V42BIS, V90M_EC_COMP_V44, V90M_EC_COMP_MNP5 };
 /* the protocol the answerer's detection chose (v90m_ec_status.protocol) */
 enum { V90M_EC_PROTO_NONE = 0, V90M_EC_PROTO_LAPM, V90M_EC_PROTO_MNP, V90M_EC_PROTO_ASYNC };
 
@@ -2446,6 +2446,14 @@ v90m_ec_t  *v90m_ec_create(const v90m_ec_cfg *cfg, int *err);
 size_t      v90m_ec_mem_size(void);
 v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err);
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
+
+/* Permit bidirectional MNP5 only on an ordinary answering MNP link.
+ * Opt in after each create/init/reset and before the first bits. Requires
+ * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
+ * bad enable or wrong role/configuration,
+ * ESTATE after negotiation begins. No effect on LAPM or HST. */
+#define V90M_HAS_MNP5 1
+int         v90m_ec_set_mnp5(v90m_ec_t *e, int enable);
 void        v90m_ec_destroy(v90m_ec_t *e);           /* NULL is fine */
 
 int         v90m_ec_tx_bit(v90m_ec_t *e);               /* from the modem's getbit */

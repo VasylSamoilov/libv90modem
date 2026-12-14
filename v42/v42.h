@@ -95,6 +95,7 @@
 #include "v42_comp.h"
 #include "v44_comp.h"
 #include "mnp.h"
+#include "mnp5.h"
 #include "hst_link.h"
 
 /* user data buffers, octets (compile-time) */
@@ -163,7 +164,7 @@ typedef struct {
 enum { V42EC_PROTO_NONE = 0, V42EC_PROTO_LAPM, V42EC_PROTO_MNP, V42EC_PROTO_ASYNC };
 
 /* the compression procedure in use on the connection */
-enum { V42EC_COMP_NONE = 0, V42EC_COMP_V42BIS, V42EC_COMP_V44 };
+enum { V42EC_COMP_NONE = 0, V42EC_COMP_V42BIS, V42EC_COMP_V44, V42EC_COMP_MNP5 };
 
 typedef struct {
     int state, reason;
@@ -239,8 +240,8 @@ typedef struct v42ec {
     /* the link: LAPM until detection picks MNP (protocol), which then
      * starts the MNP one in its place */
     union { v42lapm_t lapm; mnp_t mnp; } l;
-    union { v42comp_enc_t bis; v44comp_enc_t v44; } enc;    /* the one of comp_alg */
-    union { v42comp_dec_t bis; v44comp_dec_t v44; } dec;
+    union { v42comp_enc_t bis; v44comp_enc_t v44; mnp5_t m5; } enc;    /* the one of comp_alg */
+    union { v42comp_dec_t bis; v44comp_dec_t v44; mnp5_t m5; } dec;
     int comp_alg;            /* V42EC_COMP_* */
     int comp_tx, comp_rx;    /* our encoder / decoder is in use */
     unsigned long seen_established, seen_resets;
@@ -263,6 +264,7 @@ typedef struct v42ec {
     union { mnp2_rx_t hunt2; v42watch_t watch; } phase;
     int tx_bps, rx_bps;      /* v42ec_set_rates; 0 = not given */
     uint8_t watch_live;       /* phase.watch initialized, kept through disconnect */
+    uint8_t mnp5_enabled;        /* ordinary MNP answer, off after reset */
     uint8_t t400_held;           /* One hold for an incomplete LR or ODP, never both. */
     /* the HST link (v42ec_set_link). Per call: hst_call, the modem has
      * said ON (latched: the call is HST to its end); link_none, it has

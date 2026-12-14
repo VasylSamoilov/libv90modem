@@ -8,6 +8,20 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.32 can select nonredundant 9600 in either role. Use
+  `v90m_set_v32_uncoded` for a dedicated profile. `v90m_get_v32_start`
+  reports the last training wait and coding confirmed by E.
+- On an automatic answer, an existing V.22 carrier postpones the Bell
+  212A tone. With `V90M_OPT_V23_EARLY` a sustained 390 Hz backward mark
+  can also start V.23 in the V.22 or V.21 wait.
+- `v90m_ec_set_mnp5` enables optional MNP class 5 compression on ordinary
+  answering MNP connections. The existing EC status reports algorithm
+  `V90M_EC_COMP_MNP5`, directions and counters. See [MNP5](docs/mnp5.md).
+- These additions keep the 0.9 SONAME, existing public layouts and
+  workspace limits. Qualification so far is by simulation and software peers.
+
 ## 0.9.1 (2026-12-13)
 
 - V.32bis answerers give the caller at least 2,560 symbols of training

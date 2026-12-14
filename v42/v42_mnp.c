@@ -61,7 +61,7 @@ void v42ec__mnp_pick(v42ec_t *e, const uint8_t *f, int len, int fr)
         e->lr_cap_len = f[0] + 1; e->lr_cap_fr = fr;
     }
     /* a refusal: LD, then DISCONNECTED */
-    if (mnp_accept_lr(&e->l.mnp, f, len, fr) == 0 && e->hst_call)
+    if (mnp_accept_lr_ex(&e->l.mnp, f, len, fr, e->mnp5_enabled && !e->hst_call) == 0 && e->hst_call)
         e->agreed_due = 1;
     v42ec__mnp_sync(e);
 }
@@ -83,6 +83,14 @@ void v42ec__mnp_sync(v42ec_t *e)
          * and this runs after every frame. */
         if (e->state == V42EC_CONNECTED) e->phase.watch.seen = e->phase.watch.traffic = 0;
         e->seen_resets = m->resets;
+        if (e->comp_alg == V42EC_COMP_MNP5) {
+            /* A destructive break discards partial codes and resets both
+             * rank tables. Preserve the call's traffic counters. */
+            mnp5_t *tx = &e->enc.m5, *rx = &e->dec.m5;
+            unsigned long ti = tx->in, to = tx->out, ri = rx->in, ro = rx->out;
+            mnp5_init(tx); mnp5_init(rx); e->enc_dirty = 0;
+            tx->in = ti; tx->out = to; rx->in = ri; rx->out = ro;
+        }
         if (e->mnp_brk) e->mnp_brk = 0;
         else {
             ring_reset(&e->txr); ring_reset(&e->rxr);
@@ -91,14 +99,16 @@ void v42ec__mnp_sync(v42ec_t *e)
     }
     switch (m->state) {
     case MNP_S_CONNECTED:
-        if (e->state != V42EC_CONNECTED) v42ec__watch_start(e);
+        if (e->state != V42EC_CONNECTED) {
+            v42ec__watch_start(e);
+            if (m->lr.mnp5 && v42ec__comp_start(e)) { mnp_release(m); return; }
+        }
         e->state = V42EC_CONNECTED; e->lr_cap_len = 0; break;
     case MNP_S_DISCONNECTED: v42ec__finish(e, e->reason_override ? e->reason_override : m->reason); return;
     default:                 e->state = V42EC_ESTABLISH; return;
     }
     /* the link holds one LT: into the ring before the next frame; through
-     * the decoder the XID agreed (#66: MNP-HST after a Courier's response
-     * with V.42 bis), its stream running on from LT to LT */
+     * the negotiated decoder, its stream running on from LT to LT */
     for (;;) {
         int n = mnp_rx_avail(m, &p);
         size_t c;
@@ -142,7 +152,7 @@ static void feed_mnp(v42ec_t *e)
         uint8_t info[MNP_MAX_N401];
         size_t n;
         if (m->framing == 3 && room > HDLC_MAX_LT) room = HDLC_MAX_LT;
-        n = v42ec__fill(e, info, (size_t)room);    /* through the XID's encoder, if any (#66) */
+        n = v42ec__fill(e, info, (size_t)room);    /* through the agreed encoder, if any */
         if (n > 0) (void)mnp_send(m, info, (int)n);
     }
     if (e->brk_tx_pend && e->brk_tx_after == 0 && v42ec__enc_idle(e) && mnp_send_ln(m, MNP_LN_INSEQ) == 0)

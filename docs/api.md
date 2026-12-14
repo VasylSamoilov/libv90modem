@@ -2509,3 +2509,8 @@ an upper bound. There is no strict bis-only flag. The same applies to
 companion offers such as V.34 with x2 or K56flex and V.90 with V.92.
 A strict service can check the actual connection and rates before
 starting its application. Keep the normal mask for automatic service.
+
+### Optional MNP5
+
+See [MNP class 5](mnp5.md) for `v90m_ec_set_mnp5`, the answering
+profile, fallback behavior, direction flags and traffic counters.

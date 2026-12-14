@@ -673,6 +673,7 @@ define V90M_SPEC_HDR 14
 define V90M_COMP_AUTO 0
 define V90M_COMP_ALWAYS 1
 define V90M_COMP_NEVER 2
+define V90M_HAS_MNP5 1
 define V90M_HST_VIA_NONE 0
 define V90M_HST_VIA_LR 1
 define V90M_HST_VIA_XID 2
@@ -720,6 +721,7 @@ func v90m_ec_release
 func v90m_ec_reset
 func v90m_ec_rx_bit
 func v90m_ec_send_break
+func v90m_ec_set_mnp5
 func v90m_ec_set_rates
 func v90m_ec_state
 func v90m_ec_tick

@@ -151,7 +151,7 @@ int mnp_hdr_parse(const uint8_t *f, int len, int agreed_layout, int expect_ns, m
  * `01 06 01 00 00 00 00 FF` and taken as any value. */
 typedef struct {
     int const1, framing, k, n401, have_opt, opt, have_c0;
-    uint8_t c0_flags, c0_rates;
+    uint8_t c0_flags, c0_rates, mnp5;   /* parameter 9 bit 0 */
 } mnp_lr_t;
 
 /* mnp_lr_parse: constant parameter 1 is not 2 (LD reason 2); the other

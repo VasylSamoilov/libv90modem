@@ -227,6 +227,7 @@ static void send_lr(mnppeer_t *p)
     /* N401 low octet first, as the Courier's template has it (`LR and 0xC0`) */
     b[n++] = 4; b[n++] = 2; b[n++] = (uint8_t)(n401 & 0xFF); b[n++] = (uint8_t)(n401 >> 8);
     if (have_opt) { b[n++] = 8; b[n++] = 1; b[n++] = (uint8_t)opt; }
+    if (p->cfg.originator && p->cfg.param9) { b[n++] = 9; b[n++] = 1; b[n++] = (uint8_t)p->cfg.param9; }
     /* USR's parameter 0xC0, `C0 02 flags rates` (`LR and 0xC0`) */
     if (p->cfg.originator ? p->cfg.c0 : p->c0_reply) {
         b[n++] = 0xC0; b[n++] = 2;
@@ -589,7 +590,7 @@ static void bad_frame(mnppeer_t *p, int framing)
     }
 }
 
-typedef struct { int const1, have_c2, fr, k, n401, have_opt, opt, have_c0, c0_flags, c0_rates; } lr_t;
+typedef struct { int const1, have_c2, fr, k, n401, have_opt, opt, have_c0, c0_flags, c0_rates, param9; } lr_t;
 
 /* -1 malformed */
 static int parse_lr(const uint8_t *b, int n, lr_t *r)
@@ -612,6 +613,7 @@ static int parse_lr(const uint8_t *b, int n, lr_t *r)
             if (l > 2) return -1;
             r->n401 = l == 1 ? b[i + 2] : b[i + 2] | (b[i + 3] << 8);
             break;
+        case 9: if (l == 1) r->param9 = b[i + 2]; break;
         case 8: r->have_opt = 1; r->opt = b[i + 2]; break;
         case 0xC0:                /* `C0 02 flags rates`; another length ignored */
             if (l == 2) { r->have_c0 = 1; r->c0_flags = b[i + 2]; r->c0_rates = b[i + 3]; }
@@ -632,6 +634,7 @@ static void on_lr(mnppeer_t *p, const uint8_t *b, int n, int framing)
         if (p->phase == PH_DATA) { p->conf_la = 1; return; }   /* confirm again */
         if (p->phase != PH_O_LR) return;
         if (r.const1 != 2) { finish(p, 2); return; }
+        p->reply9 = r.param9;
         /* the reply may only lower what we offered */
         if (!r.have_c2 || r.fr < 2 || r.fr > p->cfg.framing || r.k < 1 || r.k > p->cfg.k
             || r.n401 < 1 || r.n401 > p->cfg.n401) { finish(p, 3); return; }

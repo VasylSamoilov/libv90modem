@@ -360,8 +360,144 @@ static void mnp_off(int kind, int framing)
     call_done(k);
 }
 
+/* Use the bit-level peer as a transparent LT transport. Neither its
+ * compressed request nor its expected response was made by our coder. */
+static void m5_ms(v90m_ec_t *e, mnppeer_t *p, int lose)
+{
+    int i;
+    for (i = 0; i < 12; i++) {
+        int bit = v90m_ec_tx_bit(e);
+        mnppeer_rx_bit(p, lose ? 1 : bit);
+        v90m_ec_rx_bit(e, mnppeer_tx_bit(p));
+    }
+    v90m_ec_tick(e, 1);
+    mnppeer_tick(p, 1);
+}
+
+static void m5_call(int fr, int offer, int enable, int malformed)
+{
+    /* 64 runs of 253 bytes from the peer. The application stalls
+     * until more than a receive ring can be waiting. */
+    static const uint8_t runs[] = {
+        0xc0,0x80,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,
+        0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,
+        0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,
+        0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,
+        0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,
+        0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,
+        0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,
+        0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,
+        0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,
+        0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,
+        0x00,0x07,0xf4,0x00,0x1f,0xd0,0x00,0x7f,0x40,0x01,0xfd,0x00,0x07,0xf4,0x00,0x1f,
+        0xd7,0xff,
+    };
+    static const uint8_t invalid[] = { 0, 0x0f, 0xec };
+    static const uint8_t text[] = "abracadabra!";
+    static const uint8_t packed[] = { 0xd0,0xe8,0xb6,0x41,0xa4,0x0d,0x28,0x09,0x05,0x37,0xff };
+    static mnppeer_t p;
+    mnp_peer_cfg pc = peer_cfg(fr);
+    v90m_ec_cfg c;
+    v90m_ec_status st;
+    v90m_ec_t *e;
+    int err, t, bad = 0, active = enable && (offer & 1);
+    size_t n, got = 0, nr = 0;
+    uint8_t buf[127], resp[64] = { 0 };
+    pc.param9 = offer; pc.n401 = 8;
+    mnppeer_init(&p, &pc);
+    v90m_ec_cfg_default(&c, 0);
+    c.mnp.enable = 1;
+    e = v90m_ec_create(&c, &err);
+    CHECK(e != NULL);
+    CHECK_EQ_I(v90m_ec_set_mnp5(e, 2), V90M_EINVAL);
+    if (enable) CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_OK);
+    for (t = 0; t < 6000 && v90m_ec_state(e) != V90M_EC_CONNECTED; t++) m5_ms(e, &p, 0);
+    CHECK_EQ_I(v90m_ec_set_mnp5(e, 0), V90M_ESTATE);
+    v90m_ec_get_status(e, &st);
+    CHECK_EQ_I(st.state, V90M_EC_CONNECTED); CHECK_EQ_I(st.protocol, V90M_EC_PROTO_MNP);
+    CHECK_EQ_I(p.reply9, active); CHECK_EQ_I(st.comp_alg, active ? V90M_EC_COMP_MNP5 : V90M_EC_COMP_NONE);
+    CHECK_EQ_I(st.comp_tx, active); CHECK_EQ_I(st.comp_rx, active);
+    CHECK_EQ_I(st.alg_on, st.comp_alg); CHECK_EQ_I(st.enc_on, active); CHECK_EQ_I(st.dec_on, active);
+    CHECK_EQ_I(st.comp_n2, 0); CHECK_EQ_I(st.comp_n7, 0);
+    if (malformed) {
+        CHECK_EQ_I(mnppeer_write(&p, invalid, sizeof invalid), sizeof invalid);
+        for (t = 0; t < 3000 && v90m_ec_state(e) != V90M_EC_DISCONNECTED; t++) m5_ms(e, &p, 0);
+        v90m_ec_get_status(e, &st);
+        CHECK_EQ_I(st.reason, V90M_EC_R_COMPRESSION);
+    } else {
+        CHECK_EQ_I(v90m_ec_write(e, text, sizeof text-1), sizeof text-1);
+        /* Drop the first LT. Re-send the stored wire octets once. */
+        for (t = 0; t < 100; t++) m5_ms(e, &p, active);
+        if (active) CHECK_EQ_I(mnppeer_write(&p, runs, sizeof runs), sizeof runs);
+        else CHECK_EQ_I(mnppeer_write(&p, text, sizeof text-1), sizeof text-1);
+        for (t = 0; t < 30000; t++) {
+            m5_ms(e, &p, 0);
+            if (t == 1000 && active) {
+                v90m_ec_get_status(e, &st);
+                CHECK(st.rx_avail >= 4000);
+            }
+            if (t < 1000) continue;
+            n = v90m_ec_read(e, buf, sizeof buf);
+            if (active) { size_t i; for (i = 0; i < n; i++) bad += buf[i] != 'A'; }
+            else if (got + n > sizeof text-1 || memcmp(buf, text + got, n)) bad++;
+            got += n;
+            nr += mnppeer_read(&p, resp + nr, sizeof resp - nr);
+            if (got >= (active ? 64*253 : sizeof text-1) && v90m_ec_tx_idle(e) && nr) break;
+        }
+        CHECK_EQ_I(got, active ? 64*253 : sizeof text-1); CHECK_EQ_I(bad, 0);
+        CHECK_EQ_I(nr, active ? sizeof packed : sizeof text-1);
+        CHECK(!memcmp(resp, active ? packed : text, active ? sizeof packed : sizeof text-1));
+        v90m_ec_get_status(e, &st);
+        CHECK_EQ_I(st.comp_in, active ? sizeof text-1 : 0); CHECK_EQ_I(st.comp_out, active ? sizeof packed : 0);
+        CHECK_EQ_I(st.decomp_in, active ? sizeof runs : 0); CHECK_EQ_I(st.decomp_out, active ? 64*253 : 0);
+        if (active) {
+            CHECK(st.tx_i_retx > 0);
+            /* A destructive break resets both dictionaries, preserving
+             * the counters. Repeat the known vector in both directions. */
+            CHECK_EQ_I(v90m_ec_send_break(e, V90M_BRK_DESTRUCTIVE_EXPEDITED, 0), V90M_OK);
+            for (t = 0; t < 500; t++) m5_ms(e, &p, 0);
+            CHECK_EQ_I(mnppeer_get_ln(&p), 1);
+            CHECK_EQ_I(mnppeer_write(&p, packed, sizeof packed), sizeof packed);
+            CHECK_EQ_I(v90m_ec_write(e, text, sizeof text-1), sizeof text-1);
+            for (t = 0; t < 1000; t++) m5_ms(e, &p, 0);
+            CHECK_EQ_I(v90m_ec_read(e, buf, sizeof buf), sizeof text-1);
+            CHECK(!memcmp(buf, text, sizeof text-1));
+            CHECK_EQ_I(mnppeer_read(&p, resp, sizeof resp), sizeof packed);
+            CHECK(!memcmp(resp, packed, sizeof packed));
+            v90m_ec_get_status(e, &st);
+            CHECK_EQ_I(st.comp_out, 2 * sizeof packed);
+            CHECK_EQ_I(st.decomp_out, 64*253 + sizeof text-1);
+        }
+    }
+    CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+    v90m_ec_get_status(e, &st);
+    CHECK_EQ_I(st.alg_on, V90M_EC_COMP_NONE); CHECK_EQ_I(st.comp_in, 0); CHECK_EQ_I(st.decomp_out, 0);
+    v90m_ec_destroy(e);
+}
+
 int main(void)
 {
+    {
+        v90m_ec_cfg c;
+        v90m_ec_t *e;
+        int err;
+        v90m_ec_cfg_default(&c, 0);
+        e = v90m_ec_create(&c, &err);
+        CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_EINVAL);
+        c.mnp.enable = 1; c.comp_policy = V90M_COMP_NEVER;
+        CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_EINVAL);
+        c.comp_policy = V90M_COMP_AUTO; c.originator = 1;
+        CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_EINVAL);
+        v90m_ec_destroy(e);
+    }
+    m5_call(2, 1, 1, 0);
+    m5_call(3, 0x1d, 1, 0);
+    m5_call(3, 1, 0, 0);
+    m5_call(3, 0, 1, 0);
+    m5_call(3, 0x1c, 1, 0);
+    m5_call(3, 1, 1, 1);
     mnp_call("v32bis_mode3", CALLER_V32, 3, DATA_FAST, 0);
     mnp_call("v32bis_mode2", CALLER_V32, 2, DATA_FAST, 0);
     mnp_call("v22bis_mode3", CALLER_V22, 3, DATA_FAST, 0);
