@@ -1601,6 +1601,22 @@ typedef struct {
 } v90m_step;
 int      v90m_get_step(const v90m_t *m, v90m_step *s, size_t size);
 
+/* V.32 family, either role. At V32_ERR_TRAIN the last wait and receiver
+ * remain available until reset. No received data bits are reported. */
+#define V90M_HAS_V32_START 1
+enum {
+    V90M_V32_WAIT_NONE, V90M_V32_WAIT_S, V90M_V32_WAIT_S_AFTER_MT,
+    V90M_V32_WAIT_R1, V90M_V32_WAIT_R2, V90M_V32_WAIT_R3, V90M_V32_WAIT_E
+};
+typedef struct {
+    size_t size;
+    int present, waiting;  /* V90M_V32_WAIT_* or NONE outside these waits */
+    int receiver;          /* 0 tone, 1 S, 2 conditioning, 3 decisions, 4 data */
+    int turnaround;        /* MT or NT, including 64 symbols, 8000 Hz samples */
+    int rate_word, repeats, e_word; /* most recent rate signal and E, 0 if absent */
+} v90m_v32_start;
+int      v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size);
+
 /* ------------------------------------------------- the host's line events
  * (0.8.0; the jitter gap/slip API, its shape agreed with nsdiald's owner,
  * D-F5.) A host with a jitter buffer knows what the modem can only infer:

@@ -636,8 +636,39 @@ static void against(const char *name, int a_v32, int want)
     data("data", V32_BITRATE(want));
 }
 
-int main(void)
+/* Opt-in longer run ("test_caller --sweep"). A fresh init in the same
+ * storage on every call. Limit one end only, vary the relative start by
+ * samples, one-way delay, echo, signal and noise levels, offset and drift. */
+static void sweep(void)
 {
+    static const int delay[] = { 0, 1, 7, 20, 64, 160, 320, 800, 1600 };
+    static const int level[] = { 3000, 4200, 2100 };
+    static const int skew[] = { 0, 1, -1, 19, -23, 480, -960 };
+    int rate, role, i, n;
+    for (rate = 0; rate < V32_NRATES_BIS; rate++) for (role = 0; role < 2; role++) {
+        for (i = 0; i < 378; i++) {
+            v32line_cfg lc;
+            v32_cfg ac;
+            int off = skew[i / 27 % 7];
+            line_cfg(&lc, delay[i % 9], i >= 189 ? 2 : 0);
+            lc.seed = 1 + i;
+            start(&lc, role ? V32_RALL : 1u << rate, role ? 1u << rate : V32_RALL);
+            ac = A.cfg; ac.level = level[i / 9 % 3]; v32_init(&A, &ac);
+            for (n = 0; n < (off < 0 ? -off : off); n++) v32_tick(off < 0 ? &A : &C, 0);
+            if (!to_data(18000))
+                printf("failed rate %d role %d case %d C %d/%d A %d/%d\n",
+                       rate, role, i, C.failed_state, C.error, A.failed_state, A.error);
+            CHECK(C.connected && A.connected && C.rate == rate && A.rate == rate);
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && !strcmp(argv[1], "--sweep")) {
+        sweep();
+        T_REPORT("V.32bis start-up sweep");
+    }
     v32line_cfg lc;
     printf("V.32bis calling modem against the answering modem\n");
     startup("clean, mu-law, echoes 15 / 20 dB", 40, 0, V32_RALL, V32_RALL, 4);

@@ -407,10 +407,47 @@ static void test_reset_null(void)
     end_free(&cl);
 }
 
+/* Interrupt each direction while the peer is training. The outer phase and
+ * V32_ERR_TRAIN alone cannot distinguish the missing signals. */
+static void v32_cut(int wait, int caller)
+{
+    end_t cl, an;
+    v90m_t *m;
+    v90m_v32_start s;
+    v90m_diag d;
+    int n, cut = 0;
+    int16_t rx = 0, tx, zero = 0;
+    end_init(&cl, V90M_ROLE_ORIGINATE, V90M_MOD_V32BIS);
+    end_init(&an, V90M_ROLE_ANSWER, V90M_MOD_V32BIS);
+    m = caller ? cl.m : an.m;
+    CHECK_EQ_I(v90m_get_v32_start(m, &s, 0), V90M_EINVAL);
+    CHECK_EQ_I(v90m_get_v32_start(m, &s, sizeof s), (int)sizeof s);
+    CHECK(!s.present);
+    for (n = 0; n < 20 * 8000; n++) {
+        v90m_process_linear(cl.m, cut && caller ? &zero : &rx, &tx, 1);
+        v90m_process_linear(an.m, cut && !caller ? &zero : &tx, &rx, 1);
+        if (n % 16 == 0) {
+            v90m_get_v32_start(m, &s, sizeof s);
+            if (s.waiting == wait) cut = 1;
+            v90m_get_diag(m, &d);
+            if (d.error) break;
+        }
+    }
+    CHECK(cut);
+    CHECK(!strcmp(v90m_err_name(d.error), "V32_ERR_TRAIN"));
+    CHECK(s.present); CHECK_EQ_I(s.waiting, wait); CHECK(!d.data_reached);
+    end_free(&cl); end_free(&an);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "--names") == 0) { print_names(); return 0; }
     test_names();
+    v32_cut(V90M_V32_WAIT_S, 0);
+    v32_cut(V90M_V32_WAIT_R2, 0);
+    v32_cut(V90M_V32_WAIT_R1, 1);
+    v32_cut(V90M_V32_WAIT_R3, 1);
+    v32_cut(V90M_V32_WAIT_E, 0);
     test_failures();
     test_no_v8();
     test_x2();

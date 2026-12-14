@@ -37,4 +37,4 @@
   V.22bis to data mode (no cleardown signal: the call goes on):
     answerer end 0: none, data, V.22bis, data reached 1
     caller end 0: none, data, V.22bis, data reached 1
-diag: 13659 checks, 0 failures
+diag: 13709 checks, 0 failures

@@ -2470,3 +2470,14 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
 
 `v90m_ec_status` grew in 0.7.0 (the fields from `protocol` on,
 appended): rebuild against the new header.
+
+### V.32 start-up trace
+
+With `V90M_HAS_V32_START`, call `v90m_get_v32_start(m, &s, sizeof s)`
+alongside `v90m_get_diag` before reset. Log changes to `waiting` and
+`receiver` with elapsed samples, the turn-around count and the last R and E
+words, ending the trace at first data or failure. No payload or login
+capture is needed. On V32_ERR_TRAIN the wait distinguishes the caller's
+S before or after MT, R2 and E on answer, or R1, R3 and E on originate.
+A timeout identifies the unmet condition, not which end caused it.
+The longer synthetic matrix runs with `v32/build/test_caller --sweep`.

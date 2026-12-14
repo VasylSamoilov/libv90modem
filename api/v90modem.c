@@ -1801,6 +1801,37 @@ void v90m_get_negotiation(const v90m_t *m, v90m_negotiation *n)
     n->cm_pcm = cm->has_pcm ? cm->pcm & 7u : 0; n->jm_pcm = jm->has_pcm ? jm->pcm & 7u : 0;
 }
 
+int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
+{
+    v90m_v32_start t;
+    size_t n;
+    if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
+    memset(&t, 0, sizeof t);
+    if (ORIGINATING(m) ? m->diag.iphase == ORIG_V32 : m->diag.iphase == ANS_V32) {
+        const v32_t *v = ORIGINATING(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
+        t.present = 1;
+        t.receiver = v->rx.mode;
+        t.turnaround = ORIGINATING(m) ? v->nt : v->mt;
+        t.rate_word = v->rx.rate_word;
+        t.repeats = v->rx.rate_seen;
+        t.e_word = v->rx.e_word;
+        switch (v->state == V32S_FAILED ? (v32_state)v->failed_state : v->state) {
+        case V32S_R1: t.waiting = V90M_V32_WAIT_S; break;
+        case V32S_WAIT: t.waiting = V90M_V32_WAIT_S_AFTER_MT; break;
+        case V32S_RXTRAIN: t.waiting = V90M_V32_WAIT_R2; break;
+        case V32S_C_LISTEN: t.waiting = V90M_V32_WAIT_R1; break;
+        case V32S_C_R2: t.waiting = V90M_V32_WAIT_R3; break;
+        case V32S_R3: case V32S_C_B1: t.waiting = V90M_V32_WAIT_E; break;
+        default: break;
+        }
+    }
+    n = size < sizeof t ? size : sizeof t;
+    t.size = n;
+    memcpy(s, &t, n);
+    if (size > n) memset((uint8_t *)s + n, 0, size - n);
+    return (int)sizeof t;
+}
+
 int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
 {
     v90m_step t;

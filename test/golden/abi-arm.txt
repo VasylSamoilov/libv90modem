@@ -115,6 +115,15 @@ field v90m_step.size 0 4
 field v90m_step.step 4 4
 field v90m_step.step_ms 8 4
 field v90m_step.ans_ms 12 4
+type v90m_v32_start size 32 align 4
+field v90m_v32_start.size 0 4
+field v90m_v32_start.present 4 4
+field v90m_v32_start.waiting 8 4
+field v90m_v32_start.receiver 12 4
+field v90m_v32_start.turnaround 16 4
+field v90m_v32_start.rate_word 20 4
+field v90m_v32_start.repeats 24 4
+field v90m_v32_start.e_word 28 4
 type v90m_line_events size 12 align 4
 field v90m_line_events.gaps_host 0 4
 field v90m_line_events.slips_host 4 4
@@ -633,6 +642,7 @@ define V90M_V8_V21 4096
 define V90M_V8_PCM_ANALOG 1
 define V90M_V8_PCM_DIGITAL 2
 define V90M_V8_PCM_V91 4
+define V90M_HAS_V32_START 1
 define V90M_LINE_GAP_MAX 8000
 define V90M_LINE_SLIP_MAX 480
 define V90M_EVID_STEP 1
@@ -735,6 +745,7 @@ func v90m_get_state
 func v90m_get_stats
 func v90m_get_status
 func v90m_get_step
+func v90m_get_v32_start
 func v90m_get_v34_cap
 func v90m_get_vfc
 func v90m_get_vfc_start

@@ -44,6 +44,7 @@ void v32_go(v32_t *m, v32_state s)
 
 void v32_fail(v32_t *m, int error)
 {
+    m->failed_state = (uint8_t)m->state;
     v32_go(m, V32S_FAILED);
     m->error = error;
     m->connected = 0; m->retraining = 0; m->tx_ready = m->rx_ready = 0;
