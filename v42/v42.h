@@ -46,8 +46,9 @@
  *   - MNP (cfg.mnp.enable, answerer): in the detection phase a complete
  *     LR with a good FCS, in start-stop (framing mode 2) or HDLC (mode 3),
  *     starts the MNP link of mnp.h in LAPM's place (v42ec_status_t.protocol);
- *     so does one in HDLC after flags, before LAPM has taken anything. An ODP
- *     first means LAPM. Replies go in the framing the LR came in. T400 is
+ *     so does one in HDLC after flags, before LAPM has taken anything.
+ *     After an ODP only a valid start-stop LR during detection can
+ *     replace LAPM. Replies go in the framing the LR came in. T400 is
  *     held, once and at most V42EC_T400_LR_HOLD_MS, while a start-stop
  *     frame that begins as an LR is under way when it runs out (an LR at
  *     300 bit/s). Breaks are

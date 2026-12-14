@@ -462,6 +462,13 @@ static void sync(v42ec_t *e)
 static int mnp_tx_bit(v42ec_t *e)
 {
     mnp_t *m = &e->l.mnp;
+    /* An LR can follow the ODP. Finish the ADP just as for a switch
+     * to LAPM so the first SYN starts on a character boundary. */
+    if (e->sub && m->est_framing == 2) {
+        if (e->det_tx.patterns < ADP_MIN || !v42det_tx_boundary(&e->det_tx))
+            return v42det_tx_bit(&e->det_tx);
+        e->sub = 0;
+    }
     if (e->hdlc_tx_on) {
         if (!e->stopped && v42hdlc_tx_need_frame(&e->htx)) v42ec__mnp_next(e);
         if (e->hdlc_tx_on) return v42hdlc_tx_bit(&e->htx);
@@ -744,6 +751,15 @@ void v42ec_tx_octets(v42ec_t *e, uint8_t *buf, size_t n)
 }
 
 /* --------------------------------------------------------------- receiver */
+/* After an ODP, only a complete, usable start-stop LR can change the
+ * choice of protocol. A.6.4.1 permits no information field in an LR. */
+static int fallback_lr(const mnp2_rx_t *h)
+{
+    mnp_lr_t lr;
+    return mnp_lr_parse(h->buf, h->len, &lr) == 0 && h->buf[0] + 1 == h->len
+        && (lr.framing == 2 || lr.framing == 3) && lr.k > 0 && lr.n401 > 0;
+}
+
 static void async_char(v42ec_t *e, int c)
 {
     uint8_t ch = (uint8_t)c;
@@ -804,15 +820,19 @@ static void rx_line(v42ec_t *e, int bit, int poll)
         }
         if (r == V42DET_ODP && e->sub == 0) {
             e->sub = 1;
-            e->protocol = V42EC_PROTO_LAPM;     /* the ODP wins over any LR */
+            e->protocol = V42EC_PROTO_LAPM;
             e->t400 = -1;
             ring_reset(&e->rxr);
+            if (e->cfg.mnp.enable) mnp2_rx_init(&e->phase.hunt2, LR_MAX_BODY);
             if (e->cfg.establish_ms > 0) e->t_est = e->cfg.establish_ms;
         }
-        /* MNP on, no ODP: an LR in start-stop characters (framing mode 2) */
-        if (e->cfg.mnp.enable && e->sub == 0 && e->det_rx.last_char >= 0
+        /* V.42 (1996) 7.2.1.2 and A.6.4: a caller that misses our ADP
+         * can still try MNP in start-stop framing. Stop looking once
+         * flags or a frame start LAPM establishment. */
+        if (e->cfg.mnp.enable && e->det_rx.last_char >= 0
             && mnp2_rx_octet(&e->phase.hunt2, (uint8_t)e->det_rx.last_char) == MNP2_RX_FRAME
-            && v42ec__is_lr(e->phase.hunt2.buf, e->phase.hunt2.len)) {
+            && (e->sub ? fallback_lr(&e->phase.hunt2)
+                       : v42ec__is_lr(e->phase.hunt2.buf, e->phase.hunt2.len))) {
             v42ec__mnp_pick(e, e->phase.hunt2.buf, e->phase.hunt2.len, 2);
             return;
         }
