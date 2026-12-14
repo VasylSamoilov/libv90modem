@@ -78,7 +78,7 @@ void v32rx_init(v32rx_t *r, int answer, v32_putbit_fn putbit, void *user)
     r->c4 = 0; r->sq = 0; r->s_run = 0;
     r->zr = r->zi = 0;
     r->putbit = putbit; r->user = user;
-    r->e_rates = V32_RALL;
+    r->uncoded = 0; r->e_rates = V32_RALL;
     r->ac_p = r->ac_m = 0; r->ac_run = r->ac_pure = 0;
     r->ac_rev = 0; r->ac_rev_t = 0; r->ac_hold = 0;
     v32_vit_init(&r->vit, 1);
@@ -109,6 +109,7 @@ static void frame(v32rx_t *r, uint16_t w)
         for (k = 0; k < V32_NRATES; k++) if (rates & (1u << k)) rate = k;
         r->e_word = w;
         if (rate < 0) return;                           /* E with no rate: the caller is clearing */
+        if (rate == 2 && r->uncoded != !(w & V32_RW_B8)) return;
         r->rate = rate;
         v32_vit_init(&r->vit, rate ? rate : 1);
         r->mode = V32_RX_DATA;
@@ -175,7 +176,9 @@ void v32rx_cut(v32rx_t *r, uint32_t t)
 
 static void data_bits(v32rx_t *r, int label)
 {
-    int n = 2 + r->rate, q = v32_decode_bits(r->rate, label, &r->yprev), i, d = 0;
+    int n = 2 + r->rate, q, i, d = 0;
+    if (r->rate == 2 && r->uncoded) q = v32_nr_decode(label, &r->yprev);
+    else q = v32_decode_bits(r->rate, label, &r->yprev);
     for (i = n - 1; i >= 0; i--) d = (d << 1) | v32_descramble(&r->dscr, !r->answer, (q >> i) & 1);
     if (r->clamp) { r->clamp--; return; }
     if (r->hold) {
@@ -249,6 +252,8 @@ static void symbol(v32rx_t *r)
             st = slice4(pr, pi_);
             v32_state_point(st, &dx, &dy);
             out = v32_abcd_label[st];
+        } else if (r->rate == 2 && r->uncoded) {
+            out = v32_nr_slice(pr, pi_, U, &dx, &dy);
         } else {
             int hard;
             out = v32_vit_step(&r->vit, pr, pi_, &hard);

@@ -115,6 +115,16 @@ field v90m_step.size 0 4
 field v90m_step.step 4 4
 field v90m_step.step_ms 8 4
 field v90m_step.ans_ms 12 4
+type v90m_v32_start size 36 align 4
+field v90m_v32_start.size 0 4
+field v90m_v32_start.present 4 4
+field v90m_v32_start.waiting 8 4
+field v90m_v32_start.receiver 12 4
+field v90m_v32_start.turnaround 16 4
+field v90m_v32_start.rate_word 20 4
+field v90m_v32_start.repeats 24 4
+field v90m_v32_start.e_word 28 4
+field v90m_v32_start.uncoded 32 4
 type v90m_line_events size 12 align 4
 field v90m_line_events.gaps_host 0 4
 field v90m_line_events.slips_host 4 4
@@ -618,6 +628,7 @@ define V90M_OPT_NO_VFC_WEBTV_T1 1
 define V90M_OPT_V23_EARLY 16
 define V90M_TX_LEVEL_MAX 16384
 define V90M_HAS_SET_LEGACY 1
+define V90M_HAS_V32_UNCODED 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
 define V90M_V8_V32 8
@@ -633,6 +644,7 @@ define V90M_V8_V21 4096
 define V90M_V8_PCM_ANALOG 1
 define V90M_V8_PCM_DIGITAL 2
 define V90M_V8_PCM_V91 4
+define V90M_HAS_V32_START 1
 define V90M_LINE_GAP_MAX 8000
 define V90M_LINE_SLIP_MAX 480
 define V90M_EVID_STEP 1
@@ -661,6 +673,7 @@ define V90M_SPEC_HDR 14
 define V90M_COMP_AUTO 0
 define V90M_COMP_ALWAYS 1
 define V90M_COMP_NEVER 2
+define V90M_HAS_MNP5 1
 define V90M_HST_VIA_NONE 0
 define V90M_HST_VIA_LR 1
 define V90M_HST_VIA_XID 2
@@ -708,6 +721,7 @@ func v90m_ec_release
 func v90m_ec_reset
 func v90m_ec_rx_bit
 func v90m_ec_send_break
+func v90m_ec_set_mnp5
 func v90m_ec_set_rates
 func v90m_ec_state
 func v90m_ec_tick
@@ -735,6 +749,7 @@ func v90m_get_state
 func v90m_get_stats
 func v90m_get_status
 func v90m_get_step
+func v90m_get_v32_start
 func v90m_get_v34_cap
 func v90m_get_vfc
 func v90m_get_vfc_start
@@ -754,6 +769,7 @@ func v90m_reset
 func v90m_retrain
 func v90m_rule_name
 func v90m_set_legacy
+func v90m_set_v32_uncoded
 func v90m_spec_attach
 func v90m_spec_freeze
 func v90m_spec_init

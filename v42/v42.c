@@ -59,7 +59,7 @@ enum { T400_HOLD_LR = 1, T400_HOLD_ODP };
 
 /* --------------------------------------------- the compression procedures */
 /* What the endpoint asks of the procedure in use (comp_alg): one entry for
- * V.42 bis and one for V.44, each on its member of the enc and dec unions */
+ * V.42 bis, V.44 and MNP5, each on its member of the enc and dec unions */
 typedef struct {
     int    (*enc_init)(v42ec_t *e);     /* C-INIT, our encoder, and its policy */
     int    (*dec_init)(v42ec_t *e);     /* C-INIT, our decoder */
@@ -134,7 +134,7 @@ static int v44_flush(v42ec_t *e, uint8_t *out, size_t outmax, size_t *outlen)
     return v44comp_flush(&e->enc.v44, out, outmax, outlen);
 }
 static size_t v44_enc_pending(const v42ec_t *e) { return v44comp_enc_pending(&e->enc.v44); }
-static size_t v44_dec_room(const v42ec_t *e) { (void)e; return 1; }
+static size_t byte_room(const v42ec_t *e) { (void)e; return 1; }
 static int v44_decode(v42ec_t *e, const uint8_t *in, size_t inlen, size_t *used,
                       uint8_t *out, size_t outmax, size_t *outlen)
 {
@@ -150,14 +150,43 @@ static void v44_dec_counts(const v42ec_t *e, unsigned long *in, unsigned long *o
     *in = e->dec.v44.in_octets; *out = e->dec.v44.out_chars;
 }
 
+/* Class 5 occupies the same workspace as the LAPM compressors. The
+ * regular LT sender owns retransmission of already compressed bytes. */
+static int m5_enc_init(v42ec_t *e) { mnp5_init(&e->enc.m5); return 0; }
+static int m5_dec_init(v42ec_t *e) { mnp5_init(&e->dec.m5); return 0; }
+static size_t m5_encode(v42ec_t *e, const uint8_t *in, size_t n, uint8_t *out, size_t max, size_t *len)
+{
+    return mnp5_encode(&e->enc.m5, in, n, out, max, len);
+}
+static int m5_flush(v42ec_t *e, uint8_t *out, size_t max, size_t *len)
+{
+    return mnp5_flush(&e->enc.m5, out, max, len);
+}
+static size_t m5_enc_pending(const v42ec_t *e) { return e->enc.m5.nbits != 0; }
+static int m5_decode(v42ec_t *e, const uint8_t *p, size_t n, size_t *used, uint8_t *out, size_t max, size_t *len)
+{
+    return mnp5_decode(&e->dec.m5, p, n, used, out, max, len);
+}
+static int m5_dec_pending(const v42ec_t *e) { return mnp5_pending(&e->dec.m5); }
+static void m5_enc_counts(const v42ec_t *e, unsigned long *in, unsigned long *out)
+{
+    *in = e->enc.m5.in; *out = e->enc.m5.out;
+}
+static void m5_dec_counts(const v42ec_t *e, unsigned long *in, unsigned long *out)
+{
+    *in = e->dec.m5.in; *out = e->dec.m5.out;
+}
+
 /* indexed by comp_alg - V42EC_COMP_V42BIS */
-static const comp_ops_t comp_ops[2] = {
+static const comp_ops_t comp_ops[3] = {
     { bis_enc_init, bis_dec_init, bis_encode, bis_flush, bis_enc_pending,
       bis_dec_room, bis_decode, bis_dec_pending, bis_enc_counts, bis_dec_counts },
     { v44_enc_init, v44_dec_init, v44_encode, v44_flush, v44_enc_pending,
-      v44_dec_room, v44_decode, v44_dec_pending, v44_enc_counts, v44_dec_counts }
+      byte_room, v44_decode, v44_dec_pending, v44_enc_counts, v44_dec_counts },
+    { m5_enc_init, m5_dec_init, m5_encode, m5_flush, m5_enc_pending,
+      byte_room, m5_decode, m5_dec_pending, m5_enc_counts, m5_dec_counts }
 };
-typedef char comp_ops_rows[(V42EC_COMP_V44 - V42EC_COMP_V42BIS + 1
+typedef char comp_ops_rows[(V42EC_COMP_MNP5 - V42EC_COMP_V42BIS + 1
                             == (int)(sizeof comp_ops / sizeof comp_ops[0])) ? 1 : -1];
 
 /* the procedure in use; only while comp_alg is not V42EC_COMP_NONE */
@@ -166,7 +195,7 @@ static const comp_ops_t *ops(const v42ec_t *e)
     return &comp_ops[e->comp_alg - V42EC_COMP_V42BIS];
 }
 
-/* C-INIT of whichever procedure the XID exchange settled on (V.42 bis 5.2,
+/* C-INIT of the procedure agreed by MNP LR or the XID exchange (V.42 bis 5.2,
  * 5.3; V.44 7.5). LAPM never leaves both agreed. A direction agreed but
  * refused here (values past this build's arrays: v42ec_init keeps our
  * proposals within them, so only a bug gets here) is -1 with
@@ -181,7 +210,14 @@ int v42ec__comp_start(v42ec_t *e)
     e->comp_tx = e->comp_rx = 0;
     e->comp_alg = V42EC_COMP_NONE;
     e->enc_dirty = 0;
-    if (l->v44_tx || l->v44_rx) {
+    if (e->protocol == V42EC_PROTO_MNP) {
+        /* LR-confirmed ordinary MNP. HST via XID starts its codec
+         * while the link union still holds the LAPM agreement. */
+        if (e->l.mnp.lr.mnp5 && !e->l.mnp.hst && e->mnp5_enabled) {
+            e->comp_alg = V42EC_COMP_MNP5;
+            tx = rx = 1;
+        }
+    } else if (l->v44_tx || l->v44_rx) {
         e->comp_alg = V42EC_COMP_V44;
         tx = l->v44_tx; rx = l->v44_rx;
     } else if (l->comp_tx || l->comp_rx) {
@@ -1221,7 +1257,7 @@ void v42ec_get_status(const v42ec_t *e, v42ec_status_t *st)
         st->rx_unknown = m->rx_unknown; st->rx_unknown_id = m->rx_unknown_id;
         st->peer_ld_reason = m->peer_ld_reason;
         st->peer_busy = m->state == MNP_S_CONNECTED && m->credit == 0;
-        if (e->comp_alg != V42EC_COMP_NONE) comp_stats(e, st);    /* the XID's, over MNP-HST (#66) */
+        if (e->comp_alg != V42EC_COMP_NONE) comp_stats(e, st);    /* MNP5 or the XID on MNP-HST */
         return;
     }
     st->k_tx = l->k_tx; st->k_rx = l->k_rx;

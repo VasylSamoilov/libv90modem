@@ -147,6 +147,14 @@ static void run_bell103(unsigned our_modes, int seconds, outcome *o)
  * sends the same on the high one. */
 typedef struct { v22bis_t m; v14_t dte; int on, run, n; double re, im, pw; } b212_t;
 
+static void begin_1200(b212_t *b)
+{
+    v22m_init(&b->m, V22_CALLER, 0, 3000, v14_getbit, v14_putbit, &b->dte);
+    v22tx_set_mode(&b->m.tx, V22_TX_SB1_1200);
+    b->m.state = V22S_TRAIN;
+    b->on = 1;
+}
+
 static int16_t b212_tick(b212_t *b, int16_t rx)
 {
     if (!b->on) {
@@ -156,15 +164,12 @@ static int16_t b212_tick(b212_t *b, int16_t rx)
         b->run = (b->pw > 800.0 * 400 * 400 && (b->re * b->re + b->im * b->im) * 4 > b->pw * 800) ? b->run + 1 : 0;
         b->n = 0; b->re = b->im = b->pw = 0;
         if (b->run < 3) return 0;
-        v22m_init(&b->m, V22_CALLER, 0, 3000, v14_getbit, v14_putbit, &b->dte);
-        v22tx_set_mode(&b->m.tx, V22_TX_SB1_1200);
-        b->m.state = V22S_TRAIN;
-        b->on = 1;
+        begin_1200(b);
     }
     return v22m_tick(&b->m, rx);
 }
 
-static void run_bell212(unsigned our_modes, int seconds, outcome *o)
+static void run_bell212(unsigned our_modes, int seconds, int early, outcome *o)
 {
     static const double one[1] = {1.0};
     static const char *msg_c = "caller says hello, 0123456789", *msg_a = "answerer replies: ~{}[] OK";
@@ -189,6 +194,10 @@ static void run_bell212(unsigned our_modes, int seconds, outcome *o)
         double client_rx; uint8_t srv; int16_t t;
         channel_tick(&ch, linear_to_ulaw(atx), (double)ctx, &client_rx, &srv);
         t = answer_tick(&a, (int16_t)ulaw_to_linear(srv));
+        /* Identical 1200 bit/s response already in progress at 4 s. */
+        if (early && a.phase == ANS_V22 && a.t == 3950 * 8) {
+            begin_1200(&c);
+        }
         ctx = b212_tick(&c, (int16_t)lround(client_rx));
         atx = t;
         if (o->connected_at < 0 && a.connected && c.on && c.m.tx_ready && c.m.rx_ready) o->connected_at = n;
@@ -366,14 +375,18 @@ int main(void)
 
     /* 8. a Bell 212A caller that wants 2225 Hz: it gets that after the V.22
      * answer sequence has gone unanswered, and then 1200 bit/s as in V.22 */
-    run_bell212(ours, 20, &o);
+    run_bell212(V8_MOD_V22 | ANS_MODE_BELL212A, 20, 0, &o);
+    CHECK_EQ_I(o.modulation, ANS_MOD_BELL212A); CHECK_EQ_I(o.bitrate, 1200);
+    run_bell212(V8_MOD_V22 | ANS_MODE_BELL212A, 20, 1, &o);
+    CHECK_EQ_I(o.modulation, ANS_MOD_V22); CHECK_EQ_I(o.bitrate, 1200);
+    run_bell212(ours, 20, 0, &o);
     printf("  answer: Bell 212A connected at %.2f s, \"%s\" / \"%s\"\n", o.connected_at / 8000.0, o.got_a, o.got_c);
     CHECK(o.connected_at > 0);
     CHECK_EQ_I(o.modulation, ANS_MOD_BELL212A); CHECK_EQ_I(o.bitrate, 1200); CHECK_EQ_I(o.phase, ANS_V22);
     CHECK(!strcmp(o.got_a, msg_c)); CHECK(!strcmp(o.got_c, msg_a));
 
     /* 9. not offered: that caller hears no 2225 Hz from us and stays silent */
-    run_bell212(V8_MOD_V22 | V8_MOD_V21 | ANS_MODE_BELL103, 45, &o);
+    run_bell212(V8_MOD_V22 | V8_MOD_V21 | ANS_MODE_BELL103, 45, 0, &o);
     CHECK(o.connected_at < 0);
     CHECK_EQ_I(o.modulation, ANS_MOD_NONE);
 

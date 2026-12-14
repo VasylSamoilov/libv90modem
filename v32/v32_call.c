@@ -47,7 +47,7 @@ static uint16_t r2_word(const v32_t *m)
     unsigned common = m->cfg.rates & v32_word_rates_far(m->r1_word);
     int top;
     /* (Table 5 Note 1: B4 or B8 clear, a V.32 answerer: 4800, and 9600
-     * when trellis coded; our R2 in V.32's format, v32_word_for) */
+     * with the advertised coding; our R2 in V.32's format, v32_word_for) */
     if (!common) return v32_word_for(m, 0);
     top = v32_pick_rate(m, common);
     return v32_word_for(m, common & ((2u << top) - 1));
@@ -151,7 +151,9 @@ void v32c_rx_control(v32_t *m)
         } else if (m->t_state > T_NO_AC) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_C_CC:
-        if (r->ac_rev && (int32_t)(r->ac_rev_t - m->t_cc) < m->cfg.echo_delay + BLANK) r->ac_rev = 0;
+        if (r->ac_rev && ((int32_t)(r->ac_rev_t - m->t_cc) < m->cfg.echo_delay + BLANK ||
+                          (int32_t)(r->ac_rev_t - V32_AC_LAT - m->t_cc) < TURN_MIN))
+            r->ac_rev = 0;
         if (r->ac_rev) {
             /* the second reversal: stop the counter, cease transmitting */
             int32_t rt;
@@ -182,6 +184,7 @@ void v32c_rx_control(v32_t *m)
             if (r->s_run >= 40) v32rx_set_mode(r, V32_RX_S);
         } else if (r->mode == V32_RX_DD4 && r->rate_seen >= 2) {
             m->r1_word = r->rate_word;
+            v32_coding(m, m->r1_word);
             m->v32_only = m->plain || !v32_word_bis(r->rate_word);        /* B4, B8: V.32's R1 */
             v32rx_set_mode(r, V32_RX_TONE);     /* (its error stays as it was on R1: R2 is made of it) */
             r->s_run = 0;
@@ -199,6 +202,7 @@ void v32c_rx_control(v32_t *m)
         } else if (r->mode == V32_RX_DD4 && r->rate_seen >= 2 && !m->r3_word) {
             unsigned rates = v32_word_rates_far(r->rate_word) & v32_word_rates(m->r2_word);
             int k;
+            if (m->tx.uncoded != !(r->rate_word & V32_RW_B8)) rates &= ~V32_R9600;
             m->r3_word = r->rate_word;
             m->rate = -1;
             for (k = 0; k < V32_NRATES; k++) if (rates & (1u << k)) m->rate = k;

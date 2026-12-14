@@ -7,4 +7,4 @@
                measured points: 256 of 256 nearest their own label, 0.055 units rms and 0.171 at most from it
   19200 bit/s: 512 points, mean power 40.01, least distance 0.641 units (in a subset 1.812, ratio^2 8.00);
                measured points: 512 of 512 nearest their own label, 0.069 units rms and 0.187 at most from it
-test_code: 83890 checks, 0 failures
+test_code: 84340 checks, 0 failures

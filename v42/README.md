@@ -6,9 +6,12 @@ callers without error control. `v42.h` describes the endpoint (`v42ec_*`)
 and how it is driven; this file is about the compression half, V.44 above
 all, and lists the readings taken where the Recommendations leave a choice.
 
-Written from the ITU-T texts only (`../refs/itu/`: V.42 03/2002, V.42 bis
+The ITU procedures were written from the ITU-T texts only (`../refs/itu/`: V.42 03/2002, V.42 bis
 01/90, V.44 11/2000). No other modem or compression implementation was
-opened or consulted.
+opened or consulted for those procedures.
+
+For the optional ordinary MNP answer profile, see [MNP class 5](../docs/mnp5.md)
+for the wire references, peer vectors, activation and fallback rules.
 
 Portable C99, integer only, no allocation, no OS calls; every object is a
 caller-owned struct with arrays sized by compile-time maxima.

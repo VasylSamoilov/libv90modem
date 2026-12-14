@@ -75,11 +75,13 @@ test-arm: $(addprefix $(BUILD)/arm_,$(TESTS))
 
 # the modem alone must not use floating point or the allocator: no such
 # symbol may be referenced by any of its objects (ARM is soft-float, so any
-# float arithmetic shows up as a call into libgcc)
+# float arithmetic shows up as a call into libgcc). Exclude only the Q15
+# table from modem/sintab.c before matching the sin family by prefix.
 .PHONY: check-fixed
 check-fixed: | $(BUILD)
 	@for f in $(LIB_SRC); do $(ARM_CC) $(CFLAGS) $(INC) -c $$f -o $(BUILD)/chk.o || exit 1; \
-	   if $(dir $(ARM_CC))arm-linux-nm $(BUILD)/chk.o | grep -E ' U (__aeabi_[df]|__aeabi_u?[il]2[df]|__(add|sub|mul|div|fix|float|extend|trunc)[a-z]*[sd]f|malloc|calloc|realloc|free|sin|cos|sqrt|exp|log|pow)'; \
+	   if $(dir $(ARM_CC))arm-linux-nm $(BUILD)/chk.o | grep -v ' U sintab$$' | \
+	     grep -E ' U (__aeabi_[df]|__aeabi_u?[il]2[df]|__(add|sub|mul|div|fix|float|extend|trunc)[a-z]*[sd]f|malloc|calloc|realloc|free|sin|cos|sqrt|exp|log|pow)'; \
 	   then echo "$$f: floating point or allocation"; exit 1; fi; done; echo "no floating point, no allocation in $(LIB_SRC)"
 
 # Exact ARM instructions per sample (see test/test_bench.c): the host records

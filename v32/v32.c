@@ -44,6 +44,7 @@ void v32_go(v32_t *m, v32_state s)
 
 void v32_fail(v32_t *m, int error)
 {
+    m->failed_state = (uint8_t)m->state;
     v32_go(m, V32S_FAILED);
     m->error = error;
     m->connected = 0; m->retraining = 0; m->tx_ready = m->rx_ready = 0;
@@ -79,7 +80,7 @@ static void init(v32_t *m, const v32_cfg *cfg, int call)
     m->t_ca = m->t_ac2 = 0; m->mt = 0;
     m->tone_ref = 0;
     m->ec_best = 0; m->ec_block = 0; m->ec_stall = 0; m->erle_db10 = 0; m->trn1_min = TRN1_MIN;
-    m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0;
+    m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0; m->force_uncoded = 0;
     m->connected = 0; m->bitrate = 0; m->retrains = 0; m->retraining = 0; m->rt_why = V32_WHY_FAR;
     m->call = call;
     m->t_rev1 = m->t_cc = m->t_rev2 = 0; m->nt = 0; m->snt_len = 0; m->pw_data = 0;
@@ -94,6 +95,7 @@ void v32_init_call(v32_t *m, const v32_cfg *cfg) { init(m, cfg, 1); }
 
 void v32_set_v32(v32_t *m)
 {
+    m->force_uncoded = 0;
     m->plain = 1; m->v32_only = 1;
     m->cfg.rates &= V32_R4800 | V32_R9600;
     if (!m->cfg.rates) m->cfg.rates = V32_R4800;
@@ -102,7 +104,23 @@ void v32_set_v32(v32_t *m)
 
 uint16_t v32_word_for(const v32_t *m, unsigned rates)
 {
-    return m->v32_only ? v32_rate_word_v32(rates) : v32_rate_word(rates);
+    if (!m->v32_only) return v32_rate_word(rates);
+    return v32_rate_word_v32(rates) & (m->tx.uncoded ? ~V32_RW_B8 : 0xffffu);
+}
+
+void v32_set_uncoded(v32_t *m)
+{
+    v32_set_v32(m);
+    m->cfg.rates = m->rx.e_rates = V32_R9600;
+    m->force_uncoded = m->rx.uncoded = m->tx.uncoded = 1;
+}
+
+/* The answerer's R1 advertises the highest capability. The caller may
+ * decline trellis in R2. Keep the rate index (2) independent of coding. */
+void v32_coding(v32_t *m, uint16_t word)
+{
+    int nr = m->force_uncoded || ((word & (1u << 9)) && !(word & V32_RW_B8));
+    m->rx.uncoded = m->tx.uncoded = (uint8_t)nr;
 }
 
 void v32_restart(v32_t *m, int why)
@@ -173,12 +191,14 @@ static void tx_control(v32_t *m)
             v32tx_set_mode(t, t->mode == V32_TX_CA ? V32_TX_AC : V32_TX_CA);
             m->t_ac2 = m->nsamp + V32_TX_DELAY;
             m->drop_run = 0;
-        } else if (!m->ca_len && m->seg >= REREV_T && m->rerev < REREV_MAX) {
+        } else if (!m->ca_len && m->seg >= REREV_T && m->rerev < REREV_MAX &&
+                   !(m->seg & 1) && m->rx.tone_run >= 128) {
             /* No reversal in reply REREV_T (an even count) after ours: the
              * caller missed it. Reverse again; the round trip is timed from
              * this one, and CA counted from it (T_REVERSAL still from the
              * first: t_state goes on). A reply to the one before would have
-             * to come a round trip of nearly 1.5 s late to be taken for it */
+             * to come a round trip of nearly 1.5 s late to be taken for it.
+             * If AA went away, qualify it again as in AC1 before repeating. */
             v32tx_set_mode(t, t->mode == V32_TX_CA ? V32_TX_AC : V32_TX_CA);
             m->t_ca = m->nsamp + V32_TX_DELAY;
             m->tone_ref = m->rx.tone_q;
@@ -221,7 +241,7 @@ static void tx_control(v32_t *m)
                 m->erle_db10 = v32_db10(m->ec.pw_in, m->ec.pw_out);
                 m->ec_mu = -1;
                 v32_go(m, V32S_R1);
-                t->rword = m->plain ? v32_rate_word_v32(m->cfg.rates) : v32_rate_word(m->cfg.rates);   /* (ours: V.32bis's unless we are V.32) */
+                t->rword = m->plain ? v32_word_for(m, m->cfg.rates) : v32_rate_word(m->cfg.rates);   /* (ours: V.32bis's unless we are V.32) */
                 v32tx_set_mode(t, V32_TX_RATE);
                 m->rx.s_run = 0;
             }
@@ -285,21 +305,28 @@ static void rx_control(v32_t *m)
         if (m->t_state > T_NO_TONE) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_CA:
+        if (m->t_state > T_REVERSAL) { v32_fail(m, V32_ERR_NO_TONE); break; }
         if (!m->ca_len && r->rev_count) {
+            int32_t mt = (int32_t)(r->rev_t - RX_REV_LAT - m->t_ca);
+            int n;
+            /* An early AA-CC step can be followed by silence and fresh AA.
+             * Ignore reversals below the tone-drop threshold too: a weak
+             * residue in the gap can still trip the phase detector. */
+            if (mt < TURN_MIN || r->tone_q * 4 < m->tone_ref) {
+                r->rev_count = 0;
+                break;
+            }
             /* The caller's reversal: it left 64 T after ours (the latest,
              * t_ca) arrived there. Ours back (CA to AC) must leave 64 +- 2 T
              * after this one came in, and CA must be an even number of
              * symbols. */
-            int32_t arr = (int32_t)(r->rev_t - RX_REV_LAT);
-            int n;
-            m->mt = arr - (int32_t)m->t_ca;
+            m->mt = mt;
             /* (with I/O buffering between us and the line, the reversal
              * was there earlier and ours gets there later: echo_delay in all) */
             n = ((m->mt - m->cfg.echo_delay + SYM2SAMP(64)) * 3 + 10) / 20 * 2;      /* nearest even symbol count */
             if (n < (int)m->seg + 2) n = (int)((m->seg + 3) & ~1u);
             m->ca_len = n;
         }
-        if (m->t_state > T_REVERSAL) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_AC2:
         /* the caller stops when our second reversal reaches it: its tone drops */
@@ -336,7 +363,9 @@ static void rx_control(v32_t *m)
     case V32S_RXTRAIN:
         if (r->mode == V32_RX_DD4 && r->rate_seen >= 2) {
             /* R2 */
+            v32_coding(m, r->rate_word);
             m->r2_rates = v32_word_rates_far(r->rate_word) & m->cfg.rates;   /* (B13, B14: terbo, only when ours) */
+            if (m->force_uncoded && (r->rate_word & V32_RW_B8)) m->r2_rates = 0;
             m->v32_only = m->plain || !v32_word_bis(r->rate_word);        /* B4, B8: V.32's R2 */
             v32_go(m, V32S_S2);
             v32tx_set_mode(&m->tx, V32_TX_S);

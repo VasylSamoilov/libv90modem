@@ -21,7 +21,7 @@
 #define HEARD_BLOCKS 30     /* 300 ms of the tone: a V.21 caller's carrier detect */
 #define ISP_MODS 0x5fffu    /* the ISP's mask */
 
-enum { FAR_V23, FAR_V21, FAR_V21_ANY, FAR_ORIG, FAR_SILENT };
+enum { FAR_V23, FAR_V21, FAR_V21_ANY, FAR_ORIG, FAR_SILENT, FAR_MARK, FAR_BURST };
 
 typedef struct { v90m_conn step; int ms; } step_rec;
 
@@ -113,12 +113,16 @@ static outcome run(const char *what, unsigned mods, uint32_t options, int far, u
     w.echo256 = echo256; w.far_amp = FAR_AMP;
     w.an = open_m(V90M_ROLE_ANSWER, mods, options | V90M_OPT_NEG_EVENTS, an_event);
     far_open(far, orig_mods);
+    if (far == FAR_MARK || far == FAR_BURST) v21mod_init(&w.mod, orig_mods % 1000, V23L_SPACE, FS, 75, FAR_AMP);
     o.connected_ms = -1; o.mod = V90M_CONN_NONE; o.far_up = 0;
     for (k = 0; k < max_s * FS; k++) {
         int32_t in = far_tx + (int32_t)an_tx * w.echo256 / 256;
         int16_t rx = (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in), out;
         (void)v90m_process_linear(w.an, &rx, &out, 1);
-        far_tx = far_tick(an_tx);
+        if (far == FAR_MARK || far == FAR_BURST) {
+            int done;
+            far_tx = (far != FAR_BURST || k < 6 * FS + 800) && k >= (long)(orig_mods / 1000) * FS ? v21mod_tick(&w.mod, 1, &done) : 0;
+        } else far_tx = far_tick(an_tx);
         an_tx = out;
         if ((k & 63) == 0) {
             v90m_get_state(w.an, &s);
@@ -297,6 +301,23 @@ int main(void)
 {
     printf("V.23 early (V90M_OPT_V23_EARLY) and the steps (v90m_get_step)\n");
     getter();
+    {
+        unsigned mods = V90M_MOD_V23 | V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_BELL103 | V90M_MOD_BELL212A;
+        outcome o = run("390 Hz in V.22", mods, V90M_OPT_V23_EARLY, FAR_MARK, 6390, 128, 8);
+        CHECK_EQ_I(o.mod, V90M_CONN_V23);
+        o = run("390 Hz in V.21", mods, V90M_OPT_V23_EARLY, FAR_MARK, 18390, 64, 20);
+        CHECK_EQ_I(o.mod, V90M_CONN_V23);
+        o = run("390 Hz before V.22", mods, V90M_OPT_V23_EARLY, FAR_MARK, 2390, 0, 8);
+        CHECK_EQ_I(o.mod, V90M_CONN_V23);
+        o = run("390 Hz short", mods, V90M_OPT_V23_EARLY, FAR_BURST, 6390, 0, 8);
+        CHECK_EQ_I(w.n, 1); CHECK_EQ_I(o.connected_ms, -1);
+        o = run("400 Hz progress tone", mods, V90M_OPT_V23_EARLY, FAR_MARK, 6400, 0, 8);
+        CHECK_EQ_I(w.n, 1); CHECK_EQ_I(o.connected_ms, -1);
+        o = run("450 Hz space", mods, V90M_OPT_V23_EARLY, FAR_MARK, 6450, 0, 8);
+        CHECK_EQ_I(w.n, 1); CHECK_EQ_I(o.connected_ms, -1);
+        o = run("390 Hz option off", mods, 0, FAR_MARK, 6390, 0, 8);
+        CHECK_EQ_I(w.n, 1); CHECK_EQ_I(o.connected_ms, -1);
+    }
     v23_terminal();
     v21_callers();
     silent_caller();

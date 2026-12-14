@@ -1,3 +1,9 @@
+    v90m_get_conn: caller V.32, answerer V.32
+    nonredundant V.32: 70 and 70 octets across, both as sent
+    v90m_get_conn: caller V.32, answerer V.32
+    nonredundant V.32: 70 and 70 octets across, both as sent
+    v90m_get_conn: caller V.32, answerer V.32
+    nonredundant V.32: 70 and 70 octets across, both as sent
   V.32terbo both ends: data after 8.56 s, caller 19200/19200, answerer 19200/19200 bit/s, V.32bis
     v90m_get_conn: caller V.32terbo, answerer V.32terbo
     data: 70 and 70 octets across, both as sent
@@ -19,4 +25,4 @@
   a V.32 caller: data after 5.79 s, caller 9600/9600, answerer 9600/9600 bit/s, V.32bis
     v90m_get_conn: caller V.32, answerer V.32
     data: 70 and 70 octets across, both as sent
-v32terbo: 111 checks, 0 failures
+v32terbo: 164 checks, 0 failures

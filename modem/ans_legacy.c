@@ -2,6 +2,7 @@
  * and Bell 212A (ANS_V22), V.21 and Bell 103 (ANS_V21), V.32bis / V.32
  * (ANS_V32, and ANS_V32_SIL after a caller's AA), V.23 (ANS_V23). */
 #include "ans_scheme.h"
+#include "sintab.h"
 #include "v21_bpf.h"
 #include "bell103_bpf.h"
 
@@ -53,6 +54,7 @@ void ans_start_v22(answer_t *a)
     v22m_init(&a->v22, V22_ANSWERER, !(a->cfg.v8_opts & ANS_V8_OPT_LEGACY), a->cfg.level, a->cfg.getbit, a->cfg.putbit, a->cfg.user);
     bpf_reset(a, bell103_bpf);
     tonedet_init(&a->bell, BELL103_1270);
+    if (a->cfg.v23_opts & ANS_V23_OPT_EARLY) tonedet_init(&a->u.backward, 0);
     tonedet_init(&a->v21mark, V21L_980);
     v21mod_init(&a->fmod, BELL103_A_MARK, BELL103_A_SPACE, 8000, 300, ans_msg_amp(a));
     a->via_bell = 0;
@@ -72,6 +74,7 @@ static void start_fsk(answer_t *a, int bell)
     a->fbit = 1; a->cd_run = 0; a->fsk_mod = bell ? ANS_MOD_BELL103 : ANS_MOD_V21;
     bpf_reset(a, bell ? bell103_bpf : v21_bpf);
     tonedet_init(&a->bell, BELL103_1270);
+    if (a->cfg.v23_opts & ANS_V23_OPT_EARLY) tonedet_init(&a->u.backward, 0);
     ans_enter(a, ANS_V21); a->t = 0;
     a->v23_try = 0;
     ans_step(a, bell ? ANS_MOD_BELL103 : ANS_MOD_V21);
@@ -162,6 +165,7 @@ void ans_start_v32(answer_t *a)
     c.no_auto_retrain = 0;
     v32_init(&a->u.v32, &c);
     if (a->cfg.v8_opts & ANS_V8_OPT_LEGACY) v32_set_v32(&a->u.v32);
+    if (a->cfg.v8_opts & ANS_V8_OPT_V32_NR) v32_set_uncoded(&a->u.v32);
     if (a->cfg.v8_opts & ANS_V8_OPT_V32_SLIP) v32_set_slip_repair(&a->u.v32, 1);
     ans_enter(a, ANS_V32); a->t = 0;
 }
@@ -181,12 +185,41 @@ static int16_t v21_bandpass(answer_t *a, int16_t x)
     return (int16_t)(acc > 32767 ? 32767 : acc < -32768 ? -32768 : acc);
 }
 
+/* Some terminals send their 75 bit/s mark first. Two 100 ms windows
+ * resolve 390 Hz from a 400 Hz progress tone (a whole turn apart), unlike
+ * the 10 ms detector for the 300 bit/s callers. Require over one third of
+ * the input power at mark in each, allowing an echo as loud as the mark.
+ * No new storage: the other engines are idle during the legacy wait. */
+static int backward_mark(answer_t *a, int16_t x)
+{
+    tonedet_t *t = &a->u.backward;
+    uint32_t i;
+    int64_t m;
+    if (a->used_v8 || !v23_early(a)) return 0;
+    i = t->ph >> 22;
+    t->ph += (uint32_t)(((uint64_t)V23L_MARK << 32) / 8000);
+    t->re += (x * sintab[(i + SIN_N / 4) & SIN_MASK]) >> 15;
+    t->im += (x * sintab[i]) >> 15;
+    t->pw += (int32_t)x * x;
+    if (++t->n < MS(100)) return 0;
+    m = (int64_t)t->re * t->re + (int64_t)t->im * t->im;
+    if (t->pw > MS(100) * V21_CD_AMP * V21_CD_AMP / 2 && m * 6 > MS(100) * t->pw)
+        t->blocks++;
+    else t->blocks = 0;
+    t->re = t->im = t->n = 0; t->pw = 0;
+    if (t->blocks < 2) return 0;
+    if (a->cfg.modes & V8_MOD_V21) start_v23_try(a);
+    else ans_start_v23(a, 0, 1);
+    return 1;
+}
+
 static int16_t tick_v21(answer_t *a, int16_t rx)
 {
     int level, c, done, i;
     int16_t out;
 
     int16_t x = v21_bandpass(a, rx);
+    if (!a->connected && a->fsk_mod == ANS_MOD_V21 && backward_mark(a, rx)) return 0;
 
     /* waiting for a caller without V.8 in V.21: one that sends 1270 Hz is a
      * Bell 103 modem (a V.21 caller's mark is 980 Hz). Decided in 60 ms,
@@ -226,7 +259,9 @@ static int16_t tick_v21(answer_t *a, int16_t rx)
 int answer_bell_tone(const answer_t *a)
 {
     return !a->connected && !a->used_v8 && (a->cfg.modes & ANS_MODE_BELL212A)
-           && a->v22.state == V22S_WAIT && ((a->cfg.v8_opts & ANS_V8_OPT_LEGACY) || a->t > MS(V22_BELL_MS));
+           && a->v22.state == V22S_WAIT
+           && ((a->cfg.v8_opts & ANS_V8_OPT_LEGACY) || a->step == ANS_MOD_BELL212A
+               || (a->t > MS(V22_BELL_MS) && !a->v22.rx.carrier));
 }
 
 int answer_v21_mark(const answer_t *a) { return a->v21mark.blocks >= V21_MARK_BLOCKS; }
@@ -256,6 +291,7 @@ static int16_t tick_v23(answer_t *a, int16_t rx)
 static int16_t tick_v22(answer_t *a, int16_t rx)
 {
     int16_t tx;
+    if (!a->connected && a->v22.state == V22S_WAIT && backward_mark(a, rx)) return 0;
     /* A Bell 103 caller takes our unscrambled ones (2250 Hz is in them)
      * or the answer tone before them for its carrier and replies with a
      * steady 1270 Hz. Listened for behind the band-pass that keeps our

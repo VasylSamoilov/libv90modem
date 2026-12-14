@@ -1,3 +1,9 @@
+    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    after retrain: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28407 bits 0 errors
+    after retrain: caller -> answerer 28411 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28407 bits 0 errors
+    after retrain: caller -> answerer 28411 bits 0 errors, answerer -> caller 28411 bits 0 errors
 V.32bis calling modem against the answering modem
   clean, mu-law, echoes 15 / 20 dB: one-way 64 samples; data at 3.55 s, 14400 bit/s
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 39.6 T: NT 102.9 T, MT 102.9 T (less the other's 64 T: 39.9, 39.6)
@@ -257,4 +263,4 @@ V.32bis calling modem against the answering modem
   nothing in common: R2 0991; caller state 18 error 3, answerer error 3
   R3 calling for a cleardown: caller state 18 error 3
   no answerer: caller state 18 error 1
-test_caller: 2491 checks, 0 failures
+test_caller: 2548 checks, 0 failures

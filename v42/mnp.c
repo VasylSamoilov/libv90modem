@@ -161,6 +161,11 @@ static int credit_now(const mnp_t *m)
 
 int mnp_accept_lr(mnp_t *m, const uint8_t *f, int len, int framing_in)
 {
+    return mnp_accept_lr_ex(m, f, len, framing_in, 0);
+}
+
+int mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int allow_mnp5)
+{
     mnp_lr_t theirs, ours;
     int r;
     if (m->state != MNP_S_IDLE) return MNP_R_PROTOCOL;
@@ -175,6 +180,7 @@ int mnp_accept_lr(mnp_t *m, const uint8_t *f, int len, int framing_in)
     }
     memset(&ours, 0, sizeof ours);
     ours.const1 = 2;
+    ours.mnp5 = (uint8_t)(allow_mnp5 != 0);
     ours.framing = m->cfg.framing;
     ours.k = m->cfg.k;
     ours.n401 = m->cfg.n401;

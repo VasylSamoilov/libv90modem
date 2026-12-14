@@ -203,6 +203,7 @@ typedef enum {
                                            calling plan C7): V90M_OPT_K56_58_60 */
 /* answer_cfg.v8_opts (0.9.0): */
 #define ANS_V8_OPT_LEGACY 0x2000u
+#define ANS_V8_OPT_V32_NR 0x4000u
 #define ANS_V8_OPT_NO_V8 0x01u  /* no V.8 at all: plain ANS, no CI/CM listened for, no JM,
                                    then the start-up of a caller without V.8
                                    (V90M_OPT_NO_V8). x2, K56flex (V.8bis) and V.92 Quick
@@ -406,6 +407,7 @@ typedef struct {
      * figures between engines are still read from its engine (mod_scheme,
      * u.v92's echo delay). */
     union { v32_t v32; v92d_t v92; x2d_t x2; v8bis_t v8b; k56d_t k56; hst_t hst; qcd_t qc; v23_t v23; vfc_ans_t vfc;
+            tonedet_t backward;  /* V.23 backward mark in ANS_V22 / ANS_V21 */
             struct { v34srch_t srch; v34slip_t slip; } v34w; v34slip_t slip; } u;
     v32_aadet_t aadet;       /* 1800 Hz from the caller while the answer tone runs */
     v21mod_t   fmod;

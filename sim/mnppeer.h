@@ -105,6 +105,7 @@ typedef struct {
     int k;               /* window offered, 1..MNPP_MAX_K (0: 8) */
     int n401;            /* information field offered, 1..MNPP_MAX_N401 (0: 64) */
     int opt;             /* LR parameter 8's value, when send_opt */
+    int param9;          /* optional LR offer, opaque to the LT transport */
     int send_opt;        /* 1: the LR carries parameter 8 */
     int c0, c0_flags, c0_rates;   /* HST: the 0xC0 parameter, sent when c0 (see above) */
     int layout_rx_any;   /* 1: take LT and LA in either Annex A layout */
@@ -180,6 +181,7 @@ typedef struct {
     int n400;
     int est_framing;              /* establishment frames go in this framing */
     int est_listen;               /* data phase: still hear est_framing too */
+    int reply9;
     uint8_t lr_opt; int lr_have_opt; /* our reply's parameter 8 (responder) */
     int est_tries; int est_t;     /* LR sends so far; T401 left (ms, 0 off) */
     int wait_t;                   /* responder: time left to wait for an LR */

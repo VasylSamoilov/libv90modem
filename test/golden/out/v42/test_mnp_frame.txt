@@ -21,4 +21,4 @@ layouts: str LNA 07 03
 layouts: str LD  02 FF
 stream: 04 04 01 01 07 41: std agreed N(S) 7; streamlined agreed N(S) 4; none agreed, expect 4: N(S) 4
 stream: first octet 3F: unknown; the Courier's LR read as an LR in all 5 modes: yes
-test_mnp_frame: 350 checks, 0 failures
+test_mnp_frame: 362 checks, 0 failures

@@ -33,6 +33,7 @@ typedef char v90m_check_ec[(SAME(V90M_EC_DETECT, V42EC_DETECT) && SAME(V90M_EC_E
                             && SAME(V90M_EC_R_LOCAL, V42LAPM_R_LOCAL) && SAME(V90M_EC_R_NEGOTIATION, V42LAPM_R_NEGOTIATION)
                             && SAME(V90M_EC_R_NO_EC, V42EC_R_NO_EC) && SAME(V90M_EC_R_NO_SABME, V42EC_R_NO_SABME)
                             && SAME(V90M_EC_COMP_V42BIS, V42EC_COMP_V42BIS) && SAME(V90M_EC_COMP_V44, V42EC_COMP_V44)
+                            && SAME(V90M_EC_COMP_MNP5, V42EC_COMP_MNP5)
                             && SAME(V90M_COMP_AUTO, V42COMP_AUTO) && SAME(V90M_COMP_ALWAYS, V42COMP_ALWAYS) && SAME(V90M_COMP_NEVER, V42COMP_NEVER)
                             && SAME(V90M_BRK_DESTRUCTIVE_EXPEDITED, V42_BRK_DESTRUCTIVE_EXPEDITED)
                             && SAME(V90M_BRK_NONDESTRUCTIVE_EXPEDITED, V42_BRK_NONDESTRUCTIVE_EXPEDITED)) ? 1 : -1];
@@ -435,11 +436,24 @@ int v90m_set_legacy(v90m_t *m, v90m_conn mode)
           (mode == V90M_CONN_V32 && mods == V90M_MOD_V32BIS) ||
           (mode == V90M_CONN_BELL212A && !ORIGINATING(m) && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
         return V90M_EINVAL;
-    if (ORIGINATING(m)) m->u.o.cfg.opts |= ORIG_OPT_LEGACY;
+    if (ORIGINATING(m)) m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
     else {
+        m->u.a.cfg.v8_opts &= ~ANS_V8_OPT_V32_NR;
         m->u.a.cfg.v8_opts |= ANS_V8_OPT_LEGACY;
         if (mode == V90M_CONN_BELL212A) ans_start_v22(&m->u.a);
     }
+    return V90M_OK;
+}
+
+int v90m_set_v32_uncoded(v90m_t *m)
+{
+    int rc;
+    if (!m || (m->cfg.max_down_bps && m->cfg.max_down_bps < 9600)
+           || (m->cfg.max_up_bps && m->cfg.max_up_bps < 9600)) return V90M_EINVAL;
+    rc = v90m_set_legacy(m, V90M_CONN_V32);
+    if (rc != V90M_OK) return rc;
+    if (ORIGINATING(m)) m->u.o.cfg.opts |= ORIG_OPT_V32_NR;
+    else m->u.a.cfg.v8_opts |= ANS_V8_OPT_V32_NR;
     return V90M_OK;
 }
 
@@ -1723,6 +1737,16 @@ void v90m_ec_tick(v90m_ec_t *e, unsigned ms)
 }
 void   v90m_ec_line_stopped(v90m_ec_t *e) { if (e) v42ec_line_stopped(&e->e); }
 void   v90m_ec_line_restored(v90m_ec_t *e) { if (e) v42ec_line_restored(&e->e); }
+int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)
+{
+    if (!e || !e->e.cfg.mnp.enable || (enable != 0 && enable != 1)
+        || (enable && e->e.cfg.comp_policy == V42COMP_NEVER)) return V90M_EINVAL;
+    if (e->e.tx_seen || e->e.protocol == V42EC_PROTO_MNP ||
+        (e->e.state != V42EC_DETECT && e->e.state != V42EC_ESTABLISH)) return V90M_ESTATE;
+    e->e.mnp5_enabled = (uint8_t)enable;
+    return V90M_OK;
+}
+
 int    v90m_ec_set_rates(v90m_ec_t *e, int tx_bps, int rx_bps)
 {
     if (!e || v42ec_set_rates(&e->e, tx_bps, rx_bps) != 0) return V90M_EINVAL;
@@ -1799,6 +1823,38 @@ void v90m_get_negotiation(const v90m_t *m, v90m_negotiation *n)
     n->cm_modes = cm->modes; n->jm_modes = jm->modes;
     /* the three bits sent (V8_PCM_NO_V34_DATA is a local menu's own) */
     n->cm_pcm = cm->has_pcm ? cm->pcm & 7u : 0; n->jm_pcm = jm->has_pcm ? jm->pcm & 7u : 0;
+}
+
+int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
+{
+    v90m_v32_start t;
+    size_t n;
+    if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
+    memset(&t, 0, sizeof t);
+    if (ORIGINATING(m) ? m->diag.iphase == ORIG_V32 : m->diag.iphase == ANS_V32) {
+        const v32_t *v = ORIGINATING(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
+        t.present = 1;
+        t.receiver = v->rx.mode;
+        t.turnaround = ORIGINATING(m) ? v->nt : v->mt;
+        t.rate_word = v->rx.rate_word;
+        t.repeats = v->rx.rate_seen;
+        t.e_word = v->rx.e_word;
+        t.uncoded = v->rx.mode == V32_RX_DATA && v->rx.rate == 2 && v->rx.uncoded;
+        switch (v->state == V32S_FAILED ? (v32_state)v->failed_state : v->state) {
+        case V32S_R1: t.waiting = V90M_V32_WAIT_S; break;
+        case V32S_WAIT: t.waiting = V90M_V32_WAIT_S_AFTER_MT; break;
+        case V32S_RXTRAIN: t.waiting = V90M_V32_WAIT_R2; break;
+        case V32S_C_LISTEN: t.waiting = V90M_V32_WAIT_R1; break;
+        case V32S_C_R2: t.waiting = V90M_V32_WAIT_R3; break;
+        case V32S_R3: case V32S_C_B1: t.waiting = V90M_V32_WAIT_E; break;
+        default: break;
+        }
+    }
+    n = size < sizeof t ? size : sizeof t;
+    t.size = n;
+    memcpy(s, &t, n);
+    if (size > n) memset((uint8_t *)s + n, 0, size - n);
+    return (int)sizeof t;
 }
 
 int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)

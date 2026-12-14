@@ -298,6 +298,7 @@ void mnp_init(mnp_t *m, const mnp_cfg_t *c);
 /* Responder: the caller's LR (a body; framing_in 2 or 3) arrived in
  * MNP_S_IDLE. Parse, agree, queue our LR: 0 and MNP_S_CONFIRMING, or the
  * MNP_R_* reason with an LD queued and MNP_S_DISCONNECTED. */
+int  mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int allow_mnp5);
 int  mnp_accept_lr(mnp_t *m, const uint8_t *f, int len, int framing_in);
 /* a frame body with a good FCS */
 void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len);

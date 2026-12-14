@@ -16,7 +16,7 @@ inside `v90m_process_*()` on the calling thread.
 What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegotiate`,
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
-`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
+`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
 `v90m_reset` returns `V90M_ESTATE` and changes nothing. `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
 rest of the block is silence (linear 0, mu-law 0xFF, A-law 0xD5), the
@@ -30,7 +30,7 @@ that goes on. `v90m_init` on the modem's own memory is not allowed.
 NULL: every function checks the object it is given (and the struct that
 `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`, `v90m_get_v34_cap`,
 `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`, `v90m_get_data_end`,
-`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
+`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
 NULL a function returning `int` returns `V90M_EINVAL`, one returning
 `size_t` or `unsigned long` 0, a `void` one does nothing. Except the four
 called for every bit, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
@@ -2281,6 +2281,18 @@ the time limits are this library's.
 
 ### V.23 early
 
+When this option is enabled, a caller already sending a sustained 390 Hz
+backward mark can start V.23 during the V.22 or V.21 wait. Two 100 ms
+windows distinguish it from a 400 Hz progress tone. The usual carrier
+and mark checks still apply before data. This path excludes V.8, reverse
+and half-duplex calls. Silent terminals still follow the schedule below.
+
+In mixed V.22 and Bell 212A service, the 2225 Hz answer tone starts
+after four seconds without a caller. A 1200 bit/s response already
+underway then remains V.22. Those scrambled ones cannot identify the
+peer's selection. Bell 103 is independent. For an immediate Bell tone
+use the dedicated Bell 212A selector, with no postdial pauses.
+
 `V90M_OPT_V23_EARLY` (0.9.0; 0x0010 in `v90m_cfg.options` only, off by
 default, answering only) moves V.23 up the ladder an answerer runs for a
 caller without V.8. A V.23 terminal (a Minitel) is silent until it hears
@@ -2470,3 +2482,35 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
 
 `v90m_ec_status` grew in 0.7.0 (the fields from `protocol` on,
 appended): rebuild against the new header.
+
+### V.32 start-up trace
+
+With `V90M_HAS_V32_START`, call `v90m_get_v32_start(m, &s, sizeof s)`
+alongside `v90m_get_diag` before reset. Log changes to `waiting` and
+`receiver` with elapsed samples, the turn-around count and the last R and E
+words, ending the trace at first data or failure. No payload or login
+capture is needed. On V32_ERR_TRAIN the wait distinguishes the caller's
+S before or after MT, R2 and E on answer, or R1, R3 and E on originate.
+A timeout identifies the unmet condition, not which end caused it.
+The longer synthetic matrix runs with `v32/build/test_caller --sweep`.
+
+### Selecting legacy profiles
+
+With `V90M_HAS_V32_UNCODED`, offer only `V90M_MOD_V32BIS` with both
+ceilings zero or at least 9600, then call `v90m_set_v32_uncoded(m)`
+after creation or each reset, before processing samples. Check for
+`V90M_OK`. This selects only nonredundant 9600 in either role. An automatic
+V.32-family peer can also accept the coding in R1 or R2. Check
+`v90m_get_conn(m) == V90M_CONN_V32` and `v90m_v32_start.uncoded`
+after E. The group in the basic state stays V.32bis.
+
+The general V.22 and V.32bis masks permit family fallback. A ceiling is
+an upper bound. There is no strict bis-only flag. The same applies to
+companion offers such as V.34 with x2 or K56flex and V.90 with V.92.
+A strict service can check the actual connection and rates before
+starting its application. Keep the normal mask for automatic service.
+
+### Optional MNP5
+
+See [MNP class 5](mnp5.md) for `v90m_ec_set_mnp5`, the answering
+profile, fallback behavior, direction flags and traffic counters.
