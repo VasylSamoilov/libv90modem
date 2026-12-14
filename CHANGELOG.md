@@ -8,8 +8,18 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.2 (2026-12-14)
 
+- The V.14 receiver recovers an isolated missing stop bit during
+  established asynchronous data. This addresses the receive-side
+  framing slip reported with Dreamcast openMenu (v9x-labs/v90d#113).
+  A regression test covers all 95 possible positions before another
+  character in a 96-byte burst. Transmit framing is unchanged. Live
+  Dreamcast confirmation is pending.
+- With MNP enabled, an answerer that has seen a V.42 originator pattern
+  can still accept a valid start-stop MNP link request during detection.
+  In the Trust retest for #133, the answerer sent the response but
+  the link still failed to connect at 31,200 bit/s.
 - V.32 and V.32bis ignore phase reversals too early to be a reply during
   startup. If the caller's 1800 Hz tone disappears, the answerer waits
   for it to return before repeating within the existing four-second limit.
@@ -23,7 +33,8 @@ this library's own answering modem, never against a real modem or server.
   answering MNP connections. The existing EC status reports algorithm
   `V90M_EC_COMP_MNP5`, directions and counters. See [MNP5](docs/mnp5.md).
 - These additions keep the 0.9 SONAME, existing public layouts and
-  workspace limits. Qualification so far is by simulation and software peers.
+  workspace limits. Rebuild statically linked applications to pick up
+  the changes.
 
 ## 0.9.1 (2026-12-13)
 
