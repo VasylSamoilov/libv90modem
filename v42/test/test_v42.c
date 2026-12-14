@@ -597,6 +597,47 @@ static void test_fallback_answerer(void)
     CHECK_EQ_I(ta.first_zero, -1);
 }
 
+/* v90d issue 113: a deleted stop bit in a continuous Dreamcast burst
+ * used to lose the next start and shift the rest of the DNS label. */
+static void test_async_deleted_stop(void)
+{
+    static const uint8_t label[] = "openmenu\020dreamcastforever\003com";
+    uint8_t wire[96], got[sizeof wire] = {0};
+    int i, j, pos;
+    peer_t p;
+    setup();
+    v42ec_init(&B, &cb);
+    peer_init(&p, V42DET_PAT_ODP, 0, "", 0);
+    solo(&B, &p, 760);
+    CHECK_EQ_I(v42ec_state(&B), V42EC_ASYNC);
+    memset(wire, 0x7d, sizeof wire);
+    memcpy(wire + 42, label, sizeof label);
+    wire[77] = wire[78] = 0x7e;
+    wire[79] = 0xff;
+    /* Sweep every position with a following character, including the
+     * DNS terminator and the PPP flag pair. Repeat 20 bytes later if
+     * there is room for another character after the second deletion. */
+    for (pos = 0; pos < (int)sizeof wire - 1; pos++) {
+        for (i = 0; i < (int)sizeof wire; i++) {
+            v42ec_rx_bit(&B, 0);
+            for (j = 0; j < 8; j++) v42ec_rx_bit(&B, (wire[i] >> j) & 1);
+            if (i != pos && (i != pos + 20 || i == (int)sizeof wire - 1))
+                v42ec_rx_bit(&B, 1);
+        }
+        CHECK_EQ_I(v42ec_read(&B, got, sizeof got), (int)sizeof wire);
+        CHECK(memcmp(got, wire, sizeof wire) == 0);
+        CHECK_EQ_I(B.async_framing, 0);
+        for (i = 0; i < 16; i++) v42ec_rx_bit(&B, 1);
+    }
+    /* A long space is still a single break. Recover on mark. */
+    for (i = 0; i < 200; i++) v42ec_rx_bit(&B, 0);
+    v42ec_rx_bit(&B, 1);
+    for (i = 0; i < 10; i++) v42ec_rx_bit(&B, (0x2fc >> i) & 1);
+    CHECK_EQ_I(B.async_framing, 1);
+    CHECK_EQ_I(v42ec_read(&B, got, sizeof got), 1);
+    CHECK_EQ_I(got[0], 0x7e);
+}
+
 static void test_fallback_originator(void)
 {
     peer_t p; uint8_t buf[64]; v42ec_status_t s;
@@ -1582,6 +1623,7 @@ int main(void)
     test_flow_control(0);
     test_flow_control(1);
     test_fallback_answerer();
+    test_async_deleted_stop();
     test_fallback_originator();
     test_no_answer();
     test_line_cut();
