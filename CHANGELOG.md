@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.1 (2026-12-13)
 
 - V.32bis answerers give the caller at least 2,560 symbols of training
   before the first rate offer when negotiating between 4,800 and higher
@@ -16,6 +16,11 @@ this library's own answering modem, never against a real modem or server.
   only and repeatedly retrained. In startup tests the extra training
   typically took 0.3 to 0.4 seconds. Fixed rates, plain V.32,
   V.32terbo offers and in-call rate renegotiation keep their timing.
+- Status compatibility tests now identify each boundary by field name
+  and still verify the bytes written on each architecture. The parallel
+  sanitizer suite runs the API tests once, preventing two runners from
+  overwriting the same logs (#138).
+- The public API and shared library ABI are unchanged from 0.9.0.
 
 ## 0.9.0 (2026-12-13)
 
@@ -32,7 +37,7 @@ this library's own answering modem, never against a real modem or server.
   table for trellis decoding. The V.32 slicer considers fewer candidates.
   Caller and answerer state handling and parallel tests were reorganized.
 - Supervisor behavior and transmit levels are unchanged from 0.8.32.
-  The ISP traffic audit in #88 remains open.
+  The ISP traffic audit in #88 was incomplete at release.
 
 ## 0.8.32 (2026-12-13)
 
