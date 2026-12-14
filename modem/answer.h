@@ -406,6 +406,7 @@ typedef struct {
      * figures between engines are still read from its engine (mod_scheme,
      * u.v92's echo delay). */
     union { v32_t v32; v92d_t v92; x2d_t x2; v8bis_t v8b; k56d_t k56; hst_t hst; qcd_t qc; v23_t v23; vfc_ans_t vfc;
+            tonedet_t backward;  /* V.23 backward mark in ANS_V22 / ANS_V21 */
             struct { v34srch_t srch; v34slip_t slip; } v34w; v34slip_t slip; } u;
     v32_aadet_t aadet;       /* 1800 Hz from the caller while the answer tone runs */
     v21mod_t   fmod;

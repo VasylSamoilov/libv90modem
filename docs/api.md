@@ -2281,6 +2281,18 @@ the time limits are this library's.
 
 ### V.23 early
 
+When this option is enabled, a caller already sending a sustained 390 Hz
+backward mark can start V.23 during the V.22 or V.21 wait. Two 100 ms
+windows distinguish it from a 400 Hz progress tone. The usual carrier
+and mark checks still apply before data. This path excludes V.8, reverse
+and half-duplex calls. Silent terminals still follow the schedule below.
+
+In mixed V.22 and Bell 212A service, the 2225 Hz answer tone starts
+after four seconds without a caller. A 1200 bit/s response already
+underway then remains V.22. Those scrambled ones cannot identify the
+peer's selection. Bell 103 is independent. For an immediate Bell tone
+use the dedicated Bell 212A selector, with no postdial pauses.
+
 `V90M_OPT_V23_EARLY` (0.9.0; 0x0010 in `v90m_cfg.options` only, off by
 default, answering only) moves V.23 up the ladder an answerer runs for a
 caller without V.8. A V.23 terminal (a Minitel) is silent until it hears

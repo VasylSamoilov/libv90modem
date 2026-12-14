@@ -17,4 +17,4 @@
   answer: V.34, the 5th retrain in a row, never connected: end 1
   answer: V.90, the 4th retrain in a row, after data mode: end 6
   answer: V.34, the 5th retrain in a row, after data mode: end 6
-answer: 115 checks, 0 failures
+answer: 119 checks, 0 failures

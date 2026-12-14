@@ -760,7 +760,9 @@ typedef enum {
  * V90M_MOD_V90), off by default. Answering a caller without V.8 with
  * V90M_MOD_V23 offered, full duplex and the usual way round (we send the
  * 1200 bit/s forward channel: neither V90M_OPT_V23_HALF nor
- * V90M_OPT_V23_CALLER_FWD): V.23 is tried where V.22bis's wait gives way,
+ * V90M_OPT_V23_CALLER_FWD): a sustained 390 Hz backward mark in the
+ * V.22 or V.21 wait starts V.23 directly. For a silent terminal V.23 is
+ * tried where V.22bis's wait gives way,
  * 8 s after it began (13 s after our answer tone began), in place of last.
  * With V90M_MOD_V21 offered, a trial of 3 s with our mark (1300 Hz) and
  * then V.21 as before, 3 s later than without the option, with V.23 still
