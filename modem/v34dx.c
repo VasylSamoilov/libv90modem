@@ -67,6 +67,22 @@ static void retrain(v34dx_t *p, int ours) { note_stop(p); stop(p); p->retrain_ou
 static int far_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPC : V34_GPA; }
 static int own_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPA : V34_GPC; }
 
+/* #133: at 3429 baud the far modem's last MP asks us to precode (type 1,
+ * a coefficient set). A Trust 33.6 that asks it at 31200 or 33600 decodes
+ * nothing of ours, though 28800 with precoding and 31200 without it both
+ * work: with such a caller our MP offers at most 28800 (renegotiations
+ * included; a later MP of type 0 lifts it). At 3200 a precoding Conexant
+ * takes our 31200 (fixture v34a), so other symbol rates are left alone. */
+#define PRECODE_MAX_AC 12
+static int far_precodes(const v34dx_t *p)
+{
+    int k, i;
+    if (!p->cfg.answer || p->cfg.sym_rate != 3429 || !p->far_mp.type) return 0;
+    for (k = 0; k < 3; k++) for (i = 0; i < 2; i++)
+        if (p->far_mp.h[k][i]) return 1;
+    return 0;
+}
+
 static void neg_reset(v34dx_t *p)
 {
     p->got_far_mp = p->got_far_mpa = p->got_e = p->far_clear = 0;
@@ -180,6 +196,7 @@ static void set_mp_limits(v34dx_t *p, int measure)
     if (nrx > top) nrx = top;
     if (nrx < low) nrx = low;
     if (ntx > top) ntx = top;
+    if (ntx > PRECODE_MAX_AC && far_precodes(p)) ntx = PRECODE_MAX_AC;    /* #133 */
     if (ntx < low) ntx = low;
     if (p->cfg.answer) { p->mp.max_ca = (uint8_t)nrx; p->mp.max_ac = (uint8_t)ntx; }
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
@@ -776,6 +793,14 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
             p->up_flags2 = (uint8_t)((p->up_flags2 & DX_RESYNC) ? (DX_RS_ENTRY | (p->up_flags2 & 0x3Cu)) : 0u);
             if (p->cfg.srch) sup34_search_data(p);
             enter(p, DX_DATA);
+            /* #133: the caller's MP came after our MPs, so ours could not
+             * carry the ceiling: a renegotiation of ours at once moves a
+             * precoding caller to 28800 (it cannot repeat: we are then at
+             * or under the ceiling) */
+            if (p->tx_rate > PRECODE_MAX_AC * 2400 && far_precodes(p) && !p->clearing && !p->far_clear) {
+                set_mp_limits(p, 0);
+                start_reneg_tx(p);
+            }
         }
         break;
     case DX_RN_S:
