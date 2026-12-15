@@ -110,6 +110,9 @@ enum {
 #define DX_STOPPED_TX  0x0100       /* our transmitter was sending data (B1 out) */
 #define DX_STOPPED_RX  0x0200       /* our receiver was delivering data (the far B1 passed) */
 #define DX_NOTE_FAR    0x0400       /* the far end's S began the renegotiation under way */
+#define DX_NOTE_EARLY  0x0800       /* #133: a renegotiation of ours began as data mode did, before
+                                       any data moved (the host saw none): set until the next
+                                       renegotiation or stop, for v90m_get_restarts to count it */
 
 /* Renegotiating back up (0.8.0, audit §6): after a rate drop of ours
  * (rate_down), once our receiver's error has been good for a higher rate

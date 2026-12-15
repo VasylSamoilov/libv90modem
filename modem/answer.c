@@ -403,6 +403,14 @@ int answer_rtd(const answer_t *a)
     return v > 0 ? v : -1;
 }
 
+int answer_early_reneg(const answer_t *a, uint32_t *ago)
+{
+    const v34dx_t *d = &a->v34.dx;
+    if (a->phase != ANS_V34 || !(d->stop_note & DX_NOTE_EARLY)) return 0;
+    *ago = d->now - d->t_neg;
+    return CEV_OF(WHY_OURS);
+}
+
 int answer_v34_echo(const answer_t *a, v34dx_echo_t *e)
 {
     if (a->phase != ANS_V34 || (a->v34.state != V34A_DATA && a->v34.state != V34A_RENEG)) return -1;

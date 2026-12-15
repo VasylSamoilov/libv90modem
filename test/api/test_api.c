@@ -2019,6 +2019,76 @@ static void test_v34_cap(void)
     }
 }
 
+/* ---- #133: a caller at 3429 whose MP asks for precoding and more than
+ * 28800 from us (sim/v34peer on a linear line). Our MPs went first, so
+ * data mode begins above 28800 and our renegotiation takes it there at
+ * once, before any data moves: v90m_get_restarts counts it, ours, by the
+ * first V90M_EV_DATA_MOVING, and the far end's are none ---- */
+typedef struct { v90m_t *m; int moving_seen; v90m_restarts r; v90m_state st; } early_t;
+static void early_event(void *u, v90m_event ev)
+{
+    early_t *e = (early_t *)u;
+    if (ev != V90M_EV_DATA_MOVING || e->moving_seen++) return;
+    v90m_get_restarts(e->m, &e->r);
+    v90m_get_state(e->m, &e->st);
+}
+
+static void test_v34_early_reneg(void)
+{
+    static v34peer_t p;
+    static early_t e;
+    v34peer_cfg pc; v90m_cfg c; v90m_state st; v90m_stats sx; v90m_restarts r;
+    int err;
+    long n, data_at = -1;
+    int16_t rx = 0, tx;
+
+    memset(&e, 0, sizeof e);
+    v90m_cfg_default(&c);
+    c.getbit = ones_get; c.putbit = bits_put;
+    c.on_event = early_event; c.user = &e;
+    e.m = v90m_create(&c, &err);
+    CHECK(e.m != NULL);
+    if (!e.m) return;
+    v34peer_default(&pc, 3000);
+    pc.p2.info0c.sr3429 = pc.p2.info0c.allow3429 = 1;
+    pc.dx.getbit = ones_get; pc.dx.putbit = bits_put;
+    pc.dx.max_rx_rate = 33600;
+    pc.dx.ask_16pt = 1; pc.dx.ask_trellis = 2; pc.dx.ask_nonlinear = 1; pc.dx.ask_shaping = 1;
+    pc.dx.ask_h[0][0] = 3277; pc.dx.ask_h[0][1] = -1638; pc.dx.ask_h[1][0] = -819;
+    v34peer_init(&p, &pc);
+    for (n = 0; n < 8000L * 30; n++) {
+        v90m_process_linear(e.m, &rx, &tx, 1);
+        rx = v34peer_tick(&p, tx);
+        /* a TRN of Phase 4 as long as the Recommendation allows (11.4.1.2.2:
+         * up to 2000 ms; the Trust's MP came 1.7 s after ours): its MP after ours */
+        if (p.state == VP_TRAINING && p.dx.trn4_syms == 1280) p.dx.trn4_syms = 3429 * 19 / 10;
+        if ((n & 63) == 0) {
+            v90m_get_state(e.m, &st);
+            if (st.moving && data_at < 0) data_at = n;
+            if (data_at >= 0 && n >= data_at + 16000) break;
+            if (st.end != V90M_END_NONE) break;
+        }
+    }
+    v90m_get_state(e.m, &st);
+    v90m_get_stats(e.m, &sx);
+    v90m_get_restarts(e.m, &r);
+    printf("  #133, a precoding caller at 3429 baud asking 33600: %d bit/s to it at the first data (%d now); "
+           "renegotiations ours %u far %u there (%u, %u now; stats %u), last %s at %u ms\n",
+           e.st.tx_bps, st.tx_bps,
+           e.r.reneg_ours, e.r.reneg_far, r.reneg_ours, r.reneg_far, sx.renegotiations,
+           v90m_cause_name(r.last), r.last_ms);
+    CHECK(data_at >= 0);
+    CHECK_EQ_I(e.moving_seen >= 1, 1);
+    CHECK_EQ_I(e.st.tx_bps, 28800);
+    CHECK_EQ_I(e.r.reneg_ours, 1); CHECK_EQ_I(e.r.reneg_far, 0);
+    CHECK_EQ_I(r.reneg_ours + r.reneg_far, sx.renegotiations);
+    CHECK_EQ_I(r.reneg_ours, 1); CHECK_EQ_I(r.reneg_far, 0);
+    CHECK_EQ_I(r.last, V90M_CAUSE_OURS); CHECK_EQ_I(r.last_retrain, 0);
+    CHECK(r.last_ms > 0 && r.last_ms < (unsigned)(data_at / 8));
+    CHECK_EQ_I(r.retrain_ours + r.retrain_far, 0);
+    v90m_destroy(e.m);
+}
+
 static void test_end_codes(void)
 {
     static const struct { unsigned mods; const char *what; } lost[] = {
@@ -2735,6 +2805,7 @@ int main(void)
     test_k56_retrain();
     test_k56_versions();
     test_v34_cap();
+    test_v34_early_reneg();
     test_end_codes();
     test_callbacks();
     test_destroy_calling();

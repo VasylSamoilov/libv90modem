@@ -604,6 +604,10 @@ int     answer_v21_mark(const answer_t *a);
 /* v90m_get_restarts: on the sample data stops for a rate renegotiation, who
  * began it and why (CEV_* of callev.h) */
 int     answer_reneg_cev(const answer_t *a);
+/* #133: as data moves, a renegotiation of ours that began with data mode,
+ * before any data moved (DX_NOTE_EARLY): its CEV_*, *ago samples since it
+ * began; else 0 */
+int     answer_early_reneg(const answer_t *a, uint32_t *ago);
 /* The modem's side of the HST mailbox (v42/hst_link.h), for the MNP
  * endpoint linked to it: *state HST_LINK_UNDECIDED until the modem is
  * either on an HST call (HST_LINK_ON in ANS_HST, the mailbox returned) or

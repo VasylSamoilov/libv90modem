@@ -1255,7 +1255,9 @@ void     v90m_get_v34_cap(const v90m_t *m, v90m_v34_cap *c);
  * v90m_stats.retrains reads 0, these still read the call's). A
  * renegotiation is the far end's when its signal stopped the data (its S,
  * its Rd or Ru, V.32bis's preamble; x2's and K56flex's clients: always),
- * else ours. A retrain is the far end's when its signal began it
+ * else ours. (V.34 answering, #133: ours that began as data mode did,
+ * before any data moved, is counted by the first V90M_EV_DATA_MOVING after
+ * it; if it ends in a retrain or the end instead, it is not.) A retrain is the far end's when its signal began it
  * (Tone A or Tone B, V.32bis's 1800 Hz or AC, V.22bis's S1, K56flex's
  * tone B, an x2 client's Tone A, HST: the far end's 0x2R or 0x3R carried out with training, ours
  * granted or its own), else ours. V.22bis: calling only (answering, its

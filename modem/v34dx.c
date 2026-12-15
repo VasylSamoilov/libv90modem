@@ -435,7 +435,7 @@ static void reneg_begin(v34dx_t *p)
  * from the end of the mapping frame being sent */
 static void start_reneg_tx(v34dx_t *p)
 {
-    if (!p->in_reneg) p->stop_note = (int16_t)(p->stop_note & ~DX_NOTE_FAR);     /* ours */
+    if (!p->in_reneg) p->stop_note = (int16_t)(p->stop_note & ~(DX_NOTE_FAR | DX_NOTE_EARLY));    /* ours */
     reneg_begin(p);
     p->tx_ready = 0;
     p->phase4 = 1; p->tx_pts = 4; p->tx_g = 16384;
@@ -456,7 +456,7 @@ static void s_heard(v34dx_t *p)
 {
     if (!v34up_s_flush(&p->up, &p->sdet)) return;
     if (p->cfg.srch) sup34_search_far_s(p);      /* (in data mode: the search begins) */
-    if (!p->in_reneg) p->stop_note = (int16_t)(p->stop_note | DX_NOTE_FAR);
+    if (!p->in_reneg) p->stop_note = (int16_t)((p->stop_note & ~DX_NOTE_EARLY) | DX_NOTE_FAR);
     reneg_begin(p);
     sres_resume(&p->sres);
     p->rxmode = RX_SRES;
@@ -800,6 +800,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
             if (p->tx_rate > PRECODE_MAX_AC * 2400 && far_precodes(p) && !p->clearing && !p->far_clear) {
                 set_mp_limits(p, 0);
                 start_reneg_tx(p);
+                p->stop_note = (int16_t)(p->stop_note | DX_NOTE_EARLY);
             }
         }
         break;
