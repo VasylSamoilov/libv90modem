@@ -8,6 +8,23 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.9.3 (2026-12-15)
+
+- V.34 answering at 3429 baud: when the caller's MP asks for precoding,
+  our MP offers at most 28,800 bit/s downstream. A caller whose MP comes
+  after ours, and data mode starting above 28,800, gets a renegotiation
+  of ours to 28,800 at once. A later MP without precoding still allows
+  31,200 or 33,600. Other symbol rates are unchanged. This fixes the
+  Trust 33.6 failing at a 31,200 or 33,600 start (#133, #145); two live
+  Trust calls started at 31,200, moved to 28,800 and connected with LAPM.
+- `v90m_get_restarts` counts that start-up renegotiation as ours by the
+  first `V90M_EV_DATA_MOVING` after it. Before, `reneg_ours` read 0
+  because no data had stopped for it (#146).
+- `v90m-replay`: V.FC's echo canceller is given the recorded transmit in
+  data mode (#144). The library is unchanged by this.
+- No public layout, workspace limit or SONAME changes. Rebuild statically
+  linked applications to pick up the changes.
+
 ## 0.9.2 (2026-12-14)
 
 - The V.14 receiver recovers an isolated missing stop bit during
