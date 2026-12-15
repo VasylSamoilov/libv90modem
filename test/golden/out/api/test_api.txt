@@ -42,6 +42,7 @@
   API K56flex versions, version 1 alone, V90M_OPT_K56_V1 and _V1_NO_TRN1B: offered 3, exchanged 1, chosen 1, declined 0, agreed 1; K56flex; profile 0, law 0, trn1b 0, js_words 4
   V.34 cap off, box B's shape: V.34 31200 bit/s to it; projection 28800, its MP 31200, capped 0
   V.34 cap on, box B's shape: V.34 28800 bit/s to it; projection 28800, its MP 31200, capped 1
+  #133, a precoding caller at 3429 baud asking 33600: 28800 bit/s to it at the first data (28800 now); renegotiations ours 1 far 0 there (1, 0 now; stats 1), last ours at 9580 ms
   V.22bis, the line silent 2 s into data mode: answerer end 2
   V.34, the line silent 2 s into data mode: answerer end 2
   V.90, the line silent 2 s into data mode: answerer end 2
@@ -69,4 +70,4 @@
   tx_level 16384, V.22 (a caller without 2400): V.22 1200 bit/s
   tx_level 16384 both, V.90 back to back: data mode, answerer end 0
 opt_hst_xid: answering with and without V90M_MOD_HST, calling (ignored): OK; a fresh endpoint's HST info: via 0, values -1, trigger 0
-api: 1552 checks, 0 failures
+api: 1565 checks, 0 failures

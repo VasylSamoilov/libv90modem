@@ -789,6 +789,12 @@ static inline void after(v90m_t *m, int orig)
             m->renegotiations++;
             callev_reneg(ev, m->reneg_pending, m->reneg_at);
             m->reneg_pending = 0;
+        } else if (!orig) {
+            /* #133: one of ours that began with data mode, so no data stopped
+             * for it: counted as data first moves after it */
+            uint32_t ago = 0;
+            int cev = answer_early_reneg(&m->u.a, &ago);
+            if (cev) { m->renegotiations++; callev_reneg(ev, cev, ev->now - 1 - ago); }
         }
         m->was_moving = moving;
         event(m, moving ? V90M_EV_DATA_MOVING : V90M_EV_DATA_STOPPED);
