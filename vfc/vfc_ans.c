@@ -1,5 +1,8 @@
 /* v90d/vfc - V.FC's answerer (vfc_ans.h; spec 1-7). */
 #include "vfc_ans.h"
+#ifdef P34D_TRACE
+int16_t vfc_ans_trace_tx(int16_t y);    /* tools/trace.c: what the box really sent */
+#endif
 #include "../modem/sintab.h"
 #include "../modem/callev.h"
 #include <string.h>
@@ -1054,7 +1057,11 @@ int16_t vfc_ans_tick(vfc_ans_t *v, int16_t rx)
     if (v->t1_n >= 0 && v->t1_n < INT32_MAX) v->t1_n++;
     /* our echo out: what we sent ecd.delay samples before the last tick's
      * sample is the newest the canceller holds */
+#ifdef P34D_TRACE
+    ecdly_put(&v->ecd, vfc_ans_trace_tx(v->last_tx));
+#else
     ecdly_put(&v->ecd, v->last_tx);
+#endif
     e = ec_tick(&v->ec, ecdly_ref(&v->ecd, 0), rx, ec_mu(v));
     ecdly_next(&v->ecd);
     if (!v->rx.b3200 && v->state == VFCA_T1 && v->sym < v->t1_sw) {

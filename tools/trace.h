@@ -8,6 +8,8 @@ extern int tr_on;               /* print and trace: 1 in the pass that reports *
 extern long tr_t;               /* samples seen by the V.90 / V.92 engines' hooks */
 extern int16_t rec_tx;          /* the recorded transmit sample (linear) ... */
 extern int rec_tx_on;           /* ... used as the V.34 canceller's reference while this is set */
+extern int16_t rec_tx_prev;     /* the recorded transmit sample before rec_tx ... */
+extern int rec_tx_vfc;          /* ... used as V.FC's canceller reference while this is set */
 extern int rec_tx92;            /* set by the V.92 engine reaching data mode: likewise for it */
 extern const char *trace_bits_path;
 

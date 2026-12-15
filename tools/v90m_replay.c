@@ -712,9 +712,11 @@ int main(int argc, char **argv)
         if (i < 0) { uint8_t s = opt_alaw ? 0xD5 : 0xFF; v90m_process_g711(m, &s, &tx, 1); continue; }
         want = rec_sent(&r, i);
         /* the echo cancellers take what was really sent as their reference
-         * once data moves (V.34, V.92): this modem's data are not the
-         * recording's */
+         * once data moves (V.34, V.92, V.FC): this modem's data are not
+         * the recording's. V.FC's canceller takes the sample before */
+        rec_tx_prev = rec_tx;
         rec_tx = (int16_t)v90_octet_linear(opt_alaw, want);
+        rec_tx_vfc = i > 0 && a->phase == ANS_VFC && a->connected;
         rec_tx_on = (a->phase == ANS_V34 && a->connected)
                     || (a->phase == ANS_X2 && (a->u.x2.state == X2D_START || a->u.x2.state == X2D_DATA || a->u.x2.state == X2D_RENEG));
         if (rec_tx92 && (a->phase == ANS_V92 || a->phase == ANS_P3X)) { a->u.v92.cfg.getbit = rp_ones; a->u.v92.cfg.putbit = rp_drop; }
