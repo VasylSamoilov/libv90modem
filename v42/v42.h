@@ -126,6 +126,14 @@ enum {
  * T400 is held until that frame ends, and at most this long; then
  * start-stop. Any other frame, typed text included, is not waited for. A mode 2 LR at 300 bit/s takes about
  * 1 s (the Courier's, 31 characters), longer than T400. [OURS] */
+
+/* The answering T400 of the public API (v90m_ec_cfg: its default, and what
+ * 0 means there): the wait for the caller's ODP. V.42's 750 ms stays the
+ * engine's default and the caller's. A caller with V.42 may send only
+ * marks for a while after CONNECT (an old V.22bis modem on Netstalgia:
+ * over 750 ms), and hardware answerers wait longer for it. A caller with
+ * no error control gets start-stop this much later. [OURS] */
+#define V42EC_T400_ANS_MS 3000
 #define V42EC_T400_LR_HOLD_MS 2000
 
 /* HST link (hst_link.h), state HST_LINK_ON: with no LR, the endpoint ends

@@ -1383,7 +1383,7 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
         {
             int16_t z = v90m_g711_decode(0, tx);
             if (n > 4000 && n <= 12000) tone += (double)z * z;
-            if (start && n > start + 8000) data += (double)z * z;
+            if (start && n > start + 8000 && n <= start + 16000) data += (double)z * z;
             rx = vfccall_tick(&cl, z);
         }
         if (n % 8 == 0) {
@@ -1395,7 +1395,7 @@ static void webtv_lapm(int delay_ms, int expected, int restart_bps, uint32_t c2,
             CHECK_EQ_I(v90m_ec_write(c.ec, &y, 1), 1);
             sent = 1;
         }
-        if (start && n - start >= 2 * 8000) break;
+        if (start && n - start >= (2000 + delay_ms) * 8) break;
     }
     /* The tone includes the V.FC ID. Only the data uses the profile. */
     CHECK(fabs(sqrt(tone / 8000) / cfg.tx_level - 1.04) < 0.04);
@@ -1459,7 +1459,9 @@ int main(void)
     webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01417e12u, 0, 0);
     webtv_lapm(0, V90M_EC_CONNECTED, 16800, 0x01b5de02u, 0, 0);
     webtv_lapm(719, V90M_EC_CONNECTED, 0, 0, 0, 0);
-    webtv_lapm(800, V90M_EC_ASYNC, 0, 0, 0, 0);
+    webtv_lapm(800, V90M_EC_CONNECTED, 0, 0, 0, 0);    /* answering T400 3000 ms: a late ODP is taken */
+    webtv_lapm(2950, V90M_EC_CONNECTED, 0, 0, 0, 0);
+    webtv_lapm(3050, V90M_EC_ASYNC, 0, 0, 0, 0);
     both_vfc();
     ansam_answerer();
     ceilings();

@@ -239,12 +239,13 @@ static void test_defaults(void)
         memset(&c1, 0xA5, sizeof c1); memset(&c2, 0x5A, sizeof c2);
         old_cfg_out(&c1, &i); cfg_out(&c2, &i);
         CHECK(memcmp(&c1, &c2, sizeof c1) == 0);
-        /* the library's */
+        /* the library's: the engine's, but the answering T400 3000 ms */
+        if (!orig) c1.t400_ms = 3000;
         memset(&c3, 0x33, sizeof c3);
         v90m_ec_cfg_default(&c3, orig);
         CHECK(memcmp(&c1, &c3, sizeof c1) == 0);
     }
-    printf("ec defaults: the same for originator -1, 0, 1, 2\n");
+    printf("ec defaults: the engine's for originator -1, 0, 1, 2, the answering T400 3000 ms\n");
 }
 
 static void test_status(void)

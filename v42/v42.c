@@ -1050,7 +1050,8 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
             /* Only the default detection window on a fast answering
              * line. Count any overshoot in this tick against the hold. */
             if (!e->t400_held && e->rx_bps >= 14400 && !e->cfg.originator &&
-                (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == T400_DEFAULT_MS) &&
+                (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == T400_DEFAULT_MS ||
+                 e->cfg.t400_ms == V42EC_T400_ANS_MS) &&
                 remaining > -ODP_HOLD_MS && v42det_odp_pending(&e->det_rx)) {
                 e->t400_held = T400_HOLD_ODP;
                 e->t400 = ODP_HOLD_MS + remaining;

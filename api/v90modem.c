@@ -1581,7 +1581,16 @@ void v90m_ec_cfg_default(v90m_ec_cfg *c, int originator)
     v42ec_cfg_t i;
     if (!c) return;
     v42ec_cfg_default(&i, originator);
+    if (!originator) i.t400_ms = V42EC_T400_ANS_MS;
     cfg_out(c, &i);
+}
+
+/* cfg_in, with the answering T400's 0 meaning V42EC_T400_ANS_MS (the
+ * engine's own 0 is V.42's 750, still the caller's) */
+static void ec_cfg_in(v42ec_cfg_t *c, const v90m_ec_cfg *cfg)
+{
+    cfg_in(c, cfg);
+    if (!c->originator && c->t400_ms <= 0) c->t400_ms = V42EC_T400_ANS_MS;
 }
 
 /* ---- the HST link (v90m_ec_link_hst), two-way: the endpoint's get has
@@ -1635,7 +1644,7 @@ int v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg)
     v90m_t *m;
     if (!e || !cfg || check_ec_cfg(cfg) != V90M_OK) return V90M_EINVAL;
     m = linked_modem(e);
-    cfg_in(&c, cfg);
+    ec_cfg_in(&c, cfg);
     v42ec_reset(&e->e, &c);
     if (m && !v42ec_linked(&e->e)) hst_release(m, e);   /* MNP off: the link ends both ways */
     return V90M_OK;
@@ -1645,7 +1654,7 @@ int v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg)
 static void ec_start(v90m_ec_t *e, int owned, const v90m_ec_cfg *cfg)
 {
     v42ec_cfg_t c;
-    cfg_in(&c, cfg);
+    ec_cfg_in(&c, cfg);
     memset(e, 0, sizeof *e);
     e->owned = owned;
     v42ec_init(&e->e, &c);

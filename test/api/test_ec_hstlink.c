@@ -302,7 +302,7 @@ static void relink_between_calls(void)
     call_done(k);
 }
 
-/* a V.32bis caller without error control: start-stop 750 ms after CONNECTED */
+/* a V.32bis caller without error control: start-stop 3000 ms (the answering T400) after CONNECTED */
 static void linked_v32_noec(void)
 {
     call_t *k = &K;
@@ -317,7 +317,7 @@ static void linked_v32_noec(void)
     CHECK_EQ_I(s.state, V90M_EC_ASYNC);
     CHECK_EQ_I(s.protocol, V90M_EC_PROTO_ASYNC);
     CHECK(k->a.conn_ms > 0);
-    CHECK_NEAR(at - k->a.conn_ms, 750, 10);
+    CHECK_NEAR(at - k->a.conn_ms, 3000, 10);
     CHECK_EQ_I(k->a.undecided_before, 1);
     printf("linked_v32_noec: CONNECTED at %ld ms, start-stop %ld ms later\n", k->a.conn_ms, at - k->a.conn_ms);
     call_done(k);
@@ -375,8 +375,8 @@ static void role_change(void)
     CHECK_EQ_I(v90m_ec_link_hst(e, m), V90M_OK);
     c.role = V90M_ROLE_ORIGINATE; c.modulations = V90M_MOD_V22 | V90M_MOD_V21;
     CHECK_EQ_I(v90m_reset(m, &c), V90M_OK);
-    while (t < 3000 && v90m_ec_state(e) == V90M_EC_DETECT) { v90m_ec_tick(e, 1); t++; }
-    CHECK_EQ_I(t, 750);
+    while (t < 6000 && v90m_ec_state(e) == V90M_EC_DETECT) { v90m_ec_tick(e, 1); t++; }
+    CHECK_EQ_I(t, 3000);
     CHECK_EQ_I(v90m_ec_state(e), V90M_EC_ASYNC);
     v90m_ec_destroy(e);
     f = v90m_create(&c, &err);
@@ -397,14 +397,14 @@ static void role_change(void)
 /* The link is two-way: every order of destroy, a new modem per call, and a
  * second endpoint on the same modem leave no address of a freed object
  * behind (under ASan: make check-asan-hstlink). A linked endpoint
- * whose modem is gone is the unlinked endpoint: T400 at 750 ms. */
+ * whose modem is gone is the unlinked endpoint: T400 at 3000 ms (answering). */
 static v90m_t *mk_ans(void) { v90m_cfg c; int err; v90m_cfg_default(&c); c.modulations |= V90M_MOD_HST; return v90m_create(&c, &err); }
 static v90m_ec_t *mk_ec(void) { v90m_ec_cfg ec; int err; v90m_ec_cfg_default(&ec, 0); ec.mnp.enable = 1; return v90m_ec_create(&ec, &err); }
 static int ec_linked(v90m_ec_t *e) { return v42ec_linked(v90m__ec(e)); }
 static int t400_run(v90m_ec_t *e)
 {
     int t = 0;
-    while (t < 3000 && v90m_ec_state(e) == V90M_EC_DETECT) { v90m_ec_tick(e, 1); t++; }
+    while (t < 6000 && v90m_ec_state(e) == V90M_EC_DETECT) { v90m_ec_tick(e, 1); t++; }
     return t;
 }
 
@@ -468,8 +468,8 @@ static void lifetimes(void)
     bb[2] = linked_bit(m);
     v90m_ec_destroy(e);
     v90m_destroy(m);
-    CHECK_EQ_I(l[0], 0); CHECK_EQ_I(t1, 750); CHECK_EQ_I(l[1], 1); CHECK_EQ_I(b2, 1); CHECK_EQ_I(l[2], 0);
-    CHECK_EQ_I(l[3], 0); CHECK_EQ_I(t3, 750);
+    CHECK_EQ_I(l[0], 0); CHECK_EQ_I(t1, 3000); CHECK_EQ_I(l[1], 1); CHECK_EQ_I(b2, 1); CHECK_EQ_I(l[2], 0);
+    CHECK_EQ_I(l[3], 0); CHECK_EQ_I(t3, 3000);
     CHECK_EQ_I(l[4], 0); CHECK_EQ_I(l[5], 1); CHECK_EQ_I(bb[0], 1); CHECK_EQ_I(l[6], 0);
     CHECK_EQ_I(bb[1], 0); CHECK_EQ_I(l[7], 0); CHECK_EQ_I(bb[2], 0);
     printf("lifetimes: modem first: endpoint linked %d; ticked after: start-stop at %d ms; new modem: linked %d (bit %d, "

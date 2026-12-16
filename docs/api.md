@@ -2381,7 +2381,7 @@ LAPM establishment begins. See [error-control.md](error-control.md).
 | `originator` | 1 = the calling end, 0 = the answering end |
 | `detect` | run the detection phase (V.42 7.2.1), 0..1 |
 | `fallback` | when detection fails: 1 = start-stop, 0 = disconnect |
-| `t400_ms` | detection phase timer, >= 0; 0 = the default, 750 |
+| `t400_ms` | detection phase timer, >= 0; 0 = the default: 750 calling, 3000 answering (the wait for the caller's ODP) |
 | `establish_ms` | answerer: give up when no SABME comes this long after detection, >= 0; 0 = never |
 | `comp_policy` | `V90M_COMP_AUTO` (0) / `V90M_COMP_ALWAYS` (1) / `V90M_COMP_NEVER` (2) for our encoder |
 | `lapm.use_xid` | originator: negotiate with XID before SABME, 0..1 |

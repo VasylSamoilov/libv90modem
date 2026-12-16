@@ -745,7 +745,7 @@ static void test_ec_abort(void)
     CHECK_EQ_I(v90m_ec_state(e), V90M_EC_DISCONNECTED);
     /* start-stop mode */
     CHECK_EQ_I(v90m_ec_reset(e, &ca), V90M_OK);
-    for (i = 0; i < 1000; i++) v90m_ec_tick(e, 1);
+    for (i = 0; i < 3000; i++) v90m_ec_tick(e, 1);
     CHECK_EQ_I(v90m_ec_state(e), V90M_EC_ASYNC);
     v90m_ec_abort(e);
     CHECK_EQ_I(v90m_ec_state(e), V90M_EC_DISCONNECTED);
@@ -769,6 +769,28 @@ static void test_ec_abort(void)
     v90m_ec_get_status(a, &st);
     CHECK_EQ_I(st.reason, V90M_EC_R_LOCAL);
     v90m_ec_destroy(o); v90m_ec_destroy(a);
+
+    /* the answering T400 is 3000 ms, the calling one 750: a caller with
+     * V.42 that sends only marks for 2 s after CONNECT, then its ODP,
+     * still gets LAPM (an old V.22bis modem on Netstalgia did this) */
+    CHECK_EQ_I(ca.t400_ms, 3000);
+    CHECK_EQ_I(co.t400_ms, 750);
+    o = v90m_ec_create(&co, &err); a = v90m_ec_create(&ca, &err);
+    CHECK(o != NULL && a != NULL);
+    for (ms = 0; ms < 4000; ms++) {
+        int k;
+        for (k = 0; k < 24; k++) {
+            if (ms < 2000) { v90m_ec_rx_bit(a, 1); (void)v90m_ec_tx_bit(a); continue; }
+            v90m_ec_rx_bit(a, v90m_ec_tx_bit(o)); v90m_ec_rx_bit(o, v90m_ec_tx_bit(a));
+        }
+        if (ms >= 2000) v90m_ec_tick(o, 1);
+        v90m_ec_tick(a, 1);
+    }
+    CHECK_EQ_I(v90m_ec_state(a), V90M_EC_CONNECTED);
+    CHECK_EQ_I(v90m_ec_state(o), V90M_EC_CONNECTED);
+    v90m_ec_destroy(o); v90m_ec_destroy(a);
+    printf("ec answering T400 %d ms, calling %d ms: a caller whose ODP starts 2 s after CONNECT gets LAPM\n",
+           ca.t400_ms, co.t400_ms);
 }
 
 /* ---- the calling role: an API caller and an API answerer back to back ---- */

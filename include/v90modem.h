@@ -2354,7 +2354,8 @@ typedef struct {
     int originator;         /* 1 = the calling end, 0 = the answering end */
     int detect;             /* run the detection phase (V.42 7.2.1), 0..1 */
     int fallback;           /* when detection fails: 1 = start-stop, 0 = disconnect */
-    int t400_ms;            /* detection phase timer, >= 0; 0 = the default, 750 */
+    int t400_ms;            /* detection phase timer, >= 0; 0 = the default: 750 calling,
+                               3000 answering (the wait for the caller's ODP) */
     int establish_ms;       /* answerer: give up when no SABME comes this long after detection,
                                >= 0; 0 = never */
     int comp_policy;        /* V90M_COMP_AUTO / ALWAYS / NEVER (0..2) for our encoder */
