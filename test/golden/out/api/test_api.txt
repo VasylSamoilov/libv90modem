@@ -1,4 +1,5 @@
   V.22bis through the API: 2 events; the answerers in blocks of 80 and of 1 sent the same samples
+ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after CONNECT gets LAPM
   API caller to API answerer: caller 1 V.22bis 2400 bit/s (V.8 1), answerer 1 V.22bis; caller got "from the answerer", answerer got "from the caller"
   V.32bis: caller 1 V.32bis 14400/14400 bit/s (V.8 1), answerer 1 V.32bis; SNR 52.2 dB, round trip 3 samples; caller got "from the answerer", answerer got "from the caller"
   V.32bis retrain asked for by the caller: stopped 1, moving again 1, retrains 1; answerer got "again"
@@ -70,4 +71,4 @@
   tx_level 16384, V.22 (a caller without 2400): V.22 1200 bit/s
   tx_level 16384 both, V.90 back to back: data mode, answerer end 0
 opt_hst_xid: answering with and without V90M_MOD_HST, calling (ignored): OK; a fresh endpoint's HST info: via 0, values -1, trigger 0
-api: 1565 checks, 0 failures
+api: 1570 checks, 0 failures

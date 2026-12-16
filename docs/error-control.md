@@ -52,7 +52,9 @@ octets     v90m_ec_write / v90m_ec_read
 
 `v90m_ec_cfg_default(&cfg, originator)` fills the configuration:
 `originator` 1 for the calling end, 0 for the answering end. The defaults
-(`v42/v42.c`): detection on, start-stop fallback on, `t400_ms` 750,
+(`v42/v42.c`): detection on, start-stop fallback on, `t400_ms` 750 calling
+and 3000 answering (a caller with V.42 may send only marks for a while after
+CONNECT before its ODP; hardware answerers wait as long),
 `establish_ms` 30000, `V90M_COMP_AUTO`, V.42bis and V.44 wanted both ways
 (V.42bis 2048 codewords, strings of 32; V.44 2048 codewords, strings of
 255, history 4096 offered, a caller's up to 8192 taken). `v90m_ec_create`,
@@ -149,7 +151,7 @@ endpoint goes to `V90M_EC_ASYNC` (start-stop, no correction) with
 **Partial ODP at the deadline.** A fast answerer can receive the first
 two DC1 characters of an originator detection pattern (ODP) in one
 decoder block and the next two in another. With the default T400
-(`t400_ms` 750 or 0) and a receive rate of at least 14400 bit/s supplied
+(`t400_ms` 0 or the default, 750 or 3000) and a receive rate of at least 14400 bit/s supplied
 by `v90m_ec_set_rates`, the answerer allows up to 5 ms once to finish
 a pattern in progress. This applies across modulations using the normal
 V.42 detection path. The separate HST window and MNP frame hold still
@@ -308,13 +310,13 @@ moving until `v90m_ec_tx_busy` is 0.
   a test rig), and the host already handles both moments, so one call
   keeps the two objects apart.
 - *T400 at 300 bit/s.* A mode 2 LR at 300 bit/s takes about 1 s, longer
-  than T400 (750 ms). When T400 runs out while a start-stop frame that begins
+  than a T400 of 750 ms (a host's setting; the answering default is 3000). When T400 runs out while a start-stop frame that begins
   as an LR is under way (SYN DLE STX, an LI of 2 to 254, type 1), it is
   held once, until that frame ends, and at most 2000 ms
   (`V42EC_T400_LR_HOLD_MS`): an LR then gives MNP, anything else
   start-stop at the frame's end. Other frames, typed text with SYN DLE STX
   included, and HDLC frames are not waited for, so a caller that sends no
-  LR gets start-stop at 750 ms as with MNP off. The hold needs the LR's
+  LR gets start-stop when T400 ends, as with MNP off. The hold needs the LR's
   first octets: an LR begun in the last ~165 ms before T400 at 300 bit/s
   falls to start-stop.
 - *The start-stop FCS.* The FCS of framing mode 2 (its initial value and

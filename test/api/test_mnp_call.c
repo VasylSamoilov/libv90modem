@@ -315,29 +315,29 @@ static void mnp_call(const char *name, int kind, int framing, size_t total, int 
 }
 
 /* MNP off: the same callers get 0.6.0's endpoint. An LR in start-stop is
- * characters: start-stop at T400, 750 ms after the reset. An LR in HDLC
+ * characters: start-stop at T400, 3000 ms after the reset. An LR in HDLC
  * comes with flags, which say LAPM (V.42 7.2.1.3): the protocol phase,
  * where no SABME ever comes, so NO_SABME after establish_ms (30 s) */
 static void mnp_off(int kind, int framing)
 {
     call_t *k = &K;
-    int at749 = -1, at750 = -1;
+    int at_before = -1, at_t400 = -1;     /* just before and at the answering T400, 3000 ms */
     long t_end = -1;
     v90m_ec_status s;
     call_start(k, kind, framing, 0);
-    while (k->ms < 60000 && (!k->a.ec_on || k->a.ec_ms < 750)) {
+    while (k->ms < 60000 && (!k->a.ec_on || k->a.ec_ms < 3000)) {
         call_ms(k);
-        if (k->a.ec_on && k->a.ec_ms == 749) at749 = v90m_ec_state(k->a.ec);
+        if (k->a.ec_on && k->a.ec_ms == 2999) at_before = v90m_ec_state(k->a.ec);
     }
-    at750 = v90m_ec_state(k->a.ec);
+    at_t400 = v90m_ec_state(k->a.ec);
     v90m_ec_get_status(k->a.ec, &s);
     CHECK(k->c.p.est_tries >= 1);
     if (framing == 2) {
-        CHECK_EQ_I(at749, V90M_EC_DETECT);
-        CHECK_EQ_I(at750, V90M_EC_ASYNC);
+        CHECK_EQ_I(at_before, V90M_EC_DETECT);
+        CHECK_EQ_I(at_t400, V90M_EC_ASYNC);
         CHECK_EQ_I(s.protocol, V90M_EC_PROTO_ASYNC);
     } else {
-        CHECK_EQ_I(at750, V90M_EC_ESTABLISH);
+        CHECK_EQ_I(at_t400, V90M_EC_ESTABLISH);
         CHECK_EQ_I(s.protocol, V90M_EC_PROTO_LAPM);
 #ifndef TEST_SHORT
         while (k->ms < 60000 && v90m_ec_state(k->a.ec) != V90M_EC_DISCONNECTED) call_ms(k);
@@ -350,13 +350,13 @@ static void mnp_off(int kind, int framing)
     }
     CHECK(s.protocol != V90M_EC_PROTO_MNP);
     if (framing == 2)
-        printf("mnp_off: %s, the caller's LR in framing 2: state %d at 749 ms, %d (start-stop) at 750 ms\n",
-               cname(kind), at749, at750);
+        printf("mnp_off: %s, the caller's LR in framing 2: state %d at 2999 ms, %d (start-stop) at 3000 ms\n",
+               cname(kind), at_before, at_t400);
     else if (t_end >= 0)
-        printf("mnp_off: %s, the caller's LR in framing 3: LAPM's flags, state %d at 750 ms; NO_SABME at %.3f s\n",
-               cname(kind), at750, t_end / 1000.0);
+        printf("mnp_off: %s, the caller's LR in framing 3: LAPM's flags, state %d at 3000 ms; NO_SABME at %.3f s\n",
+               cname(kind), at_t400, t_end / 1000.0);
     else
-        printf("mnp_off: %s, the caller's LR in framing 3: LAPM's flags, state %d at 750 ms\n", cname(kind), at750);
+        printf("mnp_off: %s, the caller's LR in framing 3: LAPM's flags, state %d at 3000 ms\n", cname(kind), at_t400);
     call_done(k);
 }
 
