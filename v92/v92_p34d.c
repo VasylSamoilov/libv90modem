@@ -435,13 +435,14 @@ static int32_t up_search(const v92_map_t *m, const v92_trn_t *t, int32_t k, int3
     return best;
 }
 
-int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2)
+int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2, int *fit)
 {
     uint64_t pw = 0, ex;
     int32_t c, lo, hi, j;
-    int f1, fc, ff;
+    int f1, fc, ff, unused;
 
-    f1 = up_fit(m, t, k0, UP_UNITY, 1);
+    if (!fit) fit = &unused;
+    *fit = f1 = up_fit(m, t, k0, UP_UNITY, 1);
     if (f1 >= V92D_UP_EST - V92D_UP_EST / 8) return UP_UNITY;
     for (j = 0; j < V92D_UP_EST; j++) {
         int32_t s = v92_trn_sample(t, k0 + j);
@@ -461,17 +462,24 @@ int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32
     c = up_search(m, t, k0, c - c / 4, 15, 41, 3, lo, hi, &fc);
     if (fc < 0) return UP_UNITY;
     c = up_search(m, t, k0, c - c * 3 / 100, 7, 10, 1, lo, hi, &ff);
+    if (ff > f1) *fit = ff;
     if (ff < V92D_UP_EST * 3 / 4 || ff <= f1 + V92D_UP_EST / 8) return UP_UNITY;
     return c;
 }
+
+/* the bench's switch (v92_p34d.h V92D_B1U_REJECT): every start-up's B1u
+ * taken for one that failed the gate */
+static int b1u_forced(const v92d_t *p) { return V92D_B1U_REJECT && !p->in_reneg; }
 
 /* V92D_UP_EST symbols of B1u are in from sample k0 on: measure, and if the
  * caller is off the designed level start the decoder again from k0 */
 static void up_measure(v92d_t *p, int32_t k0)
 {
     int32_t c;
+    int fit;
 
     p->up_scale = UP_UNITY;
+    if (b1u_forced(p)) { fail(p, V92D_ERR_B1_FIT); return; }
     if (p->trn.k - k0 > 255 || p->dsn.i <= 0) return;     /* (cannot happen) */
     /* The fit has been validated only for 24 kbit/s companded A-law starts
      * after the caller's extra lead frame. Leave other starts on the
@@ -488,7 +496,10 @@ static void up_measure(v92d_t *p, int32_t k0)
     }
     /* E[u^2] of the design's trial, linear^2 */
     c = v92d_up_scale(&p->cpd.map, &p->trn, k0,
-                      (uint32_t)(((uint64_t)p->dsn.usum << 14) / (uint32_t)p->dsn.i));
+                      (uint32_t)(((uint64_t)p->dsn.usum << 14) / (uint32_t)p->dsn.i), &fit);
+    /* the B1u gate (v92_p34d.h V92D_B1U_MIN): a start-up whose B1u sits
+     * on no scale's points has no PCM upstream; V.90 after the retrain */
+    if (!p->in_reneg && fit < V92D_B1U_MIN) { fail(p, V92D_ERR_B1_FIT); return; }
     if (c == UP_UNITY) return;
     /* the caller is off the designed level: B1u again from its first symbol
      * (and its leading data frames of Ki = 0 looked for again) */

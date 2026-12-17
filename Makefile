@@ -197,7 +197,7 @@ SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcal
 HST_PARTS := 1 2 3 4 5 6
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
-API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
+API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
 SUBS     := v34 v90 v92 v42 v32 vfc
 
 .PHONY: test-x2-courier test-k56-sm56 test-fixtures replay-extra test-examples all lib dev install uninstall clean check check-arm check-ubsan test test-arm test-all test-times test-api test-interop examples bench-v90 bench-v34 bench-v90a bench-v90c bench-v92c replay
@@ -454,8 +454,11 @@ API_INC := $(EXTRA_CPPFLAGS) -Iinclude -Itest -Isim -Imodem -Iv90 -Iv92 -Iv34
 # receivers' frame alignment over a packet bearer's faults (sim/impair,
 # sim/bert, test/callpair.h); test_slips: repeated slips and the rate
 # after them (the same harness); test_line_events: the host's gaps, slips and
-# hints (v90m_line_*; the same harness, and the fill watch's test switch)
-API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_bearer test_call_pcm test_phase2 test_vfc_api
+# hints (v90m_line_*; the same harness, and the fill watch's test switch);
+# test_v92_b1u: V.92's B1u gate, our caller and answerer with V.42, the
+# upstream through sim/resamp (and, built with V92D_B1U_REJECT, the bench's
+# switch: check-b1u-reject)
+API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_bearer test_call_pcm test_phase2 test_vfc_api test_v92_b1u
 $(addprefix $(BUILD)/api_,$(API_DEV_TESTS)): $(BUILD)/api_%: test/api/%.c $(DEV) $(LIB_HDR) $(HDRS)
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
 # the HST answering branch against sim/hstcall and the legacy callers,
@@ -567,7 +570,7 @@ test-times:
 # With PAR, test-all owns the API tests and the shared log/entries.txt.
 # Keep the ordinary and sanitizer suites on the same list of targets.
 HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
-check: check-short-api $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-deps check-v32-scan
+check: check-short-api $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -579,6 +582,16 @@ P2D_FORCE_TESTS := api_test_phase2
 check-3429-force:
 	@$(MAKE) -s BUILD=$(BUILD)/force EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DP2D_3429_TILT_DB10=-1000 -DP2D_3429_FORCE=1)" $(addprefix $(BUILD)/force/,$(P2D_FORCE_TESTS))
 	@echo "== the bench's 3429 build (P2D_3429_FORCE) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-force.txt tools/par-run.sh $(abspath $(BUILD))/log/force "" "" $(addprefix $(abspath $(BUILD))/force/,$(P2D_FORCE_TESTS))
+# The bench's B1u switch (never a release): V92D_B1U_REJECT=1
+# (v92/v92_p34d.h), every V.92 start-up's B1u failing the gate, a test build
+# only: B1U_REJECT_TESTS, library code and all, built with it in
+# $(BUILD)/b1u and run there; their logs in $(BUILD)/log/b1u, their golden
+# files test/golden/out/b1u/
+B1U_REJECT_TESTS := api_test_v92_b1u
+.PHONY: check-b1u-reject
+check-b1u-reject:
+	@$(MAKE) -s BUILD=$(BUILD)/b1u EXTRA_CPPFLAGS="$(strip $(EXTRA_CPPFLAGS) -DV92D_B1U_REJECT=1)" $(addprefix $(BUILD)/b1u/,$(B1U_REJECT_TESTS))
+	@echo "== the bench's B1u switch (V92D_B1U_REJECT) =="; PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(BUILD))/test-times-b1u.txt tools/par-run.sh $(abspath $(BUILD))/log/b1u "" "" $(addprefix $(abspath $(BUILD))/b1u/,$(B1U_REJECT_TESTS))
 # HST's BinModem profile (-DHST_PROFILE_BM; docs/history/hst-facts.md
 # "Training"), a test build only: HST_BM_TESTS, library code and all, built
 # with it in $(BUILD)/bm and run there; their logs in $(BUILD)/log/bm, their
@@ -622,6 +635,7 @@ print-golden:
 	@for t in $(API_TESTS); do echo api/$$t $(abspath $(BUILD))/api_$$t; done
 	@for t in $(HST_BM_TESTS); do echo bm/$$t $(abspath $(BUILD))/bm/$$t; done
 	@for t in $(P2D_FORCE_TESTS); do echo force/$$t $(abspath $(BUILD))/force/$$t; done
+	@for t in $(B1U_REJECT_TESTS); do echo b1u/$$t $(abspath $(BUILD))/b1u/$$t; done
 	@echo examples/call_loop $(abspath $(BUILD))/call_loop
 # the benches' tx and rx hashes against test/golden/bench.txt (host only)
 bench-hashes:

@@ -579,6 +579,17 @@ exactly as in 0.7.3.
   call goes on as V.90) when the V.92 start-up never reached data mode,
   when the V.92 engine failed, or when it retrains because the upstream did
   not hold even the lowest PCM rate.
+- **B1u gate.** A start-up's B1u whose symbols sit on none of the
+  constellation's scales (under 100 of its first 144 within a quarter
+  spacing of their point: `V92D_B1U_MIN`, v92/v92_p34d.h) fails the V.92
+  engine 18 ms into B1u, before data mode, with `V92D_ERR_B1_FIT`. Such a
+  PCM upstream is off the network's sampling instants (an unlocked clock,
+  a rate converter on the way) and would carry nothing, and recovering
+  from it in data mode has lost the call (ticket 196). The retrain offers
+  no PCM upstream, and the call goes on as V.90. The recorded callers
+  that connect in V.92 measure 113 to 144. A build with
+  `-DV92D_B1U_REJECT=1` (the bench's switch, never a release) fails every
+  start-up's B1u there.
 - **Cleardown** in V.90 (9.7), V.92 (9.11) and V.34 (11.7), either way:
   `v90m_cleardown` returns `V90M_OK` when it has begun, and
   `V90M_EV_ENDED` follows within a fraction of a second. In V.92 the

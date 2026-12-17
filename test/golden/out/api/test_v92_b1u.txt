@@ -1,0 +1,6 @@
+v92_b1u: B1u's gate (V92D_B1U_MIN 100 of 144), our caller and answerer with V.42
+  as sent    B1u fit 143 of 144 (gate 100): open; V.92 38666 up, 52000 down; retrains 0; INFO1d bit 70 1; V.42 up, octets 36027 up, 48532 down, 0 wrong
+  +0.5 % B1u B1u fit  88 of 144 (gate 100): shut; V.90 28800 up, 45333 down; retrains 1; INFO1d bit 70 0; V.42 up, octets 26717 up, 42280 down, 0 wrong
+  -0.5 % B1u B1u fit  81 of 144 (gate 100): shut; V.90 26400 up, 41333 down; retrains 1; INFO1d bit 70 0; V.42 up, octets 22892 up, 24549 down, 0 wrong
+  +2 ppm     B1u fit  83 of 144 (gate 100): shut; V.90 26400 up, 45333 down; retrains 1; INFO1d bit 70 0; V.42 up, octets 24422 up, 42280 down, 0 wrong
+v92_b1u: 95 checks, 0 failures

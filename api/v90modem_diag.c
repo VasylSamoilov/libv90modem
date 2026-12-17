@@ -27,7 +27,8 @@ static const char *const p34_names[] = {
 };
 static const char *const v92d_names[] = {
     N(V92D_ERR_NO_RU), N(V92D_ERR_JA), N(V92D_ERR_UINFO), N(V92D_ERR_NO_SU), N(V92D_ERR_CPT), N(V92D_ERR_DESIGN),
-    N(V92D_ERR_CPU), N(V92D_ERR_B1), N(V92D_ERR_CLEARDOWN), N(V92D_ERR_HANGUP), N(V92D_ERR_CARRIER)
+    N(V92D_ERR_CPU), N(V92D_ERR_B1), N(V92D_ERR_CLEARDOWN), N(V92D_ERR_HANGUP), N(V92D_ERR_CARRIER),
+    N(V92D_ERR_B1_FIT)
 };
 static const char *const p2n_names[] = {
     N(P2N_ERR_INFO0), N(P2N_ERR_REV), N(P2N_ERR_INFO1C), N(P2N_ERR_NO_RATE), N(P2N_ERR_TIME)
