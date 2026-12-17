@@ -8,8 +8,13 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.4 (2026-12-17)
 
+- V.42 answering: the detection phase now waits 3000 ms for the caller's
+  ODP by default (T400; `v90m_ec_cfg_default(c, 0)`, and an answerer's
+  `t400_ms` of 0 or less). It was 750 ms, which a V.22bis caller starting
+  V.42 1.6 s after CONNECT missed, ending in start-stop instead of LAPM.
+  The caller's default stays 750 ms (#148; live-confirmed on the ISP).
 - V.34 answering at 3429 baud: once a caller's MP has asked for precoding,
   our MP offers at most 28,800 bit/s for the rest of the call. A later MP
   without precoding no longer lifts the cap. The caller in #133 is a
@@ -40,9 +45,24 @@ this library's own answering modem, never against a real modem or server.
   symbols (a `v92d_slip` repair each) before it asks for the retrain. A
   hole of 160 samples at 44000 is mended about 1.5 s after the slip, with
   no retrain.
-- `v90m-replay -U`: the slip watch (`V90M_OPT_UP_SLIP_REPAIR`) on.
-- `v90m_rule` gains `V90M_RULE_V92_GARBLED` at its end. No other public
-  layout, workspace limit or SONAME change.
+- V.92 answering: a caller whose PCM upstream does not sit on our points
+  in training no longer reaches data mode with it. If fewer than 100 of
+  the first 144 B1u symbols land on a point, the start-up fails and the
+  answerer retrains with PCM upstream off for the rest of the call (V.90,
+  V.34 upstream). A USR Courier with its clock about 5000 ppm off the
+  gateway's codec (ticket 196) hung up instead when we left PCM upstream
+  in data mode. Good calls in our recordings score 113 to 144; callers
+  drifting 100 to 5000 ppm score 71 to 90. On the bench a USR 56K V.92
+  (5.4.62) took the fallback 2 of 2 times and kept V.92 on every call
+  without it. A Quick Connect caller remembers the V.90 line afterwards.
+- `v90m_phase2_t` gains `b1u_fit` (0..144, -1 until measured) and
+  `build_b1u_min` at its end, for the host's log: 280 to 288 octets on
+  64-bit hosts (276 to 284 on 32-bit). Read `b1u_fit` as soon as it
+  leaves -1: a rejected start-up's retrain replaces the record.
+- `v90m-replay -U`: the slip watch (`V90M_OPT_UP_SLIP_REPAIR`) on; the
+  trace prints each start-up's B1u fit.
+- `v90m_rule` gains `V90M_RULE_V92_GARBLED` at its end. No workspace limit
+  or SONAME change.
 
 ## 0.9.3 (2026-12-15)
 
