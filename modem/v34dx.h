@@ -286,6 +286,9 @@ typedef struct {
     uint8_t     slip_ok;            /* (0.9.0, #68) the mode the slip watch's storage (v34dx_tick_slip's
                                        sl) was last begun for, V34UP_SL_DATA or _SEQ; 0 none (in the
                                        tail's padding: v34dx_t keeps its size) */
+    uint8_t     far_precoded;       /* (#133) a far MP of this call asked us to precode (answering at
+                                       3429): our MP offers at most 28800 from then on (also in the
+                                       tail's padding) */
 } v34dx_t;
 
 /* Returns 0, or -1 (state DX_FAILED, DX_ERR_CFG). */

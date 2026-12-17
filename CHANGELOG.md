@@ -8,6 +8,14 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.34 answering at 3429 baud: once a caller's MP has asked for precoding,
+  our MP offers at most 28,800 bit/s for the rest of the call. A later MP
+  without precoding no longer lifts the cap. The caller in #133 is a
+  Trust Communicator 28K8, not a 33.6: after its type-0 MP it renegotiated
+  by itself every 6.5 s, 31,200 and 28,800 in turn (#133).
+
 ## 0.9.3 (2026-12-15)
 
 - V.34 answering at 3429 baud: when the caller's MP asks for precoding,
