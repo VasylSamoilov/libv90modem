@@ -15,6 +15,16 @@ github.com/willsowerbutts/libv90modem. He gave written leave on issue #23
 repository's licence. It carries about 4 s of data mode: the U.S. Robotics
 Sportster's V.42 start-up and one typed command.
 
+## Our own bench calls
+
+`v92-up-slip1.raw.xz` and `v92-up-hole160.raw.xz` (327 KB each, #150) are
+bench calls of 2026-12-16 between our own test hosts: D-Modem's dmodemd,
+run unmodified as a caller, dialling a v90d port through a relay that took
+samples out of the upstream once. No member's call and no user data (PPP
+and the harness's echo test): only what our answerer heard is kept, the
+sent half blanked. `replay-v92-upstall.sh` says what the replay must make
+of each.
+
 ## Recordings kept out of the tree: `make replay-extra`
 
 `courier-delay.raw.xz` (1.8 MB, the same leave) is the second recording:

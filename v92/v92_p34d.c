@@ -108,6 +108,8 @@ int v92d_init(v92d_t *p, const v92d_cfg *cfg)
 
 /* ---- data mode receiver ---- */
 
+static void hd_bit(v92hd_t *h, int bit);
+
 static void put_data(void *user, int bit)
 {
     v92d_t *p = (v92d_t *)user;
@@ -137,6 +139,7 @@ static void put_data(void *user, int bit)
     } else if (p->rx_ready && p->cfg.putbit && !p->cd_quiet) {
         /* (nothing is delivered from a line that has gone quiet: what the
          * decoder makes of silence is not data) */
+        if (p->state == V92D_DATA) hd_bit(&p->sbits.dm.hd, bit);
         p->cfg.putbit(p->cfg.user, bit);
     }
 }
@@ -815,45 +818,84 @@ static int on_bad(const v92d_t *p)
     return (int)(p->on_win >> 27);
 }
 
-/* ---- (0.9.0, #68) the slip watch (cfg.up_slip; v92d_t.sbits.slip, v92_p34d.h) ---- */
+/* ---- (0.9.0, #68) the slip watch (cfg.up_slip; v92d_t.sbits.dm.slip, v92_p34d.h) ---- */
 
 static void slip_init(v92d_t *p)
 {
-    v92slip_t *s = &p->sbits.slip;
+    v92slip_t *s = &p->sbits.dm.slip;
     memset(s, 0, sizeof *s);
     s->err_prev = p->dec.err_avg;
     s->bad_seen = p->dec.bad_frames;
     s->hold = V92D_SL_TEST;
 }
 
+int v92d_same_fit(const v92_map_t *m, int a, int b)
+{
+    int j, d = ((b - a) % V92_CFRAME + V92_CFRAME) % V92_CFRAME;
+    if ((b - a) % V92_TFRAME) return 0;
+    for (j = 0; j < V92_CFRAME; j++)
+        if (m->cidx[j] != m->cidx[(j + d) % V92_CFRAME]) return 0;
+    return 1;
+}
+
+/* (#150) the numberings in the order they are tried, nearest the one in
+ * use first: of numberings that fit alike, the first is taken */
+static const int8_t sl_order[V92D_SL_MAX - V92D_SL_MIN + 1] = { 0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6 };
+typedef char sl_order_check[sizeof sl_order == V92_DFRAME && V92D_SL_MAX - V92D_SL_MIN + 1 == V92_DFRAME ? 1 : -1];
+
+int v92d_slip_pick(const v92_map_t *m, const uint32_t *f)
+{
+    int j, b = 0;
+    uint32_t fb = f[-V92D_SL_MIN];
+    for (j = 1; j < V92_DFRAME; j++)
+        if (f[sl_order[j] - V92D_SL_MIN] < fb) { b = sl_order[j]; fb = f[b - V92D_SL_MIN]; }
+    /* the numbering in use fits as well as any: no slip the fit can see */
+    if (b == 0 || v92d_same_fit(m, 0, b)) return 0;
+    /* a slip: clearly better than every numbering it can be told from */
+    for (j = V92D_SL_MIN; j <= V92D_SL_MAX; j++)
+        if (!v92d_same_fit(m, b, j) && (uint64_t)fb * 8 >= (uint64_t)f[j - V92D_SL_MIN] * 7) return 0;
+    return b;
+}
+
 /* The test, after the symbol just taken (data_k - 1): the last
  * V92D_SL_TEST symbols as the decoder took them (the baseline each was
  * taken against is in trn.sb), fitted to the code numbered as they were
- * (f0), a symbol later (fa) and a symbol earlier (fb). Returns +1 when they
- * are the next intervals' (a sample was dropped), -1 the last's (one
- * repeated), 0 when no numbering fits under 7/8 of both others' error.
- * Simulation, V.92 at 32000 to 41333 bit/s. Without a slip (a test at
- * every window, 20 s on each of seven profiles, 2600 tests): the better of
- * fa and fb 0.95 of f0 at the least (the late profile), 1.16 elsewhere.
- * After one (60 s on four drifts, the upstream alone, 118 tests): the
- * numbering a symbol over 0.26 to 0.94 of f0 and at most 0.82 of the
- * other; three over 7/8, each with the slip half a window back, taken a
- * window later */
+ * and (#150) in each other numbering of the data frame, V92D_SL_MIN to
+ * V92D_SL_MAX symbols on (one fit for the numberings the fit cannot tell
+ * apart). Returns d, the symbols the line has moved on (d > 0: samples
+ * dropped, d < 0: repeated), 0 when no numbering fits clearly better
+ * (v92d_slip_pick). Simulation (0.9.0, the numberings a symbol either way
+ * alone), V.92 at 32000 to 41333 bit/s. Without a slip (a test at every
+ * window, 20 s on each of seven profiles, 2600 tests): the better of the
+ * two 0.95 of the numbering in use at the least (the late profile), 1.16
+ * elsewhere. After one (60 s on four drifts, the upstream alone, 118
+ * tests): the numbering a symbol over 0.26 to 0.94 of the one in use and
+ * at most 0.82 of the other; three over 7/8, each with the slip half a
+ * window back, taken a window later */
 static int slip_test(const v92d_t *p)
 {
     int32_t y[V92D_SL_TEST], k0 = p->data_k - V92D_SL_TEST;
-    int j, i0 = ((int)p->dec.i_in - V92D_SL_TEST % V92_DFRAME + V92_DFRAME) % V92_DFRAME;
-    uint32_t f0, fa, fb;
+    int j, d, e, i0 = ((int)p->dec.i_in - V92D_SL_TEST % V92_DFRAME + V92_DFRAME) % V92_DFRAME;
+    uint32_t f[V92_DFRAME];
     for (j = 0; j < V92D_SL_TEST; j++) {
         int32_t k = k0 + j;
         y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k)) - p->trn.sb[k & 255];
     }
-    f0 = v92_dec_fit(&p->dec, y, V92D_SL_TEST, i0);
-    fa = v92_dec_fit(&p->dec, y, V92D_SL_TEST, (i0 + 1) % V92_DFRAME);
-    fb = v92_dec_fit(&p->dec, y, V92D_SL_TEST, (i0 + V92_DFRAME - 1) % V92_DFRAME);
-    if ((uint64_t)fa * 8 < (uint64_t)f0 * 7 && (uint64_t)fa * 8 < (uint64_t)fb * 7) return 1;
-    if ((uint64_t)fb * 8 < (uint64_t)f0 * 7 && (uint64_t)fb * 8 < (uint64_t)fa * 7) return -1;
-    return 0;
+    for (d = V92D_SL_MIN; d <= V92D_SL_MAX; d++) {
+        for (e = V92D_SL_MIN; e < d && !v92d_same_fit(p->dec.map, e, d); e++) continue;
+        f[d - V92D_SL_MIN] = e < d ? f[e - V92D_SL_MIN]
+                                   : v92_dec_fit(&p->dec, y, V92D_SL_TEST, (i0 + d + V92_DFRAME) % V92_DFRAME);
+    }
+    return v92d_slip_pick(p->dec.map, f);
+}
+
+/* the decoder moved d symbols on, an erasure in the place of each sample
+ * the line dropped (d > 0), or back, each sample it repeated left out (d <
+ * 0; its baseline kept for ru_heard as the others') */
+static void slip_move(v92d_t *p, int d)
+{
+    for (; d > 0; d--) v92_dec_erase(&p->dec);
+    for (; d < 0; d++) { p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4); p->data_k++; }
 }
 
 /* the watch, after each symbol the decoder took in data mode: the best
@@ -861,7 +903,7 @@ static int slip_test(const v92d_t *p)
  * window's end its mean, the test and the repair */
 static void slip_watch(v92d_t *p)
 {
-    v92slip_t *s = &p->sbits.slip;
+    v92slip_t *s = &p->sbits.dm.slip;
     uint32_t ea = p->dec.err_avg, g, m;
     int f, rise, bad;
     if (s->hold > 0) s->hold--;
@@ -887,13 +929,75 @@ static void slip_watch(v92d_t *p)
         if (rise && ++s->tries >= V92D_SL_TRIES) { s->calm = m; s->tries = 0; }
         return;
     }
-    /* a dropped sample: an erasure in its place; a repeated one: left out
-     * (its baseline kept for ru_heard as the others') */
-    if (f > 0) v92_dec_erase(&p->dec);
-    else { p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4); p->data_k++; }
+    slip_move(p, f);
     s->err_prev = p->dec.err_avg;
     s->hold = V92D_SL_TEST; s->tries = 0;
     supnote(&p->note, SUPR_V92D_SLIP, SUPA_REPAIR, CEV_FRAMES, 0);
+}
+
+/* ---- (#150) the bits watch (v92d_t.sbits.dm.hd, v92_p34d.h) ---- */
+
+static void hd_init(v92d_t *p)
+{
+    v92hd_t *h = &p->sbits.dm.hd;
+    memset(h, 0, sizeof *h);
+    h->flag_z = V92D_HD_FAR;
+}
+
+/* a run of n ones (6 or more) just closed by the zero counted z this
+ * second: a flag, an illegal run or a marking idle */
+static void hd_run(v92hd_t *h, uint32_t n, int32_t z)
+{
+    if (n == 6) {
+        /* contiguous with the last flag when only its closing zero, or one
+         * more, lies between: any other run between puts 3 bits or more */
+        int contig = h->fill && z - 6 - h->flag_z <= 2;
+        h->fill = (uint8_t)(contig ? (h->fill < 255 ? h->fill + 1 : 255) : 1);
+        h->flag_z = z;
+        if (h->fill >= V92D_HD_FILL) h->life = h->filled = 1;
+    } else if (n < 15) {
+        if (h->ill < 0xFFFF) h->ill++;
+    } else if (n >= V92D_HD_MARK) h->life = 1;
+}
+
+/* each bit delivered in data mode: the count and the run of ones under way
+ * (s's halves), a run of 6 or more to hd_run as a zero ends it */
+static void hd_bit(v92hd_t *h, int bit)
+{
+    uint32_t s = h->s + 0x10000u, n;
+    if (bit) { h->s = s + 1; return; }
+    n = s & 0xFFFFu;
+    h->s = s - n;
+    if (n >= 6) hd_run(h, n, (int32_t)(s >> 16));
+}
+
+int v92d__garbled(v92d_t *p)
+{
+    v92hd_t *h = &p->sbits.dm.hd;
+    uint32_t bits = h->s >> 16, run = h->s & 0xFFFFu;
+    int g = 0;
+    if (run >= V92D_HD_MARK) h->life = 1;       /* a marking idle still going */
+    if (!h->armed) h->armed = (uint8_t)(h->ill == 0 && h->filled);
+    else g = !h->life && bits && (uint64_t)h->ill * V92D_HD_GARBLED >= bits;
+    /* the next second's count from 0, the run under way kept (to 1024: a
+     * marking idle all the same), the last flag's zero counted back */
+    h->s = run < 1024 ? run : 1024;
+    h->flag_z = h->flag_z - (int32_t)bits > V92D_HD_FAR ? h->flag_z - (int32_t)bits : V92D_HD_FAR;
+    h->ill = 0; h->life = 0; h->filled = 0;
+    h->q = (uint8_t)(g ? (h->q < 255 ? h->q + 1 : 255) : 0);
+    return h->q;
+}
+
+int v92d__try_frame(v92d_t *p)
+{
+    v92slip_t *s = &p->sbits.dm.slip;
+    if (!p->cfg.up_slip || !v92d_same_fit(p->dec.map, 0, V92_TFRAME)) return 0;
+    slip_move(p, V92_TFRAME);
+    /* the slip watch as after a repair of its own */
+    s->err_prev = p->dec.err_avg;
+    s->hold = V92D_SL_TEST; s->tries = 0;
+    supnote(&p->note, SUPR_V92D_SLIP, SUPA_REPAIR, CEV_FRAMES, 0);
+    return 1;
 }
 
 static void design_start(v92d_t *p)
@@ -1277,6 +1381,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
             if (p->in_reneg) { p->renegs++; p->in_reneg = 0; }
             v92_p6_init(&p->p6); p->cd_idle = 0;
             enter(p, V92D_DATA);
+            hd_init(p);
             if (p->cfg.up_slip) slip_init(p);
             if (p->cfg.rate_up) sup92d_data_again(p);  /* (0.9.0, #31: a raise of ours, judged) */
         } else if ((int64_t)p->t > MS(p->in_reneg ? T_RENEG_MS + pace_ms(p) : T_PHASE4_MS) + 6 * p->cfg.rtd) {

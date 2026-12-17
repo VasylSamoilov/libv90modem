@@ -1,0 +1,21 @@
+v92_upstall: a slip on the V.92 PCM upstream, the caller sending HDLC (#150)
+  hdlc  hole   0, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1590 (691 before), damaged 0; good again 0.0 s after
+  hdlc  hole   0, ceiling 48000, watch on : up 38666; garbled 0, slip repairs 0, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1590 (691 before), damaged 0; good again 0.0 s after
+  hdlc  hole   1, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 1121 (691 before), damaged 141; good again 11.3 s after
+  hdlc  hole   1, ceiling 48000, watch on : up 38666; garbled 0, slip repairs 1, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1586 (691 before), damaged 4; good again 0.1 s after
+  hdlc  hole  80, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 1087 (691 before), damaged 132; good again 11.3 s after
+  hdlc  hole  80, ceiling 48000, watch on : up 38666; garbled 0, slip repairs 2, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1500 (691 before), damaged 111; good again 3.3 s after
+  hdlc  hole 160, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 1122 (691 before), damaged 120; good again 11.3 s after
+  hdlc  hole 160, ceiling 48000, watch on : up 38666; garbled 0, slip repairs 1, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1555 (691 before), damaged 38; good again 0.5 s after
+  hdlc  hole   0, ceiling 28000, watch off: up 28000; garbled 0, slip repairs 0, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1112 (501 before), damaged 0; good again 0.8 s after
+  hdlc  hole   0, ceiling 28000, watch on : up 28000; garbled 0, slip repairs 0, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1112 (501 before), damaged 0; good again 0.8 s after
+  hdlc  hole   1, ceiling 28000, watch off: up 28000; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 829 (501 before), damaged 92; good again 10.1 s after
+  hdlc  hole   1, ceiling 28000, watch on : up 28000; garbled 0, slip repairs 1, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1112 (501 before), damaged 2; good again 0.8 s after
+  hdlc  hole  80, ceiling 28000, watch off: up 28000; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 833 (501 before), damaged 75; good again 10.0 s after
+  hdlc  hole  80, ceiling 28000, watch on : up 28000; garbled 0, slip repairs 2, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1024 (501 before), damaged 127; good again 2.6 s after
+  hdlc  hole 160, ceiling 28000, watch off: up 28000; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 838 (501 before), damaged 79; good again 9.9 s after
+  hdlc  hole 160, ceiling 28000, watch on : up 28000; garbled 0, slip repairs 1, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 1075 (501 before), damaged 74; good again 1.6 s after
+  o150  hole 160, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 0 (0 before), damaged 0; good again -1.0 s after
+  async hole   0, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 0, other 0; retrains 0, renegotiations 0; frames good 0 (0 before), damaged 12509; good again -1.0 s after
+  async hole 160, ceiling 48000, watch off: up 38666; garbled 0, slip repairs 0, rate rules 2, other 0; retrains 1, renegotiations 1; frames good 0 (0 before), damaged 8931; good again -1.0 s after
+v92_upstall: 172 checks, 0 failures

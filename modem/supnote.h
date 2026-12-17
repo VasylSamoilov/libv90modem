@@ -94,6 +94,8 @@ enum {
      * norate_check, from answer_t.v92_norate) */
     SUPR_V92_NO_RATE,       /* PCM upstream given up for the call: a retrain to V.90 (retrain) */
     SUPR_VFC_TX_TRIAL, SUPR_VFC_TX_RESTORE,
+    /* (#150) V.92's answerer: the PCM upstream's bits watch (v92_p34d.h v92hd_t; sup92d.c) */
+    SUPR_V92_GARBLED,       /* the bits, HDLC until then, garbled 4 s running: retrain */
     SUPR_COUNT
 };
 

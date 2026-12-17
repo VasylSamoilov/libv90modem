@@ -19,7 +19,24 @@
  *     lowest rate;
  *   - frames (SUPR_V92_FRAMES): the decoder's frames flagged bad
  *     SUP92_BAD_FRAMES or more times a second, SUP92_BAD_SECONDS seconds
- *     running: a lower rate.
+ *     running: a lower rate;
+ *   - (#150) garbled (SUPR_V92_GARBLED): the bits delivered, once they
+ *     have carried HDLC's fill, garbled (v92_p34d.h v92hd_t: no fill, no marking
+ *     idle, a run of 7 to 14 ones in every 1024 bits or fewer)
+ *     SUP92_GARBLED_S seconds running: a retrain (SUPA_RETRAIN, cause
+ *     frames), PCM upstream offered again. A slip that leaves the decoder
+ *     out of step with the data frames but not with the trellis frames
+ *     escapes the three above where every interval uses one constellation:
+ *     at 44000 bit/s (LC 56, M0 54) a slip of a sample or a hole of 160
+ *     left every LAPM frame damaged for good, the decoder flagging a frame
+ *     a second, its error under the point watch's (#150: a D-Modem caller
+ *     gave up after five polls). With V90M_OPT_UP_SLIP_REPAIR (cfg.up_slip)
+ *     and where the slip watch's fit cannot tell such a move, the first
+ *     SUP92_TRIES garbled seconds each move the decoder 4 symbols on
+ *     (v92d__try_frame: 4, 8, then the numbering it had), ahead of the
+ *     frames watch (whose lower rate mends no slip): a hole of 160
+ *     samples (4 modulo 12) or 80 (8) is mended in a second or two, and
+ *     the bits watch, back to no garble, asks for nothing more.
  * Neither of the first two while the line is quiet (cd_quiet: a dead line
  * leaves the canceller's own estimate of our echo, off the points too,
  * and the carrier watch ends that call as it is). A drop from the lowest
@@ -99,6 +116,9 @@
 #define SUP92_NOISE_FLOOR  256      /* a noise (linear^2) taken as this at least (RMS 16): on a
                                        clean line TRN1d measures 0, and data mode the codec's
                                        own steps (RMS 5) */
+#define SUP92_GARBLED_S    4        /* (#150) seconds in a row the bits garbled, for a retrain */
+#define SUP92_TRIES        3        /* (#150) ... of which, with the slip watch, a move of 4 symbols
+                                       at the end of each of the first: 4, 8, then back to 0 */
 
 /* the rate-up's (#31): its clock in units of 8192 samples (1.024 s), 16
  * bits (the per-second check, which runs it, is on the same grid) */
@@ -125,6 +145,14 @@ void     v92d__retrain(v92d_t *p, int ours);
 void     v92d__fail(v92d_t *p, int err);
 uint32_t v92d__dn_noise(const v92d_t *p);
 void     v92d__raise(v92d_t *p);
+/* (#150) the bits watch's second just ended (v92_p34d.h v92hd_t): the
+ * seconds in a row it has found garbled, this one counted (0: not
+ * garbled, or not armed) */
+int      v92d__garbled(v92d_t *p);
+/* (#150) with cfg.up_slip, where the slip watch's fit cannot tell a move
+ * of 4 symbols: the decoder moved 4 symbols on (an erasure for each), a
+ * decision of the slip watch's (SUPR_V92D_SLIP, repair). 1 when done */
+int      v92d__try_frame(v92d_t *p);
 
 /* a watch asked for a drop: c, SUP92_C_* */
 void sup92d_watch(v92d_t *p, int c);

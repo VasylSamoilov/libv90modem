@@ -4,6 +4,7 @@
 
 typedef char sup92_check[SUPR_V92_MILD == SUPR_V92_OFF + SUP92_C_MILD
                          && SUPR_V92_FRAMES == SUPR_V92_OFF + SUP92_C_FRAMES
+                         && SUP92_TRIES < SUP92_GARBLED_S
                          && (SUP92_GRACE_S << 7) >= SUP92_GRACE_MAX_S && SUP92_GRACE_MAX_S < 0x8000 ? 1 : -1];
 
 /* ---- the rate-up's clock and memory (cfg.rate_up) ---- */
@@ -73,14 +74,23 @@ static void up_check(v92d_t *p)
 }
 
 /* is the line still good enough for the rate, and (#31) good again for
- * a higher one? */
+ * a higher one? (#150) With the bits garbled q seconds in a row, the
+ * first SUP92_TRIES each a move of the decoder to try where the slip
+ * watch can make one (before the frames watch: a lower rate mends no
+ * slip; at 28000 bit/s and under a slip's damage brings that watch's
+ * drop in under 2 s), then a retrain at SUP92_GARBLED_S */
 void sup92d_second(v92d_t *p)
 {
     uint32_t nb = p->dec.bad_frames - p->bad_seen;
+    int q = v92d__garbled(p);
     p->bad_seen = p->dec.bad_frames;
     p->q_bad = (int16_t)(nb >= SUP92_BAD_FRAMES ? p->q_bad + 1 : 0);
+    if (q > 0 && q <= SUP92_TRIES && v92d__try_frame(p)) return;
     if (p->q_bad >= SUP92_BAD_SECONDS) sup92d_watch(p, SUP92_C_FRAMES);
-    else if (p->cfg.rate_up) up_check(p);
+    else if (q >= SUP92_GARBLED_S) {
+        supnote(&p->note, SUPR_V92_GARBLED, SUPA_RETRAIN, CEV_FRAMES, 0);
+        v92d__retrain(p, WHY_RX_FRAMES);
+    } else if (!q && p->cfg.rate_up) up_check(p);
 }
 
 void sup92d_data_again(v92d_t *p)

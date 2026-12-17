@@ -141,13 +141,26 @@ enum {
  * alike). At the end of each window of V92D_SL_WIN trellis frames, a rise
  * in the best path's mean gain a frame over its calm level, or a frame the
  * decoder flagged bad, starts a test: the last V92D_SL_TEST symbols fitted
- * to the code numbered as they were and a symbol later or earlier
- * (v92_dec_fit). The numbering that fits under 7/8 of both others' error
- * is the slip's: an erasure put in for a dropped sample (v92_dec_erase), a
- * repeated one left out. */
+ * to the code numbered as they were and (0.9.0) a symbol later or earlier,
+ * (#150) every other numbering of the data frame (v92_dec_fit). The
+ * numbering that fits under 7/8 of the others' error is the slip's: an
+ * erasure put in for each sample dropped (v92_dec_erase), each one
+ * repeated left out. A hole of many samples is the same slip as its
+ * length modulo 12. */
 #define V92D_SL_WIN   64        /* trellis frames a window (256 symbols) */
 #define V92D_SL_TEST  192       /* symbols tested (trn.rb holds the last 256) */
 #define V92D_SL_TRIES 4         /* rises in a row that no numbering explains before the level is the calm one */
+/* (#150) The test sets every numbering of the data frame's 12 against the
+ * one in use (V92D_SL_MIN to V92D_SL_MAX symbols away), each of those the
+ * fit cannot tell apart (4 or 8 symbols apart, the intervals they swap
+ * on the same constellations) fitted once. The best is a slip only when
+ * it fits under 7/8 of every numbering it can be told from; of those it
+ * cannot be told from, the one nearest the numbering in use is taken (a
+ * sample, not five). What the fit cannot tell (a move of 4 or 8 where
+ * every interval of the same parity uses one constellation) the bits
+ * watch tries (sup92d.c) */
+#define V92D_SL_MIN   (-5)
+#define V92D_SL_MAX   6
 typedef struct {
     uint32_t err_prev;          /* dec.err_avg after the last symbol */
     uint32_t sum;               /* the window's gains so far */
@@ -158,6 +171,49 @@ typedef struct {
     uint8_t  tries;             /* rises in a row that no numbering explained */
     uint8_t  pad[3];
 } v92slip_t;
+
+/* (#150) The PCM upstream's bits watch, data mode, always on (v92_p34d.c
+ * hd_*; the rule is the supervisor's, modem/sup92d.c). A slip can leave
+ * the decoder out of step with the data frames (12 symbols) while it stays
+ * in step with the trellis frames (4): a hole of 160 samples (a lost packet
+ * of 20 ms, no fill) moves the numbering by 4 (mod 12), and where every
+ * interval uses one constellation (44000 bit/s: LC 56, M0 54) the decoder's
+ * points and its error stay as they were, its moduli nearly always in
+ * range (a frame flagged a second); only the bits are wrong. So the
+ * delivered bits are watched for what HDLC (V.42's LAPM) cannot send: a
+ * run of 7 to 14 ones (bit stuffing leaves at most 5 in a frame, 6 in a
+ * flag; 7 and more ending an abort, 15 and more a marking idle). Random
+ * bits bring one such run in some 256. Armed by a second with HDLC's fill
+ * (V92D_HD_FILL flags or more in a row, a zero shared or two between) and
+ * no such run. A start-stop link never arms: its stop and start bits put a
+ * run of ones between any two runs of 6 (two such in a row at the most),
+ * and its characters 0xFC to 0xFF bring runs of 7 to 9 that could pass for
+ * garble at full load. That fill, or a marking idle (V92D_HD_MARK ones), is
+ * a sign of life that random bits do not give. Per second (8192 samples):
+ * garbled when armed, no sign of life, and one such run or more in every
+ * V92D_HD_GARBLED bits. Started again at each data mode. Its cost, some
+ * 12 ARM instructions a bit with the check that it is data mode (the
+ * bits and the run under way share one word, and only a run of 6 ones or
+ * more goes on to hd_run): cost-v92a 1.5 % more (436k instructions a
+ * second at 34666 bit/s). */
+#define V92D_HD_FILL      4     /* flags in a row, contiguous: fill */
+#define V92D_HD_MARK      32    /* ones in a row: a marking idle */
+#define V92D_HD_GARBLED   1024  /* bits per illegal run at most, in a garbled second */
+#define V92D_HD_FAR       (-0x40000000)   /* hd.flag_z: no flag for a long time */
+typedef struct {
+    uint32_t s;                 /* bits delivered this second (high 16: 49152 at most, the
+                                   check runs every 8192 samples), the ones in a row
+                                   now (low 16; at most 1024 kept at a second's end) */
+    int32_t  flag_z;            /* the zero that closed the last flag, counted as s's high
+                                   half was then (this second's count; < 0 an earlier one) */
+    uint16_t ill;               /* runs of 7 to 14 ones ended this second */
+    uint8_t  fill;              /* flags in a row, contiguous (to 255) */
+    uint8_t  life;              /* this second: fill or a marking idle */
+    uint8_t  filled;            /* this second: fill */
+    uint8_t  armed;
+    uint8_t  q;                 /* seconds in a row garbled (to 255) */
+    uint8_t  pad;
+} v92hd_t;
 
 typedef struct {
     v92d_cfg   cfg;
@@ -173,8 +229,11 @@ typedef struct {
     int        ncpd;                /* bits of our CPd */
     union {
         uint8_t   b[V92D_SBUF];     /* scratch for building sequences (no value kept between calls) */
-        v92slip_t slip;             /* (0.9.0, #68) the slip watch, in data mode alone (no sequence
-                                       is built then; started again at each data mode) */
+        struct {                    /* data mode alone (no sequence is built then; started
+                                       again at each data mode) */
+            v92slip_t slip;         /* (0.9.0, #68) the slip watch (cfg.up_slip) */
+            v92hd_t   hd;           /* (#150) the bits watch */
+        } dm;
     } sbits;
     /* echo */
     ec_t       ec;
@@ -310,6 +369,17 @@ int     v92d_retrain(v92d_t *p);
  * before the decoder, Q14: 16384 when they are taken as they are. Used by
  * v92d_tick; open for the tests. */
 int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2);
+
+/* (#150) The slip test's choice (v92_p34d.c slip_test): f[d - V92D_SL_MIN]
+ * the fit of the numbering d symbols from the one in use (d = V92D_SL_MIN
+ * .. V92D_SL_MAX; numberings the fit cannot tell apart on map m,
+ * v92d_same_fit, have the same). Returns the d of the slip, 0 for none.
+ * Used by the slip watch; open for the tests. */
+int     v92d_slip_pick(const v92_map_t *m, const uint32_t *f);
+/* 1 when the fit cannot tell numberings a and b apart on map m (b - a a
+ * multiple of 4, and every interval's constellation that of the interval
+ * b - a away) */
+int     v92d_same_fit(const v92_map_t *m, int a, int b);
 
 #ifdef P34D_TRACE
 /* Debug hook for a replay tool (../live/replay.c), called once per sample:

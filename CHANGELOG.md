@@ -15,6 +15,30 @@ this library's own answering modem, never against a real modem or server.
   without precoding no longer lifts the cap. The caller in #133 is a
   Trust Communicator 28K8, not a 33.6: after its type-0 MP it renegotiated
   by itself every 6.5 s, 31,200 and 28,800 in turn (#133).
+- V.92 answering with PCM upstream: a slip in the upstream (one sample, or
+  a lost packet of 20 ms without fill) no longer stalls the call. At
+  44000 bit/s such a slip left every LAPM frame from the caller damaged
+  for good with no retrain, because the decoder's error and frame checks
+  could not see it; a D-Modem caller gave up after five polls (#150).
+  A new bits watch, always on, checks what the decoder delivers: once a
+  second of it carried HDLC's flag fill and no run of 7 to 14 ones, four
+  seconds in a row with no fill, no marking idle and such runs at random
+  bits' rate bring a retrain, with PCM upstream offered again. It is a
+  decision with the new rule `V90M_RULE_V92_GARBLED` (`v92_garbled`),
+  action retrain, cause `rx_frames`. A link that never sent flag fill
+  (start-stop characters, no V.42) never arms it. On three clean
+  9-minute bench calls at 44000 it never fired.
+- `V90M_OPT_UP_SLIP_REPAIR`, V.92's PCM upstream: the slip watch now
+  tests every numbering of the 12-symbol data frame, not only one symbol
+  either way, so a hole of many samples is repaired as its length modulo
+  12. Where the fit cannot tell a move of 4 symbols (44000 bit/s), the
+  bits watch's first three garbled seconds each move the decoder 4
+  symbols (a `v92d_slip` repair each) before it asks for the retrain. A
+  hole of 160 samples at 44000 is mended about 1.5 s after the slip, with
+  no retrain.
+- `v90m-replay -U`: the slip watch (`V90M_OPT_UP_SLIP_REPAIR`) on.
+- `v90m_rule` gains `V90M_RULE_V92_GARBLED` at its end. No other public
+  layout, workspace limit or SONAME change.
 
 ## 0.9.3 (2026-12-15)
 
