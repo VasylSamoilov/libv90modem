@@ -67,14 +67,18 @@ static void retrain(v34dx_t *p, int ours) { note_stop(p); stop(p); p->retrain_ou
 static int far_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPC : V34_GPA; }
 static int own_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPA : V34_GPC; }
 
-/* #133: at 3429 baud the far modem's last MP asks us to precode (type 1,
- * a coefficient set). A Trust 33.6 that asks it at 31200 or 33600 decodes
- * nothing of ours, though 28800 with precoding and 31200 without it both
- * work: with such a caller our MP offers at most 28800 (renegotiations
- * included; a later MP of type 0 lifts it). At 3200 a precoding Conexant
- * takes our 31200 (fixture v34a), so other symbol rates are left alone. */
+/* #133: at 3429 baud the far modem's MP asks us to precode (type 1, a
+ * coefficient set). A Trust Communicator 28K8 that asks it at 31200 or
+ * 33600 decodes nothing of ours, though 28800 with precoding and 31200
+ * without it both work. With such a caller our MP offers at most 28800 for
+ * the rest of the call, renegotiations included: a later MP of type 0 does
+ * not lift it, since the Trust then renegotiates by itself every few
+ * seconds, 31200 and 28800 in turn. At 3200 a precoding Conexant takes our
+ * 31200 (fixture v34a), so other symbol rates are left alone. */
 #define PRECODE_MAX_AC 12
-static int far_precodes(const v34dx_t *p)
+static int far_mp_precodes(const v34dx_t *p);
+static int far_precodes(const v34dx_t *p) { return p->far_precoded || far_mp_precodes(p); }
+static int far_mp_precodes(const v34dx_t *p)
 {
     int k, i;
     if (!p->cfg.answer || p->cfg.sym_rate != 3429 || !p->far_mp.type) return 0;
@@ -345,6 +349,7 @@ static void on_mp(v34dx_t *p, const v34_mp_t *m)
     p->cand = *m;
     p->far_mp = *m;
     if (m->type) memcpy(p->far_h, m->h, sizeof p->far_h);
+    if (far_mp_precodes(p)) p->far_precoded = 1;    /* #133: for the rest of the call */
     p->got_far_mp = 1;
     if (m->ack) p->got_far_mpa = 1;
     if (v34_mp_is_cleardown(m)) p->far_clear = 1;

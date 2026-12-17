@@ -2077,6 +2077,7 @@ static void test_v34_early_reneg(void)
     pc.dx.max_rx_rate = 33600;
     pc.dx.ask_16pt = 1; pc.dx.ask_trellis = 2; pc.dx.ask_nonlinear = 1; pc.dx.ask_shaping = 1;
     pc.dx.ask_h[0][0] = 3277; pc.dx.ask_h[0][1] = -1638; pc.dx.ask_h[1][0] = -819;
+    pc.dx.reneg_type0 = 1;      /* its renegotiation MPs of Type 0, as the Trust's */
     v34peer_init(&p, &pc);
     for (n = 0; n < 8000L * 30; n++) {
         v90m_process_linear(e.m, &rx, &tx, 1);
@@ -2108,6 +2109,25 @@ static void test_v34_early_reneg(void)
     CHECK_EQ_I(r.last, V90M_CAUSE_OURS); CHECK_EQ_I(r.last_retrain, 0);
     CHECK(r.last_ms > 0 && r.last_ms < (unsigned)(data_at / 8));
     CHECK_EQ_I(r.retrain_ours + r.retrain_far, 0);
+    /* the Trust Communicator 28K8 of #133: a renegotiation of its own whose
+     * MP is of Type 0 (no precoding asked) and asks 33600 again. The
+     * ceiling stays for the call: still 28800 to it */
+    {
+        unsigned before = sx.renegotiations;
+        long t_end;
+        CHECK_EQ_I(v34dx_renegotiate(&p.dx, 33600), 0);
+        for (t_end = n + 8000L * 8; n < t_end; n++) {
+            v90m_process_linear(e.m, &rx, &tx, 1);
+            rx = v34peer_tick(&p, tx);
+        }
+        v90m_get_state(e.m, &st);
+        v90m_get_stats(e.m, &sx);
+        printf("  #133, then its own renegotiation with a Type 0 MP asking 33600: %d bit/s to it, "
+               "renegotiations %u more, end %d\n", st.tx_bps, sx.renegotiations - before, (int)st.end);
+        CHECK_EQ_I(st.end, V90M_END_NONE);
+        CHECK(sx.renegotiations > before);
+        CHECK_EQ_I(st.tx_bps, 28800);
+    }
     v90m_destroy(e.m);
 }
 
