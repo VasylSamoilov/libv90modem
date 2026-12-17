@@ -27,7 +27,9 @@
  * Printed per case: B1u's fit, the gate, the connection, the rates, the
  * retrains, INFO1d's bit 70, V.42 and its octets. The fit is computed here
  * as the engine computed it (v92d_up_scale on the training receiver's
- * samples, read where the engine leaves them). With arguments PPM[:WHEN]
+ * samples, read where the engine leaves them), and the host's figure
+ * (v90m_phase2_t.b1u_fit, 0.9.4) must be the same, with build_b1u_min the
+ * build's gate (145 with V92D_B1U_REJECT). With arguments PPM[:WHEN]
  * (WHEN 0 the whole call, 1 from B1u to the end of the start-up, 2 from
  * B1u to the end of the call): those cases printed, nothing checked.
  * Linked with the development archive (sim/resamp, api/v90modem_priv.h). */
@@ -119,6 +121,8 @@ static void e_data(end_t *e)
 
 typedef struct {
     int fit_seen, fit;          /* B1u's fit (of V92D_UP_EST) in the first start-up that measured it */
+    int api_fit, api_min;       /* the same as v90m_phase2_t.b1u_fit gave it, its first figure
+                                   (-1 none), and build_b1u_min */
     int gate;                   /* v92d failed with V92D_ERR_B1_FIT */
     int gate_data;              /* ... after a data mode of the call's */
     int retrains;
@@ -164,7 +168,7 @@ static void run(double ppm, int when, res_t *r)
     uint8_t a_rx = 0xFF, b_rx = 0xFF, a_tx, b_tx;
 
     memset(r, 0, sizeof *r);
-    r->fit = -1;
+    r->fit = r->api_fit = r->api_min = -1;
     e_init(&A, V90M_ROLE_ANSWER); e_init(&B, V90M_ROLE_ORIGINATE);
     if (!A.m || !B.m || !A.ec || !B.ec) return;
     an = v90m__answer(A.m); on = v90m__orig(B.m);
@@ -203,6 +207,11 @@ static void run(double ppm, int when, res_t *r)
          * in the very tick, so the engine is read in ANS_RETRAIN then */
         if (an->phase == ANS_P3X || an->phase == ANS_V92 || (an->phase == ANS_RETRAIN && v92_last)) {
             const v92d_t *p = &an->u.v92;
+            v90m_phase2_t q;
+            if (r->api_fit < 0 && v90m_get_phase2(A.m, &q, sizeof q) == (int)sizeof q && q.mode == V90M_P2_V92
+                && q.b1u_fit >= 0) {
+                r->api_fit = q.b1u_fit; r->api_min = q.build_b1u_min;
+            }
             if (!r->fit_seen && p->rx_on && p->b1_left > 0 && p->up_scale != 0) { r->fit = b1u_fit(p); r->fit_seen = 1; }
             if (!r->gate && p->state == V92D_FAILED && p->error == V92D_ERR_B1_FIT) {
                 r->gate = 1; r->gate_data = connected;
@@ -234,6 +243,13 @@ static void run(double ppm, int when, res_t *r)
     v90m_ec_destroy(A.ec); v90m_ec_destroy(B.ec);
 }
 
+/* the figure the host reads (v90m_phase2_t) is the engine's, and the build's gate */
+static void api_ok(const res_t *r)
+{
+    CHECK_EQ_I(r->api_fit, r->fit);
+    CHECK_EQ_I(r->api_min, V92D_B1U_REJECT ? V92D_UP_EST + 1 : V92D_B1U_MIN);
+}
+
 static void show(const char *what, const res_t *r)
 {
     printf("  %-10s B1u fit %3d of %d (gate %d): %s%s; %s %d up, %d down; retrains %d; INFO1d bit 70 %d;"
@@ -255,7 +271,7 @@ static void data_ok(const res_t *r)
  * mode (off the points, or the bench's switch); V.90 after one retrain */
 static void fell_back(const res_t *r, int forced)
 {
-    CHECK(r->fit_seen);
+    CHECK(r->fit_seen); api_ok(r);
     if (forced) CHECK(r->fit >= V92D_UP_EST * 9 / 10);
     else CHECK(r->fit >= 0 && r->fit < V92D_B1U_MIN);
     CHECK(r->gate); CHECK(!r->gate_data);
@@ -289,7 +305,7 @@ int main(int argc, char **argv)
 #else
     run(0, W_CALL, &r);
     show("as sent", &r);
-    CHECK(r.fit_seen); CHECK(r.fit >= V92D_B1U_MIN); CHECK(r.fit >= V92D_UP_EST * 9 / 10);
+    CHECK(r.fit_seen); api_ok(&r); CHECK(r.fit >= V92D_B1U_MIN); CHECK(r.fit >= V92D_UP_EST * 9 / 10);
     CHECK(!r.gate);
     CHECK_EQ_I(r.retrains, 0);
     CHECK_EQ_I(r.conn, V90M_CONN_V92);

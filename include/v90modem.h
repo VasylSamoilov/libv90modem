@@ -2248,6 +2248,19 @@ typedef struct {
                                    8-octet boundary, so a 64-bit host's sizeof would hide
                                    the next member appended in its padding; with this, any
                                    member appended changes sizeof on every host */
+    /* (0.9.4, appended) V.92's B1u gate on this start-up (v92/v92_p34d.h
+     * V92D_B1U_MIN): of the first 144 symbols of the caller's B1u, how many
+     * sat within a quarter spacing of their point (at scale 1 or the gain
+     * measurement's best). Under b1u_min the start-up failed there, before
+     * data mode, and the retrain offered no PCM upstream: the call went on
+     * as V.90. For the host's log of every V.92 start-up: read it once it
+     * leaves -1 (the record is replaced at the retrain's Phase 2, so read
+     * it before; a rejected start-up retrains in the very sample) */
+    int32_t      b1u_fit;       /* 0..144; -1 not measured: mode not V90M_P2_V92, B1u not yet
+                                   in (Phases 3 and 4), or the equalised A-law 24000 start
+                                   (not gated) */
+    int32_t      build_b1u_min; /* this library's build: the gate's threshold (100; 145: every
+                                   start-up fails, the bench's V92D_B1U_REJECT) */
 } v90m_phase2_t;
 int      v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size);
 

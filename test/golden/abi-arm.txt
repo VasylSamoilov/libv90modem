@@ -254,7 +254,7 @@ type v90m_p2_rate size 12 align 4
 field v90m_p2_rate.max_rate 0 4
 field v90m_p2_rate.hi_carrier 4 4
 field v90m_p2_rate.preemph 8 4
-type v90m_phase2_t size 276 align 4
+type v90m_phase2_t size 284 align 4
 field v90m_phase2_t.size 0 4
 field v90m_phase2_t.mode 4 4
 field v90m_phase2_t.short_p2 8 4
@@ -291,6 +291,8 @@ field v90m_phase2_t.mp_up_rates 260 4
 field v90m_phase2_t.cp_up_rates 264 4
 field v90m_phase2_t.cp_down_bps 268 4
 field v90m_phase2_t.reserved0 272 4
+field v90m_phase2_t.b1u_fit 276 4
+field v90m_phase2_t.build_b1u_min 280 4
 type v90m_spec_t size 65552 align 4
 field v90m_spec_t.start_ms 0 4
 field v90m_spec_t.n 4 2

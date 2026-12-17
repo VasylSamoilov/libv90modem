@@ -146,11 +146,12 @@ enum {
  * whole call, 100 to 5000 ppm from B1u on) 71 to 90; noise, at one scale,
  * 66 to 75 (on_watch's 46 to 52 %). The call's first start-up after
  * short Phase 1 keeps PCM upstream on offer once, as for any start-up
- * failure (ans_v90.c). V92D_B1U_REJECT 1, the bench's switch (a build of its own, e.g. v90d's
+ * failure (ans_v90.c). The host reads the figure as v90m_phase2_t.b1u_fit.
+ * V92D_B1U_REJECT 1, the bench's switch (a build of its own, e.g. v90d's
  * LIBV90M_DEFS=-DV92D_B1U_REJECT=1): every start-up's B1u fails the gate,
- * whatever its fit. Never in a release. The equalised start (24000 A-law
- * after a lead frame, eq_fit) is not gated: the equaliser is what puts
- * its symbols on the points. */
+ * whatever its fit (still measured and reported). Never in a release. The
+ * equalised start (24000 A-law after a lead frame, eq_fit) is not gated:
+ * the equaliser is what puts its symbols on the points. */
 #ifndef V92D_B1U_MIN
 #define V92D_B1U_MIN 100
 #endif
@@ -274,6 +275,10 @@ typedef struct {
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
     int16_t    up_eq_q14[V92D_EQ_TAPS];
+    int16_t    b1u_fit;             /* (0.9.4) this start-up's B1u gate figure (v92d_up_scale's
+                                       fit, of V92D_UP_EST); -1 not measured: before B1u, or the
+                                       equalised start. In the hole the taps leave before the
+                                       int below: v92d_t keeps its size (v90m_mem_size) */
     int        up_equalized;
     int32_t    up_scale;            /* data mode: what the received samples are multiplied by
                                        before the decoder, Q14: 1 / the caller's gain over

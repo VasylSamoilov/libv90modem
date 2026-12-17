@@ -1,3 +1,3 @@
 v92_b1u: B1u's gate (V92D_B1U_MIN 100 of 144; V92D_B1U_REJECT, the bench's switch), our caller and answerer with V.42
   as sent    B1u fit 143 of 144 (gate 100): shut; V.90 31200 up, 52000 down; retrains 1; INFO1d bit 70 0; V.42 up, octets 29012 up, 48532 down, 0 wrong
-v92_b1u: 25 checks, 0 failures
+v92_b1u: 27 checks, 0 failures
