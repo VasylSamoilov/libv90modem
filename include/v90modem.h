@@ -666,9 +666,15 @@ typedef enum {
  * trellis and the moduli decoded out of step, until the error watches ask
  * for a lower rate or the V.34 upstream; with it, a rise in the decoder's
  * error or a frame it flags bad starts a test of the last 192 symbols
- * numbered as they were and a symbol either way; a numbering that fits
- * clearly better is the slip, repaired in place (an erasure for a dropped
- * sample, a repeated one left out). Each is a decision with rule
+ * numbered as they were and (#150) every other numbering of the data
+ * frame (-5 to +6 symbols: a hole of many samples is its length modulo
+ * 12); a numbering that fits clearly better is the slip, repaired in place
+ * (an erasure for each dropped sample, each repeated one left out). (#150)
+ * Where the fit cannot tell a move of 4 symbols (every interval of the
+ * same parity on one constellation, as at 44000 bit/s, so a hole of 160
+ * or 80 samples), the PCM upstream's bits watch (always on: rule
+ * V90M_RULE_V92_GARBLED) asks for moves of 4 symbols at its first three
+ * garbled seconds instead, each a repair too. Each is a decision with rule
  * V90M_RULE_V92D_SLIP, action V90M_ACT_REPAIR, cause V90M_CAUSE_RX_FRAMES.
  * v90m_mem_size() unchanged. Off by default (docs/api.md "The slip
  * watch") */
@@ -1828,7 +1834,12 @@ typedef enum {
     V90M_RULE_V92_NO_RATE,      /* the design carries none of the upstream rates the caller's Ja
                                    enables: PCM upstream given up, a retrain to V.90 (retrain) */
     V90M_RULE_VFC_TX_TRIAL,    /* repeated LAPM polls or retries, try a small level increase */
-    V90M_RULE_VFC_TX_RESTORE   /* return to the profile level */
+    V90M_RULE_VFC_TX_RESTORE,  /* return to the profile level */
+    /* (appended, #150) V.92's answerer, its PCM upstream's bits */
+    V90M_RULE_V92_GARBLED      /* the bits received, HDLC (flag fill seen) until then, garbled
+                                  4 s running (the decoder out of step with the data frames):
+                                  retrain, cause V90M_CAUSE_RX_FRAMES. Always on; never on a
+                                  link that sent no HDLC fill (start-stop, no V.42) */
 } v90m_rule;
 
 /* what the decision did (v90m_decision.action), cheapest first */

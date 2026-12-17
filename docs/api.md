@@ -1171,6 +1171,7 @@ The rules (`V90M_RULE_*`, appended to only; `v90m_rule_name`):
 | `v32_slip` | V.32bis's and V.32terbo's slip watch (`V90M_OPT_V32_SLIP_REPAIR`) | a sample dropped or repeated on the way: the receiver moved back in step (repair; cause `rx_frames`) |
 | `noisy_training` | the training watch (`V90M_OPT_RETRAIN_CLEAN`), V.34 and the V.90 / V.92 answerer's V.34 upstream | a start-up that trained in noise, the noise gone and the rate still short of the call's best: a retrain (cause `rate_up`) |
 | `v92_off`, `v92_mild`, `v92_frames` | the V.92 answerer's PCM upstream (0.8.0's watches; the supervisor's rules in `modem/sup92d.c` from #71, recorded with or without the rate-up) | its drops: decisions off their points (5 of the last 16 windows of 64 ms), fewer near them than the rate was designed for (8 of 16 under 13/16; not at the lowest rate), the decoder's frames wrong 4 times a second two seconds running; a step of 4000 down (at the lowest rate, 24000, a retrain, after which the caller keeps V.34 upstream; cause `rx_errors`). Its signal gone is `lost` (the end). With `V90M_OPT_V92_RATE_UP` its raise after them is `up_step` (a higher rate, its ceiling the rate before the drops), and `up_refused` when the raise's design gave no more |
+| `v92_garbled` | the V.92 answerer's PCM upstream bits watch (#150; always on, the supervisor's rule in `modem/sup92d.c`) | the bits received, once a second of them carried HDLC's flag fill (V.42's LAPM) and no run of 7 to 14 ones, garbled four seconds running (no fill, no marking idle, one such run or more in every 1024 bits): the decoder out of step with the data frames where its error and frame checks cannot see it (44000 bit/s, a slip of a sample or a hole of 160): a retrain (cause `rx_frames`), PCM upstream offered again. Never on a link that sent no fill (start-stop characters, no V.42). With `V90M_OPT_UP_SLIP_REPAIR` its first three garbled seconds each try a move of the decoder by 4 symbols first (`v92d_slip`); see "The slip watch" |
 | `v90a_slip` | V.90's and V.92's downstream slip watch (`V90M_OPT_V90_SLIP_REPAIR`), calling | a sample dropped or repeated on the way: the downstream's symbols numbered again (repair; cause `rx_frames`) |
 | `v90d_slip` | the V.90 upstream's slip watch (`V90M_OPT_UP_SLIP_REPAIR`), answering | a sample dropped or repeated on the way: the answerer's V.34 receiver moved back in step, in data mode or Phases 3 and 4 (repair; cause `rx_frames`) |
 | `v92d_slip` | the V.92 PCM upstream's slip watch (`V90M_OPT_UP_SLIP_REPAIR`), answering | a sample dropped or repeated on the way: the answerer's decoder moved back in step with the data frames, in data mode (repair; cause `rx_frames`) |
@@ -1610,12 +1611,41 @@ ms). A window's mean over 1.5 times its calm level and 32 more, or a
 frame the decoder flagged bad in it, starts a test: the last 192 symbols,
 as the decoder took them (the samples and the baseline each was taken
 against are still held), fitted to the code (`v92_dec_fit`, a Viterbi
-from any state, no traceback) numbered as they were, a symbol later and a
-symbol earlier. A numbering that fits with under 7/8 of both others'
-error is the slip's: for a dropped sample an erasure takes its place in
-the decoder (`v92_dec_erase`, every class with a point as likely as any),
-a repeated one is left out (`v92d_slip`, `V90M_ACT_REPAIR`, cause
-`V90M_CAUSE_RX_FRAMES`). The frames from the slip to the repair are lost
+from any state, no traceback) numbered as they were and (#150) every
+other numbering of the data frame's 12, -5 to +6 symbols away (up to
+0.9.3 a symbol later and a symbol earlier only): a hole of many samples
+is the same slip as its length modulo 12, so a lost packet of 20 ms
+without fill (160 samples) moves the numbering by 4, one of 10 ms by 8 (-4).
+Numberings the fit cannot tell apart (4 or 8 symbols apart with the
+same constellations in the intervals they swap) are fitted once. A
+numbering that fits with under 7/8 of the error of every numbering it
+can be told from is the slip's; of those it cannot be told from, the one
+nearest the numbering in use. For each dropped sample an erasure takes
+its place in the decoder (`v92_dec_erase`, every class with a point as
+likely as any), each repeated one is left out (`v92d_slip`,
+`V90M_ACT_REPAIR`, cause `V90M_CAUSE_RX_FRAMES`).
+
+(#150) Where every interval of the same parity uses one constellation
+(44000 bit/s: LC 56, M0 54, one constellation in all twelve), a move of
+4 symbols leaves the trellis in step and the points where they were: the
+fit, the error and the moduli (a frame flagged a second) cannot see it,
+and only the bits are wrong. On a D-Modem caller every LAPM frame was
+damaged from such a slip on and no watch acted. The bits watch (always
+on, `v92_garbled` above) sees it in the bits; with this option its first
+three garbled seconds each move the decoder 4 symbols on (4, 8, then
+back to the numbering it had: a repair each, `v92d_slip`), ahead of the
+frame watch's drop (a lower rate mends no slip), and it asks for its
+retrain only at the fourth. The bits watch takes each data frame's bits
+from the decoder at once and scans them 32 at a time: 0.67 % of
+cost-v92a (ARMv5), with the decoder's descrambler now a frame at a time
+beside it saving 0.70 %, so cost-v92a ends 0.04 % under main's at
+3c5d9c52 (29478774 to 29467736). Replays of the two recordings in
+`test/fixtures/replay-v92-upstall.sh` (a slip of a sample, a hole of 160,
+both at 44000): the repair 1.5 s after the slip and nothing more, where
+without the option the retrain comes 4.6 to 5.6 s after it.
+`test/api/test_v92_upstall.c` (simulation, 38666 and 28000 bit/s, holes
+of 1, 80 and 160): with the option LAPM's frames good again 0.1 to 3.3 s
+after the slip, no retrain. The frames from the slip to the repair are lost
 (some 100 to 600 symbols): V.42 sends them again. No test for 192
 symbols after a repair. A rise no numbering explains four windows in a
 row is the line's new calm level. In simulation, with
@@ -1624,10 +1654,10 @@ the better shifted numbering's error was 0.95 of the one in use at the
 least (`late`), 1.16 elsewhere; after one (four drifts, the upstream
 alone, 60 s each), 0.26 to 0.94 of it, and the three over 7/8 had the
 slip half a window back and were taken a window later. Its state (24
-bytes) lives in the engine's scratch for its sequences, which data mode
-does not build: `v90m_mem_size()` does not move. It watches data mode
-only: a slip in B1u still fails it, and a slip in Phases 3 and 4 is left
-to the start-up as before.
+bytes, and the bits watch's 16 beside it) lives in the engine's scratch
+for its sequences, which data mode does not build: `v90m_mem_size()`
+does not move. It watches data mode only: a slip in B1u still fails it,
+and a slip in Phases 3 and 4 is left to the start-up as before.
 
 On the bearer harness (`tools/ab-run.sh -m V.92`, every profile, 10
 seeds; `build/bearer-trial -o 768`, both slip watches at both ends,

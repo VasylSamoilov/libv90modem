@@ -112,7 +112,7 @@ int v92_dec_init(v92_dec_t *d, const v92_map_t *map, v92_putbit_fn put, void *us
     memset(d, 0, sizeof *d);
     if (v92_map_check(map) != 0) return V92_ERR_RANGE;
     d->map = map;
-    d->put = put;
+    d->out.bit = put;
     d->user = user;
     d->descramble = 1;
     v90_scr_init(&d->scr);
@@ -165,6 +165,7 @@ void v92_dec_any_start(v92_dec_t *d)
 
 void v92_dec_set_descramble(v92_dec_t *d, int on) { d->descramble = (uint8_t)(on != 0); }
 void v92_dec_set_hard(v92_dec_t *d, int on) { d->hard = (uint8_t)(on != 0); }
+void v92_dec_set_frame(v92_dec_t *d, v92_frame_fn fn) { d->out.frame = fn; d->by_frame = 1; }
 
 uint32_t v92_dec_quality(const v92_dec_t *d)
 {
@@ -185,11 +186,16 @@ static void decided(v92_dec_t *d, int eta)
         uint8_t bits[V92_MAX_K];
         d->frames++;
         if (v92_mod_decode(&d->mod, d->ki, bits)) d->bad_frames++;
-        for (n = 0; n < m->K; n++) {
-            int b = bits[n];
-            if (d->descramble) b = v90_descramble_gpa(&d->scr, b);
-            d->put(d->user, b);
+        if (!d->by_frame) {
+            for (n = 0; n < m->K; n++) {
+                int b = bits[n];
+                if (d->descramble) b = v90_descramble_gpa(&d->scr, b);
+                d->out.bit(d->user, b);
+            }
+            return;
         }
+        if (d->descramble) v90_descramble_gpa_bits(&d->scr, bits, m->K);
+        d->out.frame(d->user, bits, m->K);
     }
 }
 

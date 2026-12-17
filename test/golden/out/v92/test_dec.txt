@@ -1,3 +1,3 @@
   slip: trellis 16 soft: the erased frame 14 bits wrong, the rest 0
   slip: trellis 16 hard: the erased frame 14 bits wrong, the rest 0
-test_dec: 446 checks, 0 failures
+test_dec: 503 checks, 0 failures
