@@ -415,7 +415,7 @@ engine's header has an error without its name here
 | `V32_ERR_` | V.32bis, either role (v32/v32.h) | `NO_TONE`, `TRAIN`, `NO_RATE`, `CARRIER` |
 | `P2D_ERR_` | answering V.90 / V.92 Phase 2 (modem/p2d.h) | `INFO0`, `REV`, `TONE_A`, `INFO1A`, `PCM_UP`, `TIME` |
 | `P34_ERR_` | answering V.90 Phases 3, 4, data (modem/p34d.h) | `NO_S`, `JA`, `UINFO`, `NO_S2`, `DIL_END`, `CPT`, `CP`, `RATE`, `B1`, `CLEARDOWN`, `CARRIER`, `HANGUP` |
-| `V92D_ERR_` | answering V.92 with PCM upstream (v92/v92_p34d.h) | `NO_RU`, `JA`, `UINFO`, `NO_SU`, `CPT`, `DESIGN`, `CPU`, `B1`, `CLEARDOWN`, `HANGUP`, `CARRIER` |
+| `V92D_ERR_` | answering V.92 with PCM upstream (v92/v92_p34d.h) | `NO_RU`, `JA`, `UINFO`, `NO_SU`, `CPT`, `DESIGN`, `CPU`, `B1`, `CLEARDOWN`, `HANGUP`, `CARRIER`, `B1_FIT` (a start-up's B1u off the points; V.90 follows) |
 | `P2N_ERR_` | answering V.34 Phase 2 (modem/p2ans.h) | `INFO0`, `REV`, `INFO1C`, `NO_RATE`, `TIME` |
 | `DX_ERR_` | V.34 Phases 3, 4, data, either role (modem/v34dx.h) | `CFG`, `NO_S`, `RATE`, `B1`, `CLEARDOWN`, `CARRIER`, `HANGUP` |
 | `V34A_ERR_` | answering V.34 (modem/v34ans.h) | `PHASE2`, `TRAINING` (only where Phase 2's or the training's own cause is missing), `RETRAINS`, `CLEARDOWN`, `CARRIER`, `HANGUP` |
@@ -1015,6 +1015,8 @@ took the upstream it took.
 | `mp_up_max_bps`, `mp_up_rates` | V.90 mode: our last MP's upstream ceiling (bits 24:27 x 2400) and rates (bits 36:48, bit 0 = 4800) |
 | `cp_up_rates`, `cp_down_bps` | V.90 mode: the caller's last CP, its upstream rates (bits 36:48) and the downstream rate it asked |
 | `reserved0` | always 0. The members before it end 4 octets short of an 8-octet boundary; it fills them, so that a member appended later changes `sizeof` on 64-bit hosts too (276 octets with a 32-bit `size_t`, 280 with a 64-bit one) |
+| `b1u_fit` | (0.9.4, appended) V.92's B1u gate on this start-up: of the first 144 symbols of the caller's B1u, how many sat within a quarter spacing of their point (at scale 1 or the gain measurement's best). Under `build_b1u_min` the start-up failed there, before data mode, and the retrain offered no PCM upstream (the call went on as V.90). -1: not measured (mode not `V90M_P2_V92`, B1u not yet in, or the equalised A-law 24000 start, which is not gated). The record is replaced at the retrain's Phase 2, and a rejected start-up retrains in the very sample it is measured: a host that logs every V.92 start-up reads it once it leaves -1 |
+| `build_b1u_min` | (0.9.4, appended) this library's build: the gate's threshold (`V92D_B1U_MIN`, default 100; 145 when built with the bench's `V92D_B1U_REJECT`, which fails every start-up). The struct is 284 octets with a 32-bit `size_t`, 288 with a 64-bit one, and ends on its alignment |
 
 The rates (`up_bps` to `cp_down_bps`) are live: what they are at the call,
 not what Phase 2 left (a rate renegotiation moves them).

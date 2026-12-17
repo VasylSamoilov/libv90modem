@@ -821,8 +821,8 @@ int main(int argc, char **argv)
             ms += (uint64_t)((int32_t)v * v);
         }
         ms /= V92D_UP_EST;
-        c1 = v92d_up_scale(&m, &t, k0, (uint32_t)ms);
-        c2 = v92d_up_scale(&m, &t, k0, (uint32_t)(4 * ms));
+        c1 = v92d_up_scale(&m, &t, k0, (uint32_t)ms, NULL);
+        c2 = v92d_up_scale(&m, &t, k0, (uint32_t)(4 * ms), NULL);
         printf("  35 symbols on the points at scale 2 only: scale %.3f with the power as designed, %.3f with it 6 dB under\n",
                c1 / 16384.0, c2 / 16384.0);
         CHECK_EQ_I(c1, 16384);

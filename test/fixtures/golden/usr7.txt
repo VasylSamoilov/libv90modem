@@ -162,6 +162,7 @@ answer tone at 5.567 s in the recording; the modem starts 0.200 s before it
  21.696 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 1 ack 1 E2u 1; design 2 (8963 steps); sending signal 16
  21.696 s    V.92 state 8 (error 0), 40000 bit/s up, 54666 down, PCM upstream offered; peak1 929, Jp frac 57088
  21.697 s    V.92 sending signal 17 (CPd is 5784 bits)
+ 21.726 s    V.92 B1u fit 138 of 144 (gate 100): open
  21.733 s    V.92 sending signal 18 (CPd is 5784 bits)
  21.791 s  modem phase V92 (V.34 engine state 0 error 0)
  21.791 s    V.42 state 0, retrains 0, p34 state 0

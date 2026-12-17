@@ -112,8 +112,9 @@ enum {
     V92D_ERR_B1,        /* B1u not received in time, or wrong */
     V92D_ERR_CLEARDOWN, /* the caller asked to clear down */
     V92D_ERR_HANGUP,    /* we cleared down (v92d_cleardown) */
-    V92D_ERR_CARRIER    /* upstream signal lost in data mode; or our renegotiation's Rd
+    V92D_ERR_CARRIER,   /* upstream signal lost in data mode; or our renegotiation's Rd
                            answered by no Ru in its time: the caller gone */
+    V92D_ERR_B1_FIT     /* a start-up's B1u off the points (V92D_B1U_MIN): no PCM upstream */
 };
 
 /* v92d_t.rd_unanswered (0.8.0), as p34d's P34_RD_* (modem/p34d.h): an Rd
@@ -130,6 +131,33 @@ enum {
                                tolerated (see put_data) */
 #define V92D_UP_EST 144    /* B1u symbols the caller's gain is measured on (within the
                                255 samples the training receiver keeps) */
+/* (0.9.4) The B1u gate, start-ups alone (not a renegotiation's B1u). Of
+ * B1u's first V92D_UP_EST symbols, the most within a quarter of the spacing
+ * of their point at any scale the gain measurement tries (v92d_up_scale's
+ * fit). Under V92D_B1U_MIN the caller's PCM upstream is not on the
+ * network's sampling instants (an unlocked clock, a rate converter on the
+ * way: ticket 196) and data mode would carry nothing: the start-up fails
+ * there, 18 ms into B1u, with V92D_ERR_B1_FIT, and the answerer's retrain
+ * offers no PCM upstream for the rest of the call (modem/ans_v90.c), so the
+ * caller gets V.90. Measured (2026-12-16): D-Modem over SIP 143 and 144 (8
+ * calls, 44000 and 28000); the recorded hardware calls that connect 113
+ * (cxe, 26666) to 143; every recorded B1u at or under 90 (21 calls) also
+ * fails its bits; simulated callers off the clock (1 to 20 ppm for the
+ * whole call, 100 to 5000 ppm from B1u on) 71 to 90; noise, at one scale,
+ * 66 to 75 (on_watch's 46 to 52 %). The call's first start-up after
+ * short Phase 1 keeps PCM upstream on offer once, as for any start-up
+ * failure (ans_v90.c). The host reads the figure as v90m_phase2_t.b1u_fit.
+ * V92D_B1U_REJECT 1, the bench's switch (a build of its own, e.g. v90d's
+ * LIBV90M_DEFS=-DV92D_B1U_REJECT=1): every start-up's B1u fails the gate,
+ * whatever its fit (still measured and reported). Never in a release. The
+ * equalised start (24000 A-law after a lead frame, eq_fit) is not gated:
+ * the equaliser is what puts its symbols on the points. */
+#ifndef V92D_B1U_MIN
+#define V92D_B1U_MIN 100
+#endif
+#ifndef V92D_B1U_REJECT
+#define V92D_B1U_REJECT 0
+#endif
 #define V92D_EQ_TAPS 9
 #define V92D_SBUF  (324 + 17 * (V92_DSN_LZ2 + V92_DSN_LP1 + V92_MAX_LC) + 72)  /* our CPd, bits */
 
@@ -247,6 +275,10 @@ typedef struct {
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
     int16_t    up_eq_q14[V92D_EQ_TAPS];
+    int16_t    b1u_fit;             /* (0.9.4) this start-up's B1u gate figure (v92d_up_scale's
+                                       fit, of V92D_UP_EST); -1 not measured: before B1u, or the
+                                       equalised start. In the hole the taps leave before the
+                                       int below: v92d_t keeps its size (v90m_mem_size) */
     int        up_equalized;
     int32_t    up_scale;            /* data mode: what the received samples are multiplied by
                                        before the decoder, Q14: 1 / the caller's gain over
@@ -370,9 +402,12 @@ int     v92d_retrain(v92d_t *p);
  * the V92D_UP_EST samples of t from k0 on (the first symbols of B1u, data
  * frame interval 0 at k0), sliced on m, with eu2 the mean square of u(n)
  * the design expects (linear^2), what the samples are to be multiplied by
- * before the decoder, Q14: 16384 when they are taken as they are. Used by
+ * before the decoder, Q14: 16384 when they are taken as they are. *fit
+ * (fit may be NULL): the most of the samples within a quarter of the
+ * spacing of their point, at scale 1 or the fine search's best (the B1u
+ * gate's figure, V92D_B1U_MIN). Used by
  * v92d_tick; open for the tests. */
-int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2);
+int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2, int *fit);
 
 /* (#150) The slip test's choice (v92_p34d.c slip_test): f[d - V92D_SL_MIN]
  * the fit of the numbering d symbols from the one in use (d = V92D_SL_MIN

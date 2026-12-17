@@ -185,8 +185,18 @@ void trace_b(answer_t *a, long src)
                 x->cfg.sym_rate, x->cfg.tx_car_num, x->cfg.tx_car_den, x->cfg.rx_car_num, x->cfg.rx_car_den, x->cfg.tx_preemph); }
     }
     {   /* how the V.92 engine ended, when the answerer has just left it */
-        static int was;
+        static int was, lfit = -1;
         int is = a->phase == ANS_P3X || a->phase == ANS_V92;
+        /* (0.9.4) the start-up's B1u gate figure once measured (a gate
+         * that shuts leaves the engine in the same sample) */
+        if ((is || was) && a->u.v92.b1u_fit != lfit) {
+            const v92d_t *m = &a->u.v92;
+            lfit = m->b1u_fit;
+            if (lfit >= 0)
+                printf("%7.3f s    V.92 B1u fit %d of %d (gate %d): %s\n", src / 8000.0, lfit, V92D_UP_EST,
+                       V92D_B1U_REJECT ? V92D_UP_EST + 1 : V92D_B1U_MIN,
+                       m->state == V92D_FAILED && m->error == V92D_ERR_B1_FIT ? "shut, no PCM upstream" : "open");
+        }
         if (was && !is) {
             const v92d_t *m = &a->u.v92;
             printf("%7.3f s    INFO1a: sections %d, Ltot %d, Lmax %d, MD %d, UINFO %d\n", src / 8000.0, m->cfg.sections, m->cfg.ltot, m->cfg.lmax, m->cfg.md_len, m->cfg.uinfo);

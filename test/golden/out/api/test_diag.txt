@@ -1,4 +1,4 @@
-  names: 161 codes in 21 families, each named once
+  names: 162 codes in 21 families, each named once
   V.90, the answerer hears nothing from its Phase 2 on:
     answerer end 1: P2D_ERR_INFO0, phase2, V.90, data reached 0
     caller end 1: P2L_ERR_REV, phase2, V.90, data reached 0
@@ -37,4 +37,4 @@
   V.22bis to data mode (no cleardown signal: the call goes on):
     answerer end 0: none, data, V.22bis, data reached 1
     caller end 0: none, data, V.22bis, data reached 1
-diag: 13709 checks, 0 failures
+diag: 13873 checks, 0 failures

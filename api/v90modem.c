@@ -2281,6 +2281,11 @@ int v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size)
     t.info1a_freq_off = d->info1a.pcm ? 0 : d->info1a.freq_off;
     t.build_tilt_db10 = P2D_3429_TILT_DB10;
     t.build_force3429 = P2D_3429_FORCE;
+    /* (0.9.4) Phase 2 done with INFO1a's Table 18 starts v92d in the same
+     * tick (ans_v90.c start_v92), and nothing else takes the union until
+     * the next Phase 2 is done: u.v92 is this start-up's engine */
+    t.b1u_fit = t.mode == V90M_P2_V92 ? a->u.v92.b1u_fit : -1;
+    t.build_b1u_min = V92D_B1U_REJECT ? V92D_UP_EST + 1 : V92D_B1U_MIN;
     {
         v90m_state st;
         v90m_get_state(m, &st);

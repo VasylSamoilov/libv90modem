@@ -95,6 +95,7 @@ int v92d_init(v92d_t *p, const v92d_cfg *cfg)
     p->state = V92D_WAIT_RU;
     r = v90tx_init(&p->tx, cfg->alaw, cfg->uinfo);
     ec_init(&p->ec); p->ec_mu = -1;
+    p->b1u_fit = -1;
     tonedet_init(&p->tone_a, TONEDET_2400);     /* Tone A for more than 50 ms (9.7.1.2) */
     v92_p6_init(&p->p6);
     /* Table 21: Jd as in V.90 with bits 47 and 48 zero */
@@ -435,13 +436,14 @@ static int32_t up_search(const v92_map_t *m, const v92_trn_t *t, int32_t k, int3
     return best;
 }
 
-int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2)
+int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32_t eu2, int *fit)
 {
     uint64_t pw = 0, ex;
     int32_t c, lo, hi, j;
-    int f1, fc, ff;
+    int f1, fc, ff, unused;
 
-    f1 = up_fit(m, t, k0, UP_UNITY, 1);
+    if (!fit) fit = &unused;
+    *fit = f1 = up_fit(m, t, k0, UP_UNITY, 1);
     if (f1 >= V92D_UP_EST - V92D_UP_EST / 8) return UP_UNITY;
     for (j = 0; j < V92D_UP_EST; j++) {
         int32_t s = v92_trn_sample(t, k0 + j);
@@ -461,8 +463,17 @@ int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32
     c = up_search(m, t, k0, c - c / 4, 15, 41, 3, lo, hi, &fc);
     if (fc < 0) return UP_UNITY;
     c = up_search(m, t, k0, c - c * 3 / 100, 7, 10, 1, lo, hi, &ff);
+    if (ff > f1) *fit = ff;
     if (ff < V92D_UP_EST * 3 / 4 || ff <= f1 + V92D_UP_EST / 8) return UP_UNITY;
     return c;
+}
+
+/* the B1u gate (v92_p34d.h V92D_B1U_MIN, V92D_B1U_REJECT): shut on this
+ * start-up's B1u with this fit (-1 not measured: only the bench's switch
+ * shuts it then). A renegotiation's B1u is never gated */
+static int b1u_shut(const v92d_t *p, int fit)
+{
+    return !p->in_reneg && (V92D_B1U_REJECT || (fit >= 0 && fit < V92D_B1U_MIN));
 }
 
 /* V92D_UP_EST symbols of B1u are in from sample k0 on: measure, and if the
@@ -470,14 +481,19 @@ int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32
 static void up_measure(v92d_t *p, int32_t k0)
 {
     int32_t c;
+    int fit;
 
     p->up_scale = UP_UNITY;
-    if (p->trn.k - k0 > 255 || p->dsn.i <= 0) return;     /* (cannot happen) */
+    if (p->trn.k - k0 > 255 || p->dsn.i <= 0) {         /* (cannot happen) */
+        if (b1u_shut(p, -1)) fail(p, V92D_ERR_B1_FIT);
+        return;
+    }
     /* The fit has been validated only for 24 kbit/s companded A-law starts
      * after the caller's extra lead frame. Leave other starts on the
      * existing gain estimator. */
     if (!p->in_reneg && p->cfg.alaw && !p->cfg.rx_linear &&
         p->up_rate == 24000 && p->b1_leads && eq_fit(p, k0)) {
+        if (b1u_shut(p, -1)) { fail(p, V92D_ERR_B1_FIT); return; }
         if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
         v92_dec_any_start(&p->dec);
         p->up_equalized = 1;
@@ -488,7 +504,11 @@ static void up_measure(v92d_t *p, int32_t k0)
     }
     /* E[u^2] of the design's trial, linear^2 */
     c = v92d_up_scale(&p->cpd.map, &p->trn, k0,
-                      (uint32_t)(((uint64_t)p->dsn.usum << 14) / (uint32_t)p->dsn.i));
+                      (uint32_t)(((uint64_t)p->dsn.usum << 14) / (uint32_t)p->dsn.i), &fit);
+    if (!p->in_reneg) p->b1u_fit = (int16_t)fit;
+    /* a start-up whose B1u sits on no scale's points has no PCM upstream:
+     * V.90 after the retrain */
+    if (b1u_shut(p, fit)) { fail(p, V92D_ERR_B1_FIT); return; }
     if (c == UP_UNITY) return;
     /* the caller is off the designed level: B1u again from its first symbol
      * (and its leading data frames of Ki = 0 looked for again) */

@@ -331,17 +331,22 @@ static void test_cfg(void)
 #endif
     CHECK_EQ_I(sizeof(v90m_ec_cfg), 136);
     /* v90m_phase2_t (0.9.0): size_t, then 32-bit members only (v90m_info0
-     * 36, v90m_p2_rate 12), reserved0 last so that no tail padding hides
-     * an appended member: 276 after a 32-bit size_t, 280 after a 64-bit
-     * one, both without padding */
+     * 36, v90m_p2_rate 12), reserved0 so that no tail padding hides an
+     * appended member: 276 after a 32-bit size_t, 280 after a 64-bit one,
+     * both without padding. (0.9.4) b1u_fit and build_b1u_min appended in
+     * a pair, past every 0.9.0 library's sizeof and again without padding:
+     * 284 and 288 */
     CHECK_EQ_I(sizeof(v90m_info0), 36); CHECK_EQ_I(sizeof(v90m_p2_rate), 12);
     CHECK_EQ_I(offsetof(v90m_phase2_t, mode), sizeof(size_t));
     CHECK_EQ_I(offsetof(v90m_phase2_t, cp_down_bps), sizeof(size_t) + 264);
-    CHECK_EQ_I(sizeof(v90m_phase2_t), offsetof(v90m_phase2_t, reserved0) + 4);
+    CHECK_EQ_I(offsetof(v90m_phase2_t, b1u_fit), offsetof(v90m_phase2_t, reserved0) + 4);
+    CHECK_EQ_I(sizeof(v90m_phase2_t), offsetof(v90m_phase2_t, build_b1u_min) + 4);
 #if SIZE_MAX == 0xFFFFFFFFu
-    CHECK_EQ_I(sizeof(v90m_phase2_t), 276);
+    CHECK_EQ_I(offsetof(v90m_phase2_t, b1u_fit), 276);
+    CHECK_EQ_I(sizeof(v90m_phase2_t), 284);
 #else
-    CHECK_EQ_I(sizeof(v90m_phase2_t), 280);
+    CHECK_EQ_I(offsetof(v90m_phase2_t, b1u_fit), 280);
+    CHECK_EQ_I(sizeof(v90m_phase2_t), 288);
 #endif
     /* (0.9.0: peer_busy appended, 4 octets and the padding to an 8-octet member) */
 #if ULONG_MAX == 0xFFFFFFFFu && SIZE_MAX == 0xFFFFFFFFu
