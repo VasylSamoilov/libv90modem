@@ -46,14 +46,23 @@ typedef struct {                /* one trellis frame of survivor history */
                                    the surviving branch, 2 bits each */
 } v92_vstep_t;
 
+/* a data frame's K bits in one call, in place of K calls of put(): bits[j]
+ * (0 or 1) is the frame's bit j, b0 first */
+typedef void (*v92_frame_fn)(void *user, const uint8_t *bits, int nbits);
+
 typedef struct {
     const v92_map_t *map;
-    v92_putbit_fn put;
+    union {
+        v92_putbit_fn bit;      /* by_frame 0 */
+        v92_frame_fn frame;     /* by_frame 1 (v92_dec_set_frame) */
+    } out;
     void     *user;
     v90_scr_t scr;
     v92_mod_t mod;
     uint8_t   descramble;       /* 1: bits are descrambled before put() */
     uint8_t   hard;             /* 1: no trellis decoding (diagnostic) */
+    uint8_t   by_frame;         /* 1: out.frame, else out.bit (in padding: the
+                                   struct's size is unchanged) */
     /* code tables, built by v92_dec_init */
     uint8_t   nstates;          /* 16, 32 or 64 */
     uint8_t   nin;              /* branches into each state: 4, 8 or 16 */
@@ -105,6 +114,10 @@ void v92_dec_set_descramble(v92_dec_t *d, int on);
  * constellation, no trellis decoding and no delay. The reference the BER
  * test compares against. Call right after v92_dec_init(). */
 void v92_dec_set_hard(v92_dec_t *d, int on);
+
+/* fn takes each data frame's bits in one call, with the same user, in place
+ * of put() (which is no longer called). Call right after v92_dec_init(). */
+void v92_dec_set_frame(v92_dec_t *d, v92_frame_fn fn);
 
 /* Force out the decisions still inside the Viterbi decoder (end of a test,
  * before a cleardown). Only whole data frames are delivered. */

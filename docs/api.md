@@ -1635,7 +1635,11 @@ on, `v92_garbled` above) sees it in the bits; with this option its first
 three garbled seconds each move the decoder 4 symbols on (4, 8, then
 back to the numbering it had: a repair each, `v92d_slip`), ahead of the
 frame watch's drop (a lower rate mends no slip), and it asks for its
-retrain only at the fourth. Replays of the two recordings in
+retrain only at the fourth. The bits watch takes each data frame's bits
+from the decoder at once and scans them 32 at a time: 0.67 % of
+cost-v92a (ARMv5), with the decoder's descrambler now a frame at a time
+beside it saving 0.70 %, so cost-v92a ends 0.04 % under main's at
+3c5d9c52 (29478774 to 29467736). Replays of the two recordings in
 `test/fixtures/replay-v92-upstall.sh` (a slip of a sample, a hole of 160,
 both at 44000): the repair 1.5 s after the slip and nothing more, where
 without the option the retrain comes 4.6 to 5.6 s after it.

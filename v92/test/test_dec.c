@@ -370,6 +370,57 @@ static void test_init(void)
     CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), V92_ERR_RANGE);
 }
 
+static uint8_t g_fr[MAXBITS];
+static int g_nfr, g_fr_odd;
+static void put_frame(void *u, const uint8_t *bits, int nbits)
+{
+    int i;
+    (void)u;
+    if (nbits != 30) g_fr_odd++;
+    for (i = 0; i < nbits; i++) {
+        if (bits[i] > 1) g_fr_odd++;
+        if (g_nfr < MAXBITS) g_fr[g_nfr] = bits[i];
+        g_nfr++;
+    }
+}
+
+/* frame mode (v92_dec_set_frame): the bits of put(), K a call and put()
+ * not called, descrambled or not, on a line with errors */
+static void test_frame(void)
+{
+    int tr, desc;
+    for (tr = 0; tr < 3; tr++)
+        for (desc = 0; desc < 2; desc++) {
+            v92_map_t m;
+            v92_enc_t e;
+            v92_dec_t db, df;
+            uint32_t ns = 5u + (uint32_t)tr;
+            int n, frames = 300;
+            make_map2(&m, tr);
+            g_seed = 91u + (uint32_t)tr; g_ntx = g_nrx = g_nfr = g_fr_odd = 0;
+            CHECK_EQ_I(v92_enc_init(&e, &m, NULL, get_rand, NULL), 0);
+            CHECK_EQ_I(v92_dec_init(&db, &m, put_bit, NULL), 0);
+            CHECK_EQ_I(v92_dec_init(&df, &m, put_bit, NULL), 0);
+            v92_dec_set_frame(&df, put_frame);
+            v92_dec_set_descramble(&db, desc);
+            v92_dec_set_descramble(&df, desc);
+            for (n = 0; n < 12 * frames; n++) {
+                int32_t y = v92_enc_symbol(&e, NULL) + (int32_t)(tu_lcg(&ns) % 1201) - 600;
+                v92_dec_put(&db, y, NULL);
+                v92_dec_put(&df, y, NULL);
+            }
+            v92_dec_flush(&db);
+            v92_dec_flush(&df);
+            CHECK_EQ_I(g_nrx, 30 * frames);
+            CHECK_EQ_I(g_nfr, g_nrx);
+            CHECK_EQ_I(g_fr_odd, 0);
+            CHECK(memcmp(g_rx, g_fr, (size_t)g_nrx) == 0);
+            CHECK_EQ_I(df.frames, db.frames);
+            CHECK_EQ_I(df.bad_frames, db.bad_frames);
+            if (desc) CHECK(count_diff(0, 30 * frames) > 0);   /* the line had errors */
+        }
+}
+
 int main(void)
 {
     test_slice();
@@ -379,5 +430,6 @@ int main(void)
     test_quality();
     test_slip();
     test_init();
+    test_frame();
     T_REPORT("test_dec");
 }

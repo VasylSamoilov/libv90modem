@@ -4,6 +4,7 @@
 #include "clock.h"
 #include "v90_pcm.h"
 #include "fixmath.h"
+#include "compiler.h"
 #include "v92_mod.h"
 #include "../modem/sup92.h"
 
@@ -108,7 +109,7 @@ int v92d_init(v92d_t *p, const v92d_cfg *cfg)
 
 /* ---- data mode receiver ---- */
 
-static void hd_bit(v92hd_t *h, int bit);
+static void hd_word(v92hd_t *h, uint32_t w, int nb);
 
 static void put_data(void *user, int bit)
 {
@@ -139,9 +140,40 @@ static void put_data(void *user, int bit)
     } else if (p->rx_ready && p->cfg.putbit && !p->cd_quiet) {
         /* (nothing is delivered from a line that has gone quiet: what the
          * decoder makes of silence is not data) */
-        if (p->state == V92D_DATA) hd_bit(&p->sbits.dm.hd, bit);
         p->cfg.putbit(p->cfg.user, bit);
     }
+}
+
+/* v92_dec's frame(): a data frame's bits to put_data one by one and, if
+ * put_data gives them to the host in data mode, to the bits watch 32 at a
+ * time. (Whether it does is the same for every bit of a frame: B1u is
+ * whole data frames and never data mode, and the rest does not change
+ * inside one. Should the host's putbit leave data mode, the watch starts
+ * again in the next.) */
+static void put_frame(void *user, const uint8_t *bits, int nbits)
+{
+    v92d_t *p = (v92d_t *)user;
+    int watch = p->state == V92D_DATA && p->b1_left <= 0 && p->rx_ready && p->cfg.putbit && !p->cd_quiet;
+    int n, j;
+    for (n = 0; n < nbits; n += 32) {
+        int e = nbits - n < 32 ? nbits - n : 32;
+        uint32_t w = 0;                         /* bit 0 the first */
+        for (j = 0; j < e; j++) {
+            int b = bits[n + j];
+            put_data(p, b);
+            w = w >> 1 | (uint32_t)b << 31;
+        }
+        if (watch) hd_word(&p->sbits.dm.hd, w >> (32 - e), e);
+    }
+}
+
+/* the upstream decoder from its first symbol on, a data frame at a time to
+ * put_frame */
+static int dec_init(v92d_t *p, const v92_map_t *m)
+{
+    if (v92_dec_init(&p->dec, m, put_data, p) != 0) return -1;
+    v92_dec_set_frame(&p->dec, put_frame);
+    return 0;
 }
 
 /* CLK_REBASE_AT samples of the training receiver's clock (trn.k) in data
@@ -159,7 +191,7 @@ static void rebase(v92d_t *p)
 /* E2u is over: symbol m is the first of B1u */
 static void upstream_start(v92d_t *p, int32_t m)
 {
-    if (p->dsn_state != 2 || v92_dec_init(&p->dec, &p->cpd.map, put_data, p) != 0) { fail(p, V92D_ERR_B1); return; }
+    if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->up_scale = 0;
     p->up_equalized = 0;
@@ -192,7 +224,7 @@ static void b1u_lead(v92d_t *p, int16_t y)
     if (v92_eta_to_k(m, i, y < 0 ? -j - 1 : j) == 0) p->b1_zero++;
     if (++p->b1_sym < V92_DFRAME) return;
     if (p->b1_zero < V92_DFRAME - 2 || p->b1_leads >= V92D_B1U_LEAD) { p->b1_sym = -1; return; }
-    if (v92_dec_init(&p->dec, m, put_data, p) != 0) { fail(p, V92D_ERR_B1); return; }
+    if (dec_init(p, m) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->m_b1u += V92_DFRAME;
     p->b1_left = (int32_t)V92_B1U_FRAMES * m->K; p->b1_bad = p->b1_bad_tail = 0;
@@ -446,7 +478,7 @@ static void up_measure(v92d_t *p, int32_t k0)
      * existing gain estimator. */
     if (!p->in_reneg && p->cfg.alaw && !p->cfg.rx_linear &&
         p->up_rate == 24000 && p->b1_leads && eq_fit(p, k0)) {
-        if (v92_dec_init(&p->dec, &p->cpd.map, put_data, p) != 0) { fail(p, V92D_ERR_B1); return; }
+        if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
         v92_dec_any_start(&p->dec);
         p->up_equalized = 1;
         p->data_k = k0;
@@ -461,7 +493,7 @@ static void up_measure(v92d_t *p, int32_t k0)
     /* the caller is off the designed level: B1u again from its first symbol
      * (and its leading data frames of Ki = 0 looked for again) */
     if (p->trn.k - (k0 - V92_DFRAME * p->b1_leads) > 255) return;
-    if (v92_dec_init(&p->dec, &p->cpd.map, put_data, p) != 0) { fail(p, V92D_ERR_B1); return; }
+    if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->up_scale = c;
     p->m_b1u -= V92_DFRAME * p->b1_leads;
@@ -960,15 +992,34 @@ static void hd_run(v92hd_t *h, uint32_t n, int32_t z)
     } else if (n >= V92D_HD_MARK) h->life = 1;
 }
 
-/* each bit delivered in data mode: the count and the run of ones under way
- * (s's halves), a run of 6 or more to hd_run as a zero ends it */
-static void hd_bit(v92hd_t *h, int bit)
+/* trailing zeros of x, 0 to 31; x must not be 0 */
+static inline int hd_ctz(uint32_t x) { return 31 - V90M_CLZ32(x & (0u - x)); }
+
+/* nb (1 to 32) delivered bits, bit 0 of w the first: the count and the run
+ * of ones under way (s's halves), each run of 6 or more to hd_run as the
+ * zero that ends it, in their order. Only zeros with 6 ones before them in
+ * w are looked at one by one, and the first zero, whose run may have begun
+ * before w. */
+static void hd_word(v92hd_t *h, uint32_t w, int nb)
 {
-    uint32_t s = h->s + 0x10000u, n;
-    if (bit) { h->s = s + 1; return; }
-    n = s & 0xFFFFu;
-    h->s = s - n;
-    if (n >= 6) hd_run(h, n, (int32_t)(s >> 16));
+    uint32_t cnt = h->s >> 16, run = h->s & 0xFFFFu;
+    uint32_t z = ~w & (0xFFFFFFFFu >> (32 - nb));      /* the zeros */
+    uint32_t a, b, e;
+    int p0, pl;
+
+    if (!z) { h->s += ((uint32_t)nb << 16) + (uint32_t)nb; return; }
+    p0 = hd_ctz(z);
+    pl = 31 - V90M_CLZ32(z);
+    if (run + (uint32_t)p0 >= 6) hd_run(h, run + (uint32_t)p0, (int32_t)(cnt + (uint32_t)p0 + 1));
+    /* e: the zeros after the first with bits j-1 to j-6 all ones */
+    a = w << 1; b = a & (a << 1);
+    e = z & b & (b << 2) & (b << 4) & ~((uint32_t)1 << p0);
+    while (e) {
+        int j = hd_ctz(e), r = 31 - V90M_CLZ32(z & (((uint32_t)1 << j) - 1));
+        hd_run(h, (uint32_t)(j - r - 1), (int32_t)(cnt + (uint32_t)j + 1));
+        e &= e - 1;
+    }
+    h->s = (cnt + (uint32_t)nb) << 16 | (uint32_t)(nb - 1 - pl);
 }
 
 int v92d__garbled(v92d_t *p)

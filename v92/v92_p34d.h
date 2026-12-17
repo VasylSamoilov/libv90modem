@@ -191,11 +191,15 @@ typedef struct {
  * garble at full load. That fill, or a marking idle (V92D_HD_MARK ones), is
  * a sign of life that random bits do not give. Per second (8192 samples):
  * garbled when armed, no sign of life, and one such run or more in every
- * V92D_HD_GARBLED bits. Started again at each data mode. Its cost, some
- * 12 ARM instructions a bit with the check that it is data mode (the
- * bits and the run under way share one word, and only a run of 6 ones or
- * more goes on to hd_run): cost-v92a 1.5 % more (436k instructions a
- * second at 34666 bit/s). */
+ * V92D_HD_GARBLED bits. Started again at each data mode. It takes the
+ * decoder's data frames whole (v92_dec_set_frame), 32 bits to a word: only
+ * a word's first zero and the zeros with 6 ones before them in it are
+ * looked at one by one (hd_word). Its cost (ARMv5, cost-check's qprof
+ * count of cost-v92a, 34666 bit/s): 0.67 % of the call's (some 200k
+ * instructions a second, about 6 a bit), where the first version, a bit
+ * at a time in put_data, took 1.48 %. The decoder's descrambler working a
+ * frame at a time (v90_descramble_gpa_bits) saves 0.70 % beside it, so
+ * cost-v92a is 0.04 % under main's at 3c5d9c52. */
 #define V92D_HD_FILL      4     /* flags in a row, contiguous: fill */
 #define V92D_HD_MARK      32    /* ones in a row: a marking idle */
 #define V92D_HD_GARBLED   1024  /* bits per illegal run at most, in a garbled second */

@@ -27,7 +27,11 @@ this library's own answering modem, never against a real modem or server.
   decision with the new rule `V90M_RULE_V92_GARBLED` (`v92_garbled`),
   action retrain, cause `rx_frames`. A link that never sent flag fill
   (start-stop characters, no V.42) never arms it. On three clean
-  9-minute bench calls at 44000 it never fired.
+  9-minute bench calls at 44000 it never fired. It reads each data
+  frame's bits at once, 32 at a time (0.67 % of cost-v92a on ARMv5), and
+  the V.92 decoder now descrambles a frame at a time, which saves 0.70 %:
+  cost-v92a ends 0.04 % under main's at 3c5d9c52. The data delivered is
+  bit for bit the same.
 - `V90M_OPT_UP_SLIP_REPAIR`, V.92's PCM upstream: the slip watch now
   tests every numbering of the 12-symbol data frame, not only one symbol
   either way, so a hole of many samples is repaired as its length modulo
