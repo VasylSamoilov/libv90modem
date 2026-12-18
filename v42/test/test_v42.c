@@ -1050,6 +1050,64 @@ static void test_detection_mirror(void)
     check_flow(&ab); check_flow(&ba);
 }
 
+/* Answerer, a caller that sends flags for flags_ms, then mark for mark_ms,
+ * then (odp) the ODP until it sees two ADPs, as a USR Courier V.92 caller
+ * does; then LAPM: our originator without the detection phase
+ * (flags, XID, SABME). Returns ms from the ODP's start to the second ADP,
+ * or -1 if none came; checks that LAPM comes up and carries data. */
+static int flags_then(int flags_ms, int mark_ms, int odp)
+{
+    v42hdlc_tx_t fl; v42det_tx_t odpt; v42det_rx_t adp;
+    int t, i, seen = -1, end = flags_ms + mark_ms + (odp ? 1000 : 0);
+    setup(); ca.detect = 0;
+    v42ec_init(&B, &cb);
+    v42hdlc_tx_init(&fl);
+    v42det_tx_init(&odpt, V42DET_PAT_ODP, 10);
+    v42det_rx_init(&adp, 1);
+    for (t = 0; t < end && seen < 0; t++) {
+        for (i = 0; i < BITS_PER_MS; i++) {
+            int b = v42ec_tx_bit(&B), c;
+            tap_bit(&tb, b);
+            if (v42det_rx_bit(&adp, b) == V42DET_ADP_V42) seen = t - flags_ms - mark_ms;
+            c = t < flags_ms ? v42hdlc_tx_bit(&fl) : t < flags_ms + mark_ms ? 1 : v42det_tx_bit(&odpt);
+            v42ec_rx_bit(&B, c);
+        }
+        v42ec_tick(&B, 1);
+        now_ms++;
+        if (t == flags_ms + mark_ms - 1) {
+            /* the flags started the protocol phase: flags back, no ADP yet */
+            CHECK_EQ_I(v42ec_state(&B), V42EC_ESTABLISH);
+            CHECK(tb.first_zero >= 0 && tb.first_zero < 200);
+            CHECK_EQ_I(B.det_tx.patterns, 0);
+            CHECK_EQ_I(seen, -1);
+        }
+    }
+    v42ec_init(&A, &ca);
+    CHECK(run_until_both(V42EC_CONNECTED, 3000) >= 0);
+    flow_fill(&ab, 3000, F_TEXT); flow_fill(&ba, 3000, F_TEXT);
+    CHECK(run_until_done(5000) >= 0);
+    check_flow(&ab); check_flow(&ba);
+    CHECK_EQ_I(A.l.lapm.violations, 0); CHECK_EQ_I(B.l.lapm.violations, 0);
+    return seen;
+}
+
+/* An ODP after the caller's flags still gets the ADP (V.42 7.2.1.3), once;
+ * flags with no ODP still need none */
+static void test_detection_flags_then_odp(void)
+{
+    int t = flags_then(175, 420, 1);
+    CHECK(t >= 0 && t <= 20);                           /* the ADP at once */
+    CHECK(B.det_tx.patterns >= 10);                     /* at least ten times */
+    CHECK_EQ_I(B.sub, 1);
+
+    /* flags, mark, then LAPM's frames with no ODP: no ADP, as before */
+    CHECK_EQ_I(flags_then(175, 420, 0), -1);
+    CHECK_EQ_I(B.det_tx.patterns, 0);
+    /* flags straight into LAPM */
+    CHECK_EQ_I(flags_then(175, 0, 0), -1);
+    CHECK_EQ_I(B.det_tx.patterns, 0);
+}
+
 /* v42ec_abort: in every state the endpoint stops at once and says nothing */
 static void test_abort_states(void)
 {
@@ -1636,6 +1694,7 @@ int main(void)
     test_release_busy();
     test_detection_off();
     test_detection_mirror();
+    test_detection_flags_then_odp();
     test_abort_states();
     test_comp_negotiation();
     test_comp_error();

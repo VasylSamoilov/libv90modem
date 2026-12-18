@@ -24,9 +24,13 @@
  * Behaviour worth knowing:
  *   - Answerer: mark until the ODP, then the ADP "EC" at least ten times and
  *     on until the originator's flags or first frame arrive. Flags or a
- *     frame without any ODP also start the protocol phase. If T400 passes
- *     with neither, an alternating DC1 pair in progress can get up to
- *     5 ms more once (default timer, known receive rate >= 14400).
+ *     frame without any ODP also start the protocol phase. An ODP that
+ *     follows such flags before any frame (a USR Courier V.92 caller sends
+ *     flags, mark, then the ODP) is still answered with the ADP, once:
+ *     the endpoint is back in V42EC_DETECT until the flags come again.
+ *     If T400 passes with neither ODP nor flags nor a frame, an alternating
+ *     DC1 pair in progress can get up to 5 ms more once (default timer,
+ *     known receive rate >= 14400).
  *     Otherwise the endpoint goes to V42EC_ASYNC (or disconnects with
  *     V42EC_R_NO_EC when cfg.fallback is 0). Characters that arrived during
  *     the detection phase are then delivered to v42ec_read().
@@ -275,6 +279,11 @@ typedef struct v42ec {
     uint8_t watch_live;       /* phase.watch initialized, kept through disconnect */
     uint8_t mnp5_enabled;        /* ordinary MNP answer, off after reset */
     uint8_t t400_held;           /* One hold for an incomplete LR or ODP, never both. */
+    /* (in the octet after t400_held: no size change) answerer
+     * establishing on flags alone, before LAPM's first frame: 1, an ODP
+     * still gets the ADP; 2, it came, the ADP from the next flag boundary
+     * (ODP_LATE_* in v42.c) */
+    uint8_t odp_late;
     /* the HST link (v42ec_set_link). Per call: hst_call, the modem has
      * said ON (latched: the call is HST to its end); link_none, it has
      * said NONE before any ON (latched: get is not asked again until the

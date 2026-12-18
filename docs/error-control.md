@@ -143,7 +143,10 @@ repeats it (an LR, within the HST window of our training's end plus 5 s).
 **The detection phase** (V.42 7.2.1). The originator sends the ODP until
 two ADPs are seen, or the answerer's flags (an answerer without the
 detection phase), or T400 passes; the answerer sends mark until the ODP,
-then the ADP. If T400 passes without an error-correcting peer, the
+then the ADP. Flags or a frame without an ODP start LAPM at once; an ODP
+that follows such flags before any frame still gets the ADP, once (a USR
+Courier V.92 caller sends flags, mark, then the ODP, and waits for the
+ADP). If T400 passes without an error-correcting peer, the
 endpoint goes to `V90M_EC_ASYNC` (start-stop, no correction) with
 `fallback` 1, or disconnects (`V90M_EC_R_NO_EC`) with `fallback` 0
 (`v42/v42.h`).
