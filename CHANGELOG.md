@@ -8,6 +8,17 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.9.5 (2026-12-18)
+
+- V.42 answering: an ODP that arrives after the caller's HDLC flags, before
+  any LAPM frame, now gets the ADP. A USR Courier V.92 caller (3453C) sends
+  flags as its data starts, then mark, then the ODP, and waits for the ADP.
+  Our answerer took the flags as the start of LAPM (V.42 7.2.1.3) and never
+  answered, so the call never reached error control. The ADP goes out once
+  per call; callers that send the ODP first, or flags and frames with no
+  ODP, are unchanged. Found on a member's recorded calls; not yet
+  live-confirmed. No layout, workspace or SONAME change.
+
 ## 0.9.4 (2026-12-17)
 
 - V.42 answering: the detection phase now waits 3000 ms for the caller's
