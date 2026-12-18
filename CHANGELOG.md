@@ -8,6 +8,19 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.42 answering, receive rate 14400 bit/s or more: before an ODP, the
+  caller's flags start LAPM only once 32 have come in a row (7 ms at 34667
+  bit/s); until then mark goes on. It was three flags. A USR Courier V.92
+  caller (3453C) opens its data with a stuck transmit buffer of up to five
+  flags and an abort, over and over, then sends mark, then the ODP: it got
+  our flags where V.42 7.2.1.3 has mark. A frame still starts LAPM at once.
+  Slower lines, HST calls and a host that does not call
+  `v90m_ec_set_rates` keep three flags. Checked on recorded calls' bits; not
+  yet live-confirmed that it brings these calls up. No layout, workspace or
+  SONAME change.
+
 ## 0.9.5 (2026-12-18)
 
 - V.42 answering: an ODP that arrives after the caller's HDLC flags, before

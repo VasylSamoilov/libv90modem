@@ -143,10 +143,15 @@ repeats it (an LR, within the HST window of our training's end plus 5 s).
 **The detection phase** (V.42 7.2.1). The originator sends the ODP until
 two ADPs are seen, or the answerer's flags (an answerer without the
 detection phase), or T400 passes; the answerer sends mark until the ODP,
-then the ADP. Flags or a frame without an ODP start LAPM at once; an ODP
-that follows such flags before any frame still gets the ADP, once (a USR
-Courier V.92 caller sends flags, mark, then the ODP, and waits for the
-ADP). If T400 passes without an error-correcting peer, the
+then the ADP. Without an ODP, a frame starts LAPM at once, and so do flags
+in a row: 32 of them when the receive rate given (`v90m_ec_set_rates`) is
+14400 bit/s or more (18 ms there, 7 ms at 34667), three on a slower line,
+on an HST call or with no rate given. Fewer flags do not, and mark goes on:
+a USR Courier V.92 caller (3453C) opens its data with a stuck transmit
+buffer of up to five flags and an abort, over and over, then sends mark,
+then the ODP. So give the rates right after the create or the reset, before
+the first bit. An ODP that follows the flags before any frame still gets
+the ADP, once. If T400 passes without an error-correcting peer, the
 endpoint goes to `V90M_EC_ASYNC` (start-stop, no correction) with
 `fallback` 1, or disconnects (`V90M_EC_R_NO_EC`) with `fallback` 0
 (`v42/v42.h`).

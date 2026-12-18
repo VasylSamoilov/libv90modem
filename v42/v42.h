@@ -23,11 +23,15 @@
  *
  * Behaviour worth knowing:
  *   - Answerer: mark until the ODP, then the ADP "EC" at least ten times and
- *     on until the originator's flags or first frame arrive. Flags or a
- *     frame without any ODP also start the protocol phase. An ODP that
- *     follows such flags before any frame (a USR Courier V.92 caller sends
- *     flags, mark, then the ODP) is still answered with the ADP, once:
- *     the endpoint is back in V42EC_DETECT until the flags come again.
+ *     on until the originator's flags or first frame arrive. Without any
+ *     ODP, a frame or flags in a row also start the protocol phase: three,
+ *     or 32 on a fast line (v42ec_set_rates gave a receive rate of 14400 or
+ *     more; not HST). Fewer flags do not, and mark goes on: a USR Courier
+ *     V.92 caller's data starts with a stuck transmit buffer that repeats up
+ *     to five of them and an abort, then comes mark, then the ODP. An ODP
+ *     that follows the flags before any frame is still answered with the
+ *     ADP, once: the endpoint is back in V42EC_DETECT until the flags come
+ *     again.
  *     If T400 passes with neither ODP nor flags nor a frame, an alternating
  *     DC1 pair in progress can get up to 5 ms more once (default timer,
  *     known receive rate >= 14400).
