@@ -304,6 +304,8 @@ void v42ec__finish(v42ec_t *e, int reason)
     e->t400 = e->t_est = -1;
 }
 
+enum { ODP_LATE_WATCH = 1, ODP_LATE_ADP };     /* v42ec_t.odp_late */
+
 /* protocol establishment phase begins (7.2.2) */
 static void start_protocol(v42ec_t *e)
 {
@@ -315,9 +317,42 @@ static void start_protocol(v42ec_t *e)
         v42hdlc_tx_flags(&e->htx, PREAMBLE_FLAGS);
         if (e->cfg.detect) e->orig_wait = ORIG_WAIT_BITS;
         else v42lapm_start(&e->l.lapm);
-    } else if (e->t_est < 0 && e->cfg.establish_ms > 0) {
-        e->t_est = e->cfg.establish_ms;
+    } else {
+        if (e->t_est < 0 && e->cfg.establish_ms > 0) e->t_est = e->cfg.establish_ms;
+        /* flags with no ODP before them: an ODP may still come (ans_odp) */
+        e->odp_late = e->cfg.detect && e->sub == 0 ? ODP_LATE_WATCH : 0;
+        if (e->odp_late) v42det_rx_init(&e->det_rx, 0);
     }
+}
+
+/* answerer, 7.2.1.3: the ODP is seen; the ADP goes out from here */
+static void ans_odp(v42ec_t *e)
+{
+    e->sub = 1;
+    e->protocol = V42EC_PROTO_LAPM;
+    e->t400 = -1;
+    ring_reset(&e->rxr);
+    if (e->cfg.mnp.enable) mnp2_rx_init(&e->phase.hunt2, LR_MAX_BODY);
+    if (e->cfg.establish_ms > 0) e->t_est = e->cfg.establish_ms;
+}
+
+/* Answerer establishing on the originator's flags alone, before any frame:
+ * a USR Courier V.92 caller sends flags, then mark, then the ODP, and waits
+ * for the ADP, which flags do not replace for it. V.42 7.2.1.2 has the
+ * originator send the ODP first; 7.2.1.3 has an answerer that observes the
+ * ODP send the ADP at once. Back to the detection phase with the ADP
+ * (from the next flag boundary, hdlc_bit) until the flags come again.
+ * Once per call: sub is 1 from here. Returns 1 when the ODP was seen. */
+static int ans_odp_after_flags(v42ec_t *e, int bit)
+{
+    if (v42det_rx_bit(&e->det_rx, bit) != V42DET_ODP) return 0;
+    e->state = V42EC_DETECT;
+    e->want_hdlc = 0;
+    v42det_tx_init(&e->det_tx, V42DET_PAT_ADP_V42, 8);
+    /* else tx_bit_full sends it at once */
+    e->odp_late = e->hdlc_tx_on ? ODP_LATE_ADP : 0;
+    ans_odp(e);
+    return 1;
 }
 
 static void enter_async(v42ec_t *e)
@@ -674,7 +709,14 @@ static void hdlc_next(v42ec_t *e)
 
 static int hdlc_bit(v42ec_t *e)
 {
-    if (e->orig_wait > 0 || v42hdlc_tx_need_frame(&e->htx)) hdlc_next(e);
+    if (e->orig_wait > 0 || v42hdlc_tx_need_frame(&e->htx)) {
+        if (e->odp_late == ODP_LATE_ADP) {  /* ans_odp_after_flags: a flag boundary */
+            e->odp_late = 0;
+            e->hdlc_tx_on = 0;
+            return v42det_tx_bit(&e->det_tx);
+        }
+        hdlc_next(e);
+    }
     return v42hdlc_tx_bit(&e->htx);
 }
 
@@ -786,8 +828,10 @@ static void rx_line(v42ec_t *e, int bit, int poll)
     if (e->protocol == V42EC_PROTO_MNP) { mnp_rx_bit(e, bit); return; }
     if (e->state != V42EC_DETECT && e->state != V42EC_ASYNC && e->state != V42EC_DISCONNECTED) {
         /* HDLC alone: establishing, connected, releasing */
+        if (e->odp_late == ODP_LATE_WATCH && ans_odp_after_flags(e, bit)) return;
         r = v42hdlc_rx_bit(&e->hrx, bit);
         if (r > 0) {
+            e->odp_late = 0;            /* LAPM's first frame: no ODP now */
             if (v42ec__lr_still_taken(e) && v42ec__is_lr(e->hrx.buf, r)) { v42ec__mnp_pick(e, e->hrx.buf, r, 3); return; }
             v42lapm_rx_frame(&e->l.lapm, e->hrx.buf, r, e->hrx.last_fcs32);
             sync(e);
@@ -824,14 +868,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
             }
             return;
         }
-        if (r == V42DET_ODP && e->sub == 0) {
-            e->sub = 1;
-            e->protocol = V42EC_PROTO_LAPM;
-            e->t400 = -1;
-            ring_reset(&e->rxr);
-            if (e->cfg.mnp.enable) mnp2_rx_init(&e->phase.hunt2, LR_MAX_BODY);
-            if (e->cfg.establish_ms > 0) e->t_est = e->cfg.establish_ms;
-        }
+        if (r == V42DET_ODP && e->sub == 0) ans_odp(e);
         /* V.42 (1996) 7.2.1.2 and A.6.4: a caller that misses our ADP
          * can still try MNP in start-stop framing. Stop looking once
          * flags or a frame start LAPM establishment. */
@@ -868,6 +905,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
             e->want_hdlc = 1;
             start_protocol(e);
             if (r > 0) {
+                e->odp_late = 0;
                 v42lapm_rx_frame(&e->l.lapm, e->hrx.buf, r, e->hrx.last_fcs32);
                 sync(e);
             }
@@ -877,12 +915,13 @@ static void rx_line(v42ec_t *e, int bit, int poll)
 }
 
 /* The fast path, rx_line's own branch for it: LAPM's states with HDLC
- * alone, unlinked or not an HST call, and a bit with fewer than five ones
- * before it, which v42hdlc_rx_bit takes inline and which ends no frame
- * (it returns 0). The protocol first, as in v42ec_tx_bit. */
+ * alone, unlinked or not an HST call, no ODP watched for (odp_late),
+ * and a bit with fewer than five ones before it, which v42hdlc_rx_bit
+ * takes inline and which ends no frame (it returns 0). The protocol
+ * first, as in v42ec_tx_bit. */
 void v42ec_rx_bit(v42ec_t *e, int bit)
 {
-    if (e->protocol != V42EC_PROTO_MNP && e->hrx.ones < 5 && !link_live(e)
+    if (e->protocol != V42EC_PROTO_MNP && e->hrx.ones < 5 && !link_live(e) && !e->odp_late
         && e->state != V42EC_DETECT && e->state != V42EC_ASYNC && e->state != V42EC_DISCONNECTED) {
         (void)v42hdlc_rx_bit(&e->hrx, bit ? 1 : 0);
         return;
