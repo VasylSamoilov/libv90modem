@@ -18,8 +18,10 @@ this library's own answering modem, never against a real modem or server.
   `v90m_ec_tick_modem`, or `v90m_ec_tick` on an endpoint linked with
   `v90m_ec_link_hst`; `v90m_ec_tick` on any other endpoint is as it was.
   New cause `V90M_CAUSE_EC_SILENT` (`ec_silent`, appended): counted in
-  `retrain_ours`, not in `retrain_host`. Simulation and own caller only,
-  not yet tried on a real modem.
+  `retrain_ours`, not in `retrain_host`. Tried answering a USR
+  Courier in V.92, our bits inverted 20 s into data: it took the retrain
+  and the link went on, 2 calls of 2 (one fell back to V.90). Calling, and
+  the other modulations: simulation only.
 - V.42: between `v90m_ec_line_stopped` and `v90m_ec_line_restored` a
   connected link's LAPM timers are held, as MNP's were. A long
   renegotiation or retrain no longer uses up N400. A program that stopped
