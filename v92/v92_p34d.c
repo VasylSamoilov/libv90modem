@@ -128,8 +128,9 @@ static void put_data(void *user, int bit)
              * lets an error late in frame 3 spill into frame 4, which is
              * then rejected, so the window is effectively slightly under 3
              * frames. It does not move the frame boundary or leak training
-             * bits. */
-            if (p->b1_bad > 8 && (p->in_reneg || p->b1_bad_tail)) fail(p, V92D_ERR_B1);
+             * bits. After a rate renegotiation as at start-up: a USR Courier
+             * (3453C) sends the burst at both. */
+            if (p->b1_bad > 8 && p->b1_bad_tail) fail(p, V92D_ERR_B1);
             else {
                 /* the carrier watch's reference: the power B1u came with
                  * (which points the moduli use is not ours to guess) */

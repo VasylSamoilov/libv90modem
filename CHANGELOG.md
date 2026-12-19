@@ -27,6 +27,12 @@ this library's own answering modem, never against a real modem or server.
   without data in all. Found on a USR Courier V.92 caller's (3453C)
   recorded call; tried in simulation only, not yet live-confirmed. No
   layout, workspace or SONAME change.
+- V.92 answering with PCM upstream: errors in the first 3 data frames of
+  B1u, with none after them, no longer fail a rate renegotiation; start-ups
+  have let them pass since 0.8.0. The failure retrained the call without PCM
+  upstream (V.90). Found on a USR Courier V.92 caller's (3453C) recorded
+  call, which has them at start-up and after a renegotiation; not yet
+  live-confirmed. No layout, workspace or SONAME change.
 
 ## 0.9.5 (2026-12-18)
 

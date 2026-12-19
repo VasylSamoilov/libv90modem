@@ -737,8 +737,15 @@ int main(int argc, char **argv)
         base(&s, "27c early B1u errors during rate renegotiation", 1, 0, 3, 0);
         s.b1u_zero_frame = 3; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
         run(&s, &o); report(&s, &o);
-        CHECK(o.d_data_at >= 0); CHECK_EQ_I(o.error, V92D_ERR_B1);
+        CHECK_EQ_I(o.state, V92D_DATA); CHECK_EQ_I(o.error, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(o.retrain_at, -1);
         CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 0);
+        CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
+
+        base(&s, "27d B1u errors after that during rate renegotiation", 1, 0, 3, 0);
+        s.b1u_zero_frame = 4; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
+        run(&s, &o); report(&s, &o);
+        CHECK(o.d_data_at >= 0); CHECK_EQ_I(o.error, V92D_ERR_B1);
+        CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 12);
 
         /* the caller's prefilter has no coefficient 64 (reading 58) */
         base(&s, "28 z2(64) taken as zero", 0, 1, 3, 40);
