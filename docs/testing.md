@@ -24,7 +24,7 @@ The host suite:
   internals renamed `v90m__i_*`) and the compiler's helpers;
 - `check-version`: the Makefile's `VERSION` is the header's
   `V90M_VERSION_*`, README's "This is X" and the `.so` names of
-  [getting-started.md](getting-started.md) (`version: 0.9.5 everywhere`);
+  [getting-started.md](getting-started.md) (`version: 0.9.6 everywhere`);
 - `check-soname` compares the ELF SONAME with the Makefile's explicit
   `SOVER` (currently `libv90modem.so.0.9`).
 - `check-abi`: the public header's layout as this compiler builds it

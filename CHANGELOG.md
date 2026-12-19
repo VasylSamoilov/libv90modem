@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.6 (2026-12-19)
 
 - V.42 answering, receive rate 14400 bit/s or more: before an ODP, the
   caller's flags start LAPM only once 32 have come in a row (7 ms at 34667
@@ -17,9 +17,9 @@ this library's own answering modem, never against a real modem or server.
   flags and an abort, over and over, then sends mark, then the ODP: it got
   our flags where V.42 7.2.1.3 has mark. A frame still starts LAPM at once.
   Slower lines, HST calls and a host that does not call
-  `v90m_ec_set_rates` keep three flags. Checked on recorded calls' bits; not
-  yet live-confirmed that it brings these calls up. No layout, workspace or
-  SONAME change.
+  `v90m_ec_set_rates` keep three flags. Live: such a caller's calls, which
+  had dropped about 1 s after training, then stayed up for minutes. No
+  layout, workspace or SONAME change.
 - V.92 answering with PCM upstream: a rate renegotiation in which the
   caller asks for silence (SUVu bit 32; V.92 9.8.1.1.3, 9.8.1.1.4, Figure
   18) now completes. The bit was ignored: we sent SUVd and CPd, the caller
@@ -33,6 +33,8 @@ this library's own answering modem, never against a real modem or server.
   upstream (V.90). Found on a USR Courier V.92 caller's (3453C) recorded
   call, which has them at start-up and after a renegotiation; not yet
   live-confirmed. No layout, workspace or SONAME change.
+- V.42: the processor time 0.9.5 added to each received bit is gone (3.4 to
+  5.4 % of the error control's on ARM). Nothing on the line changes.
 
 ## 0.9.5 (2026-12-18)
 

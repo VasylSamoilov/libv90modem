@@ -2,6 +2,7 @@
  * See v42.h. Clause numbers refer to ITU-T V.42 (03/2002) unless they say
  * V.42 bis. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v42_priv.h"
 
 #define PREAMBLE_FLAGS 16    /* flags sent ahead of the first frame (8.3.2.1 NOTE 2) */
@@ -351,8 +352,9 @@ static void ans_odp(v42ec_t *e)
  * originator send the ODP first; 7.2.1.3 has an answerer that observes the
  * ODP send the ADP at once. Back to the detection phase with the ADP
  * (from the next flag boundary, hdlc_bit) until the flags come again.
- * Once per call: sub is 1 from here. Returns 1 when the ODP was seen. */
-static int ans_odp_after_flags(v42ec_t *e, int bit)
+ * Once per call: sub is 1 from here. Returns 1 when the ODP was seen.
+ * (Out of line, as late_adp: neither runs on a connected call.) */
+static V90M_NOINLINE int ans_odp_after_flags(v42ec_t *e, int bit)
 {
     if (v42det_rx_bit(&e->det_rx, bit) != V42DET_ODP) return 0;
     e->state = V42EC_DETECT;
@@ -716,14 +718,19 @@ static void hdlc_next(v42ec_t *e)
     }
 }
 
+/* ans_odp_after_flags saw the ODP and our flags are at a boundary: the
+ * ADP's first bit */
+static V90M_NOINLINE int late_adp(v42ec_t *e)
+{
+    e->odp_late = 0;
+    e->hdlc_tx_on = 0;
+    return v42det_tx_bit(&e->det_tx);
+}
+
 static int hdlc_bit(v42ec_t *e)
 {
     if (e->orig_wait > 0 || v42hdlc_tx_need_frame(&e->htx)) {
-        if (e->odp_late == ODP_LATE_ADP) {  /* ans_odp_after_flags: a flag boundary */
-            e->odp_late = 0;
-            e->hdlc_tx_on = 0;
-            return v42det_tx_bit(&e->det_tx);
-        }
+        if (e->odp_late == ODP_LATE_ADP) return late_adp(e);
         hdlc_next(e);
     }
     return v42hdlc_tx_bit(&e->htx);
@@ -930,15 +937,15 @@ static void rx_line(v42ec_t *e, int bit, int poll)
     }
 }
 
-/* The fast path, rx_line's own branch for it: LAPM's states with HDLC
- * alone, unlinked or not an HST call, no ODP watched for (odp_late),
- * and a bit with fewer than five ones before it, which v42hdlc_rx_bit
- * takes inline and which ends no frame (it returns 0). The protocol
- * first, as in v42ec_tx_bit. */
+/* The fast path, rx_line's own branch for it: LAPM connected, unlinked or
+ * not an HST call, and a bit with fewer than five ones before it, which
+ * v42hdlc_rx_bit takes inline and which ends no frame (it returns 0). The
+ * protocol first, as in v42ec_tx_bit. (Connected, no ODP is watched for:
+ * LAPM's first frame ended that, odp_late.) */
 void v42ec_rx_bit(v42ec_t *e, int bit)
 {
-    if (e->protocol != V42EC_PROTO_MNP && e->hrx.ones < 5 && !link_live(e) && !e->odp_late
-        && e->state != V42EC_DETECT && e->state != V42EC_ASYNC && e->state != V42EC_DISCONNECTED) {
+    if (e->protocol != V42EC_PROTO_MNP && e->hrx.ones < 5 && !link_live(e)
+        && e->state == V42EC_CONNECTED) {
         (void)v42hdlc_rx_bit(&e->hrx, bit ? 1 : 0);
         return;
     }
