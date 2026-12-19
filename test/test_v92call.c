@@ -49,6 +49,7 @@ typedef struct {
     int b1u_isi;                /* delayed upstream copy, in units of 1/1024 */
     int no_suvu;                /* in a rate renegotiation the caller sends no SUVu */
     int no_ack;                 /* ... it never sets the acknowledge bit */
+    int silence;                /* ... it asks for silence (SUVu bit 32) and sends so many symbols of TRN2u in it */
     int burst_ms[2]; double burst;          /* the line's noise rises to burst at burst_ms, and is
                                            back to noise when a rate drop of ours begins */
 } scen_t;
@@ -61,7 +62,7 @@ typedef struct {
     int reneg_cpds;             /* ... of them from the first renegotiation on */
     int cpd_on_suvu;            /* the first of those began after the caller's SUVu was in (-1: none) */
     char seq[40];               /* what we sent from the first renegotiation on, a letter a signal
-                                   (D data, R Rd, r Rd-bar, T TRN2d, S SUVd, s SUVd', C CPd, c CPd', E Ed) */
+                                   (D data, R Rd, r Rd-bar, T TRN2d, S SUVd, s SUVd', C CPd, c CPd', E Ed, B B1d, 0 silence, U Rt, u Rt-bar) */
     int drops;                  /* rate drops of ours (bad frames in data mode) */
     int drop_rate[4], drop_ceil[4];     /* each: the upstream rate then, the design's ceiling */
     long up_bits, up_bad, down_bits, down_bad;
@@ -118,7 +119,7 @@ static void run(const scen_t *s, out_t *o)
     ac.b1u_zero_frame = s->b1u_zero_frame; ac.b1u_zero_reneg = s->b1u_zero_reneg;
     if (s->ntrn1) ac.ntrn1 = s->ntrn1;
     if (s->jd_wait) ac.jd_wait = s->jd_wait;
-    ac.z2_dead = s->z2_dead; ac.drop_cpd = s->drop_cpd; ac.reneg_no_suvu = s->no_suvu; ac.reneg_no_ack = s->no_ack;
+    ac.z2_dead = s->z2_dead; ac.drop_cpd = s->drop_cpd; ac.reneg_no_suvu = s->no_suvu; ac.reneg_no_ack = s->no_ack; ac.reneg_silence = s->silence;
     ac.getbit = src_bit; ac.putbit = sink_bit; ac.user = &aio;
     v92a_init(&a, &ac);
     a.phase = s->phase0;
@@ -152,7 +153,7 @@ static void run(const scen_t *s, out_t *o)
                 static const char letter[V90TX_NSIG] = {
                     [V90TX_DATA] = 'D', [V90TX_RD] = 'R', [V90TX_RD_BAR] = 'r', [V90TX_TRN2D] = 'T',
                     [V90TX_SUVD] = 'S', [V90TX_SUVD_ACK] = 's', [V90TX_CPD] = 'C', [V90TX_CPD_ACK] = 'c',
-                    [V90TX_ED] = 'E', [V90TX_SILENCE] = '0' };
+                    [V90TX_ED] = 'E', [V90TX_SILENCE] = '0', [V90TX_RT] = 'U', [V90TX_RT_BAR] = 'u', [V90TX_B1D] = 'B' };
                 o->seq[nseq++] = sg >= 0 && letter[sg] ? letter[sg] : '?';
                 qsig = sg;
             }
@@ -446,6 +447,33 @@ int main(int argc, char **argv)
         run(&s, &o); report(&s, &o); check_good(&s, &o);
         CHECK_EQ_I(o.req_rc, 0); CHECK_EQ_I(o.renegs, 1);
         CHECK_EQ_I(o.up_bad2, 0);
+        /* 9.8.1.1.3, .4 and Figure 18: the caller's SUVu asks for silence
+         * (bit 32), as a USR Courier's does (3453C, 2026-12): SUVd', Ed,
+         * Ucode 0 on the data frame grid until its SUVu has the bit clear,
+         * then Rt, Rt-bar, SUVd and CPd as ever */
+        {
+            static const struct { const char *name; int alaw, shape, noise, dil, n, ours, pace; } q[] = {
+                { "15c caller renegotiates, asks for silence", 0, 0, 3, 0, 8004, 0, 0 },
+                { "15d the same, a short silence", 1, 1, 3, 40, 600, 0, 0 },
+                { "15e the same, noisy, a slow design", 0, 0, 40, 40, 2400, 0, 2 },
+                { "15f we renegotiate, it asks for silence", 0, 0, 3, 0, 4800, 1, 0 } };
+            int j;
+            for (j = 0; j < (int)(sizeof q / sizeof q[0]); j++) {
+                base(&s, q[j].name, q[j].alaw, q[j].shape, q[j].noise, q[j].dil);
+                s.silence = q[j].n; s.pace = q[j].pace; s.seconds = 16;
+                if (q[j].ours) s.d_reneg_ms = 8500; else s.a_reneg_ms = 8500;
+                run(&s, &o); report(&s, &o);
+                printf("    sent %s; silence %d octets (%d not), Rt %d, Rt-bar %d (%d bad)\n", o.seq, a.sil_n, a.sil_bad,
+                       a.rt_units, a.rtbar_units, a.rt_bad);
+                check_good(&s, &o);
+                CHECK_EQ_I(o.req_rc, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(a.renegs, 1); CHECK_EQ_I(o.retrain_at, -1);
+                CHECK_EQ_I(a.sil, 3); CHECK(a.sil_n > q[j].n); CHECK_EQ_I(a.sil_bad, 0); CHECK_EQ_I(a.sil_early, 0);
+                CHECK_EQ_I(a.sil_n % 6, 0);
+                CHECK_EQ_I(a.rt_units, 64); CHECK_EQ_I(a.rtbar_units, 4); CHECK_EQ_I(a.rt_bad, 0);
+                CHECK(strstr(o.seq, "sE0UuS") != NULL); CHECK_EQ_I(o.reneg_cpds, 1);
+                CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
+            }
+        }
         base(&s, "16 we renegotiate", 1, 1, 3, 40);
         s.d_reneg_ms = 5500; s.seconds = 11;
         run(&s, &o); report(&s, &o); check_good(&s, &o);
@@ -709,8 +737,15 @@ int main(int argc, char **argv)
         base(&s, "27c early B1u errors during rate renegotiation", 1, 0, 3, 0);
         s.b1u_zero_frame = 3; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
         run(&s, &o); report(&s, &o);
-        CHECK(o.d_data_at >= 0); CHECK_EQ_I(o.error, V92D_ERR_B1);
+        CHECK_EQ_I(o.state, V92D_DATA); CHECK_EQ_I(o.error, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(o.retrain_at, -1);
         CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 0);
+        CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
+
+        base(&s, "27d B1u errors after that during rate renegotiation", 1, 0, 3, 0);
+        s.b1u_zero_frame = 4; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
+        run(&s, &o); report(&s, &o);
+        CHECK(o.d_data_at >= 0); CHECK_EQ_I(o.error, V92D_ERR_B1);
+        CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 12);
 
         /* the caller's prefilter has no coefficient 64 (reading 58) */
         base(&s, "28 z2(64) taken as zero", 0, 1, 3, 40);

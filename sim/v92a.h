@@ -51,6 +51,9 @@ typedef struct {
                                nothing): the repeat of 9.6.1.1.3 is needed */
     int reneg_no_suvu;      /* in a rate renegotiation TRN2u goes on and no SUVu follows */
     int reneg_no_ack;       /* in a rate renegotiation no CPu or SUVu carries the acknowledge bit */
+    int reneg_silence;      /* > 0: in a rate renegotiation SUVu asks for silence (bit 32; 9.8.2.1.4,
+                               Figure 18), with so many symbols of TRN2u in it (a multiple of 12,
+                               8004 at most) */
     int  (*getbit)(void *user);
     void (*putbit)(void *user, int bit);
     void *user;
@@ -65,7 +68,8 @@ typedef enum {
 
 typedef enum {
     VD_WAIT_SD, VD_SDBAR, VD_SIGN, VD_DIL, VD_SCR, VD_RI, VD_RIBAR, VD_TRAIN, VD_B1D, VD_DATA,
-    VD_RD, VD_RDBAR
+    VD_RD, VD_RDBAR,
+    VD_SIL, VD_RT, VD_RTBAR     /* the silence asked for in a rate renegotiation; Rt, Rt-bar after it */
 } v92a_dstate;
 
 typedef struct {
@@ -104,6 +108,10 @@ typedef struct {
     long sd_run0, sd_run_last;  /* the run of Sd units being read */
     int rd_pol, rd_units, rdbar_units, rd_bad;
     int renegs, clear_seen, cleardown, data_starts, in_reneg;
+    int sil;                        /* the silence: 0 not asked for, 1 asked for, 2 TRN2u in it, 3 over
+                                       (SUVu with bit 32 clear) */
+    int sil_n, sil_bad, sil_early;  /* octets between Ed and Rt, those not Ucode 0; Rt before 3 */
+    int rt_units, rtbar_units, rt_bad;
     double pw_acc; long pw_n;       /* mean square of G v(n) in data mode */
 } v92a_t;
 
