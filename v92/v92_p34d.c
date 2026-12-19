@@ -532,6 +532,26 @@ static void seq_reset(v92d_t *p, int want)
     p->fn = 0; p->sh.ones = 0; p->zeros = 0; p->want = want; p->after_seq = -1;
 }
 
+static void build_suvd(v92d_t *p);
+
+/* an SUVu of Phase 4. Asking for silence counts in a rate renegotiation
+ * whose SUVus have not come without it (V92D_SIL_*); while that goes on an
+ * acknowledge is of our SUVd', not of a CPd */
+static void on_suvu(v92d_t *p, const v92_suvu_t *s)
+{
+    int on = p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE;
+    if (s->silence && (on || (p->sil == V92D_SIL_NONE && p->in_reneg && !p->clearing && !p->got_suvu))) {
+        if (!on) { p->sil = V92D_SIL_ASKED; build_suvd(p); }
+        if (s->ack && p->sil == V92D_SIL_ASKED) p->sil = V92D_SIL_ACKED;
+        return;
+    }
+    /* the bit clear: the silence is over, or (our Ed not sent yet: its E2u
+     * was missed) no longer wanted */
+    if (on) p->sil = p->sil >= V92D_SIL_ON ? V92D_SIL_OVER : V92D_SIL_DONE;
+    p->got_suvu = 1;
+    if (s->ack && !on) p->got_ack = 1;
+}
+
 static void on_cpt(v92d_t *p)
 {
     v90_cp_t cp;
@@ -550,6 +570,10 @@ static void on_cpu(v92d_t *p)
     if (p->cpx.drn == 0) { fail(p, V92D_ERR_CLEARDOWN); return; }          /* 9.11 */
     v92_cpu_to_v90(&p->cpx, &cp);
     if (v90tx_load_cp(&p->tx, &cp) != 0) { fail(p, V92D_ERR_CPU); return; }
+    if (p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE) {     /* past the silence: its SUVu was missed */
+        p->sil = p->sil >= V92D_SIL_ON ? V92D_SIL_OVER : V92D_SIL_DONE;
+        p->got_suvu = 1;
+    }
     p->got_cpu = 1;
     if (p->cpx.ack) p->got_ack = 1;
     p->down_rate = (p->cpx.drn + 20) * 8000 / 6;
@@ -574,7 +598,7 @@ static int seq_try(v92d_t *p)
         if (kind == V92_UP_SUVU) {
             v92_suvu_t s;
             r = v92_suvu_parse(p->fbuf, p->fn, 24, &s);
-            if (r > 0) { p->got_suvu = 1; if (s.ack) p->got_ack = 1; }
+            if (r > 0) on_suvu(p, &s);
         } else if (kind == V92_UP_CPU) {
             r = v92_cpu_parse(p->fbuf, p->fn, 24, &p->cpx);
             if (r > 0) on_cpu(p);
@@ -597,6 +621,10 @@ static void seq_bit(v92d_t *p, int bit, int32_t m, int last_of_symbol)
             if (p->want == W_CPT) {
                 p->got_e1u = 1;
                 p->m_trn2u = m + 1;
+            } else if (p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE) {
+                /* 9.8.2.1.4: E2u, then TRN2u again (its scrambler from zero) */
+                if (p->sil == V92D_SIL_ASKED) p->sil = V92D_SIL_ACKED;
+                v92_ml_init(&p->ml, p->jp.pt8_reneg, p->ml.last);
             } else if (p->want == W_PH4) {
                 p->got_e2u = 1;
                 if (!p->clearing) upstream_start(p, m + 1);     /* (drn = 0: no data follows) */
@@ -1180,6 +1208,7 @@ static void reneg_begin(v92d_t *p, int ours)
     p->tx_ready = 0; if (!ours) p->rx_ready = 0;
     p->in_reneg = 1; p->reneg_ours = ours; p->revs = 0;
     p->got_suvu = p->got_cpu = p->got_ack = p->got_e2u = 0;
+    p->sil = V92D_SIL_NONE;
     p->cpd_sent = 0; p->t_cpd = 0;
     p->dsn_state = 0;
     if (ours) (void)v90tx_select(&p->tx, V90TX_RD);     /* on the next data frame boundary */
@@ -1365,6 +1394,26 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
     }
 }
 
+/* 9.8.1.1.3 and 9.8.1.1.4: what we send around the silence the caller asked
+ * for. From SUVd on V92D_PH4's rules hold again */
+static void tick_silence(v92d_t *p, v90tx_sig_t sig)
+{
+    uint32_t n = v90tx_units(&p->tx);
+    if (p->sil <= V92D_SIL_ACKED) {
+        if (sig == V90TX_SUVD || (sig == V90TX_TRN2D && n >= RENEG_TRN2D)) sel(p, V90TX_SUVD_ACK);
+        else if (sig == V90TX_SUVD_ACK && n >= 1 && p->sil == V92D_SIL_ACKED && v90tx_pending(&p->tx) == V90TX_NONE) {
+            (void)v90tx_select(&p->tx, V90TX_ED);
+            p->sil = V92D_SIL_ON;
+        }
+    } else if (sig == V90TX_ED) {
+        sel(p, V90TX_SILENCE);                  /* in B1d's place; the data frame grid goes on */
+    } else if (p->sil == V92D_SIL_OVER) {
+        if (sig == V90TX_SILENCE) sel(p, V90TX_RT);
+        else if (sig == V90TX_RT && n >= RD_UNITS) sel(p, V90TX_RT_BAR);
+        else if (sig == V90TX_RT_BAR) { sel(p, V90TX_SUVD); p->sil = V92D_SIL_DONE; }
+    }
+}
+
 /* Phase 4's (V92D_PH4, V92D_ED) */
 static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
 {
@@ -1404,7 +1453,9 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
             build_suvd(p);
             sel(p, suvd);
         }
-        if (p->dsn_state == 2) {
+        if (p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE) {
+            tick_silence(p, sig);
+        } else if (p->dsn_state == 2) {
             if (sig == V90TX_TRN2D) {
                 /* 9.6.1.1.1: TRN2d for at least 2040 T, then SUVd */
                 if (v90tx_units(&p->tx) >= (uint32_t)(p->in_reneg ? RENEG_TRN2D : TRN2D_FRAMES)) sel(p, suvd);

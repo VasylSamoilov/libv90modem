@@ -20,6 +20,13 @@ this library's own answering modem, never against a real modem or server.
   `v90m_ec_set_rates` keep three flags. Checked on recorded calls' bits; not
   yet live-confirmed that it brings these calls up. No layout, workspace or
   SONAME change.
+- V.92 answering with PCM upstream: a rate renegotiation in which the
+  caller asks for silence (SUVu bit 32; V.92 9.8.1.1.3, 9.8.1.1.4, Figure
+  18) now completes. The bit was ignored: we sent SUVd and CPd, the caller
+  waited for SUVd' and Ed, and some 6 s later it retrained, about 20 s
+  without data in all. Found on a USR Courier V.92 caller's (3453C)
+  recorded call; tried in simulation only, not yet live-confirmed. No
+  layout, workspace or SONAME change.
 
 ## 0.9.5 (2026-12-18)
 

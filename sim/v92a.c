@@ -53,7 +53,8 @@ static void load_frame(v92a_t *p, int which, int ack)
         p->frn = v92_cpu_build(&c, unit, p->fr);
     } else {
         v92_suvu_t s;
-        s.wait_cpu = (uint8_t)p->cfg.wait_cpu; s.level = V92_SUVU_NO_LEVEL; s.silence = 0; s.ack = (uint8_t)ack;
+        s.wait_cpu = (uint8_t)p->cfg.wait_cpu; s.level = V92_SUVU_NO_LEVEL;
+        s.silence = (uint8_t)(p->in_reneg && p->sil == 1); s.ack = (uint8_t)ack;
         p->frn = v92_suvu_build(&s, unit, p->fr);
     }
 }
@@ -160,6 +161,14 @@ static double up_symbol(v92a_t *p)
         a = (double)v92_ml_tx(&p->ml, 0) / sqrt(p->ml.nbits == 3 ? 21.0 : 5.0);
         if (!p->in_reneg && cfg->suvd_wait > 0 && p->un >= cfg->suvd_wait && p->suvd_n == 0) { unext(p, VA_DOWN); break; }
         if (p->in_reneg && cfg->reneg_no_suvu) break;
+        if (p->sil == 2) {                                  /* 9.8.2.1.5 */
+            if (p->un < cfg->reneg_silence) break;
+            p->sil = 3;
+            p->cpu_sent = 0; p->ack_sent = 0; p->since_cpu = 0; p->since_suvu = 0;
+            load_frame(p, F_SUVU, 0);
+            unext(p, VA_SEQ);
+            break;
+        }
         if (p->un % 12 == 0 && (p->un >= (p->in_reneg ? 2400 : cfg->trn2u_min) || p->suvd_n > 0)) {
             p->cpu_sent = 0; p->ack_sent = 0; p->since_cpu = 0; p->since_suvu = 0;
             load_frame(p, F_SUVU, p->cpd_n > 0);
@@ -172,6 +181,11 @@ static double up_symbol(v92a_t *p)
         if (p->cpu_sent) p->since_cpu++;
         if (!p->in_reneg && cfg->cpd_wait > 0 && ++p->since_suvu >= cfg->cpd_wait && p->cpd_n == 0) { unext(p, VA_DOWN); break; }
         if (p->frpos >= p->frn) {                           /* a sequence is complete */
+            if (p->sil == 1) {                              /* 9.8.2.1.4 */
+                if (p->fr_ack && (p->suvd_ack || p->ed_seen || p->ds == VD_SIL)) unext(p, VA_E2U);
+                else load_frame(p, F_SUVU, p->suvd_n > 0);
+                break;
+            }
             int got_ack = p->suvd_ack || p->cpd_ack;
             if (p->fr_ack) p->ack_sent = 1;
             if (p->ack_sent && (got_ack || p->ed_seen)) { unext(p, VA_E2U); break; }       /* 9.6.2.1.4 */
@@ -184,6 +198,13 @@ static double up_symbol(v92a_t *p)
     case VA_E2U: {
         static const uint8_t z[3] = { 0, 0, 0 };
         a = (double)v92_ml_tx(&p->ml, z) / sqrt(p->ml.nbits == 3 ? 21.0 : 5.0);
+        if (p->sil == 1) {
+            if (p->un < 12) break;
+            p->sil = 2;
+            p->last_sbit = a < 0;
+            start_trn2u(p, 1);
+            break;
+        }
         if (p->un >= 12 + (p->cpd.e2u_extend ? 1 : 0)) {
             if (cfg->z2_dead > 0 && cfg->z2_dead < p->cpd.filt.lz2)
                 p->cpd.filt.coef[p->cpd.filt.lz1 + p->cpd.filt.lp1 + cfg->z2_dead] = 0;
@@ -205,6 +226,7 @@ static double up_symbol(v92a_t *p)
         if (p->in_reneg && p->enc.i == 0) {                 /* Ru begins on a data frame boundary (9.8.2.1.1) */
             p->tx_ready = 0;
             p->suvd_n = p->suvd_ack = p->cpd_n = p->cpd_ack = p->ed_seen = 0;
+            p->sil = p->cfg.reneg_silence > 0;
             unext(p, VA_RRU);
             return up_symbol(p);
         }
@@ -250,16 +272,17 @@ static int is_unit(const v92a_t *p, const uint8_t *o, unsigned u0, unsigned u1, 
 }
 
 /* +1: the six octets are an Rd unit (+ + + - - -), -1: the inverse, 0: neither */
-static int r_unit(const v92a_t *p, const uint8_t *o)
+static int r_unit_of(const v92a_t *p, const v90_map_t *m, const uint8_t *o)
 {
     int i, pos = 1, neg = 1;
     for (i = 0; i < 6; i++) {
-        unsigned u = p->dmap.C[i][0];
+        unsigned u = m->C[i][0];
         if (o[i] != v90_pcm_octet(p->cfg.alaw, u, i < 3)) pos = 0;
         if (o[i] != v90_pcm_octet(p->cfg.alaw, u, i >= 3)) neg = 0;
     }
     return pos ? 1 : neg ? -1 : 0;
 }
+static int r_unit(const v92a_t *p, const uint8_t *o) { return r_unit_of(p, &p->dmap, o); }
 
 static void train_start(v92a_t *p)
 {
@@ -437,6 +460,35 @@ static void down_octet(v92a_t *p, uint8_t o, const uint8_t *ahead)
         if (++p->dn >= 24) train_start(p);
         break;
 
+    case VD_SIL:
+        /* 9.8.1.1.3, .4: Ucode 0 on the data frame grid, then Rt (+ + + - - -,
+         * the training constellations' largest points) */
+        if (p->dn % 6 == 0 && r_unit_of(p, &p->tmap, ahead) == 1) {
+            if (p->sil != 3) p->sil_early++;
+            dnext(p, VD_RT);
+            down_octet(p, o, ahead);
+            return;
+        }
+        if (uc != 0) p->sil_bad++;
+        p->sil_n++; p->dn++;
+        break;
+
+    case VD_RT: case VD_RTBAR: {
+        int want = p->ds == VD_RT ? 1 : -1;
+        if (p->dn % 6 == 0) {
+            int u = r_unit_of(p, &p->tmap, ahead);
+            if (p->ds == VD_RT && u == -1) { dnext(p, VD_RTBAR); down_octet(p, o, ahead); return; }
+            if (u != want) p->rt_bad++;
+            else if (want == 1) p->rt_units++; else p->rtbar_units++;
+        }
+        if (++p->dn >= 24 && p->ds == VD_RTBAR) {
+            /* SUVd next: the scrambler has run on (no TRN2d) */
+            p->fon = 0; p->mbn = 0; p->mones = 0; p->zero_frames = 0;
+            dnext(p, VD_TRAIN);
+        }
+        break;
+    }
+
     case VD_TRAIN: case VD_B1D: case VD_DATA:
         if (p->ds == VD_DATA && p->fon == 0 && r_unit(p, ahead) != 0 && r_unit(p, ahead + 6) == r_unit(p, ahead)) {
             p->rd_pol = r_unit(p, ahead);
@@ -459,6 +511,11 @@ static void down_octet(v92a_t *p, uint8_t o, const uint8_t *ahead)
                 for (k = 0; k < D; k++) train_bit(p, db[k]);
                 train_frame_done(p, db, D);
                 if (p->ed_seen) {
+                    if (p->sil == 1 || p->sil == 2) {       /* 9.8.1.1.3: silence, not B1d */
+                        p->ed_seen = p->suvd_n = p->suvd_ack = 0;
+                        dnext(p, VD_SIL);
+                        break;
+                    }
                     /* 8.8.1: everything from zero before B1d */
                     v90dec_init(&p->dec, &p->dmap, alaw); v90_scr_init(&p->dscr);
                     dnext(p, VD_B1D);

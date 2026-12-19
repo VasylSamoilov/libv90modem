@@ -503,8 +503,8 @@ The digest the next stage works from. Clause numbers are V.92 unless noted.
   steps of bounded cost (about 1500 multiply-accumulates), one per sample:
   6600 to 17400 steps in the tests, 0.8 to 2.2 s, while TRN2u / TRN2d run.
 * `v92_p34d`: the state machine. Start-up, data, rate renegotiation from
-  either side (9.8, without the silence option), cleardown from either side
-  (9.11), retrain on the caller's Tone A or on request (ends in
+  either side (9.8, with the silence the caller may ask for), cleardown from
+  either side (9.11), retrain on the caller's Tone A or on request (ends in
   V92D_RETRAIN).
 * `../sim/v92a.[ch]`: a simulated V.92 analogue modem for tests (Phase 3,
   Phase 4, data mode with `v92_enc`, renegotiation, cleardown; reads our
@@ -642,8 +642,10 @@ sample; both include the transmitter and the echo canceller).
 39. SUVu's "wait for CPu" hint is ignored: CPd is sent once after the first
     SUVu in any case (9.6.1.1.2).
 40. 9.8: Ru in data mode is recognised about 13 ms after it began; the
-    upstream data of that time is delivered and is garbage. Rate
-    renegotiation with the silence option is not implemented.
+    upstream data of that time is delivered and is garbage. The silence
+    option (9.8.1.1.3, 9.8.1.1.4, Figure 18) is followed when the caller's
+    SUVu asks for it (bit 32), as a USR Courier V.92 (3453C) does; we never
+    ask for it. At start-up the bit is ignored.
 41. The quantiser's operating point in data mode depends on the echo of
     our downstream signal, which is not there yet while the design runs
     (we send TRN2d). The echo is predicted from the canceller's taps for a

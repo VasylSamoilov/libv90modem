@@ -19,8 +19,9 @@
  * the 70 ms of silence, runs Phase 2 again and then a fresh v92d (or p34d,
  * if that Phase 2 decides for V.34 upstream).
  *
- * In data mode: rate renegotiation (9.8) started by either side, without the
- * silence option, and cleardown (9.11) by either side. An upstream signal
+ * In data mode: rate renegotiation (9.8) started by either side, with the
+ * silence the caller may ask for (V92D_SIL_*; we never ask), and cleardown
+ * (9.11) by either side. An upstream signal
  * that stays away for half a second ends the module (V92D_ERR_CARRIER), as
  * in ../modem/p34d: the Recommendation has no procedure for a caller that
  * is gone. The signal is looked for in the line as well as after the echo
@@ -123,6 +124,19 @@ enum {
  * a later engine of the same call, whose unanswered Rd then ends it */
 #define V92D_RD_RETRAIN 1
 #define V92D_RD_SPENT   2
+
+/* v92d_t.sil: in a rate renegotiation the caller's SUVu may ask for silence
+ * (bit 32; 9.8.1.1.3, 9.8.1.1.4, Figure 18). It then sends no CPu and wants
+ * no CPd until it has had it: SUVd' from us, its acknowledge (or E2u), our
+ * Ed and Ucode 0 while it sends TRN2u (up to 8004 T), its SUVu with the bit
+ * clear, our Rt, Rt-bar and SUVd; then 9.6.1.1.2 as without it. Once in a
+ * renegotiation, and not in our cleardown. The design runs on meanwhile. */
+#define V92D_SIL_NONE  0
+#define V92D_SIL_ASKED 1        /* SUVu with bit 32: SUVd' */
+#define V92D_SIL_ACKED 2        /* ... and SUVu' or E2u: Ed after the SUVd' */
+#define V92D_SIL_ON    3        /* Ed, then silence */
+#define V92D_SIL_OVER  4        /* SUVu with the bit clear: Rt, Rt-bar, SUVd */
+#define V92D_SIL_DONE  5
 
 #define V92D_MAX_ECHO_DELAY 1919 /* the longest echo delay that can be given */
 #define V92D_FBUF  2752     /* longest received sequence (Ja) plus a next frame sync */
@@ -328,6 +342,8 @@ typedef struct {
                                        last check without room), and the last raise's landing */
     supnote_t  note;                /* the supervisor's decisions for this engine (modem/sup92d.c;
                                        every one since the V.92 stage, #71) */
+    uint8_t    sil;                 /* V92D_SIL_*: the silence a caller asked for in this rate
+                                       renegotiation (in the hole before t_cpd: no growth) */
     uint32_t   t_cpd;
     uint32_t   t_clear;             /* sample our cleardown began */
     /* design */
