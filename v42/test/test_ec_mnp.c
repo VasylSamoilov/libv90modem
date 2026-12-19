@@ -433,6 +433,31 @@ static void odp_lr_guards(void)
     }
 }
 
+/* no ODP: an LR after a stuck transmit buffer's flags (an abort and five
+ * flags over and over, as a USR Courier's data can start) and mark, in
+ * start-stop and in HDLC; and after ten flags in HDLC, which are fewer than
+ * start LAPM by themselves on a fast line */
+static void ring_then_lr(void)
+{
+    int mode, i, j;
+    for (mode = 2; mode <= 4; mode++) {
+        rig_init(&R, SRC_BITS, 1, 1, NULL);
+        CHECK_EQ_I(v42ec_set_rates(&R.e, 50666, 34667), 0);
+        if (mode == 4) for (i = 0; i < 10; i++) flag_in(&R);
+        else {
+            for (i = 0; i < 8; i++) {
+                for (j = 0; j < 8; j++) bit_in(&R, j > 0);
+                for (j = 0; j < 5; j++) flag_in(&R);
+            }
+            mark_in(&R, 240);
+        }
+        if (mode == 2) frame2_in(&R, lr_courier, sizeof lr_courier, 0);
+        else frame3_in(&R, lr_courier, sizeof lr_courier, 0);
+        rig_run(&R, 600);
+        CHECK_EQ_I(proto(&R.e), V42EC_PROTO_MNP);
+    }
+}
+
 /* no ODP, no LR: start-stop after T400, or NO_EC with fallback off */
 static void nothing(void)
 {
@@ -955,6 +980,7 @@ int main(void)
     odp_then_startstop();
     odp_short_lr();
     odp_lr_guards();
+    ring_then_lr();
     nothing();
     junk();
     typed_syn();

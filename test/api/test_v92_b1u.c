@@ -69,9 +69,12 @@ static void e_event(void *u, v90m_event ev)
     if (ev == V90M_EV_DATA_MOVING && e->ec_on) {
         /* a retrain before V.42 was up (our caller was in data mode an
          * instant, in V.92, when the answerer's gate shut): detection
-         * begins again */
-        if (v90m_ec_state(e->ec) != V90M_EC_CONNECTED) CHECK_EQ_I(v90m_ec_reset(e->ec, &e->cfg), V90M_OK);
-        else v90m_ec_line_restored(e->ec);
+         * begins again, at the rates the reset forgets */
+        if (v90m_ec_state(e->ec) != V90M_EC_CONNECTED) {
+            CHECK_EQ_I(v90m_ec_reset(e->ec, &e->cfg), V90M_OK);
+            v90m_get_state(e->m, &st);
+            CHECK_EQ_I(v90m_ec_set_rates(e->ec, st.tx_bps, st.rx_bps), V90M_OK);
+        } else v90m_ec_line_restored(e->ec);
     }
     if (ev != V90M_EV_CONNECTED && ev != V90M_EV_RATES) return;
     v90m_get_state(e->m, &st);

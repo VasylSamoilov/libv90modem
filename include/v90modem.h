@@ -2509,8 +2509,10 @@ void        v90m_ec_line_restored(v90m_ec_t *e);        /* on V90M_EV_DATA_MOVIN
 /* the line's rates, ours and the far end's (v90m_state.tx_bps, rx_bps), each
  * > 0: after v90m_ec_reset at V90M_EV_CONNECTED (a reset forgets them), and
  * at each V90M_EV_RATES.
- * MNP computes T401 and T404 from them (2400 until given); LAPM's timers are
- * the configured ones. V90M_OK, or V90M_EINVAL (e NULL, a rate <= 0) */
+ * MNP computes T401 and T404 from them (2400 until given); an answerer's
+ * detection phase asks for more flags from 14400 received up
+ * (docs/error-control.md); LAPM's timers are the configured ones. V90M_OK,
+ * or V90M_EINVAL (e NULL, a rate <= 0) */
 int         v90m_ec_set_rates(v90m_ec_t *e, int tx_bps, int rx_bps);
 /* HST (V90M_MOD_HST): tie the endpoint to the modem m, before m
  * decides whether to offer HST (the end of ANSam): link before the first

@@ -1050,17 +1050,21 @@ static void test_detection_mirror(void)
     check_flow(&ab); check_flow(&ba);
 }
 
-/* Answerer, a caller that sends flags for flags_ms, then mark for mark_ms,
- * then (odp) the ODP until it sees two ADPs, as a USR Courier V.92 caller
- * does; then LAPM: our originator without the detection phase
- * (flags, XID, SABME). Returns ms from the ODP's start to the second ADP,
- * or -1 if none came; checks that LAPM comes up and carries data. */
-static int flags_then(int flags_ms, int mark_ms, int odp)
+/* Answerer at rx_bps (0: not given), a caller that sends flags for flags_ms, then mark for mark_ms,
+ * then (odp) the ODP until it sees two ADPs; then LAPM: our originator
+ * without the detection phase (flags, XID, SABME). With ring, its nring
+ * octets over and over stand for the flags: a transmit buffer nobody
+ * refills, as a USR Courier V.92 caller's data starts; that starts nothing
+ * here, and mark goes out until the ODP or the first frame. Returns ms from
+ * the ODP's start to the second ADP, or -1 if none came; checks that LAPM
+ * comes up and carries data. */
+static int opening_then(const uint8_t *ring, int nring, int rx_bps, int flags_ms, int mark_ms, int odp)
 {
     v42hdlc_tx_t fl; v42det_tx_t odpt; v42det_rx_t adp;
-    int t, i, seen = -1, end = flags_ms + mark_ms + (odp ? 1000 : 0);
+    int t, i, n = 0, seen = -1, end = flags_ms + mark_ms + (odp ? 1000 : 0);
     setup(); ca.detect = 0;
     v42ec_init(&B, &cb);
+    if (rx_bps) CHECK_EQ_I(v42ec_set_rates(&B, 50666, rx_bps), 0);
     v42hdlc_tx_init(&fl);
     v42det_tx_init(&odpt, V42DET_PAT_ODP, 10);
     v42det_rx_init(&adp, 1);
@@ -1069,15 +1073,20 @@ static int flags_then(int flags_ms, int mark_ms, int odp)
             int b = v42ec_tx_bit(&B), c;
             tap_bit(&tb, b);
             if (v42det_rx_bit(&adp, b) == V42DET_ADP_V42) seen = t - flags_ms - mark_ms;
-            c = t < flags_ms ? v42hdlc_tx_bit(&fl) : t < flags_ms + mark_ms ? 1 : v42det_tx_bit(&odpt);
+            if (t >= flags_ms) c = t < flags_ms + mark_ms ? 1 : v42det_tx_bit(&odpt);
+            else if (!ring) c = v42hdlc_tx_bit(&fl);
+            else { c = (ring[n / 8 % nring] >> (n % 8)) & 1; n++; }
             v42ec_rx_bit(&B, c);
         }
         v42ec_tick(&B, 1);
         now_ms++;
         if (t == flags_ms + mark_ms - 1) {
-            /* the flags started the protocol phase: flags back, no ADP yet */
-            CHECK_EQ_I(v42ec_state(&B), V42EC_ESTABLISH);
-            CHECK(tb.first_zero >= 0 && tb.first_zero < 200);
+            /* the flags started the protocol phase, 32 in a row on a fast
+             * line, else three: flags back, no ADP yet; the ring did not:
+             * mark alone so far */
+            CHECK_EQ_I(v42ec_state(&B), ring ? V42EC_DETECT : V42EC_ESTABLISH);
+            if (ring) CHECK_EQ_I(tb.first_zero, -1);
+            else CHECK_NEAR(tb.first_zero, (rx_bps >= 14400 ? 32 : 3) * 8, 8);
             CHECK_EQ_I(B.det_tx.patterns, 0);
             CHECK_EQ_I(seen, -1);
         }
@@ -1091,21 +1100,98 @@ static int flags_then(int flags_ms, int mark_ms, int odp)
     return seen;
 }
 
+static int flags_then(int rx_bps, int flags_ms, int mark_ms, int odp)
+{
+    return opening_then(NULL, 0, rx_bps, flags_ms, mark_ms, odp);
+}
+
+/* How many flags in a row start the protocol phase before any ODP: 32 from
+ * 14400 bit/s up, where that is 18 ms at most; three on a slow line (at 300
+ * bit/s 32 are 0.85 s), on one whose rate is not given and on an HST call. */
+static void test_detection_flag_count(void)
+{
+    static const struct { int rx_bps, hst, flags; } c[] = {
+        { 0, 0, 3 }, { 300, 0, 3 }, { 450, 0, 3 }, { 2400, 0, 3 }, { 12000, 0, 3 },
+        { 14400, 0, 32 }, { 28800, 0, 32 }, { 34667, 0, 32 }, { 14400, 1, 3 } };
+    unsigned k; int n;
+    for (k = 0; k < sizeof c / sizeof c[0]; k++) {
+        v42hdlc_tx_t fl;
+        setup();
+        v42ec_init(&B, &cb);
+        if (c[k].rx_bps) CHECK_EQ_I(v42ec_set_rates(&B, 14400, c[k].rx_bps), 0);
+        B.hst_call = c[k].hst;
+        v42hdlc_tx_init(&fl);
+        for (n = 0; n < 1000 && v42ec_state(&B) == V42EC_DETECT; n++) v42ec_rx_bit(&B, v42hdlc_tx_bit(&fl));
+        CHECK_EQ_I(n, c[k].flags * 8);
+    }
+}
+
+/* A USR Courier V.92 caller's opening: six octets of a stuck transmit buffer
+ * (an abort, then flags, the last two flags or a piece of the ODP), mark,
+ * the ODP. It gets mark until the ODP, as a caller sending mark alone, then
+ * the ADP. The same for a buffer of 16 octets, and with LAPM's flags and
+ * frames in the ODP's place. At 34667 bit/s, a rate of V.92's PCM upstream. */
+static void test_detection_stuck_buffer(void)
+{
+    static const uint8_t rings[3][16] = {
+        { 0xFE, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E },
+        { 0xFE, 0x7E, 0x7E, 0x7E, 0xFF, 0x22 },
+        { 0xFE, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E,
+          0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E } };
+    int k, t;
+    for (k = 0; k < 3; k++) {
+        int n = k < 2 ? 6 : 16;
+        t = opening_then(rings[k], n, 34667, 175, 420, 1);
+        CHECK(t >= 0 && t <= 20);
+        CHECK(B.det_tx.patterns >= 10);
+        CHECK(tb.first_zero >= (175 + 420) * BITS_PER_MS);
+        CHECK_EQ_I(opening_then(rings[k], n, 34667, 175, 420, 0), -1);
+        CHECK_EQ_I(B.det_tx.patterns, 0);
+    }
+}
+
+/* A caller that skips the detection phase: a frame needs no 32 flags before
+ * it. Four flags and the SABME, answered with the UA; no ADP. */
+static void test_detection_flags_sabme(void)
+{
+    static const uint8_t sabme[2] = { 0x03, 0x7F };
+    v42hdlc_tx_t h;
+    int i;
+    setup();
+    v42ec_init(&B, &cb);
+    CHECK_EQ_I(v42ec_set_rates(&B, 50666, 34667), 0);
+    v42hdlc_tx_init(&h);
+    v42hdlc_tx_flags(&h, 4);
+    v42hdlc_tx_frame(&h, sabme, 2, 0);
+    for (i = 0; i < 400; i++) {
+        tap_bit(&tb, v42ec_tx_bit(&B));
+        v42ec_rx_bit(&B, v42hdlc_tx_bit(&h));
+    }
+    CHECK_EQ_I(v42ec_state(&B), V42EC_CONNECTED);
+    CHECK(tap_count(&tb, 0x03, 0x73) == 1);             /* the UA, F set */
+    CHECK(tb.first_zero < 32 * 8);
+    CHECK_EQ_I(B.det_tx.patterns, 0);
+}
+
 /* An ODP after the caller's flags still gets the ADP (V.42 7.2.1.3), once;
  * flags with no ODP still need none */
 static void test_detection_flags_then_odp(void)
 {
-    int t = flags_then(175, 420, 1);
-    CHECK(t >= 0 && t <= 20);                           /* the ADP at once */
-    CHECK(B.det_tx.patterns >= 10);                     /* at least ten times */
-    CHECK_EQ_I(B.sub, 1);
+    static const int rate[2] = { 0, 34667 };
+    int k;
+    for (k = 0; k < 2; k++) {
+        int t = flags_then(rate[k], 175, 420, 1);
+        CHECK(t >= 0 && t <= 20);                       /* the ADP at once */
+        CHECK(B.det_tx.patterns >= 10);                 /* at least ten times */
+        CHECK_EQ_I(B.sub, 1);
 
-    /* flags, mark, then LAPM's frames with no ODP: no ADP, as before */
-    CHECK_EQ_I(flags_then(175, 420, 0), -1);
-    CHECK_EQ_I(B.det_tx.patterns, 0);
-    /* flags straight into LAPM */
-    CHECK_EQ_I(flags_then(175, 0, 0), -1);
-    CHECK_EQ_I(B.det_tx.patterns, 0);
+        /* flags, mark, then LAPM's frames with no ODP: no ADP, as before */
+        CHECK_EQ_I(flags_then(rate[k], 175, 420, 0), -1);
+        CHECK_EQ_I(B.det_tx.patterns, 0);
+        /* flags straight into LAPM */
+        CHECK_EQ_I(flags_then(rate[k], 175, 0, 0), -1);
+        CHECK_EQ_I(B.det_tx.patterns, 0);
+    }
 }
 
 /* v42ec_abort: in every state the endpoint stops at once and says nothing */
@@ -1695,6 +1781,9 @@ int main(void)
     test_detection_off();
     test_detection_mirror();
     test_detection_flags_then_odp();
+    test_detection_flag_count();
+    test_detection_stuck_buffer();
+    test_detection_flags_sabme();
     test_abort_states();
     test_comp_negotiation();
     test_comp_error();

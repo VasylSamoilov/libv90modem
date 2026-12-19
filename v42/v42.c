@@ -6,6 +6,15 @@
 
 #define PREAMBLE_FLAGS 16    /* flags sent ahead of the first frame (8.3.2.1 NOTE 2) */
 #define FLAGS_SEEN     3     /* "continuous flags" that start the protocol phase */
+/* The same for an answerer on a fast line before any ODP, with no frame
+ * yet. A USR Courier V.92 caller (3453C) that will still send the ODP opens
+ * its data with a stuck transmit buffer, six octets over and over, up to
+ * five of them flags and the sixth an abort. 32 flags in a row are not that,
+ * nor a buffer four times as long: 7 ms at 34667 bit/s, 18 ms at 14400. At
+ * 300 bit/s they would take 0.85 s, and the buffer has been seen with V.92's
+ * PCM upstream only: FLAGS_SEEN there. */
+#define FLAGS_ALONE    32
+#define FAST_RX_BPS    14400 /* a known receive rate from here up is a fast line's */
 #define ADP_MIN        10    /* 7.2.1.3: ADP at least ten times */
 /* Originator, after the ADP: line bits of flags to send while the answerer
  * may still be finishing its ten ADPs and not yet listening for frames. Cut
@@ -817,6 +826,12 @@ static void async_char(v42ec_t *e, int c)
     if (ring_put(&e->rxr, &ch, 1) == 0) e->async_overruns++;
 }
 
+/* answerer in detection: how many flags in a row start the protocol phase */
+static int flags_needed(const v42ec_t *e)
+{
+    return !e->sub && !e->hst_call && e->rx_bps >= FAST_RX_BPS ? FLAGS_ALONE : FLAGS_SEEN;
+}
+
 /* one line bit into the receive path: the line's (v42ec_rx_bit; poll 1,
  * the ring's bits first) or the pre-connect ring's (link_poll; poll 0) */
 static void rx_line(v42ec_t *e, int bit, int poll)
@@ -886,7 +901,8 @@ static void rx_line(v42ec_t *e, int bit, int poll)
             enter_async(e);
             return;
         }
-        /* flags or a frame start the protocol phase, with or without ODP;
+        /* flags (as many as flags_needed says: mark goes on until then,
+         * 7.2.1.3) or a frame start the protocol phase, with or without ODP;
          * a frame with no opening flag (after a run of ones, v42_hdlc.h)
          * only with an address LAPM takes (0x01, 0x03): a caller without
          * error control sends characters after idle mark */
@@ -901,7 +917,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
             }
             if (r > 0 && e->hrx.resynced != rs && e->hrx.buf[0] != 0x01 && e->hrx.buf[0] != 0x03) r = 0;
         }
-        if (r > 0 || e->hrx.flag_run >= FLAGS_SEEN) {
+        if (r > 0 || e->hrx.flag_run >= flags_needed(e)) {
             e->want_hdlc = 1;
             start_protocol(e);
             if (r > 0) {
@@ -1088,7 +1104,7 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
             }
             /* Only the default detection window on a fast answering
              * line. Count any overshoot in this tick against the hold. */
-            if (!e->t400_held && e->rx_bps >= 14400 && !e->cfg.originator &&
+            if (!e->t400_held && e->rx_bps >= FAST_RX_BPS && !e->cfg.originator &&
                 (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == T400_DEFAULT_MS ||
                  e->cfg.t400_ms == V42EC_T400_ANS_MS) &&
                 remaining > -ODP_HOLD_MS && v42det_odp_pending(&e->det_rx)) {
