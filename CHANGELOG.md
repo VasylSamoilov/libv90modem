@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.7 (2026-12-19)
 
 - V.42: a far end that leaves 3 LAPM polls in a row unanswered while data
   mode is up (some 4 s) gets a retrain, where the link used to end at N400

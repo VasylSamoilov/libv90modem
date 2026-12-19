@@ -265,8 +265,8 @@ The receiver for its part takes a frame whose opening flag was lost after a
 run of ones when its FCS holds (`v42/v42_hdlc.h`), which is how a U.S.
 Robotics x2 client resumes after its rate change.
 
-A connected link's timers are held between the two calls (LAPM's after
-0.9.6; MNP's always were): no poll can be answered then, and a stop must
+A connected link's timers are held between the two calls (LAPM's since
+0.9.7; MNP's always were): no poll can be answered then, and a stop must
 not use up `n400`. A release begun meanwhile still runs out.
 
 **A far end that stops answering.** A modem can lose its place in the data
