@@ -14,6 +14,14 @@
   14 caller allows 24000..32000      A-law  shape 0 noise 3  : state 9 err 0, data after 2885 ms, up 32000 bit/s (LC 40, K 48, 4G 71, 192 taps, delay 116), down 50666, up 195648 bits 0 bad, down 312436 bits 0 bad, tx power 0.05, peak at -0.05 T
   15 caller renegotiates             mu-law shape 0 noise 3  : state 9 err 0, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 265140 bits 0 bad, down 343558 bits 0 bad, tx power 0.41, peak at -0.05 T
   15b caller renegotiates, short noisy line mu-law shape 0 noise 40 : state 9 err 0, data after 3056 ms, up 37333 bit/s (LC 31, K 56, 4G 73, 192 taps, delay 116), down 50666, up 248838 bits 0 bad, down 349904 bits 0 bad, tx power 0.91, peak at -0.03 T
+  15c caller renegotiates, asks for silence mu-law shape 0 noise 3  : state 9 err 0, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 444180 bits 0 bad, down 570228 bits 0 bad, tx power 0.41, peak at -0.05 T
+    sent DRrTsE0UuSCsEBD; silence 8040 octets (0 not), Rt 64, Rt-bar 4 (0 bad)
+  15d the same, a short silence      A-law  shape 1 noise 3  : state 9 err 0, data after 3060 ms, up 40000 bit/s (LC 39, K 60, 4G 79, 192 taps, delay 114), down 50666, up 458990 bits 0 bad, down 598158 bits 0 bad, tx power 0.61, peak at -0.05 T
+    sent DRrTsE0UuSCsEBD; silence 636 octets (0 not), Rt 64, Rt-bar 4 (0 bad)
+  15e the same, noisy, a slow design mu-law shape 0 noise 40 : state 9 err 0, data after 3897 ms, up 36000 bit/s (LC 30, K 54, 4G 71, 192 taps, delay 116), down 50666, up 365524 bits 0 bad, down 513342 bits 0 bad, tx power 0.84, peak at -0.05 T
+    sent DRrTsE0UuSCsEBD; silence 2436 octets (0 not), Rt 64, Rt-bar 4 (0 bad)
+  15f we renegotiate, it asks for silence mu-law shape 0 noise 3  : state 9 err 0, data after 3173 ms, up 38666 bit/s (LC 37, K 58, 4G 71, 192 taps, delay 116), down 50666, up 451988 bits 0 bad, down 587594 bits 0 bad, tx power 0.36, peak at -0.05 T
+    sent DRrTsE0UuSCsEBD; silence 4836 octets (0 not), Rt 64, Rt-bar 4 (0 bad)
   16 we renegotiate                  A-law  shape 1 noise 3  : state 9 err 0, data after 3060 ms, up 38666 bit/s (LC 39, K 58, 4G 79, 192 taps, delay 114), down 50666, up 227244 bits 0 bad, down 302442 bits 0 bad, tx power 0.47, peak at -0.05 T
   17 caller clears down              mu-law shape 0 noise 3  : state 12 err 9, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 0 bad, down 123538 bits 0 bad, tx power 0.42, peak at -0.05 T
   18 we clear down                   mu-law shape 0 noise 3  : state 12 err 10, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93840 bits 0 bad, down 120840 bits 0 bad, tx power 0.42, peak at -0.05 T
@@ -51,7 +59,8 @@
   27j a clean A-law start at 24000 with a lead A-law  shape 0 noise 3  : state 9 err 0, data after 2991 ms, up 24000 bit/s (LC 40, K 36, 4G 71, 192 taps, delay 116), down 50666, up 144180 bits 0 bad, down 307192 bits 0 bad, tx power 0.02, peak at -0.05 T
   27a B1u errors in the last startup frame allowed A-law  shape 0 noise 3  : state 9 err 0, data after 2990 ms, up 40000 bit/s (LC 40, K 60, 4G 71, 192 taps, delay 116), down 50666, up 240360 bits 0 bad, down 307192 bits 0 bad, tx power 0.33, peak at -0.05 T
   27b B1u errors just outside the startup window A-law  shape 0 noise 3  : state 12 err 8, data after 0 ms, up 40000 bit/s (LC 40, K 60, 4G 71, 192 taps, delay 116), down 50666, up 0 bits 0 bad, down 2698 bits 0 bad, tx power 0.31, peak at +0.00 T
-  27c early B1u errors during rate renegotiation A-law  shape 0 noise 3  : state 12 err 8, data after 2990 ms, up 38666 bit/s (LC 38, K 58, 4G 72, 192 taps, delay 116), down 50666, up 80940 bits 0 bad, down 110200 bits 0 bad, tx power 0.33, peak at -0.05 T
+  27c early B1u errors during rate renegotiation A-law  shape 0 noise 3  : state 9 err 0, data after 2990 ms, up 38666 bit/s (LC 38, K 58, 4G 72, 192 taps, delay 116), down 50666, up 192764 bits 0 bad, down 256766 bits 0 bad, tx power 0.29, peak at -0.05 T
+  27d B1u errors after that during rate renegotiation A-law  shape 0 noise 3  : state 12 err 8, data after 2990 ms, up 38666 bit/s (LC 38, K 58, 4G 72, 192 taps, delay 116), down 50666, up 80940 bits 0 bad, down 110200 bits 0 bad, tx power 0.33, peak at -0.05 T
   28 z2(64) taken as zero            mu-law shape 1 noise 3  : state 9 err 0, data after 3065 ms, up 40000 bit/s (LC 39, K 60, 4G 79, 192 taps, delay 114), down 50666, up 237360 bits 0 bad, down 303354 bits 0 bad, tx power 0.78, peak at -0.05 T
   30 trellis encoder not at zero for B1u mu-law shape 1 noise 3  : state 9 err 0, data after 3065 ms, up 40000 bit/s (LC 39, K 60, 4G 79, 192 taps, delay 114), down 50666, up 237360 bits 0 bad, down 303354 bits 0 bad, tx power 0.78, peak at -0.05 T
   31 the same after a data frame of Ki = 0, with a rate renegotiation mu-law shape 0 noise 3  : state 9 err 0, data after 2843 ms, up 40000 bit/s (LC 39, K 60, 4G 71, 192 taps, delay 116), down 50666, up 319546 bits 0 bad, down 416252 bits 0 bad, tx power 0.35, peak at -0.05 T
@@ -77,5 +86,5 @@
   34 2.4 of the design on a long line A-law  shape 1 noise 3  : state 9 err 0, data after 3060 ms, up 38666 bit/s (LC 37, K 58, 4G 79, 192 taps, delay 114), down 50666, up 229622 bits 234 bad, down 303544 bits 0 bad, tx power 0.51, peak at -0.05 T
   35 symbols on the points at scale 2 only: scale 1.000 with the power as designed, 1.953 with it 6 dB under
 su2_boundary
-  50 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
-v92call: 1933 checks, 0 failures
+  54 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
+v92call: 2146 checks, 0 failures
