@@ -1084,6 +1084,21 @@ void v42ec_line_restored(v42ec_t *e)
     else v42lapm_line_restored(&e->l.lapm);
 }
 
+int v42ec_want_retrain(const v42ec_t *e)
+{
+    return e->state == V42EC_CONNECTED && e->protocol == V42EC_PROTO_LAPM && !e->stopped
+        && e->silent_asks < V42EC_SILENT_ASKS && e->l.lapm.cfg.n400 > V42EC_SILENT_POLLS
+        && e->l.lapm.timer_rec && e->l.lapm.rc >= V42EC_SILENT_POLLS;
+}
+
+void v42ec_retrain_asked(v42ec_t *e, int begun)
+{
+    if (e->state != V42EC_CONNECTED || e->protocol != V42EC_PROTO_LAPM) return;
+    e->silent_asks = begun ? (uint8_t)(e->silent_asks + 1) : V42EC_SILENT_ASKS;
+    e->silent_ms = V42EC_SILENT_CLEAR_MS;
+    if (begun) e->l.lapm.rc = 0;
+}
+
 void v42ec_tick(v42ec_t *e, unsigned ms)
 {
     int ls;
@@ -1136,7 +1151,15 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
         mnp_tick(&e->l.mnp, ms);
         v42ec__mnp_sync(e);
     } else if (e->state != V42EC_DETECT) {
-        v42lapm_tick(&e->l.lapm, ms);
+        /* stopped, a connected link waits: nothing sent can be answered, and
+         * a stop must not use up N400. A release still runs out */
+        if (!e->stopped || e->state != V42EC_CONNECTED) {
+            v42lapm_tick(&e->l.lapm, ms);
+            if (e->silent_asks && !e->l.lapm.timer_rec) {
+                if (e->silent_ms > ms) e->silent_ms = (uint16_t)(e->silent_ms - ms);
+                else e->silent_asks = 0;
+            }
+        }
         sync(e);
     }
     if (!e->stopped && e->state == V42EC_CONNECTED) watch_tick(e, ms);

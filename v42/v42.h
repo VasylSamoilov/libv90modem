@@ -272,7 +272,13 @@ typedef struct v42ec {
     /* the line stopped (v42ec_line_stopped) and is not yet back: no new
      * frame is begun; stop_cut: a frame was in flight at the stop, number
      * stop_frames of the transmitter's (htx.frames) */
-    int stopped, stop_cut;
+    int stopped;
+    uint8_t  stop_cut;
+    /* LAPM: the retrains asked for as the far end left our polls unanswered
+     * (v42ec_want_retrain), and the ms of data still to go before they are
+     * forgotten (in what stop_cut took as an int: no size change) */
+    uint8_t  silent_asks;
+    uint16_t silent_ms;
     unsigned long stop_frames;
 
     int protocol;            /* V42EC_PROTO_* */
@@ -370,7 +376,8 @@ void   v42ec_rx_octets(v42ec_t *e, const uint8_t *buf, size_t n);
 void   v42ec_tick(v42ec_t *e, unsigned ms);
 /* The modem has stopped carrying data (a retrain, a rate renegotiation;
  * V90M_EV_DATA_STOPPED): the frame in flight, if any, is noted, and no new
- * frame is begun until the line is back. Optional: without it
+ * frame is begun until the line is back. A connected link's timers are held
+ * meanwhile (LAPM's as MNP's): no answer can come. Optional: without it
  * v42ec_line_restored() only polls. */
 void   v42ec_line_stopped(v42ec_t *e);
 /* The modem carries data again (V90M_EV_DATA_MOVING). After
@@ -381,6 +388,23 @@ void   v42ec_line_stopped(v42ec_t *e);
  * with our last flag cut); frames begun later are not touched. In any case
  * LAPM polls if frames are unacknowledged (v42lapm_line_restored()). */
 void   v42ec_line_restored(v42ec_t *e);
+/* The far end has gone deaf, or we have, with the line still up: a
+ * connected LAPM link whose last V42EC_SILENT_POLLS polls (8.4.8) got no
+ * answer at all, some 4 s after the first frame left unacknowledged. A
+ * retrain may bring the two ends back together where waiting ends the link
+ * at N400 (V42LAPM_R_N400). 1: ask the modem for one now, and say with
+ * v42ec_retrain_asked() whether it began. At most V42EC_SILENT_ASKS,
+ * then N400 decides; forgotten after V42EC_SILENT_CLEAR_MS of data with
+ * the polls answered. Never with N400 at V42EC_SILENT_POLLS or less, while
+ * the line is stopped, or for MNP. */
+#define V42EC_SILENT_POLLS    3
+#define V42EC_SILENT_ASKS     2
+#define V42EC_SILENT_CLEAR_MS 60000
+int    v42ec_want_retrain(const v42ec_t *e);
+/* begun 1: the modem retrains, and the polls start their count again once
+ * data moves. 0: it would not, and is not asked again until the count is
+ * forgotten. */
+void   v42ec_retrain_asked(v42ec_t *e, int begun);
 
 /* The line's rates in bit/s, ours and the far end's (each > 0): MNP's
  * T401 and T404 are computed from them (A.7.5.1, Table A.10); until they

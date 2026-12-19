@@ -1,0 +1,14 @@
+ec_silence: the far end answers no poll, its line good
+  V.92     until the retrain: retrain after 4057 ms, data back after 13729 ms, link kept; retrains 1; octets wrong 0
+  V.92     for good         : retrain after 4057 ms, data back after 13729 ms, link lost after 36407 ms; retrains 2; octets wrong 0
+  V.92     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11056 ms; retrains 0; octets wrong 0
+  V.90     until the retrain: retrain after 4070 ms, data back after 10849 ms, link kept; retrains 1; octets wrong 0
+  V.90     for good         : retrain after 4070 ms, data back after 10849 ms, link lost after 30618 ms; retrains 2; octets wrong 0
+  V.90     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11069 ms; retrains 0; octets wrong 0
+  V.34     until the retrain: retrain after 4069 ms, data back after 9777 ms, link kept; retrains 1; octets wrong 0
+  V.34     for good         : retrain after 4069 ms, data back after 9777 ms, link lost after 28488 ms; retrains 2; octets wrong 0
+  V.34     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11068 ms; retrains 0; octets wrong 0
+  V.32bis  until the retrain: retrain after 4151 ms, data back after 9978 ms, link kept; retrains 1; octets wrong 0
+  V.32bis  for good         : retrain after 4151 ms, data back after 9978 ms, link lost after 28802 ms; retrains 2; octets wrong 0
+  V.32bis  modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11150 ms; retrains 0; octets wrong 0
+test_ec_silence: 241716 checks, 0 failures

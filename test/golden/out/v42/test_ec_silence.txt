@@ -1,0 +1,5 @@
+  early: wanted after 4003 ms, heard again: octets 1408985 and 1406973 more, 0 wrong
+  late : wanted after 4005 ms, heard again: octets 1409025 and 1409022 more, 0 wrong
+  deaf for good: wanted after 4002 ms and 3000 ms, ended 10000 ms after the second
+  refused: ended after 11002 ms
+test_ec_silence: 49 checks, 0 failures

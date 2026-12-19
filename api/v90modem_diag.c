@@ -162,7 +162,7 @@ const char *v90m_stage_name(v90m_stage s)
 }
 
 static const char *const cause_names[] = { "none", "far", "ours", "rx_errors", "rx_lost", "host", "rx_frames",
-                                            "b1", "rate_up", "tx_again" };
+                                            "b1", "rate_up", "tx_again", "ec_silent" };
 typedef char dg_cause_rows[sizeof cause_names / sizeof cause_names[0] == (unsigned)DG_LAST_CAUSE + 1 ? 1 : -1];
 
 const char *v90m_cause_name(v90m_cause c)

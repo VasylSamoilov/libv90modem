@@ -263,8 +263,25 @@ falling edge, `v90m_ec_line_restored` on the rising one.
 
 The receiver for its part takes a frame whose opening flag was lost after a
 run of ones when its FCS holds (`v42/v42_hdlc.h`), which is how a U.S.
-Robotics x2 client resumes after its rate change. v90d also holds V.42's
-timers while the data are stopped (`DESIGN.md`, 4.2).
+Robotics x2 client resumes after its rate change.
+
+A connected link's timers are held between the two calls (LAPM's since
+0.9.7; MNP's always were): no poll can be answered then, and a stop must
+not use up `n400`. A release begun meanwhile still runs out.
+
+**A far end that stops answering.** A modem can lose its place in the data
+while its carrier stays good: it answers no poll, neither modem sees
+anything to repair, and after `n400` polls the link ends. With the modem
+at hand, the endpoint has it retrain first: after 3 polls in a row without
+any answer (some 4 s with the defaults), data mode up and our own receiver
+not lost. That takes `v90m_ec_tick_modem` in the place of `v90m_ec_tick`
+(an endpoint linked with `v90m_ec_link_hst` needs no change), and both
+calls above. `v90m_get_restarts` gives the cause as `V90M_CAUSE_EC_SILENT`.
+At most 2 such retrains, forgotten after a minute of data with the polls
+answered; then, or when the modem refuses (`v90m_retrain`'s limits, or a
+modulation without one), `n400` ends the link. Not asked for: a far end
+that answers but acknowledges nothing ("Bounded waits"), one that is busy,
+MNP, or `n400` of 3 or less.
 
 **The end.** `v90m_ec_release` is orderly (DISC, then wait for UA);
 `v90m_ec_abort` stops without a word when the line is gone, in every

@@ -82,7 +82,7 @@ enum {
 #define DG_LAST_CONN  V90M_CONN_V32TERBO
 #define DG_LAST_STOP  V90M_STOP_OTHER
 #define DG_LAST_STAGE V90M_STAGE_RETRAIN
-#define DG_LAST_CAUSE V90M_CAUSE_TX_AGAIN
+#define DG_LAST_CAUSE V90M_CAUSE_EC_SILENT
 
 /* the number of codes in family f (1 .. that); 0 for none */
 #define DG_COUNT_V8   V8_ERR_NO_CM
