@@ -475,6 +475,7 @@ enum v90m_cause.V90M_CAUSE_RX_FRAMES 6
 enum v90m_cause.V90M_CAUSE_B1 7
 enum v90m_cause.V90M_CAUSE_RATE_UP 8
 enum v90m_cause.V90M_CAUSE_TX_AGAIN 9
+enum v90m_cause.V90M_CAUSE_EC_SILENT 10
 type v90m_stop size 4
 enum v90m_stop.V90M_STOP_NONE 0
 enum v90m_stop.V90M_STOP_SIGNAL 1

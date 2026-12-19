@@ -1315,9 +1315,14 @@ typedef enum {
                                rate (v90m_get_restarts counts its renegotiation as "ours",
                                and the training watch's retrain, rule noisy_training,
                                as "ours" too) */
-    V90M_CAUSE_TX_AGAIN     /* (appended, 0.9.0, #51, V90M_OPT_HST_ADAPT; decision records
+    V90M_CAUSE_TX_AGAIN,    /* (appended, 0.9.0, #51, V90M_OPT_HST_ADAPT; decision records
                                only) the far end took too many of our frames badly: they
                                were sent again (HST's forward ceiling and level) */
+    V90M_CAUSE_EC_SILENT    /* (appended, unreleased) ours: LAPM's polls went unanswered on
+                               a line that was up, and v90m_ec_tick_modem (or
+                               v90m_ec_tick on a linked endpoint) asked for a retrain
+                               in place of losing the link at N400. In retrain_ours,
+                               not in retrain_host */
 } v90m_cause;
 typedef struct {
     unsigned   reneg_ours, reneg_far;       /* renegotiations, counted as
@@ -1337,7 +1342,7 @@ typedef struct {
 } v90m_restarts;
 void     v90m_get_restarts(const v90m_t *m, v90m_restarts *r);
 /* "none", "far", "ours", "rx_errors", "rx_lost", "host", "rx_frames"
- * (0.7.7), "b1", "rate_up", "tx_again" (0.9.0); "?" outside the enum; never NULL, and
+ * (0.7.7), "b1", "rate_up", "tx_again" (0.9.0), "ec_silent" (unreleased); "?" outside the enum; never NULL, and
  * they do not change within 0.7.x */
 const char *v90m_cause_name(v90m_cause c);
 
@@ -2500,7 +2505,10 @@ typedef struct {
 } v90m_link_status;
 int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status);
 /* Like v90m_ec_tick, with the paired modem available for physical
- * adjustments. Use one tick function per interval. No pointer retained.
+ * adjustments: V.FC's gain trial, and (unreleased) a retrain when the far
+ * end leaves 3 LAPM polls in a row unanswered with data mode up
+ * (V90M_CAUSE_EC_SILENT; at most 2 until a minute of answered data, then
+ * lapm.n400 ends the link). Use one tick function per interval. No pointer retained.
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */

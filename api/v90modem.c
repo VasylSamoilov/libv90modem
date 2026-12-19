@@ -81,7 +81,7 @@ typedef char dec_check_names[((int)SUPA_GIVE_UP == (int)V90M_ACT_GIVE_UP && (int
                               && SUP_EV_FRAMES == V90M_EVID_FRAMES && SUP_EV_HOST_SLIP == V90M_EVID_HOST_SLIP
                               && SUP_EV_TX_SLIP == V90M_EVID_TX_SLIP && SUP_EV_ECHO_MOVED == V90M_EVID_ECHO_MOVED
                               && CEV_B1 == (int)V90M_CAUSE_B1 && CEV_RATE_UP == (int)V90M_CAUSE_RATE_UP
-                              && CEV_TX_AGAIN == (int)V90M_CAUSE_TX_AGAIN
+                              && CEV_TX_AGAIN == (int)V90M_CAUSE_TX_AGAIN && CEV_EC_SILENT == (int)V90M_CAUSE_EC_SILENT
                               && CEV_FRAMES == (int)V90M_CAUSE_RX_FRAMES && SUP_NA == V90M_NA) ? 1 : -1];
 
 struct v90m {
@@ -1114,7 +1114,8 @@ int v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n)
     return block_end(m, i, n, NULL, tx);
 }
 
-int v90m_retrain(v90m_t *m)
+/* a retrain of ours, due: CEV_HOST_DUE or CEV_EC_DUE, who asks */
+static int ask_retrain(v90m_t *m, unsigned due)
 {
     callev_t *ev;
     uint8_t was;
@@ -1124,11 +1125,12 @@ int v90m_retrain(v90m_t *m)
      * engines count it before they return; refused, as it was (one asked
      * for before may still be to count) */
     ev = ORIGINATING(m) ? &m->u.o.ev : &m->u.a.ev;
-    was = ev->flags; ev->flags |= CEV_HOST_DUE;
+    was = ev->flags; ev->flags |= (uint8_t)due;
     r = ORIGINATING(m) ? orig_retrain(&m->u.o) : answer_retrain(&m->u.a);
-    if (r != 0) { ev->flags = (uint8_t)((ev->flags & ~CEV_HOST_DUE) | (was & CEV_HOST_DUE)); return V90M_ESTATE; }
+    if (r != 0) { ev->flags = (uint8_t)((ev->flags & ~due) | (was & due)); return V90M_ESTATE; }
     return V90M_OK;
 }
+int v90m_retrain(v90m_t *m) { return ask_retrain(m, CEV_HOST_DUE); }
 
 int v90m_renegotiate(v90m_t *m)
 {
@@ -1735,6 +1737,11 @@ static void ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
                              blocked, w->ack);
         } else vfc_ans_feedback(v, 0, 1, 0);
     }
+    /* the far end answers nothing while the line looks up (a receiver that
+     * is itself lost has its own rules): train again before N400 */
+    if (m && m->was_moving && !m->was_ended && v42ec_want_retrain(ec)
+        && !(m->sup.m.evid & (SUP_EV_DEAD | SUP_EV_LOST)))
+        v42ec_retrain_asked(ec, ask_retrain(m, CEV_EC_DUE) == V90M_OK);
 }
 
 int v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
