@@ -41,6 +41,37 @@ V.92: limits
   retrain 1: 9480 ms, down 48000
   retrain 2: 10232 ms, down 50666
   retrain 3: 8807 ms, down 52000
-  lost past the limit: end 8 after 568 ms, answerer cleared 1, retrains 3
+  lost past the limit: end 8 after 867 ms, answerer cleared 1, retrains 3
   never answered: phase 4, end 8 after 8070 ms, retrains 1
-orig_retrain: 310 checks, 0 failures
+V.90: the start-up
+  V.90 Phase 2, the reversal before L1      60 ms lost  975 ms into Phase 2: data at 13748 ms, end 0, 50666/31200, retrains 0 (ours 0)
+  V.90 Phase 2, INFO1d                      60 ms lost 1600 ms into Phase 2: data at 13259 ms, end 0, 52000/31200, retrains 0 (ours 0)
+  V.90 Sd                                 2000 ms lost  500 ms into Phase 3: data at 15034 ms, end 0, 50666/28800, retrains 1 (ours 1)
+  V.90 TRN1d                               100 ms lost 1600 ms into Phase 3: data at 15034 ms, end 0, 50666/28800, retrains 1 (ours 1)
+  V.90 the DIL                             100 ms lost 2800 ms into Phase 3: data at 15283 ms, end 0, 50666/31200, retrains 1 (ours 1)
+  V.90 B1d                                 100 ms lost 4800 ms into Phase 3: data at 26754 ms, end 0, 49333/31200, retrains 1 (ours 1)
+  V.90 Jd (no rate from it)                100 ms lost 2400 ms into Phase 3: data at 15284 ms, end 0, 49333/31200, retrains 1 (ours 1)
+  V.90 the DIL (no rate from it)           100 ms lost 3300 ms into Phase 3: data at 15994 ms, end 0, 50666/31200, retrains 1 (ours 1)
+  V.90 no rate fits (noise -42 dBm0): end 4 9061 ms after Phase 3 began (10901 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
+  V.90 no rate fits (noise -45 dBm0): end 4 11046 ms after Phase 3 began (12886 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
+  V.90 connected, no rate fits in a retrain: end 8 after 6775 ms, error 10, cleared down 1
+  V.90 connected, no rate fits in a renegotiation: end 5 after 1188 ms, error 10, cleared down 1
+  V.90 the answerer gone from Phase 3 on: end 4 11376 ms after Phase 3 began (13216 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
+  V.90 no Phase 3 heard: end 4 19057 ms after Phase 3 began (20897 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
+  V.90 a retrain of the answerer's in every Phase 3: end 4 15292 ms after Phase 3 began (17132 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
+V.92: the start-up
+  V.92 Phase 2, the reversal before L1      60 ms lost 1050 ms into Phase 2: data at 17188 ms, end 0, 48000/34666, retrains 0 (ours 0)
+  V.92 Phase 2, INFO1d                      60 ms lost 1650 ms into Phase 2: data at 15248 ms, end 0, 48000/34666, retrains 0 (ours 0)
+  V.92 Sd                                  100 ms lost 1000 ms into Phase 3: data at 14932 ms, end 0, 50666/28800, retrains 1 (ours 1)
+  V.92 the DIL                             100 ms lost 2200 ms into Phase 3: data at 15092 ms, end 0, 49333/28800, retrains 1 (ours 1)
+  V.92 B1d                                 100 ms lost 5900 ms into Phase 3: data at 17895 ms, end 0, 48000/28800, retrains 1 (ours 1)
+  V.92 Jd (no rate from it)                100 ms lost 1300 ms into Phase 3: data at 15103 ms, end 0, 46666/28800, retrains 1 (ours 1)
+  V.92 the DIL (no rate from it)           100 ms lost 2500 ms into Phase 3: data at 15892 ms, end 0, 52000/28800, retrains 1 (ours 1)
+  V.92 no rate fits (noise -42 dBm0): end 4 8701 ms after Phase 3 began (10593 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
+  V.92 no rate fits (noise -45 dBm0): end 4 10836 ms after Phase 3 began (12728 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
+  V.92 connected, no rate fits in a retrain: end 8 after 7022 ms, error 10, cleared down 1
+  V.92 connected, no rate fits in a renegotiation: end 5 after 886 ms, error 10, cleared down 1
+  V.92 the answerer gone from Phase 3 on: end 4 10941 ms after Phase 3 began (12833 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
+  V.92 no Phase 3 heard: end 4 18874 ms after Phase 3 began (20766 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
+  V.92 a retrain of the answerer's in every Phase 3: end 4 15104 ms after Phase 3 began (16996 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
+orig_retrain: 514 checks, 0 failures

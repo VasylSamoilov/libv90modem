@@ -10,7 +10,8 @@ a rate renegotiation begun by the digital modem
   1 A/D samples at full scale since the renegotiation began: one cost a retrain (T21.9)
   state 3, renegotiations 1, retrains 1, digital 9, up 34666; then 2 s: 96012 bits down, 69368 up, 0 new failures
 cleardown by us
-  ours 5 (error 12) after 298 ms; digital 12 (error 9)
+  ours 5 (error 12) after 597 ms; digital 12 (error 9)
+  our TRN2u 2399 symbols
 cleardown by the digital modem
   ours 5 (error 11) after 376 ms
   the digital modem: state 12 (error 10) after 399 ms
@@ -18,7 +19,7 @@ cleardown by the digital modem
 cleardown by the digital modem, whose acknowledge never reaches us
   ours 5 (error 11) 199 ms after the CPd
 our cleardown (CPu), answered by a retrain of the digital modem's (R3)
-  ours 5 (error 12) after 299 ms; Phase 2 entered 0; digital in Phase 2 1
+  ours 5 (error 12) after 598 ms; Phase 2 entered 0; digital in Phase 2 1
 the digital modem without V.92: V.90
   state 3, PCM upstream 0, down 49333, up 28800 bit/s; digital p34d 11
 a click in data mode (50 units on one sample): recovered by a retrain
@@ -30,4 +31,9 @@ time-outs: the digital modem silent from
   Jp' (no DIL)                                     ended 5, error 6, 916 ms after the silence
   Ri-bar (no CPd): 20 s from INFO1a                ended 5, error 8, 20138 ms after INFO1a
   data mode: carrier lost                          ended 5, error 13, 594 ms after the silence
-v92a: 92 checks, 0 failures
+  the start of Phase 3 (no Sd): 2000 ms from Ja    a retrain 2000 ms after Ja, unanswered: error 1 8070 ms on
+  TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
+  our Su (no Jp)                                   a retrain 3000 ms after the silence, unanswered: error 1 8070 ms on
+  Jp' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
+  Ri-bar (no CPd): 20 s from INFO1a                a retrain 20138 ms after INFO1a, unanswered: error 1 8070 ms on
+v92a: 125 checks, 0 failures

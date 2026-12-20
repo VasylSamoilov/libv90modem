@@ -15,7 +15,7 @@ V.90 when V.92 is not on both sides
 reported only: the upstream through the downstream's loop and codec response
   2 km,    0 ppm, dschan's response up   V.92   12448  52000  34666  54.1   195     520026     0     346632     0
 ending a call
-  ours: caller ended 4 after 798 ms (end 7), answerer phase 3, cleared 1
+  ours: caller ended 4 after 1097 ms (end 7), answerer phase 3, cleared 1
   the answerer's: caller ended after 375 ms, end 6
 our echo's delay measured (echo_delay -1), 3 s of data
   echo 302 ms, 19.5 dB down, nothing near         50666  34666  delay 2412, main tap at 2419 (the line's 2419)    151962   0    104000   0
