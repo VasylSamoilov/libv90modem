@@ -243,6 +243,45 @@ alone cannot identify its cause.
   A rate renegotiation the caller starts is otherwise not affected.
   (`docs/history/audit-0.6.md`, T21.10; `test_answer_v92` case 12.)
 
+- **The V.92 answering side may not lower the rate of a line that loses
+  packets all the time.** What is lost with no fill is not counted against
+  the line, as a lower rate does not mend it. On a line that has also got 5
+  to 12 dB worse, 20 ms lost every 40 to 80 ms mostly hide that: the step
+  down comes when the losses stop, within 3 s. Losses 120 ms or more apart
+  delay it little: in the median it comes within 1.5 s of when it comes
+  without them (after 0.5 to 5 s), at worst after 12.4 s. Simulation, 16 or
+  32 starts each.
+- **A loss of 10 or 15 ms can still cost the V.92 upstream a step.** It is
+  too short to be seen as a silence, and over the end of a supervisor's
+  second its bad frames count twice: a step of 4000 bit/s, or under 28000
+  bit/s V.90 for the rest of the call. 3 of 1536 such losses in simulation,
+  two in three of them placed next to that end. 10 ms lost every 60 to 200
+  ms mostly costs it, in the median after 2 to 14 s.
+- **The V.92 answering side's one more try costs a start-up on a line that
+  carries PCM upstream no more.** A call that has had V.92 data keeps PCM
+  upstream on offer after its first failed start-up or renegotiation
+  (docs/answering.md, "V.92 after a retrain"). In simulation, the caller's
+  PCM upstream gone for good: V.90 data 21.3 s after our retrain, 13.3 s
+  without the try. And a loss in a start-up after a retrain can still cost
+  V.92 for the call: where it spoils the channel's estimate so far that the
+  design finds no rate, that is taken for the line (2 of 35 positions of a
+  40 ms loss, 200 ms apart; 4 without the try). A caller that has the
+  start-up fail on its side and hangs up is not helped.
+
+- **The V.92 answering side's bits watch can retrain good data on a link
+  that leaves HDLC.** The watch (rule `v92_garbled`) is armed by the first
+  second with HDLC's flag fill and stays armed until the next data mode. A
+  link that sent that fill and then carries something else at full load,
+  with every bit right, can pass for garbled: runs of 7 to 14 ones, no fill
+  and no marking idle. In simulation, 10 s of flags and then random octets
+  in 8N1, characters of 0x7F or random synchronous bits: a retrain within
+  4 s, PCM upstream offered again; with `V90M_OPT_UP_SLIP_REPAIR` the first
+  three of those seconds each also move the decoder 4 symbols on, on good
+  data. One retrain, then: the next data mode arms only on new fill. HDLC
+  frames at full load, flags, marking, text, zeros and 8N1 that no fill
+  came before bring nothing. V.42's LAPM is HDLC from its start to its end,
+  so this takes a link that ends LAPM and goes on with raw data.
+
 - **Clicks on the line in data mode** (the upstream QAM receiver: V.34,
   V.90 answering, x2, K56flex). The receiver's AGC gain is set once, when
   the far end's S is detected, and is not changed in data mode. A data-mode

@@ -235,7 +235,10 @@ decode. `v92/README.md` has the detail and every reading of the text.
   mode, the V.92 engine failed, or it retrains because the upstream did not
   hold even the lowest PCM rate (`v92d_t.up_floor`), the retrain's INFO1d
   withdraws PCM upstream and the call goes on as V.90; `dce` follows the
-  modulation and the rates.
+  modulation and the rates. A call that has had V.92 data gets one more try
+  before that, but not after `up_floor`, a start-up's design without a
+  rate, or a rate drop's renegotiation that failed (`v92_again`,
+  `modem/ans_v90.c`).
 - Two V.92 modems that both named LAPM in V.8 skip the ODP / ADP of V.42
   (V.92 9.3.1); `dce` then gives the detection phase 5 s for the caller's
   first frame. The server offers V.92 only with V.42 on.

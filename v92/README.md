@@ -185,7 +185,7 @@ the symbol level rule is in `v92_sig`, without any signal processing.
 | B1u | 8.7.1 | analogue | `v92_enc` fed with ones (`V92_B1U_FRAMES`) |
 | E2u | 8.7.2 | analogue | mapping (`v92_ml_*`), `V92_E2U_BITS`, `v92_e_match` |
 | CPu | 8.7.3, Table 23 | analogue | done (`v92_cpu_*`, type 1; `v92_cpu_to_v90`) |
-| CPus | 8.7.3, Table 24 | analogue | done |
+| CPus | 8.7.3, Table 24 | analogue | done; taken in a rate renegotiation only (`v92_p34d.c` on_cpus) |
 | RM, RM' | 8.7.4, Tables 25, 26 | analogue | `v92_rm_k` + `v92_enc_force_k` |
 | SUVu | 8.7.5, Table 27 | analogue | done |
 | TRN2u | 8.7.6, Tables 28, 29 | analogue | mapping (`v92_ml_*`, `v92_trn2u_level`, `v92_trn2u_slice`) |
@@ -793,7 +793,10 @@ sample; both include the transmitter and the echo canceller).
     modems is V.92's (9.3). We offer PCM upstream in it again (INFO1d bit
     70) unless this start-up never reached data mode, or `v92_p34d` itself
     gave up in data mode; then bit 70 is 0 for the rest of the call and the
-    caller is left with V.34 upstream: the call goes on as V.90. A retrain
+    caller is left with V.34 upstream: the call goes on as V.90. A call that
+    has had V.92 data gets one more try first, unless the line did not hold
+    the lowest rate, a start-up's design found none, or our own rate drop's
+    renegotiation failed. A retrain
     the owner asked for (`answer_retrain`) or the caller began from data
     mode keeps the offer. `answer` ends the call at the fourth retrain in a
     row, as for V.90.

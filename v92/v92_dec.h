@@ -96,8 +96,9 @@ int  v92_dec_init(v92_dec_t *d, const v92_map_t *map, v92_putbit_fn put,
 
 /* One received symbol, linear scale. If tent is not NULL it receives at
  * once the nearest constellation point of this interval's set (a plain
- * slicer decision, for the caller's adaptive loops). */
-void v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent);
+ * slicer decision, for the caller's adaptive loops). Returns that point's
+ * index: v92_slice of *tent. */
+int  v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent);
 
 /* Right after v92_dec_init: the state of the convolutional encoder at the
  * first symbol is not taken to be zero (8.7.1 says it is; a real analogue

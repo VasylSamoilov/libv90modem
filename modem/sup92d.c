@@ -81,10 +81,11 @@ static void up_check(v92d_t *p)
  * drop in under 2 s), then a retrain at SUP92_GARBLED_S */
 void sup92d_second(v92d_t *p)
 {
-    uint32_t nb = p->dec.bad_frames - p->bad_seen;
+    uint32_t nb = p->bad_hold ? p->bad_kept : p->dec.bad_frames - p->bad_seen;
     int q = v92d__garbled(p);
     p->bad_seen = p->dec.bad_frames;
-    p->q_bad = (int16_t)(nb >= SUP92_BAD_FRAMES ? p->q_bad + 1 : 0);
+    p->bad_kept = 0;                /* (a silence under way keeps none of this second's) */
+    p->q_bad = (int8_t)(nb >= SUP92_BAD_FRAMES ? p->q_bad + 1 : 0);
     if (q > 0 && q <= SUP92_TRIES && v92d__try_frame(p)) return;
     if (p->q_bad >= SUP92_BAD_SECONDS) sup92d_watch(p, SUP92_C_FRAMES);
     else if (q >= SUP92_GARBLED_S) {

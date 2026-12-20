@@ -96,6 +96,48 @@ this library's own answering modem, never against a real modem or server.
   the answerer's SUVd). It took the SUVd heard in Phase 4 for this one's and
   sent 12 symbols, too few for a receiver to train on. The call ends 0.6 s
   after the request in place of 0.3 s. Simulation and own answerer only.
+- V.92 answering with PCM upstream: a silence of 20 to 490 ms on the
+  caller's way to us (packets lost with no fill) no longer costs the call
+  its rate or its PCM upstream, nor do such silences again and again. The
+  receiver ran after the silence and took its own error for a worse line,
+  and the supervisor counted the silence's bad frames, twice where it lay
+  over the end of one of its seconds: a rate step of 4000 bit/s, or V.92
+  for the rest of the call. Now the rate stays: no step and no V.90 for 11
+  lengths, each at 96 places over the supervisor's second, on 8 lines at
+  24000 to 40000 bit/s up, both laws; nor for 20 to 60 ms lost every 150 to
+  1000 ms. Half a second is still the caller gone, and a line that did get
+  worse still gets its step down: mostly not while it also loses 20 ms
+  every 40 to 80 ms, and with losses 120 ms or more apart within 1.5 s of
+  when it comes without them, in the median (docs/limits.md). Simulation
+  only.
+- V.92 answering with PCM upstream: a rate renegotiation that fails (its
+  design, the caller's CPu, B1u) no longer costs the call its PCM upstream
+  at once. 20 ms lost in it were enough. The retrain offers PCM upstream
+  once more; a second failure within a minute of V.92 data still ends in
+  V.90. So does, at once, a renegotiation the modem began itself because
+  the upstream had gone bad. Simulation only.
+- V.92 answering with PCM upstream: the same one more try, shared with the
+  entry above, for the start-up after a retrain in a call that has had V.92
+  data, when it fails before data mode or the caller retrains in it. Until
+  now one such failure (40 ms lost were enough) meant V.90 for the rest of
+  the call. At once still: a start-up whose design finds no rate, a line
+  that does not hold the lowest rate, and a call without V.92 data yet. A
+  line that carries PCM upstream no more takes one start-up longer to get
+  to V.90 (21.3 s for 13.3 s in simulation). Simulation only.
+- V.92 answering with PCM upstream: a caller that asks for a retrain (Tone A
+  with its guard tone) where its first training signal, Ru, was due gets it
+  in 0.1 s. It went unheard for some 6 s, and the caller could be gone by
+  then. Simulation only.
+- V.92 answering with PCM upstream: a caller's rate renegotiation with CPus,
+  the short CPu that leaves our modulation parameters as they are (V.92
+  8.7.3), is followed: the last CPu's parameters at the rate it names, or
+  its cleardown. It was refused, so the renegotiation ran into its limit of
+  8 s and a retrain (data again after 16.5 s, now 1.6 s). A rate those
+  parameters do not carry, and a CPus in a start-up, are still refused.
+  Simulation only: no real caller has been seen to send it.
+- V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
+  instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
+  The same bits sent and received.
 
 ## 0.9.7 (2026-12-19)
 

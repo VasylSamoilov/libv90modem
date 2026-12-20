@@ -54,10 +54,13 @@ typedef struct {
     int c_v92, c_pcm, dil_n, mute_pcm, shape; double noise;     /* the caller */
 } scen_t;
 
+/* the caller's octets one late from when it is set (a slip of one sample) */
+static int up_late; static uint8_t up_was;
+
 static void start(const scen_t *s)
 {
     answer_cfg ac; v92call_cfg cc;
-    memset(&UA, 0, sizeof UA); memset(&UC, 0, sizeof UC); UA.tx = 1; UC.tx = 77;
+    memset(&UA, 0, sizeof UA); memset(&UC, 0, sizeof UC); UA.tx = 1; UC.tx = 77; up_late = 0;
     memset(&ac, 0, sizeof ac);
     ac.level = 3000; ac.modes = s->modes; ac.getbit = p_get; ac.putbit = p_put; ac.user = &UA;
     answer_init(&A, &ac);
@@ -77,7 +80,9 @@ static void start(const scen_t *s)
  * comes back a round trip late; 0: no such delay */
 #define FARN 4096
 static int far_d; static uint8_t far_dn[FARN], far_up[FARN];
-
+/* the caller's signal replaced by the idle code from hole_at for hole_n
+ * samples (packets lost on its way to us); hole_n 0: no hole */
+static long hole_at, hole_n;
 static void run(long samples)
 {
     while (samples-- > 0) {
@@ -86,6 +91,8 @@ static void run(long samples)
         if (far_d) { far_dn[now & (FARN - 1)] = to_c; to_c = far_dn[(now - far_d) & (FARN - 1)]; }
         from_c = v92call_tick(&C, to_c);
         if (far_d) { far_up[now & (FARN - 1)] = from_c; from_c = far_up[(now - far_d) & (FARN - 1)]; }
+        { uint8_t o = from_c; if (up_late) from_c = up_was; up_was = o; }
+        if (hole_n && now >= hole_at && now < hole_at + hole_n) from_c = v90_pcm_octet(A.p2cfg.alaw, 0, 1);
         atx = answer_tick_pcm(&A, from_c);
         now++;
     }
@@ -233,6 +240,169 @@ static void noise_burst(double nz, double rise_db, int burst_ms, int period_ms, 
            " phase %d, PCM upstream %d; %d bit/s up at the end, %.1f s under; %ld bits (%ld bad), the last 5 s %ld (%ld bad)\n",
            secs, rate_up ? ", the rate-up on" : "", o->up0, o->drops, o->low, o->back_s, o->renegs, o->retrains, o->phase,
            o->pcm_up, o->up1, o->under_s, o->all, o->all_bad, o->n, o->bad);
+}
+
+/* ms of silence on the caller's way to us, 2 s into V.92 data on a line of
+ * noise nz (after it rise_db more): the rates, what we did about it, and the
+ * upstream's bits from 0.1 to 0.5 s after it and over the last 4 s of secs */
+typedef struct { int up0, up1, drops, retrains, phase, pcm_up, floor; long n, bad, n4, bad4; } quiet_t;
+static void quiet(double nz, int alaw, int ms, double rise_db, int secs, quiet_t *o)
+{
+    scen_t s;
+    memset(o, 0, sizeof *o);
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return; }
+    run(8000L * 2);
+    o->up0 = A.rx_bitrate;
+    hole_at = now; hole_n = 8L * ms;
+    run(8L * ms);
+    hole_n = 0;
+    C.vch.cfg.noise = nz * pow(10.0, rise_db / 20);
+    run(800);
+    UA.n = UA.bad = 0;
+    run(3200);
+    o->n = UA.n; o->bad = UA.bad;
+    run(8000L * (secs - 4) - 4000);
+    UA.n = UA.bad = 0;
+    run(8000L * 4);
+    o->n4 = UA.n; o->bad4 = UA.bad;
+    o->up1 = A.rx_bitrate; o->retrains = A.retrains; o->phase = (int)A.phase; o->pcm_up = A.pcm_up;
+    o->drops = A.phase == ANS_V92 ? A.u.v92.rate_drops : -1;
+    o->floor = A.phase == ANS_V92 ? A.u.v92.up_floor : -1;
+    printf("  %s, noise RMS %.0f, %d ms of silence, then +%.0f dB: %d bit/s up, then %d; %d drop(s), %d retrain(s), PCM upstream %d;"
+           " %ld bits (%ld bad) soon after, %ld (%ld bad) in the last 4 s of %d\n",
+           alaw ? "A-law" : "mu-law", nz, ms, rise_db, o->up0, o->up1, o->drops, o->retrains, o->pcm_up, o->n, o->bad, o->n4, o->bad4, secs);
+}
+
+/* ms of silence at 8 places over the supervisor's 1.024 s (p->t mod 8192),
+ * each from the same call, 2 s into its data: how many of them cost the rate
+ * (*drops), and how many V.92 (*lost) */
+static void quiet_grid(double nz, int alaw, int max_up, int ms, int up, int *drops, int *lost)
+{
+    static answer_t a0; static v92call_t c0;
+    prbs_t ua0, uc0; uint8_t atx0; long now0;
+    scen_t s;
+    int i, up0;
+    *drops = *lost = 0;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz; s.max_up = max_up;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return; }
+    run(8000L * 2);
+    while (A.phase == ANS_V92 && (A.u.v92.t & 8191) != 1) run(1);
+    up0 = A.rx_bitrate;
+    CHECK_EQ_I(up0, up);
+    for (i = 0; i < 8; i++) {
+        a0 = A; c0 = C; ua0 = UA; uc0 = UC; atx0 = atx; now0 = now;
+        hole_at = now; hole_n = 8L * ms;
+        run(8L * ms);
+        hole_n = 0;
+        run(8192 + 2400);
+        if (A.phase != ANS_V92 || !A.pcm_up) ++*lost;
+        else if (A.u.v92.rate_drops || A.u.v92.state != V92D_DATA || A.rx_bitrate != up0) ++*drops;
+        A = a0; C = c0; UA = ua0; UC = uc0; atx = atx0; now = now0;
+        run(1024);
+    }
+    printf("  %s, noise RMS %.0f, %d bit/s up, %d ms of silence at 8 places over the supervisor's second: %d cost the rate, %d V.92\n",
+           alaw ? "A-law" : "mu-law", nz, up0, ms, *drops, *lost);
+}
+
+/* ms of silence every `every` ms for 10 s of V.92 data, the line otherwise as
+ * it was: 1 = still V.92 at its rate, with no move of ours */
+static int quiet_holes(double nz, int alaw, int max_up, int ms, int every)
+{
+    scen_t s;
+    int k, up0, kept;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz; s.max_up = max_up;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return 0; }
+    run(8000L * 2);
+    up0 = A.rx_bitrate;
+    for (k = 0; k < 10000; k += every) {
+        hole_at = now; hole_n = 8L * ms;
+        run(8L * every);
+    }
+    hole_n = 0;
+    run(8000);
+    kept = A.phase == ANS_V92 && A.pcm_up && !A.retrains && A.u.v92.state == V92D_DATA && !A.u.v92.rate_drops
+           && !A.u.v92.renegs && A.rx_bitrate == up0;
+    printf("  %s, noise RMS %.0f, %d ms of silence every %d ms for 10 s: %d bit/s up, then %d; %d retrain(s), PCM upstream %d\n",
+           alaw ? "A-law" : "mu-law", nz, ms, every, up0, A.rx_bitrate, A.retrains, A.pcm_up);
+    return kept;
+}
+
+/* a line at its lowest rate that gets 8 dB worse and also loses 20 ms every
+ * `every` ms: the longest, from n starts over the supervisor's second, until
+ * we do something about it, ms (20 s: nothing) */
+static int bad_and_holes(int alaw, int every, int n)
+{
+    static answer_t a0; static v92call_t c0;
+    prbs_t ua0, uc0; uint8_t atx0; long now0;
+    scen_t s;
+    int i, k, worst = 0;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = 120; s.max_up = 24000;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return 20000; }
+    run(8000L * 2);
+    while (A.phase == ANS_V92 && (A.u.v92.t & 8191) != 1) run(1);
+    CHECK_EQ_I(A.rx_bitrate, 24000);
+    a0 = A; c0 = C; ua0 = UA; uc0 = UC; atx0 = atx; now0 = now;
+    for (i = 0; i < n; i++) {
+        A = a0; C = c0; UA = ua0; UC = uc0; atx = atx0; now = now0;
+        run(8192L / n * i);
+        C.vch.cfg.noise = 120 * pow(10.0, 8 / 20.0);
+        for (k = 0; k < 20000; k++) {
+            if (k % every == every / 2) { hole_at = now; hole_n = 160; }
+            run(8);
+            if (A.phase != ANS_V92 || A.u.v92.state != V92D_DATA) break;
+        }
+        hole_n = 0;
+        if (k > worst) worst = k;
+    }
+    printf("  %s, 24000 bit/s up, then +8 dB and 20 ms of silence every %d ms: our move within %.1f s from %d starts\n",
+           alaw ? "A-law" : "mu-law", every, worst / 1000.0, n);
+    return worst;
+}
+
+/* a V.92 call on a line of noise 40, 1 s into its data */
+static void v92_call(void)
+{
+    scen_t s;
+    scen(&s, V92, 0, 1, 1);
+    s.noise = 40;
+    start(&s);
+    CHECK_EQ_I(to_data(30000), 1); failed_why();
+    CHECK_EQ_I(A.modulation, ANS_MOD_V92);
+    run(8000);
+}
+
+/* the caller's rate renegotiation with ms of silence from at ms into it
+ * (n > 0), then data again, or the call's end. Returns to_data's */
+static int reneg_hole(int at, int ms)
+{
+    CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+    hole_at = now + 8L * at; hole_n = 8L * ms;
+    run(8L * (at + ms) + 800);
+    hole_n = 0;
+    return to_data(40000);
+}
+
+/* a retrain is under way: until its start-up with PCM upstream has begun,
+ * then ms of silence from at ms into it (ms 0: the caller's own Tone A
+ * there), and on to data mode or the call's end. Returns to_data's */
+static int startup_fault(int at, int ms)
+{
+    long end = now + 8000L * 10;
+    while (A.phase != ANS_P3X && A.phase != ANS_FAILED && now < end) run(1);
+    CHECK_EQ_I(A.phase, ANS_P3X);
+    run(8L * at);
+    if (ms) { hole_at = now; hole_n = 8L * ms; run(hole_n); hole_n = 0; }
+    else v92call_retrain(&C);
+    return to_data(60000);
 }
 
 int main(void)
@@ -634,6 +804,253 @@ int main(void)
          * then the doubled wait outlasts the bursts */
         noise_burst(60, 5, 800, 20000, 90, 1, &o);
         CHECK_EQ_I(o.drops, 2); CHECK_EQ_I(o.renegs, 3); CHECK_EQ_I(o.retrains, 0);
+#endif
+    }
+
+    /* ---- the caller's signal silent for a moment in data mode, shorter than
+     * the carrier watch's half second (packets lost with no fill): the line
+     * is as it was, and so are the call and its rate. The baseline used to
+     * follow the silence off the points, the symbols after it were decided
+     * against that, and the decisions' watch took them for a worse line: 380
+     * ms cost PCM upstream for the rest of the call (a drop, its B1u failed,
+     * a retrain to V.90), 100 ms a rate step ---- */
+    printf("silence in data mode\n");
+    {
+        static const struct { double nz; int alaw, ms; } c[] = {
+            { 120, 0, 380 }, { 3, 0, 100 },
+#ifndef TEST_SHORT
+            { 120, 1, 380 }, { 40, 0, 300 }, { 80, 1, 460 },
+#endif
+        };
+        quiet_t o;
+        unsigned k;
+        for (k = 0; k < sizeof c / sizeof c[0]; k++) {
+            quiet(c[k].nz, c[k].alaw, c[k].ms, 0, 8, &o);
+            CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
+            CHECK_EQ_I(o.drops, 0); CHECK_EQ_I(o.up1, o.up0); CHECK_EQ_I(o.floor, 0);
+            CHECK(o.n > o.up0 / 4); CHECK(o.bad <= 7); CHECK(o.n4 > 3L * o.up0); CHECK(o.bad4 <= 7);
+        }
+        /* wherever it falls: the decoder's bad frames of a silence over the
+         * end of a supervisor's second counted as two bad seconds (the frames
+         * watch), a rate step, or under 28000 bit/s V.92 for good */
+        {
+            static const struct { double nz; int alaw, max_up, ms, up; } g[] = {
+                { 120, 0, 24000, 490, 24000 }, { 3, 1, 25333, 490, 25333 },
+#ifndef TEST_SHORT
+                { 120, 0, 24000, 200, 24000 }, { 3, 1, 25333, 200, 25333 },
+                { 3, 0, 0, 490, 38666 }, { 3, 1, 0, 490, 40000 },
+#endif
+            };
+            for (k = 0; k < sizeof g / sizeof g[0]; k++) {
+                int drops, lost;
+                quiet_grid(g[k].nz, g[k].alaw, g[k].max_up, g[k].ms, g[k].up, &drops, &lost);
+                CHECK_EQ_I(drops, 0); CHECK_EQ_I(lost, 0);
+            }
+        }
+        /* again and again: each pair of bad seconds was a drop, and the next
+         * hole in its renegotiation V.90 for good */
+        CHECK(quiet_holes(3, 1, 0, 20, 150));
+#ifndef TEST_SHORT
+        CHECK(quiet_holes(3, 1, 0, 60, 700));
+        CHECK(quiet_holes(3, 0, 32000, 20, 400));
+        CHECK(quiet_holes(120, 0, 24000, 40, 400));
+#endif
+        /* a line that did get worse with it still gets its step down (a
+         * caller gone is noticed as ever: 10 above) */
+        quiet(60, 0, 200, 5, 12, &o);
+        CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
+        CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
+        /* ... and at the lowest rate, where only the frames watch sees 8 dB,
+         * the bad frames of before a silence still count */
+        CHECK(bad_and_holes(1, 1000, 4) < 6000);
+#ifndef TEST_SHORT
+        CHECK(bad_and_holes(0, 1000, 4) < 6000);
+        CHECK(bad_and_holes(0, 2000, 4) < 6000);
+#endif
+    }
+
+    /* ---- CPus, the short CPu of a rate renegotiation that leaves our
+     * modulation parameters as they are (V.92 8.7.3, Table 24): refused, so
+     * the renegotiation ran into its time limit and a retrain ---- */
+    printf("CPus in the caller's rate renegotiation\n");
+    {
+        int k;
+        for (k = 1; k <= 2; k++) {                      /* the same rate; one step lower */
+            int down, up;
+            v92_call();
+            down = A.bitrate; up = A.rx_bitrate;
+            C.va.cfg.reneg_cpus = k;
+            CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+            t = now;
+            run(1600);
+            CHECK_EQ_I(to_data(30000), 1); failed_why();
+            printf("  %s: data again after %.2f s, %d bit/s down (%d before), %d up; %d renegotiation(s), %d retrain(s)\n",
+                   k == 1 ? "the same rate" : "one step lower", (now - t) / 8000.0, A.bitrate, down, A.rx_bitrate,
+                   A.phase == ANS_V92 ? A.u.v92.renegs : -1, A.retrains);
+            CHECK_EQ_I(A.retrains, 0); CHECK(now - t < 8000L * 4);
+            CHECK_EQ_I(A.u.v92.renegs, 1);
+            CHECK_EQ_I(A.bitrate, k == 1 ? down : down - 1333); CHECK(A.rx_bitrate >= up - 1334);
+            CHECK_EQ_I(C.va.down_rate, A.bitrate); CHECK_EQ_I(C.va.b1d_bad, 0);
+            data_ok("CPus", ANS_MOD_V92);
+        }
+        /* cleared down with it (drn 0) */
+        v92_call();
+        C.va.cfg.reneg_cpus = 1;
+        CHECK_EQ_I(v92call_renegotiate(&C, 1), 0);
+        run(8000L * 6);
+        CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_CLEARDOWN_FAR);
+#ifndef TEST_SHORT
+        /* refused as ever: a rate the last CPu's constellations cannot carry */
+        v92_call();
+        C.va.cfg.reneg_cpus = 1; C.va.cpu.drn = 22;
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+        run(1600);
+        CHECK_EQ_I(to_data(30000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1);
+        data_ok("a CPus with too high a rate: a retrain", ANS_MOD_V92);
+        /* ... and in a start-up, with no CPu before it */
+        scen(&s, V92, 0, 1, 1); s.noise = 40; start(&s);
+        for (t = 0; t < 8L * 20000 && A.phase != ANS_P3X; t++) run(1);
+        for (t = 0; t < 8L * 1000 && C.stage != VCL_PCM; t++) run(1);
+        C.va.cfg.reneg_cpus = 3;
+        CHECK_EQ_I(to_data(60000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a CPus in a start-up: V.90", ANS_MOD_V90);
+#endif
+    }
+
+    printf("the caller's Tone A in place of Ru\n");
+    {
+        /* V.92 9.5.1.2: Tone A anywhere in Phase 3 is a retrain. Where its Ru
+         * was due it went unheard until the wait ended, 6 s in. In a first
+         * start-up, and in one after a retrain (whose later Tone A, in
+         * data mode, is heard as soon as ever) */
+        int k, t_ru[2], t_data[2];
+        for (k = 0; k < 2; k++) {
+            if (k) {
+                v92_call();
+                C.cfg.mute_pcm = C.pcm_starts + 1;
+                CHECK_EQ_I(answer_retrain(&A), 0);
+            } else {
+                scen(&s, V92, 0, 1, 1); s.mute_pcm = 1; start(&s);
+            }
+            for (t = 0; t < 8L * 20000 && A.phase != ANS_P3X; t++) run(1);
+            CHECK_EQ_I(A.phase, ANS_P3X);
+            run(1600);
+            CHECK_EQ_I(A.u.v92.state, V92D_WAIT_RU);
+            v92call_retrain(&C);
+            for (t = 0; t < 8L * 8000 && A.phase == ANS_P3X; t++) run(1);
+            t_ru[k] = (int)(t / 8);
+            CHECK_EQ_I(A.phase, ANS_RETRAIN); CHECK_EQ_I(A.u.v92.state, V92D_RETRAIN);
+            CHECK(t < 8L * 200);
+            CHECK_EQ_I(to_data(30000), 1); failed_why();
+            CHECK_EQ_I(A.modulation, k ? ANS_MOD_V92 : ANS_MOD_V90);
+            run(8000);
+            v92call_retrain(&C);
+            for (t = 0; t < 8L * 8000 && A.phase != ANS_RETRAIN; t++) run(1);
+            t_data[k] = (int)(t / 8);
+            CHECK(t < 8L * 200);
+        }
+        printf("  our retrain after the caller's begins: in place of Ru %d and %d ms, in data mode %d and %d ms\n",
+               t_ru[0], t_ru[1], t_data[0], t_data[1]);
+    }
+
+    /* ---- a call that has had V.92 data gets one more start-up with PCM
+     * upstream after a failure: 20 ms of silence in a rate renegotiation (the
+     * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
+    printf("one more V.92 start-up after a failed renegotiation\n");
+    {
+        static const int at[] = { 20, 1380 };
+        unsigned k;
+        for (k = 0; k < sizeof at / sizeof at[0]; k++) {
+            v92_call();
+            CHECK_EQ_I(reneg_hole(at[k], 20), 1);
+            CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.v92_norate, 0);
+            data_ok("20 ms lost in a renegotiation", ANS_MOD_V92);
+        }
+        /* a second one soon after: the try is spent, V.90 for the rest of
+         * the call, which goes on */
+        CHECK_EQ_I(reneg_hole(60, 20), 1);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("... and again: V.90", ANS_MOD_V90);
+        /* a slip of one sample in the data: the renegotiation is our watch's,
+         * for data gone bad, and it fails too. Not a fault of a moment: V.90,
+         * which the next slip does not leave garbled unseen */
+        v92_call();
+        up_late = 1;
+        for (t = 0; t < 8L * 20000 && A.phase != ANS_RETRAIN; t++) run(1);
+        CHECK_EQ_I(to_data(30000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a slip, then a renegotiation of ours: V.90", ANS_MOD_V90);
+#ifndef TEST_SHORT
+        /* a minute of V.92 data gives it back */
+        v92_call();
+        CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1);
+        run(8000L * 61);
+        CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.retrains, 2);
+        data_ok("... and a minute on: V.92", ANS_MOD_V92);
+#endif
+    }
+
+    /* ---- the same try for the start-up after a retrain that fails before
+     * data: 40 ms lost in it, or the caller's own Tone A, used to cost V.92
+     * for the rest of the call (a call without V.92 data yet: 4 above, as
+     * ever) ---- */
+    printf("one more V.92 start-up after one that failed\n");
+    {
+        static const struct { int at, ms; const char *what; } c[] = {
+            { 1400, 40, "40 ms lost in a retrain's start-up" },
+            { 1500, 0, "the caller's Tone A in it" },
+#ifndef TEST_SHORT
+            { 3600, 40, "40 ms lost late in it" },
+#endif
+        };
+        unsigned k;
+        long t0;
+        for (k = 0; k < sizeof c / sizeof c[0]; k++) {
+            v92_call();
+            CHECK_EQ_I(answer_retrain(&A), 0);
+            CHECK_EQ_I(startup_fault(c[k].at, c[k].ms), 1);
+            CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 1);
+            data_ok(c[k].what, ANS_MOD_V92);
+        }
+        /* the try is one for both: a renegotiation that fails, then its
+         * retrain's start-up, is V.90 */
+        v92_call();
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+        hole_at = now + 160; hole_n = 160; run(1120); hole_n = 0;
+        CHECK_EQ_I(startup_fault(1400, 40), 1);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a renegotiation, then its start-up: V.90", ANS_MOD_V90);
+        /* a line that carries PCM upstream no more (no Ru comes): two
+         * start-ups, then V.90 */
+        v92_call();
+        C.cfg.mute_pcm = 1000;
+        CHECK_EQ_I(answer_retrain(&A), 0);
+        t0 = now;
+        CHECK_EQ_I(to_data(90000), 1); failed_why();
+        printf("  no PCM upstream any more: V.90 data %.1f s after our retrain, %d retrains\n", (now - t0) / 8000.0, A.retrains);
+        CHECK_EQ_I(A.retrains, 3); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("no PCM upstream any more: V.90", ANS_MOD_V90);
+#ifndef TEST_SHORT
+        /* with two retrains just before it, the try would take V.90's last:
+         * not given, and the call goes on */
+        v92_call();
+        CHECK_EQ_I(answer_retrain(&A), 0); CHECK_EQ_I(to_data(20000), 1);
+        CHECK_EQ_I(answer_retrain(&A), 0);
+        CHECK_EQ_I(startup_fault(1400, 40), 1);
+        CHECK_EQ_I(A.retrains, 3); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("the third retrain in a row: V.90", ANS_MOD_V90);
+        /* and data mode reached and lost again and again cannot go on for
+         * ever: the fourth retrain in a row ends the call */
+        v92_call();
+        for (k = 0; k < 10 && A.phase != ANS_FAILED; k++) {
+            v92call_retrain(&C);
+            run(2000);
+            (void)to_data(40000);
+        }
+        CHECK_EQ_I(k, 4); CHECK_EQ_I(A.retrains, 3);
+        CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_RETRAIN_FAILED);
 #endif
     }
 
