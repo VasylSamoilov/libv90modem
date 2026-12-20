@@ -30,6 +30,12 @@ want fail "check-fixed, nm fails" tools/check-fixed.sh "$d/nm-bad" "$d/obj" "$d/
 want fail "check-fixed, nm prints nothing" tools/check-fixed.sh "$d/nm-empty" "$d/obj" "$d/obj/a.o"
 want fail "check-fixed, nm -u fails" tools/check-fixed.sh "$d/nm-half" "$d/obj" "$d/obj/a.o"
 
+# tools/symmap.sh, at each build of the static library: the same nms
+want pass "symmap" tools/symmap.sh "$d/nm-ok" "$d/obj/a.o"
+want fail "symmap, no such nm" tools/symmap.sh "$d/none" "$d/obj/a.o"
+want fail "symmap, nm fails" tools/symmap.sh "$d/nm-bad" "$d/obj/a.o"
+want fail "symmap, nm prints nothing" tools/symmap.sh "$d/nm-empty" "$d/obj/a.o"
+
 # tools/par-run.sh: a share, a skip list or a call that leaves no program
 echo 'echo ran' > "$d/test_a"; echo test_a > "$d/skip"
 want pass "par-run" tools/par-run.sh "$d/log" sh "" "$d/test_a"
