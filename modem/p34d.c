@@ -670,7 +670,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
             fprintf(stderr, "P34 data again (reneg %d), state %d lasted %lu samples, up %d\n", p->in_reneg, (int)p->state, (unsigned long)p->t, (int)p->up_rate);
 #endif
             p->in_reneg = 0; p->up_flags = (uint8_t)(p->up_flags & ~P34_RN_FRAMES);
-            p->up_flags2 = (uint8_t)((p->up_flags2 & P34_RESYNC) ? (P34_RS_ENTRY | (p->up_flags2 & 0x3Cu)) : 0u);   /* (as v34dx) */
+            p->up_flags2 = resync_back(p->up_flags2);
             enter(p, P34_DATA); }
         else if (p->in_reneg && (int64_t)p->t > T_RENEG_RTD(p)) retrain(p, (p->up_flags & P34_RN_FRAMES) ? WHY_RX_FRAMES : 1);
         break;
