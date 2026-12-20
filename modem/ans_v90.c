@@ -271,10 +271,11 @@ const ans_scheme_t ans_v90 = { tick_v90, v90_cleardown, v90_retrain, v90_moving,
 
 /* A failure that a fault of a moment on the line can cause (tick_v92): 1 to
  * keep PCM upstream on offer in the retrain, the one more try of a call that
- * has had V.92 data, a renegotiation's and a start-up's alike. Once, then again after a minute of V.92 data in one stretch, not as soon as data
- * mode is back: a line that reaches it and fails over and over would spend
- * its retrains (ans_rt_v90) on V.92 and the call would end, where V.90 may
- * hold. For the same reason not when V.90 would have no retrain left. */
+ * has had V.92 data, a renegotiation's and a start-up's alike. Once, then
+ * again after a minute of V.92 data in one stretch, not as soon as data mode
+ * is back: a line that reaches it and fails over and over would spend its
+ * retrains (ans_rt_v90) on V.92 and the call would end, where V.90 may hold.
+ * For the same reason not when V.90 would have no retrain left. */
 static int v92_again(answer_t *a)
 {
     if (!(a->v92_data & ANS_V92_HAD) || (a->v92_data & ANS_V92_SPENT) || a->rt_recent + 2 > ans_rt_v90.limit) return 0;
@@ -361,14 +362,19 @@ static int v92_snr_den(const answer_t *a, int64_t *num, int64_t *den)
 {
     /* the decoder's noise estimate against the mean square of the points
      * of CPd, over the six constellation frame intervals; only while that
-     * decoder runs */
+     * decoder runs. Each constellation summed once, however many of the
+     * intervals use it */
     const v92_map_t *mp = &a->u.v92.cpd.map;
-    int j, k, n = 0;
+    int c, j, k, n = 0;
     if (a->phase != ANS_V92 || !a->u.v92.rx_ready) return -1;
     *num = 0;
-    for (j = 0; j < V92_CFRAME; j++) {
-        int lc = v92_lc(mp, j);
-        for (k = 0; k < lc; k++) { int64_t v = v92_point(mp, j, k); *num += v * v; n++; }
+    for (c = 0; c < V92_NCONST; c++) {
+        int uses = 0;
+        int64_t sum = 0;
+        for (j = 0; j < V92_CFRAME; j++) uses += mp->cidx[j] == c;
+        if (!uses) continue;
+        for (k = 0; k < mp->lc[c]; k++) sum += (int64_t)mp->pt[c][k] * mp->pt[c][k];
+        *num += uses * sum; n += uses * mp->lc[c];
     }
     if (!n) return -1;
     *num /= n; *den = v92_dec_quality(&a->u.v92.dec);
