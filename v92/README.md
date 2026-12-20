@@ -68,7 +68,7 @@ cell-by-cell model of Figure 14/V.34 kept in the test files.
 | `v92_enc.h/.c` | analogue modem data mode transmitter model: scrambler, modulus encoder, equivalence classes, precoder, prefilter, gain, inverse map, convolutional encoder; RM / RM' patterns | 6.3, 6.4, 8.7.1, 8.7.4 |
 | `v92_dec.h/.c` | digital modem decoder: per-class slicer, Viterbi over the V.34 codes, Ki recovery, modulus decoder, descrambler | (not specified by V.92; inverse of 6.4) |
 | `v92_seq.h/.c` | Ja, Jd, Jp, Jp', CPt, CPu, CPus, SUVu, SUVd, CPd, E helpers, frame sync search | 8.5 to 8.8, Tables 20 to 24, 27, 30, 31 |
-| `v92_info.h/.c` | INFO0d, INFO0a, INFO1d, INFO1a (three forms), MH sequences, QC1a / QCA1a / QC1d / QCA1d | 8.2, 8.3, 8.4.1, 8.9.2, Tables 2, 4, 11, 13, 15 to 19, 32, 33 |
+| `test/v92_info.h/.c` | (tests only; the library's INFO and QC codecs are `../modem/info.c` and `qc.c`) INFO0d, INFO0a, INFO1d, INFO1a (three forms), MH sequences, QC1a / QCA1a / QC1d / QCA1d | 8.2, 8.3, 8.4.1, 8.9.2, Tables 2, 4, 11, 13, 15 to 19, 32, 33 |
 | `v92_sig.h/.c` | symbol mappings of the training signals: TRN1u, Ja / CPt / E1u, SCR, Jd / Jp / Jp', Ru, Su, TRN2u and the sequences sent in its modulation | 8.5.1 to 8.5.7, 8.6.2 to 8.6.6, 8.7.2, 8.7.5, 8.7.6, Tables 28, 29 |
 | `v92_rx.h/.c` | Ru / Su detector with reversals; training receiver: channel estimator, decision feedback equaliser for the 2 and 4 level training signals | (not specified) |
 | `v92_design.h/.c` | design of CPd: prefilter, precoder, gain, constellation, moduli, rate | 6.4, 8.8.3 (method not specified) |
@@ -365,7 +365,7 @@ The digest the next stage works from. Clause numbers are V.92 unless noted.
    (Table 16), both sides are V.92 and INFO1d takes the Table 17 form.
 2. In INFO1d set bit 70 = 1 if the channel supports PCM upstream, 0 to
    force V.34 upstream. The 3429 probing result shrinks to 8 bits (71:78).
-3. Receive INFO1a and look at bits 34:36 and 37:39 (`v92_info1a_parse`):
+3. Receive INFO1a and look at bits 34:36 and 37:39 (`info1a_parse`, `../modem/info.c`):
    * 6 / 6: PCM upstream. Keep `sections` (which of z1, p2 the analogue
      modem has), Ltot = 192 + 64 * code, Lmax = 128 + 64 * code, the MD
      length (in units of 276 symbols) and UINFO. Continue below.

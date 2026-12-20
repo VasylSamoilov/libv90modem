@@ -36,6 +36,7 @@ deps v42/v42.c $TOOLS
 deps sim/v92call.h obj/sim/v92call.o
 deps sim/callpeer.h obj/sim/callpeer.o
 deps v90/test/v90_dec.h obj/v90/test/v90_dec.o
+deps v92/test/v92_info.h obj/v92/test/v92_info.o
 deps test/test.h $API_T
 deps sim/mnppeer.h api_test_mnp_call api_test_ec_hstlink
 # the cost benches for ARM, each compiled from the sources in one command and

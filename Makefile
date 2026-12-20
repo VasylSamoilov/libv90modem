@@ -170,14 +170,14 @@ DEV      := $(BUILD)/$(NAME)-dev.a
 
 # ---- the simulator and the test suite ----
 SIM_SRC  := sim/g711.c sim/noise.c sim/filt.c sim/resamp.c sim/channel.c sim/v8call.c sim/callpeer.c sim/p2a.c sim/qammod.c \
-            sim/p34a.c v90/test/v90_dec.c sim/p2c.c sim/v34peer.c sim/v32call.c sim/v32line.c sim/v92chan.c sim/v92a.c sim/v92call.c sim/qca.c sim/v8bisc.c sim/dschan.c sim/x2call.c sim/k56call.c sim/mnppeer.c sim/hstcall.c sim/x2rtc.c \
+            sim/p34a.c v90/test/v90_dec.c v92/test/v92_info.c sim/p2c.c sim/v34peer.c sim/v32call.c sim/v32line.c sim/v92chan.c sim/v92a.c sim/v92call.c sim/qca.c sim/v8bisc.c sim/dschan.c sim/x2call.c sim/k56call.c sim/mnppeer.c sim/hstcall.c sim/x2rtc.c \
             sim/v42xid.c sim/hstxid.c sim/bert.c sim/impair.c sim/vfccall.c
 SIM_OBJ  := $(patsubst %.c,$(BUILD)/obj/%.o,$(SIM_SRC))
 # every modem source, and the modulations' directories
 MODEM_SRC := $(wildcard modem/*.c) \
              $(wildcard v90/*.c) $(wildcard v34/*.c) $(wildcard v32/*.c) $(wildcard vfc/*.c) $(wildcard v92/*.c)
 T_SRC    := $(SIM_SRC) $(MODEM_SRC)
-HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v42/*.h v92/*.h v90/test/v90_dec.h)
+HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v42/*.h v92/*.h v90/test/v90_dec.h v92/test/v92_info.h)
 # where the tests read their data files (test/test.h), unless EXTRA_CPPFLAGS names it
 TEST_DATA := $(if $(findstring TEST_DATA_DIR,$(EXTRA_CPPFLAGS)),,-DTEST_DATA_DIR="\"$(CURDIR)/test/data\"")
 T_CFLAGS := $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) $(TEST_DATA) -Iv90 -Imodem -Isim -Iv92 -Iv34
@@ -220,7 +220,7 @@ $(BUILD)/pic/%.o: %.c
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
 # with a program's symbols. Renamed, not made local: some targets' code
 # cannot reach a local symbol the way it reaches a global one.
-$(STATIC): $(LIB_OBJ) tools/symmap.sh
+$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
 	$(LD) -r -o $(BUILD)/$(NAME).o $(LIB_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/$(NAME).o > $(BUILD)/$(NAME).map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
@@ -349,7 +349,7 @@ $(BUILD)/pc.vars: .pc-force
 $(PCFILE): $(NAME).pc.in Makefile $(BUILD)/pc.vars
 	@mkdir -p $(BUILD)
 	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCDIR@|$(INCDIR)|' -e 's|@VERSION@|$(VERSION)|' $< > $@
-$(DEV): $(LIB_OBJ) $(SIM_OBJ)
+$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile
 	rm -f $@ && $(AR) rcs $@ $(LIB_OBJ) $(SIM_OBJ)
 
 install: lib $(BUILD)/v90m-replay
