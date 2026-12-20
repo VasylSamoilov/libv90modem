@@ -828,6 +828,56 @@ int main(void)
         CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
     }
 
+    /* ---- CPus, the short CPu of a rate renegotiation that leaves our
+     * modulation parameters as they are (V.92 8.7.3, Table 24): refused, so
+     * the renegotiation ran into its time limit and a retrain ---- */
+    printf("CPus in the caller's rate renegotiation\n");
+    {
+        int k;
+        for (k = 1; k <= 2; k++) {                      /* the same rate; one step lower */
+            int down, up;
+            v92_call();
+            down = A.bitrate; up = A.rx_bitrate;
+            C.va.cfg.reneg_cpus = k;
+            CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+            t = now;
+            run(1600);
+            CHECK_EQ_I(to_data(30000), 1); failed_why();
+            printf("  %s: data again after %.2f s, %d bit/s down (%d before), %d up; %d renegotiation(s), %d retrain(s)\n",
+                   k == 1 ? "the same rate" : "one step lower", (now - t) / 8000.0, A.bitrate, down, A.rx_bitrate,
+                   A.phase == ANS_V92 ? A.u.v92.renegs : -1, A.retrains);
+            CHECK_EQ_I(A.retrains, 0); CHECK(now - t < 8000L * 4);
+            CHECK_EQ_I(A.u.v92.renegs, 1);
+            CHECK_EQ_I(A.bitrate, k == 1 ? down : down - 1333); CHECK(A.rx_bitrate >= up - 1334);
+            CHECK_EQ_I(C.va.down_rate, A.bitrate); CHECK_EQ_I(C.va.b1d_bad, 0);
+            data_ok("CPus", ANS_MOD_V92);
+        }
+        /* cleared down with it (drn 0) */
+        v92_call();
+        C.va.cfg.reneg_cpus = 1;
+        CHECK_EQ_I(v92call_renegotiate(&C, 1), 0);
+        run(8000L * 6);
+        CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_CLEARDOWN_FAR);
+#ifndef TEST_SHORT
+        /* refused as ever: a rate the last CPu's constellations cannot carry */
+        v92_call();
+        C.va.cfg.reneg_cpus = 1; C.va.cpu.drn = 22;
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+        run(1600);
+        CHECK_EQ_I(to_data(30000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1);
+        data_ok("a CPus with too high a rate: a retrain", ANS_MOD_V92);
+        /* ... and in a start-up, with no CPu before it */
+        scen(&s, V92, 0, 1, 1); s.noise = 40; start(&s);
+        for (t = 0; t < 8L * 20000 && A.phase != ANS_P3X; t++) run(1);
+        for (t = 0; t < 8L * 1000 && C.stage != VCL_PCM; t++) run(1);
+        C.va.cfg.reneg_cpus = 3;
+        CHECK_EQ_I(to_data(60000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a CPus in a start-up: V.90", ANS_MOD_V90);
+#endif
+    }
+
     printf("the caller's Tone A in place of Ru\n");
     {
         /* V.92 9.5.1.2: Tone A anywhere in Phase 3 is a retrain. Where its Ru

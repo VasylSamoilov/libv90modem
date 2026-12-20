@@ -51,6 +51,9 @@ typedef struct {
                                nothing): the repeat of 9.6.1.1.3 is needed */
     int reneg_no_suvu;      /* in a rate renegotiation TRN2u goes on and no SUVu follows */
     int reneg_no_ack;       /* in a rate renegotiation no CPu or SUVu carries the acknowledge bit */
+    int reneg_cpus;         /* in a rate renegotiation CPus (8.7.3, Table 24) in place of CPu: the
+                               parameters are the last CPu's; 2 = with a rate one step lower;
+                               3 = in a start-up too, where no CPu came before it (wrong) */
     int reneg_silence;      /* > 0: in a rate renegotiation SUVu asks for silence (bit 32; 9.8.2.1.4,
                                Figure 18), with so many symbols of TRN2u in it (a multiple of 12,
                                8004 at most) */

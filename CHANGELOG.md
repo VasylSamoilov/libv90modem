@@ -46,6 +46,13 @@ this library's own answering modem, never against a real modem or server.
   with its guard tone) where its first training signal, Ru, was due gets it
   in 0.1 s. It went unheard for some 6 s, and the caller could be gone by
   then. Simulation only.
+- V.92 answering with PCM upstream: a caller's rate renegotiation with CPus,
+  the short CPu that leaves our modulation parameters as they are (V.92
+  8.7.3), is followed: the last CPu's parameters at the rate it names, or
+  its cleardown. It was refused, so the renegotiation ran into its limit of
+  8 s and a retrain (data again after 16.5 s, now 1.6 s). A rate those
+  parameters do not carry, and a CPus in a start-up, are still refused.
+  Simulation only: no real caller has been seen to send it.
 - V.92 answering with PCM upstream: data mode takes 3.8 % fewer ARMv5
   instructions (28.34 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.

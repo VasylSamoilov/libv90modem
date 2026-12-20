@@ -50,7 +50,11 @@ static void load_frame(v92a_t *p, int which, int ack)
         v92_cpu_t c = p->cpu;
         c.ack = (uint8_t)ack;
         if (p->cleardown) c.drn = 0;
-        p->frn = v92_cpu_build(&c, unit, p->fr);
+        if (p->in_reneg ? p->cfg.reneg_cpus > 0 : p->cfg.reneg_cpus == 3) {
+            v92_cpus_t cs;
+            cs.drn = c.drn; cs.ack = c.ack;
+            p->frn = v92_cpus_build(&cs, unit, p->fr);
+        } else p->frn = v92_cpu_build(&c, unit, p->fr);
     } else {
         v92_suvu_t s;
         s.wait_cpu = (uint8_t)p->cfg.wait_cpu; s.level = V92_SUVU_NO_LEVEL;
@@ -189,7 +193,11 @@ static double up_symbol(v92a_t *p)
             int got_ack = p->suvd_ack || p->cpd_ack;
             if (p->fr_ack) p->ack_sent = 1;
             if (p->ack_sent && (got_ack || p->ed_seen)) { unext(p, VA_E2U); break; }       /* 9.6.2.1.4 */
-            if (p->suvd_n > 0 && !p->cpu_sent) { p->cpu_sent = 1; p->since_cpu = 0; load_frame(p, F_CPU, p->cpd_n > 0); }
+            if (p->suvd_n > 0 && !p->cpu_sent) {
+                p->cpu_sent = 1; p->since_cpu = 0;
+                if (p->in_reneg && cfg->reneg_cpus == 2) p->cpu.drn--;
+                load_frame(p, F_CPU, p->cpd_n > 0);
+            }
             else if (p->cpu_sent && !got_ack && p->since_cpu > 2400) load_frame(p, F_CPU, p->cpd_n > 0);    /* 9.6.2.1.3 */
             else load_frame(p, F_SUVU, p->cpd_n > 0);
         }
@@ -516,6 +524,10 @@ static void down_octet(v92a_t *p, uint8_t o, const uint8_t *ahead)
                         dnext(p, VD_SIL);
                         break;
                     }
+                    /* (the rate of a CPus, reneg_cpus 2, holds from here) */
+                    v90_cp_t cp;
+                    v92_cpu_to_v90(&p->cpu, &cp);
+                    (void)v90_map_from_cp(&p->dmap, &cp);
                     /* 8.8.1: everything from zero before B1d */
                     v90dec_init(&p->dec, &p->dmap, alaw); v90_scr_init(&p->dscr);
                     dnext(p, VD_B1D);

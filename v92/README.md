@@ -185,7 +185,7 @@ the symbol level rule is in `v92_sig`, without any signal processing.
 | B1u | 8.7.1 | analogue | `v92_enc` fed with ones (`V92_B1U_FRAMES`) |
 | E2u | 8.7.2 | analogue | mapping (`v92_ml_*`), `V92_E2U_BITS`, `v92_e_match` |
 | CPu | 8.7.3, Table 23 | analogue | done (`v92_cpu_*`, type 1; `v92_cpu_to_v90`) |
-| CPus | 8.7.3, Table 24 | analogue | done |
+| CPus | 8.7.3, Table 24 | analogue | done; taken in a rate renegotiation only (`v92_p34d.c` on_cpus) |
 | RM, RM' | 8.7.4, Tables 25, 26 | analogue | `v92_rm_k` + `v92_enc_force_k` |
 | SUVu | 8.7.5, Table 27 | analogue | done |
 | TRN2u | 8.7.6, Tables 28, 29 | analogue | mapping (`v92_ml_*`, `v92_trn2u_level`, `v92_trn2u_slice`) |

@@ -566,19 +566,44 @@ static void on_cpt(v92d_t *p)
     else (void)v90tx_select(&p->tx, V90TX_RI_BAR);
 }
 
+/* a CPu's or CPus's parameters are in the transmitter */
+static void cpu_taken(v92d_t *p, int drn, int ack)
+{
+    if (p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE) {     /* past the silence: its SUVu was missed */
+        p->sil = p->sil >= V92D_SIL_ON ? V92D_SIL_OVER : V92D_SIL_DONE;
+        p->got_suvu = 1;
+    }
+    p->got_cpu = 1;
+    if (ack) p->got_ack = 1;
+    p->down_rate = (drn + 20) * 8000 / 6;
+}
+
 static void on_cpu(v92d_t *p)
 {
     v90_cp_t cp;
     if (p->cpx.drn == 0) { fail(p, V92D_ERR_CLEARDOWN); return; }          /* 9.11 */
     v92_cpu_to_v90(&p->cpx, &cp);
     if (v90tx_load_cp(&p->tx, &cp) != 0) { fail(p, V92D_ERR_CPU); return; }
-    if (p->sil > V92D_SIL_NONE && p->sil < V92D_SIL_DONE) {     /* past the silence: its SUVu was missed */
-        p->sil = p->sil >= V92D_SIL_ON ? V92D_SIL_OVER : V92D_SIL_DONE;
-        p->got_suvu = 1;
-    }
-    p->got_cpu = 1;
-    if (p->cpx.ack) p->got_ack = 1;
-    p->down_rate = (p->cpx.drn + 20) * 8000 / 6;
+    cpu_taken(p, p->cpx.drn, p->cpx.ack);
+}
+
+/* CPus (8.7.3): our modulation parameters stay those of the last CPu, with
+ * the rate it names. They are in the transmitter's data map (cpx is no place
+ * to look: a damaged CPu clears it). 0: refused, in a start-up (no CPu came
+ * before it) or for a rate the constellations do not carry */
+static int on_cpus(v92d_t *p, const v92_cpus_t *c)
+{
+    v90_map_t m;
+    int K;
+    if (!p->in_reneg) return 0;
+    if (c->drn == 0) { fail(p, V92D_ERR_CLEARDOWN); return 1; }            /* 9.11 */
+    m = p->tx.map[V90TX_MAP_DATA];
+    K = c->drn + 20 - (6 - m.Sr);
+    if (c->drn > 22 || K < 15 || K > 39) return 0;                          /* as v90_map_from_cp */
+    m.K = (uint8_t)K;
+    if (v90tx_set_map(&p->tx, V90TX_MAP_DATA, &m) != 0) return 0;
+    cpu_taken(p, c->drn, c->ack);
+    return 1;
 }
 
 /* a complete candidate may be in fbuf: 1 = taken, 0 = need more, -1 = not one */
@@ -604,8 +629,12 @@ static int seq_try(v92d_t *p)
         } else if (kind == V92_UP_CPU) {
             r = v92_cpu_parse(p->fbuf, p->fn, 24, &p->cpx);
             if (r > 0) on_cpu(p);
+        } else if (kind == V92_UP_CPUS) {
+            v92_cpus_t c;
+            r = v92_cpus_parse(p->fbuf, p->fn, 24, &c);
+            if (r > 0 && !on_cpus(p, &c)) r = V92_ERR_RANGE;
         } else {
-            r = V92_ERR_RANGE;                  /* CPus: fast parameter exchange only */
+            r = V92_ERR_RANGE;
         }
     }
     return r > 0 ? 1 : r == V92_ERR_SHORT ? 0 : -1;
