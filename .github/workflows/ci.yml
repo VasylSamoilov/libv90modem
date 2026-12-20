@@ -56,8 +56,12 @@ jobs:
           make CC=${{ matrix.cc }} install PREFIX="$RUNNER_TEMP/inst"
           export PKG_CONFIG_PATH="$RUNNER_TEMP/inst/lib/pkgconfig"
           ${{ matrix.cc }} -std=c99 -Wall -Wextra -Werror -o "$RUNNER_TEMP/call_loop" examples/call_loop.c \
-            $(pkg-config --cflags --libs --static libv90modem)
+            $(pkg-config --cflags --libs libv90modem)
           LD_LIBRARY_PATH="$RUNNER_TEMP/inst/lib" "$RUNNER_TEMP/call_loop"
+          # and against the static library alone, which needs libm named
+          ${{ matrix.cc }} -std=c99 -Wall -Wextra -Werror -o "$RUNNER_TEMP/call_loop_a" examples/call_loop.c \
+            $(pkg-config --cflags libv90modem) "$RUNNER_TEMP/inst/lib/libv90modem.a" -lm
+          "$RUNNER_TEMP/call_loop_a"
 
   ubsan:
     name: host, undefined behaviour trapped (clang)

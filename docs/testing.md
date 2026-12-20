@@ -21,7 +21,8 @@ The host suite:
   public API);
 - the real-modem fixtures through `v90m-replay` (below);
 - `check-symbols`: the static library defines only `v90m_*` (its
-  internals renamed `v90m__i_*`) and the compiler's helpers;
+  internals renamed `v90m__i_*`) and the compiler's helpers, and the
+  shared library exports exactly its `v90m_*`;
 - `check-version`: the Makefile's `VERSION` is the header's
   `V90M_VERSION_*`, README's "This is X" and the `.so` names of
   [getting-started.md](getting-started.md) (`version: 0.9.7 everywhere`);

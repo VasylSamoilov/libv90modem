@@ -228,7 +228,7 @@ $(STATIC): $(LIB_OBJ) tools/symmap.sh
 # what the static library defines: the public API, its internals renamed,
 # and the compiler's own helpers; nothing else
 .PHONY: check-symbols
-check-symbols: $(STATIC)
+check-symbols: $(STATIC) $(SHARED)
 	@bad=$$($(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | sed 's/^_v90m_/v90m_/' \
 	      | grep -vE '^(v90m_|__|\.)' || true); \
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines symbols outside v90m_*:"; echo "$$bad" | head; exit 1; fi; \
@@ -236,6 +236,12 @@ check-symbols: $(STATIC)
 	      | grep -E '^v90m__' | grep -vE '^v90m__i_' || true); \
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines internal v90m__* names not renamed v90m__i_*:"; echo "$$bad" | head; exit 1; fi; \
 	 echo "symbols: $(STATIC) defines only v90m_* ($$($(NM) -g --defined-only $(STATIC) | grep -c ' _*v90m__i_') internal)"
+	@$(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | grep '^v90m_' | grep -v '^v90m__i_' | sort > $(BUILD)/symbols.static; \
+	 $(NM) -D --defined-only $(SHARED) | awk 'NF >= 3 { print $$3 }' | sort > $(BUILD)/symbols.shared; \
+	 if [ ! -s $(BUILD)/symbols.shared ] || ! cmp -s $(BUILD)/symbols.static $(BUILD)/symbols.shared; then \
+	   echo "$(SHARED) does not export what $(STATIC) defines of the API (< static, > shared):"; \
+	   diff $(BUILD)/symbols.static $(BUILD)/symbols.shared | grep '^[<>]' | head; exit 1; fi; \
+	 echo "symbols: $(SHARED) exports the same $$(grep -c . $(BUILD)/symbols.shared) v90m_*"
 # Check the ELF SONAME against the ABI version used by the manifests.
 .PHONY: check-soname
 check-soname: $(SHARED)
