@@ -340,7 +340,7 @@ static void ri_dec(v90a_t *a, const v90arx_dec_t *d)
         a->trn2d_syms = 0;
         if (a->pcm) {
             /* a Phase 4: its first CPd must carry all three parts */
-            v92aseq_phase4(&a->aseq); a->got_suvd = a->got_cpd = a->got_ack = 0;
+            v92aseq_init(&a->aseq); a->got_suvd = a->got_cpd = a->got_ack = 0;
         }
         a->ds = D_TRAIN;
     }
