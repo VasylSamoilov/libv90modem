@@ -732,8 +732,8 @@ delivered).
   (rate index 0, a pad other than none / 3 / 6 dB, MD other than 5),
   ends the call with `V90M_END_X2_FAILED`.
 - **Retrains (0.8.0): simulation and the emulated Courier's exchange
-  only.** The client's retrain (its Tone A, in data mode or in its rate
-  change) is answered with x2's own exchange and Phases 3 and 4 afresh
+  only.** The client's retrain (its Tone A, in data mode, in its rate
+  change or, from 0.9.8, in a retrain's training) is answered with x2's own exchange and Phases 3 and 4 afresh
   (spec X1), and a rate change whose B1 cannot be decoded gets our
   retrain; two a call, either side's, then `V90M_END_RETRAIN_FAILED`. Our
   retrain on a lost upstream is an option, off
@@ -2072,7 +2072,7 @@ The history of these counts:
   (`link_poll`, `mnp_hst_poll`), G.711 1.65 M, the answerer's and the
   API's per-sample work and MNP the rest. Two cuts, both with the same
   output to the bit (every golden, bench hash and replay identical):
-  the trellis decoder as `hst_vit_step` (each subset's nearest point by
+  the trellis decoder as `v32_vit_step` (each subset's nearest point by
   rounding on its grid, `hst_vgrid_*`; the add-compare-select written
   out): 9.35 -> 3.32 M; the forward transmitter stopped and rung out keeps
   its count alone: 2.87 -> 0.15 M. The forward receiver alone in 14400

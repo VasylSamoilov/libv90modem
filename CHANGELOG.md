@@ -27,6 +27,18 @@ this library's own answering modem, never against a real modem or server.
   up unnoticed holds the line some 10 s longer, and `v90m_get_diag` then
   names the retrain's Phase 2 (`P2D_ERR_`), not `P34_ERR_NO_S`, `JA`,
   `NO_S2`, `DIL_END` or `DX_ERR_NO_S`. Simulation only.
+- V.32bis and V.32terbo, either role: a retrain asked for again during a
+  retrain is heard, and a step of a retrain that fails starts another,
+  three in a row at most, each counted in `retrains`; one failed step used
+  to end a connected call. A far modem gone in a retrain ends the call
+  after some 30 s (was 10), and one that is there but never trains after up
+  to about 50 s. Simulation only.
+- x2 answering: the client's Tone A in a retrain's training is answered,
+  within the two retrains a call. Simulation only.
+- K56flex calling: the server's E stands for an MP' of its that was lost.
+  Simulation only.
+- V.32bis costs less at 7200 to 14400: the trellis decoder takes 9 to 30 %
+  fewer instructions a symbol on ARMv5, with the same decisions.
 - V.34 answering: the cap for a caller that asks us to precode at 3429 baud
   holds through a retrain, as it was meant to.
 

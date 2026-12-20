@@ -227,7 +227,8 @@ handled.
   `v90m_cleardown` ends the call at once (`V90M_END_CLEARDOWN_OURS`), also
   in a retrain.
 - **Retrains (0.8.0, spec X1).** The client's Tone A (with its 1800 Hz
-  guard tone, more than 50 ms) in data mode or in its rate change is
+  guard tone, more than 50 ms) in data mode, in its rate change or
+  (from 0.9.8) in a retrain's training is
   answered: 70 ms of silence, Tone B at our Phase 2 level, our reversal 40
   ms after the client's (as heard), 10 ms more, silence, our L1 14 ms after
   its second reversal, and its marker on 2400 Hz (body 0x69; anything else,
