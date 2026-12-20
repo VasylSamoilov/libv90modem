@@ -184,12 +184,15 @@ static void test_failures(void)
     CHECK(c.d.error != 0 && strcmp(v90m_err_name(c.d.error), "?") != 0);
     CHECK_EQ_I(c.d.phase, V90M_PHASE_PHASE2); CHECK_EQ_I(c.d.selected, V90M_CONN_V90);
 
-    /* ... from its Phase 3 on */
+    /* ... from its Phase 3 on. The caller, no Sd heard, retrains (9.3.2.4),
+     * as V.92's and V.34's below; the gone answerer does not reply: the
+     * phase reached stays Phase 3, the error is the retrain's Phase 2's */
     pair(V90_MODS, V90_MODS, V90M_PHASE_PHASE3, DATA_NONE, V90M_CONN_NONE, 60, &c, &a);
     show("V.90, the answerer hears nothing from its Phase 3 on", &c, &a);
     check_failed(&a, V90M_END_FAILED, V90M_PHASE_PHASE3, V90M_CONN_V90, "P34_ERR_");
     CHECK(startup_failed(&c.s, &c.d));
-    CHECK(starts(v90m_err_name(c.d.error), "V90A_ERR_"));
+    CHECK_EQ_I(c.s.end, V90M_END_FAILED);
+    CHECK(starts(v90m_err_name(c.d.error), "P2L_ERR_"));
     CHECK(c.d.phase == V90M_PHASE_PHASE3 || c.d.phase == V90M_PHASE_PHASE4); CHECK_EQ_I(c.d.selected, V90M_CONN_V90);
 
     /* V.92 (the ISP's calls): PCM upstream agreed in Phase 2, then the

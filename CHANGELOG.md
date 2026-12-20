@@ -30,7 +30,9 @@ this library's own answering modem, never against a real modem or server.
   most three and within the start-up's 60 s. One gap of 100 ms in what the
   answerer sent there could end the call. A start-up that cannot succeed
   takes longer to say so: with the answerer gone as Phase 3 begins, 13 s
-  after V.8 in place of 5 s. Simulation and own answerer only.
+  after V.8 in place of 5 s, and `v90m_diag.error` is then the unanswered
+  retrain's (`P2L_ERR_REV`, not `V90A_ERR_SD`; `phase` is still phase3).
+  Simulation and own answerer only.
 - Calling: a V.90 or V.92 start-up that never reached data mode and met the
   limit of three retrains ends `V90M_END_FAILED`, as the header says of the
   other modulations; it was `V90M_END_RETRAIN_FAILED`.
