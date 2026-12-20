@@ -486,7 +486,9 @@ static void half_symbol(v32rx_t *r, int32_t yr, int32_t yi, int p)
      * 10 Hz wide, tell the two apart there: their power over pw_raw is 12 to
      * 48 in S on a flat line, 2.7 and more on such a line, 7 Hz off and in
      * noise too, and under 0.3 in AA, once 200 half symbols old (over 1 from
-     * the 100th in S, under 0.6 in AA). 64 over 1 in a row and it is S too) */
+     * the 100th in S, under 0.6 in AA). 64 over 1 in a row and it is S too.
+     * Not on every line: with both edges steep (high-pass 750 to 990 Hz,
+     * low-pass 2500 to 2830 Hz) S goes down to 0.5, and is then no S here) */
     ln = (int64_t)r->lr * r->lr + (int64_t)r->li * r->li + (int64_t)r->ur * r->ur + (int64_t)r->ui * r->ui;
     if (r->pw_raw > CD_MIN && r->c4 * 5 > r->pw_raw * 3 && r->sq * 4 > r->pw_raw) {
         if (ln <= r->pw_raw) r->ln_run = 0; else if (r->ln_run < 1000000) r->ln_run++;

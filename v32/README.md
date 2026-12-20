@@ -73,7 +73,7 @@ objects), `make cost-arm` (instructions per sample), `make tables`.
 
 Size on the ARM target: 14.7 KB of code, 7.9 KB of tables in this directory
 and V.32terbo's 3 KB (plus the sine table of `../modem/sintab.h`, 2 KB);
-`sizeof(v32_t)` is 37312 bytes (ARMv5; the transmitter's symbols are 16-bit
+`sizeof(v32_t)` is 37368 bytes (ARMv5; the transmitter's symbols are 16-bit
 since V.32terbo, held twice over so that they move once in 36 symbols, not
 shift every symbol), of which 32 KB are the far echo canceller's 2 s of transmit
 history.
@@ -810,9 +810,13 @@ a candidate for a mistake that the tests cannot see.
     came and went, a start-up or a retrain failed on it, and in a retrain
     the S passed for the caller's AA. The band-edge resonators (about
     10 Hz wide) measure the lines themselves: their power over the
-    receiver's is 2.7 to 48 in S on every line tried, 7 Hz off and at -38
-    dBm0 of noise too, and under 0.3 in AA, 200 half symbols in. Over 1
-    for 64 half symbols is S; over 1 for 16 is no request for a retrain.
+    receiver's is 12 to 48 in S on a flat line, 2.7 and more on lines
+    like that one, 7 Hz off and at -38 dBm0 of noise too, and under 0.3 in
+    AA, 200 half symbols in. Over 1 for 64 half symbols is S; over 1 for
+    16 is no request for a retrain. 2.7 is not the floor: with both edges
+    steep (high-pass 750 to 990 Hz, low-pass 2500 to 2830 Hz) S was
+    measured down to 0.5. Under 1 the lines do not tell it from AA, and a
+    start-up or a retrain can still fail there.
     Not a longer limit on the tone instead: the S of a correct caller is
     up to the round trip and 256 T long, so a real AA would wait as long
     to be heard, and the longest run seen (4510 half symbols at 800 ms)

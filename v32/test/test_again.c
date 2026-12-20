@@ -20,6 +20,7 @@ static int16_t c_rx;
 static long now, cut_from, cut_to; /* the caller's signal off in [cut_from, cut_to) */
 static int  a_cut;                 /* ... the answerer's instead */
 static int  hold_c, hold_a, late;  /* the caller's CC, the answerer's last AC, `late` samples longer than it should be */
+static int  neg;                   /* 1: the caller's signal inverted from now on */
 static uint32_t lf;
 static long na, nc;                /* the longest far tone measured in training (half symbols), where it counts */
 
@@ -49,7 +50,7 @@ static void run1(void)
         y = v32_tick(&C, c_rx);
         if (late && !a_cut && s == V32S_C_CC && C.state == V32S_C_LISTEN && C.retraining) hold_c = late;
     }
-    c_rx = v32line_tick(&L, !a_cut && off() ? 0 : y, peer, NULL);
+    c_rx = v32line_tick(&L, !a_cut && off() ? 0 : neg ? (int16_t)-y : y, peer, NULL);
     now++;
     if (A.state >= V32S_SILENCE && A.state <= V32S_B1 && A.rx.pure_run > na) na = A.rx.pure_run;
     if (C.state > V32S_C_LISTEN && C.state <= V32S_C_B1 && C.rx.ac_pure > nc) nc = C.rx.ac_pure;
@@ -62,8 +63,9 @@ static int both(void)
 static int over(void) { return C.state == V32S_FAILED || A.state == V32S_FAILED; }
 
 /* begin(): both ways' high-pass corner, Hz (0: none), and its order; a 17-tap
- * low-pass's corner (0: none); 1: echoes of 7 and 8 dB, not 12 and 15; the
- * noise's seed (0: 1) */
+ * low-pass's corner (0: none); 1: echoes of 7 and 8 dB, not 12 and 15, 2: of
+ * 5 and 6 dB, behind 16 dB of loss, not 6, and 2 dB more noise; the noise's
+ * seed (0: 1) */
 static struct { double hp; int order; double lp; int echo; uint32_t seed; } edge;
 static void begin(int delay, unsigned rates)
 {
@@ -72,12 +74,13 @@ static void begin(int delay, unsigned rates)
     v32line_cfg lc;
     v32_cfg c;
     memset(&lc, 0, sizeof lc); memset(&c, 0, sizeof c);
-    lc.mulaw = 1; lc.loss_db = 6; lc.delay = delay; lc.seed = edge.seed ? edge.seed : 1;
-    lc.near_db = lc.c_near_db = edge.echo ? 7 : 12; lc.far_db = lc.c_far_db = edge.echo ? 8 : 15;
-    lc.noise_a_dbm0 = lc.noise_c_dbm0 = -60;
+    lc.mulaw = 1; lc.loss_db = edge.echo == 2 ? 16 : 6; lc.delay = delay; lc.seed = edge.seed ? edge.seed : 1;
+    lc.near_db = lc.c_near_db = edge.echo == 2 ? 5 : edge.echo ? 7 : 12;
+    lc.far_db = lc.c_far_db = edge.echo == 2 ? 6 : edge.echo ? 8 : 15;
+    lc.noise_a_dbm0 = lc.noise_c_dbm0 = edge.echo == 2 ? -58 : -60;
     c.level = 3000; c.rates = rates; c.getbit = gb; c.putbit = pb;
     lf = 1; now = 0; cut_from = cut_to = -1; a_cut = 0; c_rx = 0; na = nc = 0;
-    hold_c = hold_a = late = 0;
+    hold_c = hold_a = late = neg = 0;
     v32_init_call(&C, &c); v32_init(&A, &c);
     lc.edge_hp_hz = edge.hp; lc.edge_hp_order = edge.order; lc.edge_both = 1;
     if (edge.lp > 0) {
@@ -134,6 +137,33 @@ static void again(int delay, unsigned rates, int by_answerer, int st, int at)
     CHECK(both());
     CHECK(C.bitrate >= 9600); CHECK_EQ_I(A.bitrate, C.bitrate);
     CHECK_EQ_I(A.rt_again, 0); CHECK_EQ_I(C.rt_again, 0);
+}
+
+/* the caller asks again `at` ms into the retrain that end `by` began half a
+ * second into data mode, in the phase it sent in (inv 0) or the other: what
+ * still arrives of the answerer's AC, a round trip after the caller's CC has
+ * stopped, is no request to it, however short NT was measured, and the time
+ * until data is under `most` s */
+static void again_at(int delay, unsigned rates, int echo, int by, int inv, int at, double most)
+{
+    long t0;
+    edge.echo = echo;
+    begin(delay, rates);
+    while (now < 8000L * 40 && !both() && !over()) run1();
+    CHECK(both());
+    for (t0 = now; now - t0 < 4000; ) run1();
+    CHECK_EQ_I(v32_retrain(by ? &A : &C), 0);
+    for (t0 = now; now - t0 < at * 8L; ) run1();
+    v32_restart(&C, V32_WHY_OURS);
+    neg = inv;
+    for (t0 = now; now - t0 < 8000L * 90 && !over() && !(now - t0 > 800 && both()); ) run1();
+    printf("  round trip %3d ms%s, the caller asks again %4d ms into %s retrain, its phase %s: %s %5.2f s later; retrains C %d A %d\n", delay / 4,
+           echo ? ", strong echoes" : "", at, by ? "the answerer's" : "its", inv ? "the other" : "the same",
+           both() ? "data" : "LOST", (now - t0) / 8000.0, C.retrains, A.retrains);
+    CHECK(both());
+    CHECK((double)(now - t0) < 8000 * most);
+    memset(&edge, 0, sizeof edge);
+    neg = 0;
 }
 
 /* the caller begins a retrain; one end's signal is off for `ms`, from `at`
@@ -276,6 +306,7 @@ int main(void)
     static const int rtt[] = { 0, 200, 400, 800 };
     static const int as[] = { V32S_AC2, V32S_TRN1, V32S_R1, V32S_WAIT, V32S_RXTRAIN, V32S_S2, V32S_TRN2, V32S_R3 };
     static const int cs[] = { V32S_C_LISTEN, V32S_C_SNT, V32S_C_S, V32S_C_TRN, V32S_C_R2 };
+    static const int at[] = { 1825, 3525, 2725 };
     static const int ms[] = { 1100, 1200, 2500 };
     unsigned i, d;
     printf("the retrain asked for again in the middle of it\n");
@@ -288,6 +319,9 @@ int main(void)
     again(160, V32_RALL | V32_RTERBO, 0, V32S_RXTRAIN, 50);
     again(160, V32_RALL | V32_RTERBO, 1, V32S_C_LISTEN, 50);
     again(160, V32_RALL | V32_RTERBO, 1, V32S_C_R2, 50);
+    printf("the answerer's last AC, still arriving, is no request\n");
+    again_at(800, V32_RALL, 0, 0, 0, 2225, 8);
+    for (i = 0; i < 3; i++) again_at(800, V32_RALL | V32_RTERBO, 2, i == 2, 1, at[i], 12);
     printf("a step that fails\n");
     cut(0, V32S_R1, 0, 400);
     cut(0, V32S_WAIT, 0, 200);

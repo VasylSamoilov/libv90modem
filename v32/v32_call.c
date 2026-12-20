@@ -158,6 +158,7 @@ void v32c_rx_control(v32_t *m)
             int32_t rt;
             m->t_rev2 = r->ac_rev_t - V32_AC_LAT;
             m->nt = (int32_t)(m->t_rev2 - m->t_cc);
+            if (m->nt > m->nt_max) m->nt_max = m->nt;
             /* far echo: back after the round trip, NT less the answerer's
              * 64 T; placed as the answerer does (v32.c) */
             rt = m->nt - SYM2SAMP(64);
