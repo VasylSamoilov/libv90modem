@@ -2485,7 +2485,8 @@ v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
 
 /* Permit bidirectional MNP5 only on an ordinary answering MNP link.
- * Opt in after each create/init/reset and before the first bits. Requires
+ * Opt in after each create/init/reset and before the first bits, before or
+ * after v90m_ec_link_hst (which keeps it). Requires
  * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
  * bad enable or wrong role/configuration,
  * ESTATE after negotiation begins. No effect on LAPM or HST. */

@@ -333,10 +333,14 @@ void v42ec_set_link(v42ec_t *e, hst_link_get_fn get, void *ctx)
          * as v42ec_reset with our configuration would, so that a host
          * that links again between calls without a reset still meets the
          * next caller's LR in detection (an originator's MNP asked for
-         * again: v42ec_init reads it as hst_orig) */
+         * again: v42ec_init reads it as hst_orig). MNP5's permission is
+         * the host's word on this endpoint, as the configuration is: kept
+         * (v42ec_reset drops it before it comes here) */
         v42ec_cfg_t c = e->cfg;
+        uint8_t mnp5 = e->mnp5_enabled;
         c.mnp.enable = c.mnp.enable || e->hst_orig;
         v42ec_init(e, &c);
+        e->mnp5_enabled = mnp5;
     }
     e->link_get = get;
     e->link_ctx = get ? ctx : NULL;
