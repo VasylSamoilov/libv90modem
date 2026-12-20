@@ -53,8 +53,8 @@ this library's own answering modem, never against a real modem or server.
   8 s and a retrain (data again after 16.5 s, now 1.6 s). A rate those
   parameters do not carry, and a CPus in a start-up, are still refused.
   Simulation only: no real caller has been seen to send it.
-- V.92 answering with PCM upstream: data mode takes 3.8 % fewer ARMv5
-  instructions (28.34 M a second where it took 29.47 M, 34666 bit/s up).
+- V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
+  instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.
 
 ## 0.9.7 (2026-12-19)
