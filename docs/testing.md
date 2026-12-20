@@ -124,7 +124,7 @@ FAILED` and the end of each failed stage's log (`build/verify/log/`):
 under `../toolchains`), `RECS` the recordings.
 
 **Golden files.** `test/golden/out/<dir>/<program>.txt` holds what each
-test program printed (251 programs, `make -s print-golden`), filtered by `tools/out-filter.sh` (no
+test program printed (252 programs, `make -s print-golden`), filtered by `tools/out-filter.sh` (no
 CPU or wall time, no structure sizes). `make golden` runs `make check` and
 compares; `make golden-record` writes them. The rule: a golden file is
 re-recorded only when a change explains it, and the commit lists each
