@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.8 (2026-12-20)
 
 - V.90 answering: a caller that asks for a retrain (Tone A with its guard
   tone) while we wait for the S that answers our Jd gets it. Until now that
