@@ -17,7 +17,8 @@ What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegot
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
 `v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
-`v90m_reset` returns `V90M_ESTATE` and changes nothing. `v90m_destroy`
+`v90m_reset` and `v90m_process_*` return `V90M_ESTATE` and change nothing
+(the sample under way is not done yet). `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
 rest of the block is silence (linear 0, mu-law 0xFF, A-law 0xD5), the
 modem is freed (when it came from `v90m_create`) and `v90m_process_*`
@@ -203,8 +204,9 @@ the three for a call: `_g711` codewords both ways (the interface for a
 codec, and the one V.90 / V.92 need); `_lin_rx` a receive side in 16-bit
 linear (Table 1 scale: what `v90m_g711_decode` gives), codewords out;
 `_linear` linear both ways (a PCM modulation then sends the linear value of
-its codewords). Return `V90M_OK`, or `V90M_EINVAL` (m NULL, or rx or tx
-NULL with n > 0). A `v90m_destroy` from a callback ends the block early
+its codewords). Return `V90M_OK`, `V90M_EINVAL` (m NULL, or rx or tx
+NULL with n > 0), or `V90M_ESTATE` from a callback of m's own (nothing
+taken, tx not written). A `v90m_destroy` from a callback ends the block early
 (above). See [line-interface.md](line-interface.md).
 
 ### G.711
@@ -2450,18 +2452,19 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `v90m_ec_t *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err)` | `*err` as for `v90m_init` |
 | `int v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg)` | `V90M_OK`, or `V90M_EINVAL` for e or cfg NULL or a value outside the ranges, the endpoint left as it was |
 | `void v90m_ec_destroy(v90m_ec_t *e)` | NULL is fine |
+| `int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)` | (`V90M_HAS_MNP5`) an ordinary answering MNP link may take class 5: after each create, init or reset and before the first bits ([mnp5.md](mnp5.md)). `V90M_OK`; `V90M_EINVAL` for e NULL, `enable` not 0..1, `mnp.enable` 0, or 1 with `V90M_COMP_NEVER`; `V90M_ESTATE` once the negotiation has begun |
 | `int v90m_ec_tx_bit(v90m_ec_t *e)` | from the modem's getbit |
 | `void v90m_ec_rx_bit(v90m_ec_t *e, int bit)` | from the modem's putbit |
 | `void v90m_ec_tick(v90m_ec_t *e, unsigned ms)` | timers |
 | `int v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)` | the same, with the endpoint's modem at hand, in the place of `v90m_ec_tick` (a linked endpoint's does it by itself): V.FC's gain trial, and (0.9.7) a retrain when the far end leaves 3 LAPM polls in a row unanswered (docs/error-control.md, "A far end that stops answering"). `V90M_EINVAL` for a NULL or the other role's modem, `V90M_ESTATE` from a callback of `m`'s or for another modem than the linked one |
-| `void v90m_ec_line_stopped(v90m_ec_t *e)` | on `V90M_EV_DATA_STOPPED`: the falling edge of `v90m_state.moving` (1 to 0), within the sample it happens (from the event callback, or a `v90m_get_state` after each sample). Notes the frame in flight and begins no new frame until the line is back. Optional |
+| `void v90m_ec_line_stopped(v90m_ec_t *e)` | on `V90M_EV_DATA_STOPPED`: the falling edge of `v90m_state.moving` (1 to 0), within the sample it happens (from the event callback, or a `v90m_get_state` after each sample). Notes the frame in flight and begins no new frame until the line is back; every timer but a release's is held meanwhile (T400, the establishment's, a connected link's). Optional, but without it a retrain counts against those timers |
 | `void v90m_ec_line_restored(v90m_ec_t *e)` | on `V90M_EV_DATA_MOVING`: the rising edge of `moving` (0 to 1), within the sample it happens. After `v90m_ec_line_stopped`: aborts the frame the stop cut if it is still going, and opens the next frame with two whole flags; in any case LAPM polls when frames are unacknowledged |
 | `int v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m)` | (added in 0.7.0) HST (`V90M_MOD_HST`): tie the endpoint to the answering modem m, before m decides whether to offer HST (the end of ANSam): link before the first sample. Linked, the endpoint follows m's decision: it holds T400 until m has connected (or ended) on another path, and is then the unlinked endpoint; on an HST call it takes the caller's bits from the start of the line, so an LR sent during our training is kept. `v90m_ec_reset` keeps the link (resetting at `V90M_EV_CONNECTED` is harmless). The link is two-way, and either side ends it: `v90m_destroy` or `v90m_reset` of m; `v90m_ec_destroy`, a reset with `mnp.enable` 0, or a link to another modem of e; a second endpoint linked to m unlinks the first. So either may be destroyed first, and e may serve a new modem per call: link again after `v90m_create` or `v90m_reset`, before the first sample. Linking starts e's call afresh, as `v90m_ec_reset` with its configuration does, so linking again between calls without a reset is enough. `V90M_OK`; `V90M_EINVAL` for e or m NULL, e with `mnp.enable` 0 or an originator, or m calling; `V90M_ESTATE` once m has decided. For either in memory of the caller's: its destroy (which frees nothing) still ends the link; call it before that memory is reused |
 | `int v90m_ec_set_rates(v90m_ec_t *e, int tx_bps, int rx_bps)` | the line's rates (`v90m_state.tx_bps`, `rx_bps`), each > 0: after `v90m_ec_reset` at `V90M_EV_CONNECTED` (a reset forgets them) and at each `V90M_EV_RATES`. MNP computes T401 and T404 from them (2400 bit/s until given); an answerer's detection phase asks for more flags from 14400 received up ([error-control.md](error-control.md)); LAPM's timers are the configured ones. `V90M_OK`, or `V90M_EINVAL` (e NULL, a rate <= 0), nothing changed |
 | `size_t v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len)` | |
 | `size_t v90m_ec_write_space(const v90m_ec_t *e)` | |
-| `size_t v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max)` | |
-| `size_t v90m_ec_read_avail(const v90m_ec_t *e)` | |
+| `size_t v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max)` | octets received, up to max. Goes on after `V90M_EC_DISCONNECTED` until everything the far end was told had arrived is read; not after `v90m_ec_release` (only what `read_avail` gave then), nor past a decompression error |
+| `size_t v90m_ec_read_avail(const v90m_ec_t *e)` | what one read can give now. After the end there can be more behind it: read until it is 0 (and no break is due, `v90m_ec_get_break`) before a reset or destroy |
 | `int v90m_ec_tx_idle(const v90m_ec_t *e)` | everything written was acknowledged |
 | `int v90m_ec_tx_busy(const v90m_ec_t *e)` | a frame is still leaving the transmitter (MNP: an LD owed too, either framing) |
 | `void v90m_ec_release(v90m_ec_t *e)` | orderly: DISC, wait for UA. MNP: LD 255, `V90M_EC_DISCONNECTED` at once (wait for `v90m_ec_tx_busy` 0 before stopping the line) |
@@ -2470,6 +2473,7 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `int v90m_ec_get_break(v90m_ec_t *e, int *opt, int *len10ms)` | 1 with `*opt` and `*len10ms` when a break came (in its place among the octets read), else 0 |
 | `int v90m_ec_state(const v90m_ec_t *e)` | `V90M_EC_DETECT` ... |
 | `void v90m_ec_get_status(const v90m_ec_t *e, v90m_ec_status *st)` | |
+| `int v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status)` | the link supervisor's state and counts (`v90m_link_status`, below), since this connection was established and still after its end. `V90M_OK`; `V90M_EINVAL` for e or status NULL; `V90M_ESTATE` before a link was established, status all 0 |
 | `int v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info)` | (added in 0.8.0) How this call's HST was agreed: `via` `V90M_HST_VIA_NONE` (none yet, or not HST: every value -1, `trigger` `V90M_HST_BY_NONE`), `V90M_HST_VIA_LR` (the caller's LR with 0xC0) or `V90M_HST_VIA_XID` (`V90M_OPT_HST_XID`: the USR "HST" set in the V.42 XID); `their_flags`, `their_rates`, `their_f1`, the caller's 0xC0 flags and rates and 0xF1, and `our_flags`, `our_rates`, `our_f1`, ours (-1 absent; 0xF1 only on the XID path); `trigger`, on the XID path, `V90M_HST_BY_DM` (the caller's DM) or `V90M_HST_BY_CARRIER` (its carrier lost: the DM lost). Flags: bit 0 HST, bit 3 the back channel at 300; rates: bit n is 2400n bit/s. At any time. `V90M_OK`, or `V90M_EINVAL` for e or info NULL |
 
 Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
@@ -2486,11 +2490,16 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
   `V90M_EC_R_NEGOTIATION`, `V90M_EC_R_NO_EC` (16), `V90M_EC_R_COMPRESSION`,
   `V90M_EC_R_NO_SABME`.
 - Compression: `V90M_EC_COMP_NONE` (0), `V90M_EC_COMP_V42BIS`,
-  `V90M_EC_COMP_V44`.
+  `V90M_EC_COMP_V44`, `V90M_EC_COMP_MNP5`.
 - The protocol the answerer's detection chose (`v90m_ec_status.protocol`,
   added in 0.7.0): `V90M_EC_PROTO_NONE` (0, not yet), `V90M_EC_PROTO_LAPM`,
   `V90M_EC_PROTO_MNP`, `V90M_EC_PROTO_ASYNC` (start-stop, no error
   control).
+- The link supervisor's state (`v90m_link_status.state`):
+  `V90M_LINK_NORMAL` (0), `V90M_LINK_RETRY` (what was sent again is not
+  acknowledged), `V90M_LINK_POLL` (the far end polls again and again without
+  progress),
+  `V90M_LINK_RECOVER` (smaller frames, until the line has been clean).
 
 ### `v90m_ec_status`
 
@@ -2518,6 +2527,19 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
 
 `v90m_ec_status` grew in 0.7.0 (the fields from `protocol` on,
 appended): rebuild against the new header.
+
+### `v90m_link_status`
+
+What the endpoint sees of the link by itself, either role, LAPM and MNP
+([error-control.md](error-control.md), "Automatic link supervision").
+
+| field | |
+|---|---|
+| `state` | `V90M_LINK_*` |
+| `blocked` | 1: nothing is judged now (an end busy, the line stopped) |
+| `limit`, `normal` | the most payload octets a new frame carries now, and the negotiated size |
+| `stalls`, `polls` | times data sent again, and the far end's polls, brought no progress |
+| `cuts`, `raises` | times `limit` went down, and up |
 
 ### V.32 start-up trace
 

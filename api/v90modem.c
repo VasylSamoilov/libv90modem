@@ -1052,13 +1052,22 @@ static void line_fill_tick(v90m_t *m)
     m->line.gap_len = 0;
 }
 
+/* a process call begins (block_end ends it): V90M_OK, or why not */
+static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
+{
+    if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    if (m->busy) return V90M_ESTATE;        /* from a callback of its own: this sample is not done */
+    m->busy = 1;
+    return V90M_OK;
+}
+
 int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
     uint32_t t0;
-    if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    int rc = enter(m, rx, tx, n);
+    if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    m->busy = 1;
     if (ORIGINATING(m)) {
         int alaw = m->cfg.alaw != 0;
         for (i = 0; i < n; i++) {
@@ -1077,9 +1086,9 @@ int v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
     uint32_t t0;
-    if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    int rc = enter(m, rx, tx, n);
+    if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    m->busy = 1;
     if (ORIGINATING(m)) {
         int alaw = m->cfg.alaw != 0;
         for (i = 0; i < n; i++) {
@@ -1098,9 +1107,9 @@ int v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n)
 {
     size_t i;
     uint32_t t0;
-    if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    int rc = enter(m, rx, tx, n);
+    if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    m->busy = 1;
     if (ORIGINATING(m))
         for (i = 0; i < n; i++) {
             if (m->line.gap_len) line_fill_tick(m);
@@ -1847,10 +1856,22 @@ void v90m_get_negotiation(const v90m_t *m, v90m_negotiation *n)
     n->cm_pcm = cm->has_pcm ? cm->pcm & 7u : 0; n->jm_pcm = jm->has_pcm ? jm->pcm & 7u : 0;
 }
 
+/* what a sized getter found (t, full octets) into the program's struct of
+ * size: as much of it as both know. Each such struct begins with its size_t
+ * size, set to what was given; the members of a later program's larger
+ * struct, which this library does not know, read 0 */
+static int give(void *to, size_t size, void *t, size_t full)
+{
+    size_t n = size < full ? size : full;
+    memcpy(t, &n, sizeof n);
+    memcpy(to, t, n);
+    if (size > n) memset((uint8_t *)to + n, 0, size - n);
+    return (int)full;
+}
+
 int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
 {
     v90m_v32_start t;
-    size_t n;
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     memset(&t, 0, sizeof t);
     if (ORIGINATING(m) ? m->diag.iphase == ORIG_V32 : m->diag.iphase == ANS_V32) {
@@ -1872,17 +1893,12 @@ int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
         default: break;
         }
     }
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(s, &t, n);
-    if (size > n) memset((uint8_t *)s + n, 0, size - n);
-    return (int)sizeof t;
+    return give(s, size, &t, sizeof t);
 }
 
 int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
 {
     v90m_step t;
-    size_t n;
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     memset(&t, 0, sizeof t);
     t.step = V90M_CONN_NONE; t.step_ms = -1; t.ans_ms = -1;
@@ -1891,11 +1907,7 @@ int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
         if (a->ans_ms != ANS_MS_NONE) t.ans_ms = a->ans_ms;
         if (a->step != ANS_MOD_NONE) { t.step = (v90m_conn)a->step; t.step_ms = a->step_ms; }
     }
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(s, &t, n);
-    if (size > n) memset((uint8_t *)s + n, 0, size - n);
-    return (int)sizeof t;
+    return give(s, size, &t, sizeof t);
 }
 
 /* v90m_status.tx_sym_rate / rx_sym_rate (0.8.1): the symbols a second of
@@ -1956,14 +1968,9 @@ static void echo_of(const v90m_t *m, v90m_echo *e)
 int v90m_get_echo(const v90m_t *m, v90m_echo *e, size_t size)
 {
     v90m_echo t;
-    size_t n;
     if (!m || !e || size < sizeof t.size) return V90M_EINVAL;
     echo_of(m, &t);
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(e, &t, n);
-    if (size > n) memset((uint8_t *)e + n, 0, size - n);
-    return (int)sizeof t;
+    return give(e, size, &t, sizeof t);
 }
 
 /* V.FC's frames (vfc/vfc_ans.h, vfc/vfc_call.h): the engine's own record,
@@ -2003,14 +2010,9 @@ static void vfc_of(const v90m_t *m, v90m_vfc *f)
 int v90m_get_vfc(const v90m_t *m, v90m_vfc *f, size_t size)
 {
     v90m_vfc t;
-    size_t n;
     if (!m || !f || size < sizeof t.size) return V90M_EINVAL;
     vfc_of(m, &t);
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(f, &t, n);
-    if (size > n) memset((uint8_t *)f + n, 0, size - n);
-    return (int)sizeof t;
+    return give(f, size, &t, sizeof t);
 }
 
 /* sum, the squares of n samples of what the canceller left, as dBm0 x 10
@@ -2078,14 +2080,9 @@ static void vfc_start_of(const v90m_t *m, v90m_vfc_start *s)
 int v90m_get_vfc_start(const v90m_t *m, v90m_vfc_start *s, size_t size)
 {
     v90m_vfc_start t;
-    size_t n;
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     vfc_start_of(m, &t);
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(s, &t, n);
-    if (size > n) memset((uint8_t *)s + n, 0, size - n);
-    return (int)sizeof t;
+    return give(s, size, &t, sizeof t);
 }
 
 int v90m_link_report(v90m_t *m, const v90m_link_counts *c)
@@ -2108,7 +2105,6 @@ int v90m_get_decision(v90m_t *m, v90m_decision *d, size_t size)
 {
     v90m_decision t;
     const dec_rec_t *r;
-    size_t k;
     if (!m || !d || size < sizeof t.size) return V90M_EINVAL;
     if (!m->dec.n) return V90M_ESTATE;
     r = &m->dec.q[m->dec.head];
@@ -2134,11 +2130,7 @@ int v90m_get_decision(v90m_t *m, v90m_decision *d, size_t size)
         t.link.bad = r->link.bad; t.link.t401 = r->link.t401;
     }
     m->dec.head = (uint8_t)((m->dec.head + 1) % DEC_Q); m->dec.n--;
-    k = size < sizeof t ? size : sizeof t;
-    t.size = k;
-    memcpy(d, &t, k);
-    if (size > k) memset((uint8_t *)d + k, 0, size - k);
-    return (int)sizeof t;
+    return give(d, size, &t, sizeof t);
 }
 
 const char *v90m_action_name(v90m_action a)
@@ -2193,7 +2185,6 @@ const char *v90m_rule_name(v90m_rule rule)
 int v90m_get_status(const v90m_t *m, v90m_status *s, size_t size)
 {
     v90m_status t;
-    size_t n;
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     memset(&t, 0, sizeof t);
     v90m_get_state(m, &t.state);
@@ -2210,13 +2201,7 @@ int v90m_get_status(const v90m_t *m, v90m_status *s, size_t size)
     sym_rates_of(m, &t.tx_sym_rate, &t.rx_sym_rate);
     echo_of(m, &t.echo);
     vfc_of(m, &t.vfc);
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(s, &t, n);
-    /* a later program's larger struct: the members this library does not
-     * know read 0 */
-    if (size > n) memset((uint8_t *)s + n, 0, size - n);
-    return (int)sizeof t;
+    return give(s, size, &t, sizeof t);
 }
 
 /* an INFO0 as v90m_info0 has it: i, and its bits from 12 to last */
@@ -2241,7 +2226,6 @@ int v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size)
     const answer_t *a;
     const p2d_t *d;
     info0_t i0;
-    size_t n;
     int k;
     if (!m || !p || size < sizeof t.size) return V90M_EINVAL;
     if (ORIGINATING(m)) return V90M_ENOTSUP;
@@ -2306,9 +2290,5 @@ int v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size)
         t.cp_up_rates = q->peer_up_rates;
         t.cp_down_bps = q->down_rate;   /* from the caller's last CP (p34d's on_cp) */
     }
-    n = size < sizeof t ? size : sizeof t;
-    t.size = n;
-    memcpy(p, &t, n);
-    if (size > n) memset((uint8_t *)p + n, 0, size - n);
-    return (int)sizeof t;
+    return give(p, size, &t, sizeof t);
 }

@@ -154,7 +154,9 @@ It uses the `on_event` callback; the events are reported from inside
   rate renegotiation are passed to V.42 with `v90m_ec_line_stopped` and
   `v90m_ec_line_restored`, from the callback, so within the sample they
   happen ([error-control.md](error-control.md)).
-- `v90m_ec_tick` gets the milliseconds that went by (10 per block here).
+- `v90m_ec_tick_modem` gets the modem and the milliseconds that went by (10
+  per block here). With the modem at hand the endpoint can have it retrain
+  when the far end stops answering; `v90m_ec_tick` runs the timers alone.
 - `v90m_ec_set_rates` gives the endpoint the line's rates after the reset
   at `V90M_EV_CONNECTED` (a reset forgets them) and again at
   `V90M_EV_RATES`: MNP's timers come from them, when `mnp.enable` is set
@@ -244,7 +246,7 @@ int main(void)
         codec_write(tx, BLOCK);
         if (ec_on) {
             size_t n;
-            v90m_ec_tick(ec, 10);       /* 10 ms of line went by */
+            v90m_ec_tick_modem(ec, modem, 10);  /* 10 ms of line went by */
             n = v90m_ec_read(ec, buf, v90m_ec_write_space(ec) < sizeof buf ? v90m_ec_write_space(ec) : sizeof buf);
             v90m_ec_write(ec, buf, n);  /* echo it back */
         }
@@ -327,9 +329,10 @@ int main(void)
             ec_on = 1;
         }
         if (!ec_on) continue;
+        if (!st.moving && was_moving) v90m_ec_line_stopped(ec);     /* a retrain */
         if (st.moving && !was_moving) v90m_ec_line_restored(ec);
         was_moving = st.moving;
-        v90m_ec_tick(ec, 10);
+        v90m_ec_tick_modem(ec, m, 10);
         if (!sent && v90m_ec_state(ec) == V90M_EC_CONNECTED)
             sent = v90m_ec_write(ec, (const uint8_t *)hello, strlen(hello)) == strlen(hello);
         if (v90m_ec_read_avail(ec)) {

@@ -9,4 +9,4 @@ mnp_off: V.32bis, the caller's LR in framing 3: LAPM's flags, state 1 at 3000 ms
 mnp_off: V.32bis, the caller's LR in framing 2: state 0 at 2999 ms, 3 (start-stop) at 3000 ms
 mnp_off: V.22bis, the caller's LR in framing 3: LAPM's flags, state 1 at 3000 ms; NO_SABME at 30.232 s
 mnp_off: V.22bis, the caller's LR in framing 2: state 0 at 2999 ms, 3 (start-stop) at 3000 ms
-test_mnp_call: 402 checks, 0 failures
+test_mnp_call: 424 checks, 0 failures

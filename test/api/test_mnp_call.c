@@ -475,6 +475,41 @@ static void m5_call(int fr, int offer, int enable, int malformed)
     v90m_ec_destroy(e);
 }
 
+/* MNP5 permitted and the endpoint linked to a modem (v90m_ec_link_hst,
+ * which starts the call afresh), in either order: the ordinary MNP link
+ * has class 5. After a reset, which keeps the link, it has not. */
+static void m5_linked(int permit_first)
+{
+    static mnppeer_t p;
+    mnp_peer_cfg pc = peer_cfg(3);
+    v90m_cfg mc;
+    v90m_ec_cfg c;
+    v90m_ec_status st;
+    v90m_t *m;
+    v90m_ec_t *e;
+    int err, t, call;
+    pc.param9 = 1; pc.n401 = 8;
+    v90m_cfg_default(&mc);
+    m = v90m_create(&mc, &err);
+    v90m_ec_cfg_default(&c, 0);
+    c.mnp.enable = 1;
+    e = v90m_ec_create(&c, &err);
+    CHECK(m != NULL && e != NULL);
+    if (permit_first) CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_OK);
+    CHECK_EQ_I(v90m_ec_link_hst(e, m), V90M_OK);
+    if (!permit_first) CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_OK);
+    for (call = 0; call < 2; call++) {
+        mnppeer_init(&p, &pc);
+        for (t = 0; t < 6000 && v90m_ec_state(e) != V90M_EC_CONNECTED; t++) m5_ms(e, &p, 0);
+        v90m_ec_get_status(e, &st);
+        CHECK_EQ_I(st.state, V90M_EC_CONNECTED); CHECK_EQ_I(st.protocol, V90M_EC_PROTO_MNP);
+        CHECK_EQ_I(st.comp_alg, call ? V90M_EC_COMP_NONE : V90M_EC_COMP_MNP5);
+        CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+    }
+    v90m_ec_destroy(e);
+    v90m_destroy(m);
+}
+
 int main(void)
 {
     {
@@ -498,6 +533,8 @@ int main(void)
     m5_call(3, 0, 1, 0);
     m5_call(3, 0x1c, 1, 0);
     m5_call(3, 1, 1, 1);
+    m5_linked(0);
+    m5_linked(1);
     mnp_call("v32bis_mode3", CALLER_V32, 3, DATA_FAST, 0);
     mnp_call("v32bis_mode2", CALLER_V32, 2, DATA_FAST, 0);
     mnp_call("v22bis_mode3", CALLER_V22, 3, DATA_FAST, 0);

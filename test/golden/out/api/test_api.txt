@@ -61,6 +61,7 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   mu-law: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
   A-law: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
   linear, caller's memory: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
+  calling role, process from callbacks: refused each time, the call unchanged
   calling role, destroy from callbacks: events 1 and 4 come in one sample
   V.90, the answerer in blocks of 1, 160, 4000: end 4 4 4, 4 events, cleardown from the callback 0, samples the same
   tx_level 16384 (the caller 16384), V.21 back to back: data mode (300 / 300 bit/s)
@@ -72,4 +73,4 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   tx_level 16384, V.22 (a caller without 2400): V.22 1200 bit/s
   tx_level 16384 both, V.90 back to back: data mode, answerer end 0
 opt_hst_xid: answering with and without V90M_MOD_HST, calling (ignored): OK; a fresh endpoint's HST info: via 0, values -1, trigger 0
-api: 1576 checks, 0 failures
+api: 1603 checks, 0 failures

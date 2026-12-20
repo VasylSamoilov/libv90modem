@@ -30,7 +30,8 @@
  * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
  * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
  * (and anything on another object: every v90m_ec_*, v90m_async_* and v90m_spec_* function).
- * v90m_reset returns V90M_ESTATE and changes nothing. v90m_destroy takes effect at the end of
+ * v90m_reset and v90m_process_* return V90M_ESTATE and change nothing: the
+ * sample under way is not done yet. v90m_destroy takes effect at the end of
  * the sample under way: no event after it, the rest of the block is
  * silence (linear 0, mu-law 0xFF, A-law 0xD5), the modem is freed (when it
  * came from v90m_create) and v90m_process_* returns V90M_OK. After a
@@ -953,7 +954,8 @@ void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: se
  *             v90m_g711_decode gives), codewords out; V.90 / V.92 work too
  *   _linear   linear both ways (a PCM modulation then sends the linear value
  *             of its codewords)
- * Return V90M_OK, or V90M_EINVAL (m NULL, or rx or tx NULL with n > 0).
+ * Return V90M_OK, V90M_EINVAL (m NULL, or rx or tx NULL with n > 0), or
+ * V90M_ESTATE from a callback of m's own: nothing taken, tx not written.
  * A v90m_destroy from a callback ends the block early (see the top). */
 int      v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n);
 int      v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n);
@@ -2485,7 +2487,8 @@ v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
 
 /* Permit bidirectional MNP5 only on an ordinary answering MNP link.
- * Opt in after each create/init/reset and before the first bits. Requires
+ * Opt in after each create/init/reset and before the first bits, before or
+ * after v90m_ec_link_hst (which keeps it). Requires
  * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
  * bad enable or wrong role/configuration,
  * ESTATE after negotiation begins. No effect on LAPM or HST. */
@@ -2512,7 +2515,8 @@ int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
-void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0) */
+void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0);
+                                                           every timer but a release's is held until: */
 void        v90m_ec_line_restored(v90m_ec_t *e);        /* on V90M_EV_DATA_MOVING (moving 0 -> 1) */
 /* the line's rates, ours and the far end's (v90m_state.tx_bps, rx_bps), each
  * > 0: after v90m_ec_reset at V90M_EV_CONNECTED (a reset forgets them), and
@@ -2569,8 +2573,15 @@ int         v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info);
 
 size_t      v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len);
 size_t      v90m_ec_write_space(const v90m_ec_t *e);
+/* What the far end was told had arrived stays readable after
+ * V90M_EC_DISCONNECTED: there can be more than read_avail says, so read
+ * until that is 0 before v90m_ec_reset or v90m_ec_destroy. Not after
+ * v90m_ec_release (only what read_avail gave then), nor what follows a
+ * decompression error (V90M_EC_R_COMPRESSION; met only then, the reason
+ * becomes that). */
 size_t      v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max);
-size_t      v90m_ec_read_avail(const v90m_ec_t *e);
+size_t      v90m_ec_read_avail(const v90m_ec_t *e);     /* above 0 as long as there is any, or 0 with a
+                                                           break due first (v90m_ec_get_break) */
 int         v90m_ec_tx_idle(const v90m_ec_t *e);        /* everything written was acknowledged */
 int         v90m_ec_tx_busy(const v90m_ec_t *e);        /* a frame is still leaving the transmitter
                                                            (MNP: an LD owed too, either framing) */

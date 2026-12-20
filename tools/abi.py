@@ -5,7 +5,8 @@
       a C program that, built with the target's compiler and run on the
       target (or under qemu), prints the manifest: every typedef'd struct
       and union's size and alignment, each struct member's offset and size,
-      every enumerator's value, the integer value of every object-like
+      every enumerator's value (under its type's name, or alone when the
+      enum is no typedef), the integer value of every object-like
       V90M_* macro, and the name of every v90m_* function the header
       declares. Leaves out what changes on purpose with each version: the
       V90M_VERSION_* numbers and the V90M_*_MEM_SIZE upper bounds (the init
@@ -21,7 +22,7 @@
       With a new soname every difference is expected: exit 3.
 
 The header is parsed, not compiled, so it has to stay as regular as it is:
-one typedef per struct, union and enum (nested anonymous aggregates are
+one typedef per struct and union (nested anonymous aggregates are
 followed, but not into an array of them), no bit-fields and no conditional
 members. A header that strays makes the probe fail to build: the check
 fails loudly rather than missing something."""
@@ -80,18 +81,35 @@ def members(body, prefix=''):
     return names
 
 
+def body_end(text, i):
+    """the index past the brace that closes the one before text[i]"""
+    depth = 1
+    while depth:
+        depth += {'{': 1, '}': -1}.get(text[i], 0)
+        i += 1
+    return i
+
+
 def typedefs(text):
     """(kind, body, name) of each typedef'd struct, union and enum with a body"""
     out = []
     for m in re.finditer(r'\btypedef\s+(struct|union|enum)\s*(\w+\s*)?\{', text):
-        i, depth = m.end(), 1
-        while depth:
-            depth += {'{': 1, '}': -1}.get(text[i], 0)
-            i += 1
+        i = body_end(text, m.end())
         name = re.match(r'\s*(\w+)\s*;', text[i:])
         if name:
             out.append((m.group(1), text[m.end():i - 1], name.group(1)))
     return out
+
+
+def loose_enums(text):
+    """the body of each enum that is no typedef: its constants have no type
+    name to go under, and a program is built with their values all the same"""
+    return [text[m.end():body_end(text, m.end()) - 1]
+            for m in re.finditer(r'(\btypedef\s+)?\benum\s*(\w+\s*)?\{', text) if not m.group(1)]
+
+
+def enumerators(body):
+    return re.findall(r'(?:^|,)\s*(\w+)', body)
 
 
 SKIP_DEFINE = re.compile(r'^V90M_(VERSION_\w+|\w*MEM_SIZE)$')
@@ -114,10 +132,11 @@ def probe(path):
                            % (name, f, name, f, name, f))
     for _, body, name in [t for t in tds if t[0] == 'enum']:
         out.append('    printf("type %s size %%lu\\n", (unsigned long)sizeof(%s));' % (name, name))
-        for e in body.split(','):
-            m = re.match(r'\s*(\w+)', e)
-            if m:
-                out.append('    printf("enum %s.%s %%lld\\n", (long long)%s);' % (name, m.group(1), m.group(1)))
+        for e in enumerators(body):
+            out.append('    printf("enum %s.%s %%lld\\n", (long long)%s);' % (name, e, e))
+    for body in loose_enums(text):
+        for e in enumerators(body):
+            out.append('    printf("enum %s %%lld\\n", (long long)%s);' % (e, e))
     for name, val in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(V90M_\w+)[ \t]+(\S[^\n]*)$', text, flags=re.M):
         if SKIP_DEFINE.match(name) or '"' in val:
             continue
