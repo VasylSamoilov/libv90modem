@@ -273,6 +273,29 @@ static void quiet(double nz, int alaw, int ms, double rise_db, int secs, quiet_t
            alaw ? "A-law" : "mu-law", nz, ms, rise_db, o->up0, o->up1, o->drops, o->retrains, o->pcm_up, o->n, o->bad, o->n4, o->bad4, secs);
 }
 
+/* a V.92 call on a line of noise 40, 1 s into its data */
+static void v92_call(void)
+{
+    scen_t s;
+    scen(&s, V92, 0, 1, 1);
+    s.noise = 40;
+    start(&s);
+    CHECK_EQ_I(to_data(30000), 1); failed_why();
+    CHECK_EQ_I(A.modulation, ANS_MOD_V92);
+    run(8000);
+}
+
+/* the caller's rate renegotiation with ms of silence from at ms into it
+ * (n > 0), then data again, or the call's end. Returns to_data's */
+static int reneg_hole(int at, int ms)
+{
+    CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+    hole_at = now + 8L * at; hole_n = 8L * ms;
+    run(8L * (at + ms) + 800);
+    hole_n = 0;
+    return to_data(40000);
+}
+
 int main(void)
 {
     scen_t s;
@@ -703,6 +726,34 @@ int main(void)
         quiet(60, 0, 200, 5, 12, &o);
         CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
         CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
+    }
+
+    /* ---- a call that has had V.92 data gets one more start-up with PCM
+     * upstream after a failure: 20 ms of silence in a rate renegotiation (the
+     * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
+    printf("one more V.92 start-up after a failed renegotiation\n");
+    {
+        static const int at[] = { 20, 1380 };
+        unsigned k;
+        for (k = 0; k < sizeof at / sizeof at[0]; k++) {
+            v92_call();
+            CHECK_EQ_I(reneg_hole(at[k], 20), 1);
+            CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.v92_norate, 0);
+            data_ok("20 ms lost in a renegotiation", ANS_MOD_V92);
+        }
+        /* a second one soon after: the try is spent, V.90 for the rest of
+         * the call, which goes on */
+        CHECK_EQ_I(reneg_hole(60, 20), 1);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("... and again: V.90", ANS_MOD_V90);
+#ifndef TEST_SHORT
+        /* a minute of V.92 data gives it back */
+        v92_call();
+        CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1);
+        run(8000L * 61);
+        CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.retrains, 2);
+        data_ok("... and a minute on: V.92", ANS_MOD_V92);
+#endif
     }
 
     T_REPORT("answer_v92");

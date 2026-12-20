@@ -439,7 +439,8 @@ typedef struct {
     int        pcm_up;       /* PCM upstream is on offer: bit 70 of the next INFO1d. Cleared
                                 for the rest of the call when a V.92 start-up failed or the
                                 line did not carry the lowest PCM upstream rate */
-    int16_t    v92_data;     /* this V.92 engine has reached data mode */
+    int16_t    v92_data;     /* ANS_V92_*: this V.92 engine has reached data mode; the call's
+                                one more try with PCM upstream is spent */
     uint8_t    rd_gone;      /* ANS_RD_* (0.8.0): our renegotiation's Rd that no answer met (with
                                 v92_data and peer0a, the int that was v92_data: answer_t keeps
                                 its size) */
@@ -488,6 +489,11 @@ typedef struct {
  * where the Rd went unanswered); a second such Rd in the call ends it */
 #define ANS_RD_PENDING 0x01u    /* that retrain is under way, its Phase 2 not done */
 #define ANS_RD_SPENT   0x02u    /* this call has had it */
+
+/* answer_t.v92_data */
+#define ANS_V92_NOW    0x01     /* this V.92 engine has reached data mode */
+#define ANS_V92_SPENT  0x04     /* PCM upstream was kept on offer after a failure (modem/ans_v90.c
+                                   v92_again): not a second time, until a minute of V.92 data */
 
 /* answer_t.peer0a: the caller's INFO0a of the call's first V.90 Phase 2 */
 #define ANS_PEER0A_3429  0x01u  /* bits 14 and 19: 3429 supported and allowed */

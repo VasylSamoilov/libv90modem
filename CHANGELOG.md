@@ -23,6 +23,11 @@ this library's own answering modem, never against a real modem or server.
   380 ms V.92 for the rest of the call. Now the rate stays and the data is
   right again at once. Half a second is still the caller gone, and a line
   that did get worse still gets its step down. Simulation only.
+- V.92 answering with PCM upstream: a rate renegotiation that fails (its
+  design, the caller's CPu, B1u) no longer costs the call its PCM upstream
+  at once. 20 ms lost in it were enough. The retrain offers PCM upstream
+  once more; a second failure within a minute of V.92 data still ends in
+  V.90. Simulation only.
 - V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
   instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.
