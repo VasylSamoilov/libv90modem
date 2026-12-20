@@ -60,7 +60,7 @@ typedef char on_win_fits[ON_WIN < 1024 && ON_HIST <= 16 && ON_HIST < 32 && (CLK_
 #define CD_BLOCKS      50       /* about half a second without signal in data mode */
 #define CD_SHIFT       6        /* "without": 18 dB under the power of B1u */
 #define QUIET_BACK     (3 * CD_BLOCK)   /* the baseline of before a silence: samples back (under 256) */
-#define QUIET_FRAMES   (V92_DEC_DELAY / V92_DFRAME + 2)     /* data frames that V92_DEC_DELAY symbols reach into */
+#define QUIET_HOLD     3        /* blocks, the one the signal is back in included: over V92_DEC_DELAY symbols after it */
 #define CD_LINE_SHIFT  5      /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
 #define LINE_IDLE      8        /* |line| up to this is the idle code (A-law 0xD5, 0x55: +-8; mu-law: 0) */
 #define LINE_IDLE_RUN  24       /* ... for 4 periods of Ru: nobody sends Ru, whatever the detector reads */
@@ -203,7 +203,8 @@ static void upstream_start(v92d_t *p, int32_t m)
     p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
     p->b1_sym = 0; p->b1_leads = 0; p->b1_zero = 0;
     p->up_rate = V92_UP_BPS(p->cpd.drn);
-    p->bad_seen = 0; p->q_bad = 0; p->on_win = 0; p->on_mild = 0; p->on_mild_n = 0;
+    p->bad_seen = 0; p->bad_kept = 0; p->bad_hold = 0; p->bad_at[0] = p->bad_at[1] = 0;
+    p->q_bad = 0; p->on_win = 0; p->on_mild = 0; p->on_mild_n = 0;
     memset(&p->acc.dn, 0, sizeof p->acc.dn);
     p->rx_on = 1;
     p->trn_on = 2;
@@ -1295,20 +1296,24 @@ static int line_idle(v92d_t *p, int16_t rxs)
  * off the points on mu-law, and the symbols after it were decided against
  * that: a rate step lost, or V.92's data. The windows already counted stay.
  *
- * The decoder's bad frames: none of the second so far, of the silence, or
- * of the QUIET_FRAMES data frames the decoder still holds when the signal
- * is back (carrier_lost) count for the frames watch (sup92d_second). A
- * silence over the end of its second was two bad seconds to it. Up to
- * QUIET_FRAMES frames that are bad for another reason go uncounted with
- * them; a line that did get worse is caught in the next second, or by the
- * decisions' watch before that. But one that loses 20 ms every 40 to 80 ms
- * gets no drop until that stops, worse in itself or not (docs/limits.md):
- * a lower rate does not mend lost packets. */
+ * The decoder's bad frames: those of the silence, and of QUIET_HOLD blocks
+ * after it, while the decoder still holds some of it, do not count for the
+ * frames watch (sup92d_second): a silence over the end of its second was
+ * two bad seconds to it, and a lower rate does not mend lost packets. The
+ * count stands meanwhile at what the second had before the first quiet
+ * sample (bad_kept; bad_at[1] is of two blocks ago). That does count: at
+ * the lowest rates no other watch sees a line that is a little worse, and
+ * one that also loses packets would hide it (docs/limits.md). */
 static void quiet_begin(v92d_t *p)
 {
     p->base_q4 = p->trn.sb[(p->data_k - QUIET_BACK) & 255] * 16;
     p->on_win &= ~(0x3FFu | 1u << 26);
     memset(&p->acc.dn, 0, sizeof p->acc.dn);
+    if (!p->bad_hold) {                         /* (else the last silence's count still stands) */
+        int32_t kept = (int32_t)(p->dec.bad_frames - (uint8_t)(p->dec.bad_frames - p->bad_at[1]) - p->bad_seen);
+        p->bad_kept = (uint8_t)(kept < 0 ? 0 : kept > 255 ? 255 : kept);
+        p->bad_seen = p->dec.bad_frames - p->bad_kept;
+    }
 }
 
 /* Loss of the upstream signal in data mode: far below what B1u brought, in
@@ -1319,12 +1324,17 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
     uint64_t q = p->sig_ms >> CD_SHIFT, line;
     p->cd_acc += (int32_t)x * x;
     p->cd_line += (uint32_t)((int32_t)rxs * rxs) >> CD_LINE_SHIFT;
+    if (p->bad_hold) p->bad_seen = p->dec.bad_frames - p->bad_kept;
     if (++p->cd_n < CD_BLOCK) return 0;
     line = (uint64_t)p->cd_line << CD_LINE_SHIFT;
     if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) {
         if (!p->cd_quiet++) quiet_begin(p);
-        p->bad_seen = p->dec.bad_frames + QUIET_FRAMES;         /* none of them the frames watch's */
-    } else p->cd_quiet = 0;
+        p->bad_hold = QUIET_HOLD;
+    } else {
+        p->cd_quiet = 0;
+        if (p->bad_hold) p->bad_hold--;
+    }
+    p->bad_at[1] = p->bad_at[0]; p->bad_at[0] = (uint8_t)p->dec.bad_frames;
     p->cd_acc = 0; p->cd_line = 0; p->cd_n = 0;
     return p->cd_quiet >= CD_BLOCKS;
 }

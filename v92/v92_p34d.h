@@ -376,8 +376,13 @@ typedef struct {
     int        reneg_ours;          /* 0 the caller's, 1 ours, V92D_OURS_DROP, V92D_OURS_UP */
     int        renegs;              /* renegotiations completed */
     int        retrain_ours;        /* V92D_RETRAIN: ours, why (WHY_* of callev.h; 0 the caller's) */
-    int        up_floor;            /* the retrain is ours because the upstream did not hold
+    uint8_t    up_floor;            /* the retrain is ours because the upstream did not hold
                                        even the lowest PCM rate in data mode */
+    uint8_t    bad_hold;            /* blocks of 10 ms that the frames watch's count still stands
+                                       at bad_kept: a silence, and the decoder's memory of it
+                                       (v92_p34d.c, quiet_begin) */
+    uint8_t    bad_at[2];           /* dec.bad_frames, its low octet, at the last block's end and
+                                       the one before's (in what was up_floor's int) */
     tonedet_t  tone_a;              /* Tone A (2400 Hz) watch */
     /* line quality in data mode */
     uint32_t   on_win;              /* the decisions' watch (v92_p34d.c, on_watch): in bits 0:9
@@ -385,7 +390,8 @@ typedef struct {
                                        spacing of their point, 10:25 one bit per window of the
                                        last 16, 1 = off the points, 26 a window has begun,
                                        27:31 how many of those 16 are off (on_bad; 0.8.0) */
-    int16_t    q_bad;               /* seconds in a row with 4 or more bad frames (0 to 2) */
+    int8_t     q_bad;               /* seconds in a row with 4 or more bad frames (0 to 2) */
+    uint8_t    bad_kept;            /* this second's bad frames of before a silence (255: or more) */
     uint16_t   on_mild;             /* one bit per window of the last 16, 1 = under 13/16 near the
                                        points (on_watch; 0.8.0, T21.10: in what was q_bad's int) */
     uint32_t   bad_seen;

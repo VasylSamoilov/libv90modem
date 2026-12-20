@@ -247,13 +247,16 @@ alone cannot identify its cause.
   packets all the time.** What is lost with no fill is not counted against
   the line, as a lower rate does not mend it. On a line that has also got 5
   to 12 dB worse, 20 ms lost every 40 to 80 ms mostly hide that: the step
-  down comes when the losses stop, within 3 s. Losses 120
-  ms or more apart do not (a step within 5 s, as before). Simulation.
+  down comes when the losses stop, within 3 s. Losses 120 ms or more apart
+  delay it little: in the median it comes within 1.5 s of when it comes
+  without them (after 0.5 to 5 s), at worst after 12.4 s. Simulation, 16 or
+  32 starts each.
 - **A loss of 10 or 15 ms can still cost the V.92 upstream a step.** It is
   too short to be seen as a silence, and over the end of a supervisor's
   second its bad frames count twice: a step of 4000 bit/s, or under 28000
   bit/s V.90 for the rest of the call. 3 of 1536 such losses in simulation,
-  two in three of them placed next to that end.
+  two in three of them placed next to that end. 10 ms lost every 60 to 200
+  ms mostly costs it, in the median after 2 to 10 s.
 - **The V.92 answering side's one more try costs a start-up on a line that
   carries PCM upstream no more.** A call that has had V.92 data keeps PCM
   upstream on offer after its first failed start-up or renegotiation

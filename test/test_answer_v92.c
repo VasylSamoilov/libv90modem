@@ -334,6 +334,40 @@ static int quiet_holes(double nz, int alaw, int max_up, int ms, int every)
     return kept;
 }
 
+/* a line at its lowest rate that gets 8 dB worse and also loses 20 ms every
+ * `every` ms: the longest, from n starts over the supervisor's second, until
+ * we do something about it, ms (20 s: nothing) */
+static int bad_and_holes(int alaw, int every, int n)
+{
+    static answer_t a0; static v92call_t c0;
+    prbs_t ua0, uc0; uint8_t atx0; long now0;
+    scen_t s;
+    int i, k, worst = 0;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = 120; s.max_up = 24000;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return 20000; }
+    run(8000L * 2);
+    while (A.phase == ANS_V92 && (A.u.v92.t & 8191) != 1) run(1);
+    CHECK_EQ_I(A.rx_bitrate, 24000);
+    a0 = A; c0 = C; ua0 = UA; uc0 = UC; atx0 = atx; now0 = now;
+    for (i = 0; i < n; i++) {
+        A = a0; C = c0; UA = ua0; UC = uc0; atx = atx0; now = now0;
+        run(8192L / n * i);
+        C.vch.cfg.noise = 120 * pow(10.0, 8 / 20.0);
+        for (k = 0; k < 20000; k++) {
+            if (k % every == every / 2) { hole_at = now; hole_n = 160; }
+            run(8);
+            if (A.phase != ANS_V92 || A.u.v92.state != V92D_DATA) break;
+        }
+        hole_n = 0;
+        if (k > worst) worst = k;
+    }
+    printf("  %s, 24000 bit/s up, then +8 dB and 20 ms of silence every %d ms: our move within %.1f s from %d starts\n",
+           alaw ? "A-law" : "mu-law", every, worst / 1000.0, n);
+    return worst;
+}
+
 /* a V.92 call on a line of noise 40, 1 s into its data */
 static void v92_call(void)
 {
@@ -826,6 +860,13 @@ int main(void)
         quiet(60, 0, 200, 5, 12, &o);
         CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
         CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
+        /* ... and at the lowest rate, where only the frames watch sees 8 dB,
+         * the bad frames of before a silence still count */
+        CHECK(bad_and_holes(1, 1000, 4) < 6000);
+#ifndef TEST_SHORT
+        CHECK(bad_and_holes(0, 1000, 4) < 6000);
+        CHECK(bad_and_holes(0, 2000, 4) < 6000);
+#endif
     }
 
     /* ---- CPus, the short CPu of a rate renegotiation that leaves our
