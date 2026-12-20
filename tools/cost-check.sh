@@ -18,10 +18,11 @@
 #                                was not recorded with (the CI's nightly job)
 #
 # since builds this tree's benches, recorders, simulator and Makefile a
-# second time over REF's library (build/cost-check/since.XXXXXX, left there),
-# so that a changed bench is not taken for a changed library. A target whose
-# bench does not build or run over REF's library is named as NOT COMPARED;
-# none compared at all fails.
+# second time over REF's library, so that a changed bench is not taken for a
+# changed library; both halves in a directory of the run's own, removed at its
+# end (the logs stay in build/cost-check). A target whose bench does not build
+# or run over REF's library is named as NOT COMPARED, but must give all its
+# counts over this tree's; none compared at all fails.
 #
 # check and record count with COUNTER (default qprof, the fast one) only
 # when its agreement with the official count holds: first cost-v42 and
@@ -37,6 +38,7 @@
 #   TARGETS="v42 hst ..."      a subset (check: only those are compared)
 #   COUNTER=qemu|qprof         force a counter (no agreement probe)
 #   JOBS=4                     make -j for each target
+#   COST_DIR, COST_MAKE        where to work, and the make (tools/test-check-tools.sh)
 #
 # A count lower than its stored value by more than 1 % is reported, not
 # failed: record the new values with the change that explains them, and
@@ -60,7 +62,7 @@ TARGETS=${TARGETS:-$ALL}
 [ -n "$(echo $TARGETS)" ] || { echo "cost-check: no target in TARGETS"; exit 1; }
 JOBS=${JOBS:-4}
 GOLD=$ROOT/test/golden/costs.txt
-W=$ROOT/build/cost-check
+W=${COST_DIR:-$ROOT/build/cost-check}
 mkdir -p "$W" || exit 1
 
 # metrics TARGET < its output: "name count" lines, one per count kept
@@ -93,6 +95,11 @@ bell\1 \3/p' ;;
     esac
 }
 # how many counts each target gives
+ALL_COUNTS=38
+# since, a full run: the fewest of them compared with REF. A bench or two that
+# REF's library cannot have is expected (the largest target gives 6); more is
+# a tree that was not laid out right
+MIN_COMPARED=30
 want() {
     case $1 in
     k56|v92a|spec) echo 1 ;; x2|v90c|v92c|hst|hst-fwd) echo 2 ;; v42) echo 3 ;;
@@ -100,39 +107,45 @@ want() {
     esac
 }
 
-# count_one DIR COUNTER OUT TARGET: run the target in the tree DIR, its
-# counts added to OUT
+# the builds kept between runs: a directory for each compiler and its flags,
+# as make does not see that they changed
+KEY=$({ echo "$A5 ${CC:-} ${CFLAGS:-} ${EXTRA_CPPFLAGS:-}"; "$A5" -v 2>&1 </dev/null; } | cksum | cut -d' ' -f1)
+
+# count_one DIR BUILD COUNTER OUT TARGET: run the target in the tree DIR,
+# built under BUILD, its counts added to OUT. Each must be a number above 0,
+# and there must be as many as the target gives
 count_one() {
-    log=$1/build/cost-check/$4.$2.log
-    make -s -C "$1" -j"$JOBS" ARM_CC="$A5" BUILD="build/cost-check/$4" COUNTER="$2" COST_TICKS=0 "cost-$4" > "$log" 2>&1 \
-        || { echo "cost-check: make cost-$4 COUNTER=$2 failed ($log)"; tail -5 "$log"; return 1; }
-    m=$(metrics "$4" < "$log")
-    n=$(printf '%s\n' "$m" | grep -c .)
-    [ "$n" = "$(want "$4")" ] || { echo "cost-check: cost-$4 gave $n counts, not $(want "$4") ($log)"; return 1; }
-    printf '%s\n' "$m" >> "$3"
+    log=$4.$5.log
+    ${COST_MAKE:-make} -s -C "$1" -j"$JOBS" ARM_CC="$A5" BUILD="$2/$5" COUNTER="$3" COST_TICKS=0 "cost-$5" > "$log" 2>&1 \
+        || { echo "cost-check: make cost-$5 COUNTER=$3 failed ($log)"; tail -5 "$log"; return 1; }
+    m=$(metrics "$5" < "$log")
+    n=$(printf '%s\n' "$m" | grep -c '^[^ ][^ ]* [1-9][0-9]*$')
+    [ "$n" -gt 0 ] && [ "$n" = "$(want "$5")" ] && [ "$n" = "$(printf '%s\n' "$m" | grep -c .)" ] \
+        || { echo "cost-check: cost-$5 gave $n counts above 0, not $(want "$5") ($log)"; return 1; }
+    printf '%s\n' "$m" >> "$4"
 }
 
 # count COUNTER OUT TARGETS...: run each target, its counts to OUT
 count() {
     cn=$1; out=$2; shift 2
     : > "$out"
-    for t in "$@"; do count_one "$ROOT" "$cn" "$out" "$t" || return 1; done
+    for t in "$@"; do count_one "$ROOT" "$W/$KEY" "$cn" "$out" "$t" || return 1; done
 }
 
 # old_tree DIR: REF's library under this tree's benches, recorders,
-# simulator, tests' headers and Makefile (as they stand, committed or not)
+# simulator, tests (v*/test too: the simulator has sources there) and
+# Makefile (as they stand, committed or not)
 old_tree() {
     ours='Makefile rig sim test tools'
     theirs=$(git ls-tree --name-only "$REF" | grep -vxE "$(echo "$ours" | tr ' ' '|')|docs")
     git archive "$REF" $theirs | tar -C "$1" -xf - || return 1
-    git ls-files -- $ours ':!test/golden' ':!test/fixtures' | tar -cf - -T - | tar -C "$1" -xf - || return 1
-    mkdir -p "$1/build/cost-check"
+    git ls-files -- $ours 'v*/test/*' ':!test/golden' ':!test/fixtures' | tar -cf - -T - | tar -C "$1" -xf - || return 1
 }
 
 # verdict BASE NOW WHAT: each count of NOW against BASE's; 1 when one is over
 # by more than 1 %, or not in BASE. WHAT: what to do about the lower ones
 verdict() {
-    awk -v what="$3" 'NR == FNR { if ($1 !~ /^#/) a[$1] = $2; next }
+    awk -v what="$3" 'NR == FNR { if ($1 !~ /^#/ && $2 > 0) a[$1] = $2; next }
      { n++
        if (!($1 in a)) { printf "%-22s %12s %12d  NEW (nothing to compare with)\n", $1, "-", $2; bad++; next }
        p = ($2 - a[$1]) * 100 / a[$1]
@@ -140,7 +153,8 @@ verdict() {
        if (s == "OVER") bad++
        if (s == "lower") low++
        printf "%-22s %12d %12d %+7.2f %%  %s\n", $1, a[$1], $2, p, s }
-     END { if (bad) { printf "COST-CHECK FAILED: %d of %d counts over +1 %% or not stored\n", bad, n; exit 1 }
+     END { if (!n) { print "COST-CHECK FAILED: no count"; exit 1 }
+           if (bad) { printf "COST-CHECK FAILED: %d of %d counts over +1 %% or not stored\n", bad, n; exit 1 }
            printf "COST-CHECK PASS: %d counts within +1 %%", n
            if (low) printf " (%d lower by more than 1 %%%s)", low, what
            printf "\n" }' "$1" "$2"
@@ -179,20 +193,32 @@ elif probe > "$W/probe.log" 2>&1; then cn=qprof; echo "cost-check: qprof agrees 
 else cn=qemu; echo "cost-check: qprof does not agree with the official count ($W/probe.log): COUNTER=qemu"; cat "$W/probe.log"; fi
 
 if [ "$mode" = since ]; then
-    old=$(mktemp -d "$W/since.XXXXXX") && old_tree "$old" || { echo "cost-check: could not lay out $REF's library"; exit 1; }
-    echo "cost-check: since $REF ($(git rev-parse --short "$REF^{commit}")), $("$A5" -dumpmachine) gcc $("$A5" -dumpversion); $REF's library in $old"
-    : > "$W/since.old"; : > "$W/since.new"; left=
+    run=$(mktemp -d "$W/since.XXXXXX") || exit 1
+    trap 'rm -rf "$run"' EXIT
+    trap 'exit 1' HUP INT TERM
+    mkdir "$run/ref" && old_tree "$run/ref" || { echo "cost-check: could not lay out $REF's library"; exit 1; }
+    echo "cost-check: since $REF ($(git rev-parse --short "$REF^{commit}")), $("$A5" -dumpmachine) gcc $("$A5" -dumpversion)"
+    : > "$W/since.old"; : > "$W/since.new"; : > "$W/since.left"; left=
     for t in $TARGETS; do
-        if count_one "$old" "$cn" "$W/since.old" "$t"; then count_one "$ROOT" "$cn" "$W/since.new" "$t" || exit 1
-        else left="$left $t"; fi
+        if count_one "$run/ref" "$run/ref/build" "$cn" "$W/since.old" "$t"; then out=$W/since.new
+        else left="$left $t"; out=$W/since.left; fi
+        # this tree's half in any case: a bench broken here is no bench REF lacks
+        count_one "$ROOT" "$run/now" "$cn" "$out" "$t" || { echo "COST-CHECK FAILED: cost-$t does not count this tree"; exit 1; }
     done
     for t in $left; do echo "NOT COMPARED: cost-$t (this tree's bench over $REF's library, above)"; done
     if [ -n "$left" ] && [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::cost-check since $REF: not compared:$left"; fi
+    all=$(cat "$W/since.new" "$W/since.left" | wc -l | tr -d ' ')
+    echo "cost-check: $(wc -l < "$W/since.new" | tr -d ' ') of $all counts compared with $REF"
+    if [ "$TARGETS" = "$ALL" ]; then
+        [ "$all" -ge "$ALL_COUNTS" ] || { echo "COST-CHECK FAILED: a full run gives $ALL_COUNTS counts"; exit 1; }
+        [ "$(wc -l < "$W/since.new")" -ge "$MIN_COMPARED" ] || { echo "COST-CHECK FAILED: a full run compares at least $MIN_COMPARED counts"; exit 1; }
+    fi
     [ -s "$W/since.new" ] || { echo "COST-CHECK FAILED: no count could be compared with $REF"; exit 1; }
     verdict "$W/since.old" "$W/since.new" ""
     exit $?
 fi
 count "$cn" "$W/costs.txt" $TARGETS || exit 1
+if [ "$TARGETS" = "$ALL" ] && [ "$(wc -l < "$W/costs.txt")" -lt "$ALL_COUNTS" ]; then echo "COST-CHECK FAILED: a full run gives $ALL_COUNTS counts"; exit 1; fi
 
 if [ "$mode" = record ]; then
     names=$(cut -d' ' -f1 "$W/costs.txt")

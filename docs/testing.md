@@ -216,7 +216,8 @@ mark function) and takes qprof if every difference is within 10 ppm of
 the official count, else it counts everything with the official one.
 `COUNTER=` forces one; `A5` names the armv5 compiler (default Bootlin's
 under `../toolchains`); `JOBS` is each target's `make -j` (4). Each
-target builds in `build/cost-check/<target>`; the counts are in
+target builds in `build/cost-check/KEY/<target>`, KEY a checksum of the
+compiler and its flags; the counts are in
 `build/cost-check/costs.txt`.
 
 `costs.txt` holds only for the compiler it was recorded with. `since REF`
@@ -226,8 +227,11 @@ under this tree's benches, recorders and simulator, so that a changed bench
 is not taken for a changed library, and fails when a count is over REF's by
 more than 1 %. A target whose bench does not build or run over REF's library
 (it uses a function REF did not have) is named on a `NOT COMPARED` line and
-left out; when none is left, it fails. It takes twice as long as `check`,
-and leaves REF's tree in `build/cost-check/since.*`.
+left out, but must count this tree's; when none is left, or fewer than 30
+of a full run's 38 counts, it fails. It takes
+twice as long as `check`. Growth that stays under 1 % a release it does not
+see, however many releases it goes on: `test/golden/costs.txt`, recorded
+once and kept, is what does.
 
 ## The CI
 

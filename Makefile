@@ -226,7 +226,8 @@ $(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/$(NAME).o
 # what the static library defines: the public API, its internals renamed,
-# and the compiler's own helpers; nothing else
+# and the compiler's own helpers; nothing else. The shared one exports the
+# same API (and uClibc's start-up files' _init and _fini)
 .PHONY: check-symbols
 check-symbols: $(STATIC) $(SHARED)
 	@bad=$$($(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | sed 's/^_v90m_/v90m_/' \
@@ -237,7 +238,7 @@ check-symbols: $(STATIC) $(SHARED)
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines internal v90m__* names not renamed v90m__i_*:"; echo "$$bad" | head; exit 1; fi; \
 	 echo "symbols: $(STATIC) defines only v90m_* ($$($(NM) -g --defined-only $(STATIC) | grep -c ' _*v90m__i_') internal)"
 	@$(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | grep '^v90m_' | grep -v '^v90m__i_' | sort > $(BUILD)/symbols.static; \
-	 $(NM) -D --defined-only $(SHARED) | awk 'NF >= 3 { print $$3 }' | sort > $(BUILD)/symbols.shared; \
+	 $(NM) -D --defined-only $(SHARED) | awk 'NF >= 3 { print $$3 }' | grep -vxE '_init|_fini' | sort > $(BUILD)/symbols.shared; \
 	 if [ ! -s $(BUILD)/symbols.shared ] || ! cmp -s $(BUILD)/symbols.static $(BUILD)/symbols.shared; then \
 	   echo "$(SHARED) does not export what $(STATIC) defines of the API (< static, > shared):"; \
 	   diff $(BUILD)/symbols.static $(BUILD)/symbols.shared | grep '^[<>]' | head; exit 1; fi; \

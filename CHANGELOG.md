@@ -139,9 +139,10 @@ this library's own answering modem, never against a real modem or server.
 - V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
   instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.
-- Fewer instructions on ARMv5, with the same output (`make cost-check`,
-  M/s; 0 and 100 ppm for V.90 and V.92 calling): x2 answering 56.20 ->
-  51.24 (-8.8 %), with V.42 4.5 to 8.4 % less (32000 and 56000, each with
+- Fewer instructions on ARMv5, with the same output (against 0.9.7,
+  `tools/cost-check.sh since`, M/s; 0 and 100 ppm for V.90 and V.92
+  calling): x2 answering 56.17 ->
+  51.23 (-8.8 %), with V.42 4.5 to 8.3 % less (32000 and 56000, each with
   no compression, V.42bis and V.44); V.90 calling 48.49 -> 46.99 and
   52.80 -> 51.27 (-3.1, -2.9 %); V.92 calling 61.55 -> 60.08 and 65.97 ->
   64.45 (-2.4, -2.3 %).
@@ -150,7 +151,9 @@ this library's own answering modem, never against a real modem or server.
   fewer instructions a symbol at 9600, 14400 and 28800 bit/s, but 6 % more
   at 4800: there part of the steps go the old way after the new one was
   tried. The whole modem at an upstream of 4800 or 9600 is not measured.
-  It takes 0.8 KB more stack.
+  Its own stack frame is 0.8 KB larger, the most a call takes is not: 2.2 KB
+  in an x2 call and in a V.34 call, as before (ARMv5, the library's own
+  frames, error control apart).
 - pkg-config's description names every modulation and protocol.
 - Docs: the header, README and api.md say that x2 and K56flex take the
   calling role, as they have since 0.8.0; which modulations have called or
