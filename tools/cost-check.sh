@@ -95,17 +95,19 @@ bell\1 \3/p' ;;
     esac
 }
 # how many counts each target gives
-ALL_COUNTS=38
-# since, a full run: the fewest of them compared with REF. A bench or two that
-# REF's library cannot have is expected (the largest target gives 6); more is
-# a tree that was not laid out right
-MIN_COMPARED=30
 want() {
     case $1 in
     k56|v92a|spec) echo 1 ;; x2|v90c|v92c|hst|hst-fwd) echo 2 ;; v42) echo 3 ;;
     v34|v90a|bell|hst-back) echo 4 ;; x2-v42) echo 6 ;; *) echo 0 ;;
     esac
 }
+# all of them together: a full run
+ALL_COUNTS=0
+for t in $ALL; do ALL_COUNTS=$((ALL_COUNTS + $(want "$t"))); done
+# since, a full run: the fewest of them compared with REF. A bench or two that
+# REF's library cannot have is expected (the largest target gives 6); more is
+# a tree that was not laid out right
+MIN_COMPARED=$((ALL_COUNTS - 8))
 
 # the builds kept between runs: a directory for each compiler and its flags,
 # as make does not see that they changed
@@ -134,12 +136,23 @@ count() {
 
 # old_tree DIR: REF's library under this tree's benches, recorders,
 # simulator, tests (v*/test too: the simulator has sources there) and
-# Makefile (as they stand, committed or not)
+# Makefile (as they stand, committed or not). The library's files that the
+# Makefile names one by one are REF's, as its own Makefile has them, in a
+# GNUmakefile that make reads first: a file added here is none REF has, and
+# one dropped here is one REF needs
 old_tree() {
     ours='Makefile rig sim test tools'
     theirs=$(git ls-tree --name-only "$REF" | grep -vxE "$(echo "$ours" | tr ' ' '|')|docs")
     git archive "$REF" $theirs | tar -C "$1" -xf - || return 1
     git ls-files -- $ours 'v*/test/*' ':!test/golden' ':!test/fixtures' | tar -cf - -T - | tar -C "$1" -xf - || return 1
+    git show "$REF:Makefile" > "$1/Makefile.ref" || return 1
+    {   echo 'ref-lists:'
+        # shellcheck disable=SC2016
+        for v in V42_SRC API_SRC LIB_HDR; do printf '\t@echo "override %s := $(%s)"\n' $v $v; done
+    } > "$1/lists.mk"
+    make -s -C "$1" -f Makefile.ref -f lists.mk ref-lists > "$1/lists.out" || return 1
+    # (a list REF's Makefile does not have stays this one's)
+    { grep -v ':= *$' "$1/lists.out"; echo 'include Makefile'; } > "$1/GNUmakefile"
 }
 
 # verdict BASE NOW WHAT: each count of NOW against BASE's; 1 when one is over

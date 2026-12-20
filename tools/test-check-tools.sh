@@ -3,6 +3,8 @@
 # work, a list that is not there, a share without work must not end as a pass.
 set -u
 unset PAR_SHARD PAR_SKIP PAR_TIMES PAR_TIMES_OUT PAR_API_KEYS TARGETS GITHUB_ACTIONS
+# (set in a git hook: the small repository below must be its own)
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 cd "$(dirname "$0")/.." || exit 1
 d=$(mktemp -d) || exit 1
 trap 'rm -rf "$d"' EXIT
@@ -29,6 +31,9 @@ want fail "check-fixed, no such nm" tools/check-fixed.sh "$d/none" "$d/obj" "$d/
 want fail "check-fixed, nm fails" tools/check-fixed.sh "$d/nm-bad" "$d/obj" "$d/obj/a.o"
 want fail "check-fixed, nm prints nothing" tools/check-fixed.sh "$d/nm-empty" "$d/obj" "$d/obj/a.o"
 want fail "check-fixed, nm -u fails" tools/check-fixed.sh "$d/nm-half" "$d/obj" "$d/obj/a.o"
+# and the nm make finds beside a compiler with a version in its name
+want pass "check-fixed, the compiler's nm" sh -c 'unset MAKEFLAGS MFLAGS FIXED_NM
+    for c in a-gcc a-gcc-13 a-gcc-12.3; do make -n check-fixed FIXED_CC=/gcc-9/bin/$c | grep -q "check-fixed.sh /gcc-9/bin/a-nm " || exit 1; done'
 
 # tools/symmap.sh, at each build of the static library: the same nms
 want pass "symmap" tools/symmap.sh "$d/nm-ok" "$d/obj/a.o"
@@ -48,6 +53,10 @@ want fail "par-run, no program" tools/par-run.sh "$d/log" sh ""
 : > "$d/empty.txt"
 want fail "fixtures, no list" env V90M_FIXTURE_LIST="$d/none.txt" test/fixtures/check.sh /bin/true
 want fail "fixtures, an empty list" env V90M_FIXTURE_LIST="$d/empty.txt" test/fixtures/check.sh /bin/true
+# another list, none of whose recordings is here: no failure, and no "pass" said
+echo "none.raw.xz v34 modulation 1, 1 bit/s down, 1 up" > "$d/extra.txt"
+want pass "fixtures, another list, no recording here" env V90M_FIXTURE_LIST="$d/extra.txt" test/fixtures/check.sh /bin/true
+want pass "fixtures, the same: nothing replayed" sh -c 'V90M_FIXTURE_LIST="$1" test/fixtures/check.sh /bin/true | grep -q "nothing replayed"' sh "$d/extra.txt"
 
 # tools/cost-check.sh: no target (A5: any program, none is run)
 want fail "cost-check, no target" env A5=/bin/sh COUNTER=qprof TARGETS=" " tools/cost-check.sh check
@@ -98,6 +107,52 @@ EOF
     want fail "cost-check since, a full run, most benches not over REF" since broken=ref \
         which="cost-x2 cost-k56 cost-v34 cost-v90a cost-v90c cost-v92c cost-v92a cost-bell cost-hst cost-hst-fwd cost-hst-back cost-x2-v42"
     want fail "cost-check since, its directory is left" sh -c 'ls -d "$1"/cost/since.*/' sh "$d"
+
+    # REF's own lists of library files, not this tree's: a small repository
+    # whose Makefile names its files one by one, with real make. Each count
+    # needs every file of its directory in the list, as a link does
+    g=$d/repo; mkdir -p "$g/tools" "$g/v42" "$g/api"; : > "$g/v42/a.c"; : > "$g/api/a.c"; : > "$g/api/a.h"
+    cp tools/cost-check.sh "$g/tools/"
+    lists() {       # V42_SRC API_SRC LIB_HDR
+        { printf 'V42_SRC := %s\nAPI_SRC := %s\nLIB_HDR := %s\n' "$1" "$2" "$3"; cat <<'EOF'
+all = @[ "$(sort $(1))" = "$(sort $(wildcard $(2)))" ] || { echo "$(2): not all in the list"; exit 1; }
+cost-v42: $(V42_SRC)
+	$(call all,$(V42_SRC),v42/*.c)
+	@for p in "no compression" "V.42 bis" V.44; do echo "V.42, $$p: 1000 ARM instructions"; done
+cost-hst: $(API_SRC) $(LIB_HDR)
+	$(call all,$(API_SRC),api/*.c)
+	$(call all,$(LIB_HDR),api/*.h)
+	@for p in forward back; do echo "cost-hst: holding $$p 1 M/s (1000 ARM instructions)"; done
+EOF
+        } > "$g/Makefile"
+    }
+    commit() { (cd "$g" && git add -A . && git -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "$1"); }
+    small() { env A5=/bin/sh COUNTER=qprof COST_DIR="$d/cost" "$@" "$g/tools/cost-check.sh" since HEAD; }
+    lists v42/a.c api/a.c api/a.h; (cd "$g" && git init -q) && commit one
+    want pass "cost-check since, REF's lists as here" small TARGETS="v42 hst"
+    : > "$g/v42/new.c"; lists "v42/a.c v42/new.c" api/a.c api/a.h
+    want pass "cost-check since, a file new in V42_SRC" small TARGETS=v42
+    : > "$g/api/new.c"; lists "v42/a.c v42/new.c" "api/a.c api/new.c" api/a.h
+    want pass "cost-check since, a file new in API_SRC" small TARGETS=hst
+    commit two; rm "$g/api/new.c" "$g/v42/new.c"; lists v42/a.c api/a.c api/a.h
+    want pass "cost-check since, a file gone from V42_SRC" small TARGETS=v42
+    want pass "cost-check since, a file gone from API_SRC" small TARGETS=hst
+    commit three; : > "$g/api/new.h"; lists v42/a.c api/a.c "api/a.h api/new.h"
+    want pass "cost-check since, a header new in LIB_HDR" small TARGETS=hst
+    echo 'include nosuch.mk' > "$g/Makefile"; commit four; lists v42/a.c api/a.c "api/a.h api/new.h"
+    want fail "cost-check since, REF's Makefile cannot be read" small TARGETS="v42 hst"
+
+    # how many counts a full run must give and compare follows from the
+    # benches there are: fewer of them, and v42's three counts four times
+    full() {
+        sed "s/^ALL=.*/ALL=\"$1\"/" tools/cost-check.sh > "$g/tools/cost-check.sh"; shift
+        env A5=/bin/sh COUNTER=qprof COST_MAKE="$d/make" COST_DIR="$d/cost" ref=1000 now=1000 broken= "$@" "$g/tools/cost-check.sh" since HEAD
+    }
+    commit five
+    most="x2 k56 v34 v90a v90c v92c v92a bell hst hst-fwd hst-back x2-v42 spec"
+    want pass "cost-check since, a full run of fewer benches" full "v42 hst spec"
+    want pass "cost-check since, a full run of more benches" full "$most v42 v42 v42 v42"
+    want fail "cost-check since, 12 of 47 counts not compared" full "$most v42 v42 v42 v42" broken=ref which=cost-v42
 fi
 
 [ $fail -eq 0 ] && echo "check-tools: $n cases, each passes or fails as it must"

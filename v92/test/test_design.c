@@ -124,6 +124,7 @@ static int run(const char *name, const double *c, int nc, int del, double amp, d
     ntx = nrx = nbad = 0;
     CHECK_EQ_I(v92_enc_init(&enc, &d.cpd.map, &d.cpd.filt, get, 0), 0);
     CHECK_EQ_I(v92_dec_init(&dec, &d.cpd.map, put, 0), 0);
+    CHECK_EQ_I(tu_labels_without_pair(dec.pairlab, dec.nlab), 0);
     memset(s, 0, sizeof s);
     for (m = 0; m < NSYM; m++) {
         s[m + 256] = (double)v92_enc_symbol(&enc, 0) / 16384.0;

@@ -29,7 +29,8 @@ ALLOC='malloc calloc realloc free'
 objs=$(printf '%s\n' "$@")
 [ -n "$objs" ] || { echo "check-fixed: no objects in $D"; exit 1; }
 n=$(echo "$objs" | wc -l | tr -d ' ')
-tmp=$D/.defined; out=$D/.nm
+# two runs on one build at once: each its own
+tmp=$D/.defined.$$; out=$D/.nm.$$
 trap 'rm -f "$tmp" "$out"' EXIT
 # to a file, not down a pipe: the pipe's status would be awk's
 # shellcheck disable=SC2086
