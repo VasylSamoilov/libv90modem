@@ -126,6 +126,7 @@ void v32c_tx_control(v32_t *m)
          * the answerer's E */
         if (m->rx.mode == V32_RX_DATA && m->rx.clamp == 0) {
             v32_go(m, V32S_DATA);
+            if (m->nt > m->nt_max) m->nt_max = m->nt;
             v32tx_set_mode(t, V32_TX_DATA);
             m->tx_ready = 1;
         }
@@ -158,7 +159,6 @@ void v32c_rx_control(v32_t *m)
             int32_t rt;
             m->t_rev2 = r->ac_rev_t - V32_AC_LAT;
             m->nt = (int32_t)(m->t_rev2 - m->t_cc);
-            if (m->nt > m->nt_max) m->nt_max = m->nt;
             /* far echo: back after the round trip, NT less the answerer's
              * 64 T; placed as the answerer does (v32.c) */
             rt = m->nt - SYM2SAMP(64);
@@ -171,8 +171,13 @@ void v32c_rx_control(v32_t *m)
              * 8192 T */
             if (m->trn1_min < C_TRN_MIN) m->trn1_min = C_TRN_MIN;
             if (m->trn1_min > TRN1_MAX - 512) m->trn1_min = TRN1_MAX - 512;
-            /* NT in symbols, to the nearest even count */
-            m->snt_len = (m->nt * 3 + 10) / 20 * 2;
+            /* 6.1: S for NT, in symbols, to the nearest even count. In a
+             * retrain NT can be measured short (asked_again, v32.c), and S
+             * would be over before the answerer, its MT waited out, looks
+             * for it (6.2): not less than the longest NT that led to data
+             * (one measured too long never did). A longer S does no harm:
+             * the answerer trains on one that persists, until S-bar */
+            m->snt_len = (NT_LONGEST(m) * 3 + 10) / 20 * 2;
             v32_go(m, V32S_C_LISTEN);
             v32tx_set_mode(&m->tx, V32_TX_SILENCE);
             r->s_run = 0;

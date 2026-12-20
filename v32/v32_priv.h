@@ -53,6 +53,10 @@ extern const uint8_t v32_abcd_label[4], v32_label_abcd[4];
 /* MT and NT include the far end's 64 +- 2 T even on a zero-delay line.
  * Allow two more symbols for estimating the pulse centre at the receiver. */
 #define TURN_MIN   SYM2SAMP(60)
+/* NT (the caller's), or the longest of this call that led to data mode if
+ * that is longer: the round trip does not change, a retrain asked for again
+ * can measure it short */
+#define NT_LONGEST(m) ((m)->nt > (m)->nt_max ? (m)->nt : (m)->nt_max)
 /* The answerer's AC before its AC-CA reversal: 6.2 asks for at least 128 T,
  * an even count (and the caller's 1800 Hz seen 64 T). A Rockwell V.32bis
  * caller (a WebTV box) never answered a reversal after about 140 T of AC,

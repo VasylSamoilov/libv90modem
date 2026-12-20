@@ -322,6 +322,10 @@ int main(void)
     printf("the answerer's last AC, still arriving, is no request\n");
     again_at(800, V32_RALL, 0, 0, 0, 2225, 8);
     for (i = 0; i < 3; i++) again_at(800, V32_RALL | V32_RTERBO, 2, i == 2, 1, at[i], 12);
+    printf("NT measured short: the caller's S is as long as the round trip all the same\n");
+    again_at(3200, V32_RALL, 0, 0, 0, 4425, 10);
+    again_at(3200, V32_RALL | V32_RTERBO, 2, 0, 0, 1225, 10);
+    again_at(1600, V32_RALL, 0, 0, 0, 2825, 8);
     printf("a step that fails\n");
     cut(0, V32S_R1, 0, 400);
     cut(0, V32S_WAIT, 0, 200);
