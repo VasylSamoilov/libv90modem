@@ -58,7 +58,7 @@ jobs:
           ${{ matrix.cc }} -std=c99 -Wall -Wextra -Werror -o "$RUNNER_TEMP/call_loop" examples/call_loop.c \
             $(pkg-config --cflags --libs libv90modem)
           LD_LIBRARY_PATH="$RUNNER_TEMP/inst/lib" "$RUNNER_TEMP/call_loop"
-          # and against the static library alone, which needs libm named
+          # and against the static library alone, by its name
           ${{ matrix.cc }} -std=c99 -Wall -Wextra -Werror -o "$RUNNER_TEMP/call_loop_a" examples/call_loop.c \
             $(pkg-config --cflags libv90modem) "$RUNNER_TEMP/inst/lib/libv90modem.a" -lm
           "$RUNNER_TEMP/call_loop_a"

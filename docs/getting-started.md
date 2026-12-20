@@ -61,8 +61,12 @@ its part of the layout.
 
 ```
 cc -std=c99 prog.c $(pkg-config --cflags --libs libv90modem)              # shared
-cc -std=c99 prog.c $(pkg-config --cflags --libs --static libv90modem)     # static (adds -lm)
+cc -std=c99 prog.c $(pkg-config --cflags libv90modem) \
+   "$(pkg-config --variable=libdir libv90modem)/libv90modem.a" -lm         # static
 ```
+
+The static form names the archive: with both libraries installed, the
+linker takes the shared one for `pkg-config --libs --static` too.
 
 From the source tree without installing:
 `cc -std=c99 -Iinclude prog.c build/libv90modem.a -lm`.

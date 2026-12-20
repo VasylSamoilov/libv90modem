@@ -3,7 +3,8 @@
  * (LAPM, V.42bis, V.44, MNP and optional MNP5). Both roles: answering (for V.90 / V.92 the digital,
  * server side) and calling (for V.90 / V.92 the analogue, client side). The
  * calling role has been tried in simulation and against this library's own
- * answerer only, never against a real modem.
+ * answerer; only its V.FC and HST have also called a real modem (README.md,
+ * "Tried on real modems").
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * The API is NOT stable before version 1.0: any 0.x release may change it.

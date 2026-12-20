@@ -45,9 +45,9 @@ alone cannot identify its cause.
   up, two rate changes up, no retrain, the modem's SNR 59.7 dB; its counters
   293 blocks sent, 4 resent, 2 link NAKs, block error rate 0; pings across
   PPP 90 of 90 (average 148 ms, worst 590 ms). Not shown on a live call: a
-  client's retrain (it ends the call, as `V90M_END_RETRAIN_FAILED` within
-  some 70 ms of its Tone A in the replay of an earlier live call; no live
-  call since has asked for one), a pad or robbed bits, the rates between the
+  client's retrain (answered since 0.8.0, two a call: below, "Retrains";
+  until then it ended the call, as the replay of an earlier live call
+  showed; no live call since has asked for one), a pad or robbed bits, the rates between the
   start-up and 56000 held for long, any other x2 modem.
   (`docs/history/PROGRESS.md`, "k56 13, fix round 1";
   `docs/history/x2-facts.md`; the emulated Courier and the oracle before it:
