@@ -25,6 +25,15 @@ this library's own answering modem, never against a real modem or server.
 - V.90 and V.92 calling: the same retrain within Phase 2 when the answerer's
   Tone B reversal before its L1 is lost (none within 3 s). It ended the
   start-up (`P2L_ERR_REV`). Simulation and own answerer only.
+- V.90 and V.92 calling: a Phase 3 or 4 that fails before data mode is a
+  retrain (V.90 9.3.2, 9.4.2; V.92 9.5.2.2, 9.6.2.2), as it was after it, at
+  most three and within the start-up's 60 s. One gap of 100 ms in what the
+  answerer sent there could end the call. A start-up that cannot succeed
+  takes longer to say so: with the answerer gone as Phase 3 begins, 13 s
+  after V.8 in place of 5 s. Simulation and own answerer only.
+- Calling: a V.90 or V.92 start-up that never reached data mode and met the
+  limit of three retrains ends `V90M_END_FAILED`, as the header says of the
+  other modulations; it was `V90M_END_RETRAIN_FAILED`.
 
 ## 0.9.7 (2026-12-19)
 

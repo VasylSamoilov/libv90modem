@@ -34,11 +34,12 @@
  * (the receiver lost) a retrain; 6 dB under it for 5 s, after the watch took
  * the rate down, a renegotiation back up. (6 dB over is already where the
  * decision feedback collapses: docs/history/PROGRESS.md, robust 2c.) A rate
- * renegotiation without Ed (9.6.2), and a Phase 3 or 4 that
- * fails once the call has carried data, are retrains too. Retrains are
+ * renegotiation without Ed (9.6.2), and a Phase 3 or 4 that fails (9.3.2,
+ * 9.4.2), the start-up's or a retrain's, are retrains too. Retrains are
  * limited as answer.c's: V90A_MAX_RETRAINS without a minute of data mode
  * between them (each minute forgets one); past that a retrain the far end
- * asks for, or one that fails, ends the call (V90A_ERR_RETRAINS), and one
+ * asks for, or one that fails, ends the call (V90A_ERR_RETRAINS; a start-up
+ * whose own Phase 3 or 4 fails ends with that failure's error), and one
  * the receiver needs is a cleardown (9.7) ending the same way.
  *
  * The echo canceller learns on MD: MD is "manufacturer defined" (V.34
@@ -276,7 +277,7 @@ typedef struct {
     int        rt_recent;           /* retrains lately: one forgotten per minute of data mode */
     int32_t    rt_clock;            /* data frames towards that minute */
     int        rt_due;              /* at the end of this tick: 1 our retrain, 2 the digital modem's */
-    int        rt_check;            /* ended in Phase 3 / 4 or a renegotiation, after data: retrain */
+    int        rt_check;            /* ended in Phase 3 / 4 or a renegotiation: retrain */
     int        reneg_ours;          /* our renegotiation under way: 1 asked for, 2 for the line (down),
                                        3 for the line (up again), 4 the receiver lost (a click: CP
                                        as it was, the hunt for Rd; cfg.click_reneg) */

@@ -1051,9 +1051,8 @@ typedef enum {
     V90M_END_RETRAIN_FAILED,    /* (appended) V.90 / V.92, V.34 (either role):
                                    a retrain failed (in its Phase 2, 3 or 4), or one
                                    more was due past the limit
-                                   (see v90m_retrain; answering V.90 / V.92
-                                   / V.34: after data mode only, a start-up
-                                   that never reached it ends
+                                   (see v90m_retrain; after data mode only,
+                                   a start-up that never reached it ends
                                    V90M_END_FAILED); answering x2 (0.8.0): a retrain,
                                    the client's or ours, failed, or a third was due
                                    (before 0.8.0: the client's Tone A, which x2 did

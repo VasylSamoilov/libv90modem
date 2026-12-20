@@ -563,8 +563,8 @@ and nothing follows the loop.
 - Then Phases 3 and 4 with everything fresh, `v90a` re-initialised in
   place (receiver, DIL, canceller, V.92's `pcmtx`) but the call's counts,
   the clock and the first INFO0d. A rate renegotiation without Ed (9.6.2)
-  and a Phase 3 or 4 that fails once the call has carried data are retrains
-  too; a retrain's Phase 2 that fails ends the call.
+  and a Phase 3 or 4 that fails, the start-up's or a retrain's, are
+  retrains too; a retrain's Phase 2 that fails ends the call.
 - The limit is the answering side's: 3 retrains without a minute of data
   mode between them, one forgotten per minute. Past it a retrain the far end
   asks for, or one that fails, ends the call, and one our receiver needs is

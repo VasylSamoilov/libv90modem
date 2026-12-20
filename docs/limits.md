@@ -1875,6 +1875,13 @@ Every wait of a call is bounded, and every end of a call has an end code
   of the answerer counts as one of Phase 2's 4 restarts, and a retrain's
   Phase 2 ends after 30 s: `V90M_END_RETRAIN_FAILED`. Start-up as a whole
   has the 60 s limit.
+- **Phases 3 and 4, calling** (V.90, V.92): each wait has its own limit,
+  and one that runs out, or a training that fails, is a retrain, the
+  start-up's as a later one's; three without a minute of data mode, then
+  the end. So an answerer gone as Phase 3 begins ends the call some 13 s
+  after V.8 (5 s up to 0.9.7: no Sd within 2 s of Ja), and one that does
+  every Phase 2 and no Phase 3 some 21 s after it. One that fails late in
+  every Phase 4 (15 or 20 s each) meets the start-up's 60 s.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our

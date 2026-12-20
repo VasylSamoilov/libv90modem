@@ -206,7 +206,7 @@ static int v90_end(const orig_t *o)
     switch (o->e.v90.error) {
     case V90A_ERR_CLEARDOWN: return ORIG_END_CLEARDOWN;
     case V90A_ERR_HANGUP: return ORIG_END_HANGUP;
-    case V90A_ERR_RETRAINS: return ORIG_END_RETRAIN;
+    case V90A_ERR_RETRAINS: return o->connected ? ORIG_END_RETRAIN : ORIG_END_NO_CARRIER;
     case V90A_ERR_RATE: return o->connected ? ORIG_END_LOST : ORIG_END_NO_COMMON;
     default: return o->connected ? ORIG_END_LOST : ORIG_END_NO_CARRIER;
     }

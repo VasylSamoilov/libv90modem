@@ -167,6 +167,10 @@ rule: no recording past error control up). Not yet run.
   retrain that fails, or one more due past that limit (the far end's, or
   one the receiver needs), ends the call with `V90M_END_RETRAIN_FAILED`;
   the receiver's is sent as a cleardown first (V.90 9.7 / V.92 9.11).
+- **In the start-up** a Phase 3 or 4 that fails is a retrain too, up to the
+  same three, within the start-up's 60 s: a gap in what the answerer sends
+  there costs some seconds, not the call. A start-up that fails for good
+  ends `V90M_END_FAILED`, `v90m_diag.error` saying what failed last.
 - **Cleardown** either way (`v90m_cleardown`; `V90M_END_CLEARDOWN_FAR`
   when the answerer clears down).
 - **Not done on the calling side:** V.92 quick connect, short Phase 2,

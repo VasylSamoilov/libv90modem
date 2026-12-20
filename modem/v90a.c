@@ -8,11 +8,15 @@
 void v90a__end(v90a_t *a, int err)
 {
     if (err == V90A_ERR_HANGUP && a->clear_err) err = a->clear_err;
-    /* once the call has carried data, a Phase 3 or 4 that fails (a retrain's)
-     * and a renegotiation without Ed (9.6.2) are a retrain of ours (v90a_tick) */
-    a->rt_check = a->t_data != CLK_NONE && (a->state == V90A_P3 || a->state == V90A_P4 || a->state == V90A_RENEG)
+    /* a Phase 3 or 4 that fails (9.3.2, 9.4.2; 9.5.2.2, 9.6.2.2 of V.92), the
+     * first or a retrain's, and a renegotiation without Ed (9.6.2) are a
+     * retrain of ours (v90a_tick). A start-up with its retrains used up ends
+     * here, with what failed last; after data the retrain refused ends the
+     * call (V90A_ERR_RETRAINS) */
+    a->rt_check = (a->state == V90A_P3 || a->state == V90A_P4 || a->state == V90A_RENEG)
                   && err != V90A_ERR_CLEARDOWN && err != V90A_ERR_HANGUP && err != V90A_ERR_RATE
-                  && err != V90A_ERR_RETRAINS && !a->clearing;
+                  && err != V90A_ERR_RETRAINS && !a->clearing
+                  && (a->t_data != CLK_NONE || a->rt_recent < V90A_MAX_RETRAINS);
     a->state = V90A_ENDED; a->error = err; a->t = 0;
     a->tx_ready = a->rx_ready = 0;
     a->us = U_OFF; a->md_on = 0;
