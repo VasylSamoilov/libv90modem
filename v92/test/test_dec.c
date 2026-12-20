@@ -384,6 +384,118 @@ static void test_init(void)
     CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), V92_ERR_RANGE);
 }
 
+/* ---- one trellis step against its plain form ------------------------------- */
+
+/* 6.4.2 with no shortcut: the better of the two residue pairs of each 2D
+ * subset, the best pair of 2D subsets for each label, the best branch into
+ * each state, the first of equal ones everywhere. m: the class metrics of the
+ * frame's four symbols; pm: in and out. Returns the least new metric */
+static uint32_t plain_step(const v92_dec_t *d, uint32_t m[4][4], uint32_t pm[64], uint8_t prev[64], uint8_t res[64])
+{
+    uint32_t m2[2][8], lm[32], npm[64], least = 0xFFFFFFFFu;
+    uint8_t r2[2][8], lr[32];
+    unsigned hf, s, j, n;
+    for (hf = 0; hf < 2; hf++)
+        for (s = 0; s < 8; s++)
+            for (j = 0; j < 2; j++) {
+                unsigned r = d->subres[s][j];
+                uint32_t v = m[2 * hf][r & 3] + m[2 * hf + 1][r >> 2];
+                if (j == 0 || v < m2[hf][s]) { m2[hf][s] = v; r2[hf][s] = (uint8_t)r; }
+            }
+    for (j = 0; j < 32; j++) { lm[j] = 0xFFFFFFFFu; lr[j] = 0xFF; }
+    for (n = 0; n < 64; n++) {
+        uint32_t v = m2[0][n >> 3] + m2[1][n & 7];
+        j = d->pairlab[n];
+        if (v < lm[j]) { lm[j] = v; lr[j] = (uint8_t)(r2[0][n >> 3] | r2[1][n & 7] << 4); }
+    }
+    for (s = 0; s < d->nstates; s++) {
+        npm[s] = 0xFFFFFFFFu;
+        for (j = 0; j < d->nin; j++) {
+            const uint8_t *b = d->pred[s][j];
+            uint32_t v = pm[b[0]] + lm[b[1]];
+            if (v < npm[s]) { npm[s] = v; prev[s] = b[0]; res[s] = lr[b[1]]; }
+        }
+        if (npm[s] < least) least = npm[s];
+    }
+    for (s = 0; s < d->nstates; s++) pm[s] = npm[s] - least > 0x7FFFFFFFu ? 0x7FFFFFFFu : npm[s] - least;
+    return least;
+}
+
+/* what the newest step decided, from the first of the best states: 1 if the
+ * frame of Ki it delivered is that */
+static int delivered(const v92_dec_t *d, const v92_map_t *m, const uint32_t pm[64])
+{
+    unsigned st = 0, s, n, slot = (d->head + V92_VIT_DEPTH - 1u) % V92_VIT_DEPTH;
+    int k, ok = 1;
+    for (s = 1; s < d->nstates; s++) if (pm[s] < pm[st]) st = s;
+    for (n = 1; n < V92_VIT_DEPTH; n++) { st = d->hist[slot].prev[st]; slot = (slot + V92_VIT_DEPTH - 1u) % V92_VIT_DEPTH; }
+    for (k = 0; k < 4; k++) {
+        int i = (d->i_out + 8 + k) % 12;
+        ok &= d->ki[i] == v92_eta_to_k(m, i, d->hist[slot].idx[k][(d->hist[slot].res[st] >> (2 * k)) & 3]);
+    }
+    return ok;
+}
+
+/* the decoder's metrics, predecessors, residue classes, error average and
+ * decisions after every frame, and v92_dec_fit's sum, the same as the plain form's: in
+ * noise, with metrics that tie (the points' own grid), erasures, clipped
+ * distances and classes without a point */
+static void test_step(void)
+{
+    int tr, set, n, k, frames = 0, bad = 0, badfit = 0, nolab = 0;
+    for (tr = 0; tr < 3; tr++)
+        for (set = 0; set < 4; set++) {
+            static const uint8_t M2[12] = { 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1 };
+            enum { FIT = 4 * 40 };
+            int32_t y[FIT];
+            v92_map_t m;
+            v92_dec_t d;
+            uint32_t pm[64], avg = 0, rs = 40u + (uint32_t)(4 * tr + set);
+            uint64_t sum = 0;
+            make_map2(&m, tr);
+            if (set == 3) tu_map_uniform(&m, 9, tr, M2, 1, 3000);     /* 2 points: two classes have none */
+            CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), 0);
+            nolab += tu_labels_without_pair(d.pairlab, d.nlab);
+            memcpy(pm, d.pm, sizeof pm);
+            for (n = 0; n < 4 * 1500; n++) {
+                unsigned slot = d.head;
+                uint32_t r = tu_lcg(&rs);
+                if (r % 29 == 0) v92_dec_erase(&d);
+                else v92_dec_put(&d, set == 0 ? (int32_t)(r % 1601) - 800 : set == 1 ? ((int32_t)(r % 33) - 16) * 50
+                                   : set == 2 ? (int32_t)(r % 0x200001) - 0x100000 : ((int32_t)(r % 5) - 2) * 3000, NULL);
+                if (n % 4 == 3) {
+                    uint8_t prev[64], res[64];
+                    uint32_t g = plain_step(&d, d.m, pm, prev, res) >> 2;
+                    if (g > 1u << 25) g = 1u << 25;
+                    avg = avg - (avg >> 6) + g;
+                    frames++;
+                    if (memcmp(pm, d.pm, d.nstates * sizeof pm[0]) || memcmp(prev, d.hist[slot].prev, d.nstates)
+                        || memcmp(res, d.hist[slot].res, d.nstates) || avg != d.err_avg
+                        || (d.nsteps >= V92_VIT_DEPTH && !delivered(&d, &m, pm))) bad++;
+                }
+            }
+            /* the fit, from any state, over the last of the same kind of input */
+            CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), 0);
+            v92_dec_any_start(&d);
+            memcpy(pm, d.pm, sizeof pm);
+            for (n = 0; n < FIT; n++) {
+                y[n] = set == 2 ? (int32_t)(tu_lcg(&rs) % 0x200001) - 0x100000 : ((int32_t)(tu_lcg(&rs) % 33) - 16) * 50;
+                v92_dec_put(&d, y[n], NULL);
+                if (n % 4 == 3) {
+                    uint8_t prev[64], res[64];
+                    uint32_t g = plain_step(&d, d.m, pm, prev, res);
+                    if (n / 4 >= V92_FIT_SETTLE) sum += g;
+                }
+            }
+            k = FIT / 4 - V92_FIT_SETTLE;
+            if (v92_dec_fit(&d, y, FIT, 0) != (uint32_t)(sum / (unsigned)k)) badfit++;
+        }
+    printf("  step: %d frames, %d not as the plain form; %d fits of 12 not; %d labels without a pair\n", frames, bad, badfit, nolab);
+    CHECK(bad == 0);
+    CHECK(badfit == 0);
+    CHECK(nolab == 0);
+}
+
 static uint8_t g_fr[MAXBITS];
 static int g_nfr, g_fr_odd;
 static void put_frame(void *u, const uint8_t *bits, int nbits)
@@ -445,5 +557,6 @@ int main(void)
     test_slip();
     test_init();
     test_frame();
+    test_step();
     T_REPORT("test_dec");
 }

@@ -1,5 +1,5 @@
 /* The 64-state decoder's add-compare-select in packed words (v34_rx.c,
- * acs64) against the plain one (acs), on the trellis's own predecessor
+ * acs64) against the plain one (v34_acs), on the trellis's own predecessor
  * table: every new metric, predecessor and label, the best state and its
  * metric.
  *
@@ -13,12 +13,12 @@
  *   - the fallback: one metric of 2^25, of an unreached state (PM_INF) or of
  *     a subset without a point (2 V34_M_BIG) at each place, and the first
  *     steps of a decoder, where one state alone is reached: acs64 returns 0
- *     and has written nothing, so that acs decides the step;
+ *     and has written nothing, so that v34_acs decides the step;
  *   - the decoder itself, with a constant added to every path metric half of
- *     the time, which puts those steps past 2^25 and so through acs: the
+ *     the time, which puts those steps past 2^25 and so through v34_acs: the
  *     same decisions, metrics and bits as the decoder left alone.
  *
- * The functions are static: the library's file is compiled into this one. */
+ * acs64 is static: the library's file is compiled into this one. */
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -58,7 +58,7 @@ static int step(int packed)
     int rc, t;
     memset(&poison, 0xA5, sizeof poison);
     a = poison; b = poison;
-    a.best = acs(pm, bm, pp, 64, 16, a.npm, a.prev, a.lab, &a.bs);
+    a.best = v34_acs(pm, bm, pp, 64, 16, PM_INF, a.npm, a.prev, a.lab, &a.bs);
     rc = acs64(pm, bm, pp, b.npm, b.prev, b.lab, &b.bs, &b.best);
     if (rc != packed) return 0;
     if (!rc) {
@@ -118,7 +118,7 @@ static void metrics(void)
     fill(0xFFFF);
     for (i = 1; i < 64; i++) pm[i] = PM_INF;
     bad += !step(0);
-    printf("  2^25 and more at one place, and a start: %ld steps left to acs, %ld not or not untouched\n", n_fell, bad);
+    printf("  2^25 and more at one place, and a start: %ld steps left to v34_acs, %ld not or not untouched\n", n_fell, bad);
     CHECK(bad == 0 && n_fell == 4 * 96 + 1);
 }
 
@@ -153,7 +153,7 @@ static void decoder(void)
             if (memcmp(A.pm, B.pm, sizeof A.pm) || A.best != B.best || memcmp(A.hist, B.hist, sizeof A.hist)) bad++;
         }
     }
-    printf("  the decoder, %ld symbols, %ld steps of it put through acs, %ld more left to it by a state not reached: %ld differ, bits %s\n",
+    printf("  the decoder, %ld symbols, %ld steps of it put through v34_acs, %ld more left to it by a state not reached: %ld differ, bits %s\n",
            (long)N_SYM, lifted, own, bad, ha == hb ? "the same" : "DIFFER");
     CHECK(bad == 0 && ha == hb && lifted > N_SYM / 5);
 }

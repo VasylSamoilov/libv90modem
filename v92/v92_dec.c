@@ -8,7 +8,7 @@
 #include <string.h>
 #include "v92_dec.h"
 #include "v92_enc.h"        /* v92_subset */
-#include "v34_priv.h"       /* Table 13 and the convolutional encoders */
+#include "v34_priv.h"       /* Table 13, the convolutional encoders, v34_acs */
 
 #define D_CLIP    8191
 #define M_NONE    ((uint32_t)1 << 27)
@@ -259,34 +259,27 @@ static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], u
         }
 }
 
+/* v34_acs walks d->pred a state at a time: 16 branches of 2 bytes each */
+typedef char v92_pred_row_check[sizeof(((v92_dec_t *)0)->pred[0]) == 32 ? 1 : -1];
+
 static void viterbi_step(v92_dec_t *d)
 {
     v92_vstep_t *h;
     uint32_t lm[32], npm[V92_MAX_STATES], minpm;
     uint8_t lr[32];
-    unsigned s, j;
+    unsigned s, bs;
 
     label_metrics(d, (const uint32_t (*)[4])d->m, lm, lr);
 
-    /* add, compare, select */
+    /* h->res first receives each winning branch's label, then the residue
+     * classes that gave its metric */
     h = &d->hist[d->head];
     memcpy(h->idx, d->ix, sizeof h->idx);
-    minpm = 0xFFFFFFFFu;
-    for (s = 0; s < d->nstates; s++) {
-        uint32_t bv = 0xFFFFFFFFu;
-        unsigned bj = 0;
-        for (j = 0; j < d->nin; j++) {
-            uint32_t v = d->pm[d->pred[s][j][0]] + lm[d->pred[s][j][1]];
-            if (v < bv) { bv = v; bj = j; }
-        }
-        npm[s] = bv;
-        h->prev[s] = d->pred[s][bj][0];
-        h->res[s] = lr[d->pred[s][bj][1]];
-        if (bv < minpm) minpm = bv;
-    }
+    minpm = v34_acs(d->pm, lm, (const uint8_t *)d->pred, d->nstates, d->nin, UINT32_MAX, npm, h->prev, h->res, &bs);
     for (s = 0; s < d->nstates; s++) {
         uint32_t v = npm[s] - minpm;
         d->pm[s] = v > PM_MAX ? PM_MAX : v;
+        h->res[s] = lr[h->res[s]];
     }
     /* minpm is what the best path gained in this frame of four symbols */
     minpm >>= 2;
@@ -297,7 +290,7 @@ static void viterbi_step(v92_dec_t *d)
     d->nsteps++;
     /* once the history is full its oldest step (now under head) is decided */
     if (d->nsteps >= V92_VIT_DEPTH)
-        emit_step(d, d->head, trace(d, best_state(d), V92_VIT_DEPTH - 1));
+        emit_step(d, d->head, trace(d, bs, V92_VIT_DEPTH - 1));
 }
 
 int v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
@@ -337,15 +330,15 @@ uint32_t v92_dec_fit(const v92_dec_t *d, const int32_t *y, int n, int i0)
 {
     uint32_t m[V92_TFRAME][4], lm[32], pm[V92_MAX_STATES], npm[V92_MAX_STATES];
     uint64_t sum = 0;
-    uint8_t lr[32];
+    uint8_t lr[32], prev[V92_MAX_STATES], lab[V92_MAX_STATES];      /* (not used) */
     int16_t ix[4];
-    unsigned s, j, frames = 0;
+    unsigned s, bs, frames = 0;
     int t = 0, k;
     /* from the first symbol that begins a trellis frame, from any state */
     while (t < n && (i0 + t) % V92_TFRAME) t++;
     for (s = 0; s < d->nstates; s++) pm[s] = 0;
     for (; t + V92_TFRAME <= n; t += V92_TFRAME) {
-        uint32_t minpm = 0xFFFFFFFFu;
+        uint32_t minpm;
         for (k = 0; k < V92_TFRAME; k++) {
             int32_t r = y[t + k];
             if (r > 0x100000) r = 0x100000;
@@ -353,15 +346,7 @@ uint32_t v92_dec_fit(const v92_dec_t *d, const int32_t *y, int n, int i0)
             (void)slice_classes(d->map, (i0 + t + k) % V92_DFRAME, r, m[k], ix);
         }
         label_metrics(d, (const uint32_t (*)[4])m, lm, lr);
-        for (s = 0; s < d->nstates; s++) {
-            uint32_t bv = 0xFFFFFFFFu;
-            for (j = 0; j < d->nin; j++) {
-                uint32_t v = pm[d->pred[s][j][0]] + lm[d->pred[s][j][1]];
-                if (v < bv) bv = v;
-            }
-            npm[s] = bv;
-            if (bv < minpm) minpm = bv;
-        }
+        minpm = v34_acs(pm, lm, (const uint8_t *)d->pred, d->nstates, d->nin, UINT32_MAX, npm, prev, lab, &bs);
         for (s = 0; s < d->nstates; s++) {
             uint32_t v = npm[s] - minpm;
             pm[s] = v > PM_MAX ? PM_MAX : v;
