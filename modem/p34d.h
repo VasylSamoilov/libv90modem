@@ -83,11 +83,11 @@ typedef enum {
 
 enum {
     P34_OK = 0,
-    P34_ERR_NO_S,       /* the caller's first S never came */
+    P34_ERR_NO_S,       /* the caller's first S never came (not since 0.9.8: a retrain) */
     P34_ERR_JA,         /* no valid DIL descriptor */
     P34_ERR_UINFO,      /* UINFO outside what Sd can carry */
-    P34_ERR_NO_S2,      /* no S after Jd (9.3.1.5) */
-    P34_ERR_DIL_END,    /* the DIL was never ended */
+    P34_ERR_NO_S2,      /* no S after Jd (9.3.1.5; not since 0.9.8: a retrain) */
+    P34_ERR_DIL_END,    /* the DIL was never ended (not since 0.9.8: a retrain) */
     P34_ERR_CPT,        /* a CPt we cannot use */
     P34_ERR_CP,         /* a CP we cannot use */
     P34_ERR_RATE,       /* no common upstream rate */

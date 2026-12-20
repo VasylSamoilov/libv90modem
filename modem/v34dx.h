@@ -97,7 +97,7 @@ typedef enum {
 enum {
     DX_OK = 0,
     DX_ERR_CFG,         /* symbol rate / carrier / filter that does not exist */
-    DX_ERR_NO_S,        /* call: the first S never came */
+    DX_ERR_NO_S,        /* call: the first S never came (not since 0.9.8: a retrain) */
     DX_ERR_RATE,        /* no data signalling rate in common, or parameters we cannot do */
     DX_ERR_B1,          /* B1 wrong */
     DX_ERR_CLEARDOWN,   /* the far modem cleared down (11.7) */

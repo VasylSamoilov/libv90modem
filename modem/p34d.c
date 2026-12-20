@@ -468,6 +468,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
     /* receiver */
     if (p->state == P34_WAIT_S) {
         (void)qamrx_tick(&p->up.rx, x);         /* input level for the AGC */
+        if (tonedet_tick_guarded(&p->tone_a, x)) { retrain(p, 0); return octet; }  /* (below) */
         if (sdet_tick(&p->sdet, x)) {
             if (p->cfg.md_len > 0 && p->s_events == 0) {
                 p->s_events = 1;                /* (reused as "MD comes next" here) */
@@ -486,7 +487,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
                 enter(p, P34_TRAIN);
             }
         } else if ((int64_t)p->t > MS(T_FIRST_S_MS) + MS(p->cfg.md_len * 35)) {
-            fail(p, P34_ERR_NO_S);
+            retrain(p, WHY_OURS);               /* 9.3.1 leaves it to us */
         }
         return octet;
     }
@@ -522,13 +523,15 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
      * MP, and went unheard until T_PHASE4_MS). During DIL, require the
      * guard as well (Tone A is sent with it: V.34 10.1.2.1, by way of V.90
      * 8.2.1) to reject 2400 Hz energy alone; the retrain itself is 9.3.1,
-     * 9.5.1.2. One watch from the start of Jd: a caller that does not
-     * answer our Jd with S may send Tone A instead (2026-12), and went
-     * unheard until T_S_AFTER_JD ended the call. Its guard tone, 1800 Hz,
+     * 9.5.1.2. The same watch runs through all of Phase 3 (but not over
+     * the caller's MD, which may be anything): a caller that hears no Sd
+     * 1.5 s into its Ja shall retrain (9.3.2.4), and one that does not
+     * answer our Jd with S may send Tone A instead (2026-12); both went
+     * unheard until a limit of ours ended the call. Its guard tone, 1800 Hz,
      * can pass for S where the carrier is near it (1829 Hz), which takes us
      * on to P34_DIL with no S-bar to come: hence the watch before S-bar too.
      * S itself has nothing at 2400 Hz */
-    if (p->state == P34_JD || (p->state == P34_DIL && p->s_events <= 1 && p->rxmode == RX_SRES)) {
+    if (p->state <= P34_JD || (p->state == P34_DIL && p->s_events <= 1 && p->rxmode == RX_SRES)) {
         if (tonedet_tick_guarded(&p->tone_a, x)) { retrain(p, 0); return octet; }
     } else if (p->state >= P34_RI && p->state <= P34_RT) {
         if (tonedet_tick(&p->tone_a, x)) { retrain(p, 0); return octet; }
@@ -536,10 +539,12 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
         retrain(p, 0); return octet;
     }
 
-    /* transmitter sequencing and time limits */
+    /* transmitter sequencing and time limits. Phase 3's limits ask for a
+     * retrain, as V.92's engine does: 9.3.1.5 orders it when no S answers
+     * Jd, 9.3.1 allows it elsewhere (0.9.7 and before ended the call) */
     switch (p->state) {
     case P34_TRAIN:
-        if (p->t > MS(T_JA_MS)) fail(p, P34_ERR_JA);
+        if (p->t > MS(T_JA_MS)) retrain(p, WHY_OURS);
         break;
 
     case P34_SD:
@@ -571,7 +576,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
             (void)v90tx_select(&p->tx, V90TX_JD_PRIME);
             enter(p, P34_DIL);
         } else if (clk_diff(p->now, p->t_mark) > MS(T_S_AFTER_JD) + p->cfg.rtd) {
-            fail(p, P34_ERR_NO_S2);
+            retrain(p, WHY_OURS);
         }
         break;
 
@@ -582,7 +587,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
             if (p->dil.n > 0) (void)v90tx_select(&p->tx, V90TX_RI);     /* at the end of this DIL-segment */
             enter(p, P34_RI);
         } else if (p->t > MS(T_DIL_MS) + MS(1000)) {
-            fail(p, P34_ERR_DIL_END);
+            retrain(p, WHY_OURS);
         }
         break;
 

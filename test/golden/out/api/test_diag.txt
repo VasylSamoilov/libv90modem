@@ -2,8 +2,8 @@
   V.90, the answerer hears nothing from its Phase 2 on:
     answerer end 1: P2D_ERR_INFO0, phase2, V.90, data reached 0
     caller end 1: P2L_ERR_REV, phase2, V.90, data reached 0
-  V.90, the answerer hears nothing from its Phase 3 on:
-    answerer end 1: P34_ERR_NO_S, phase3, V.90, data reached 0
+  V.90, the answerer hears nothing from its Phase 3 on (a retrain, which fails):
+    answerer end 1: P2D_ERR_REV, phase3, V.90, data reached 0
     caller end 1: V90A_ERR_SD, phase3, V.90, data reached 0
   V.92, the answerer hears nothing from its Phase 3 on (a retrain, which fails):
     answerer end 1: P2D_ERR_REV, phase3, V.92, data reached 0

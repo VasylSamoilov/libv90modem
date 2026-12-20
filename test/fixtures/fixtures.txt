@@ -24,7 +24,7 @@ x2b.raw.xz   -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robo
 # that tilts the band, and was not taken (P34_ERR_NO_S2 at 14.033 s) before
 # the fix of 2026-11-25; with it Jd' and the DIL follow at 11.867 s. The
 # recording ends there: the caller had given up (its Tone A from 12.5 s, and
-# since 0.9.8 our retrain at 12.585 s: no S-bar had come before it).
+# since 0.9.8 our retrain at 12.581 s: no S-bar had come before it).
 # From a packet capture at the answering host (RTP, G.711 mu-law, through
 # an FXS gateway); the host sent through v90m_process_linear and its own
 # G.711 encoder, so the transmit differs from the replay's in rounding.

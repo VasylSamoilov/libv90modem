@@ -98,7 +98,7 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
 {
     int k, i, samples, best = 0, grace = V34DX_UP_GRACE_MS / 1000;
     int16_t best_db10 = 0;
-    uint8_t noisy_fl = 0;
+    uint8_t noisy_fl = 0, far_precoded = 0;
     /* a retrain of a call that has been in data mode (this engine, ended
      * DX_RETRAIN, is the call's last): the best of its receive rate and
      * the rate a drop of ours came from. A Phase 4 below it is booked as a
@@ -117,12 +117,13 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
         /* (0.9.0, #30) and the training watch's memory: the call's best
          * measure, its best rate, the watch's retrains (suptrn.h) */
         best_db10 = p->best_db10; noisy_fl = sup_noisy_carry(p->noisy_fl, best);
+        far_precoded = p->far_precoded;         /* #133: "for the rest of the call" */
     }
     memset(p, 0, sizeof *p);
     p->cfg = *cfg;
     if (cfg->srch) sup34_search_init(p);
     p->up_grace = (uint8_t)grace;
-    p->best_db10 = best_db10; p->noisy_fl = noisy_fl;
+    p->best_db10 = best_db10; p->noisy_fl = noisy_fl; p->far_precoded = far_precoded;
     if (best > 0) p->up_flags = (uint8_t)(((best > 15 ? 15 : best) << 4) | DX_UP_DROPPED);  /* (up_watch: nothing while the rate is up there) */
     if (v34mod_init(&p->mod, cfg->sym_rate, cfg->tx_car_num, cfg->tx_car_den, cfg->tx_preemph,
                     cfg->level, cfg->tx_pwr_red) != 0 || cfg->rx_car_den <= 0) {
@@ -685,7 +686,11 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
 
     /* receiver */
     if (p->rxmode == RX_WAIT_S) {
-        if (wait_s(p, x)) enter(p, DX_P3_RX);
+        if (wait_s(p, x)) {
+            /* the watch of DX_P3_WAIT_S over; Phase 4's starts afresh */
+            tonedet_init(&p->tone, p->cfg.answer ? TONEDET_1200 : TONEDET_2400);
+            enter(p, DX_P3_RX);
+        }
     } else if (p->rxmode != RX_OFF) {
         /* (0.9.0, #68) the slip watch (v34dx_tick_slip). One call of
          * rx_symbol, so that it stays inline */
@@ -717,7 +722,11 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
         if ((int64_t)p->t >= p->cfg.lead) { tx_go(p, DXS_S); enter(p, DX_P3_TX); }
         break;
     case DX_P3_WAIT_S:
-        if ((int64_t)p->t > MS(T_FIRST_S_MS) + MS(p->cfg.md_len * 35)) fail(p, DX_ERR_NO_S);
+        /* 11.3.2.1: "the call modem may initiate a retrain during Phase 3",
+         * and answers the answer modem's Tone A there; its guard tone asked
+         * for, as V.90's Phase 3 does (p34d.c) */
+        if (tonedet_tick_guarded(&p->tone, x)) retrain(p, 0);
+        else if ((int64_t)p->t > MS(T_FIRST_S_MS) + MS(p->cfg.md_len * 35)) retrain(p, 1);
         break;
     case DX_P3_TX:
         if (p->txsig == DXS_TRN) ec_schedule(p, rxs, x);

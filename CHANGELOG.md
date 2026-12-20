@@ -16,6 +16,19 @@ this library's own answering modem, never against a real modem or server.
   (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
   (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
   retrain then connects is not shown. V.92's answerer listened already.
+- V.90 answering: the same request is heard from the start of Phase 3 (in
+  place of the caller's first S, and with its Ja, where V.90 9.3.2.4 has a
+  caller ask 1.5 s in), and by the V.34 modem a V.90 caller may choose.
+  Until now those calls ended some 6 s in. Simulation only.
+- V.90 answering: when the caller's first S, its Ja, its S after Jd or the
+  DIL's end does not come in time we ask for a retrain, as V.90 9.3.1.5
+  orders for the third and 9.3.1 allows for the others (at most 3 in a row),
+  where we ended the call; so does that V.34 modem. A caller that has hung
+  up unnoticed holds the line some 10 s longer, and `v90m_get_diag` then
+  names the retrain's Phase 2 (`P2D_ERR_`), not `P34_ERR_NO_S`, `JA`,
+  `NO_S2`, `DIL_END` or `DX_ERR_NO_S`. Simulation only.
+- V.34 answering: the cap for a caller that asks us to precode at 3429 baud
+  holds through a retrain, as it was meant to.
 
 ## 0.9.7 (2026-12-19)
 
