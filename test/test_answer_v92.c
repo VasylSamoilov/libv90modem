@@ -296,6 +296,20 @@ static int reneg_hole(int at, int ms)
     return to_data(40000);
 }
 
+/* a retrain is under way: until its start-up with PCM upstream has begun,
+ * then ms of silence from at ms into it (ms 0: the caller's own Tone A
+ * there), and on to data mode or the call's end. Returns to_data's */
+static int startup_fault(int at, int ms)
+{
+    long end = now + 8000L * 10;
+    while (A.phase != ANS_P3X && A.phase != ANS_FAILED && now < end) run(1);
+    CHECK_EQ_I(A.phase, ANS_P3X);
+    run(8L * at);
+    if (ms) { hole_at = now; hole_n = 8L * ms; run(hole_n); hole_n = 0; }
+    else v92call_retrain(&C);
+    return to_data(60000);
+}
+
 int main(void)
 {
     scen_t s;
@@ -753,6 +767,68 @@ int main(void)
         run(8000L * 61);
         CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.retrains, 2);
         data_ok("... and a minute on: V.92", ANS_MOD_V92);
+#endif
+    }
+
+    /* ---- the same try for the start-up after a retrain that fails before
+     * data: 40 ms lost in it, or the caller's own Tone A, used to cost V.92
+     * for the rest of the call (a call without V.92 data yet: 4 above, as
+     * ever) ---- */
+    printf("one more V.92 start-up after one that failed\n");
+    {
+        static const struct { int at, ms; const char *what; } c[] = {
+            { 1400, 40, "40 ms lost in a retrain's start-up" },
+            { 1500, 0, "the caller's Tone A in it" },
+#ifndef TEST_SHORT
+            { 3600, 40, "40 ms lost late in it" },
+#endif
+        };
+        unsigned k;
+        long t0;
+        for (k = 0; k < sizeof c / sizeof c[0]; k++) {
+            v92_call();
+            CHECK_EQ_I(answer_retrain(&A), 0);
+            CHECK_EQ_I(startup_fault(c[k].at, c[k].ms), 1);
+            CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 1);
+            data_ok(c[k].what, ANS_MOD_V92);
+        }
+        /* the try is one for both: a renegotiation that fails, then its
+         * retrain's start-up, is V.90 */
+        v92_call();
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+        hole_at = now + 160; hole_n = 160; run(1120); hole_n = 0;
+        CHECK_EQ_I(startup_fault(1400, 40), 1);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a renegotiation, then its start-up: V.90", ANS_MOD_V90);
+        /* a line that carries PCM upstream no more (no Ru comes): two
+         * start-ups, then V.90 */
+        v92_call();
+        C.cfg.mute_pcm = 1000;
+        CHECK_EQ_I(answer_retrain(&A), 0);
+        t0 = now;
+        CHECK_EQ_I(to_data(90000), 1); failed_why();
+        printf("  no PCM upstream any more: V.90 data %.1f s after our retrain, %d retrains\n", (now - t0) / 8000.0, A.retrains);
+        CHECK_EQ_I(A.retrains, 3); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("no PCM upstream any more: V.90", ANS_MOD_V90);
+#ifndef TEST_SHORT
+        /* with two retrains just before it, the try would take V.90's last:
+         * not given, and the call goes on */
+        v92_call();
+        CHECK_EQ_I(answer_retrain(&A), 0); CHECK_EQ_I(to_data(20000), 1);
+        CHECK_EQ_I(answer_retrain(&A), 0);
+        CHECK_EQ_I(startup_fault(1400, 40), 1);
+        CHECK_EQ_I(A.retrains, 3); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("the third retrain in a row: V.90", ANS_MOD_V90);
+        /* and data mode reached and lost again and again cannot go on for
+         * ever: the fourth retrain in a row ends the call */
+        v92_call();
+        for (k = 0; k < 10 && A.phase != ANS_FAILED; k++) {
+            v92call_retrain(&C);
+            run(2000);
+            (void)to_data(40000);
+        }
+        CHECK_EQ_I(k, 4); CHECK_EQ_I(A.retrains, 3);
+        CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_RETRAIN_FAILED);
 #endif
     }
 

@@ -243,6 +243,17 @@ alone cannot identify its cause.
   A rate renegotiation the caller starts is otherwise not affected.
   (`docs/history/audit-0.6.md`, T21.10; `test_answer_v92` case 12.)
 
+- **The V.92 answering side's one more try costs a start-up on a line that
+  carries PCM upstream no more.** A call that has had V.92 data keeps PCM
+  upstream on offer after its first failed start-up or renegotiation
+  (docs/answering.md, "V.92 after a retrain"). In simulation, the caller's
+  PCM upstream gone for good: V.90 data 21.3 s after our retrain, 13.3 s
+  without the try. And a loss in a start-up after a retrain can still cost
+  V.92 for the call: where it spoils the channel's estimate so far that the
+  design finds no rate, that is taken for the line (2 of 35 positions of a
+  40 ms loss, 200 ms apart; 4 without the try). A caller that has the
+  start-up fail on its side and hangs up is not helped.
+
 - **The V.92 answering side's bits watch can retrain good data on a link
   that leaves HDLC.** The watch (rule `v92_garbled`) is armed by the first
   second with HDLC's flag fill and stays armed until the next data mode. A

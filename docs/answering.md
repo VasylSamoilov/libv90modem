@@ -577,9 +577,15 @@ exactly as in 0.7.3.
 - **V.92 after a retrain.** A retrain runs V.92's Phase 2 again and the
   caller selects again: PCM upstream stays on offer after any retrain of a
   call that reached V.92 data mode, whoever began it. It is withdrawn (the
-  call goes on as V.90) when the V.92 start-up never reached data mode,
-  when the V.92 engine failed, or when it retrains because the upstream did
-  not hold even the lowest PCM rate.
+  call goes on as V.90 to its end) at once when a call without V.92 data so
+  far fails its V.92 start-up, when a start-up's design finds no rate, or
+  when the upstream did not hold even the lowest PCM rate. A call that has
+  had V.92 data gets one more try first: a start-up that fails before data,
+  the caller's own retrain in it included, or a rate renegotiation that
+  fails, keeps PCM upstream on offer in the next retrain; a second such
+  failure withdraws it. A minute of V.92 data in one stretch gives the try
+  back. It is not given when it would take the last of the 3 retrains in a
+  row that V.90 then needs.
 - **B1u gate.** A start-up's B1u whose symbols sit on none of the
   constellation's scales (under 100 of its first 144 within a quarter
   spacing of their point: `V92D_B1U_MIN`, v92/v92_p34d.h) fails the V.92

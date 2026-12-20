@@ -437,8 +437,9 @@ typedef struct {
     int        v92_both;     /* both INFO0 sequences indicated V.92 (9.3/V.92): the Phase 2 of
                                 every retrain is V.92's, and V.42 skips ODP / ADP (9.3.1/V.92) */
     int        pcm_up;       /* PCM upstream is on offer: bit 70 of the next INFO1d. Cleared
-                                for the rest of the call when a V.92 start-up failed or the
-                                line did not carry the lowest PCM upstream rate */
+                                for the rest of the call when a V.92 start-up failed (after
+                                V.92 data: the second time, v92_again) or the line did not
+                                carry the lowest PCM upstream rate */
     int16_t    v92_data;     /* ANS_V92_*: this V.92 engine has reached data mode; the call's
                                 one more try with PCM upstream is spent */
     uint8_t    rd_gone;      /* ANS_RD_* (0.8.0): our renegotiation's Rd that no answer met (with
@@ -492,6 +493,7 @@ typedef struct {
 
 /* answer_t.v92_data */
 #define ANS_V92_NOW    0x01     /* this V.92 engine has reached data mode */
+#define ANS_V92_HAD    0x02     /* this call has had V.92 data, with this engine or before */
 #define ANS_V92_SPENT  0x04     /* PCM upstream was kept on offer after a failure (modem/ans_v90.c
                                    v92_again): not a second time, until a minute of V.92 data */
 

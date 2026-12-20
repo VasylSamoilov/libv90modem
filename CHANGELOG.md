@@ -28,6 +28,14 @@ this library's own answering modem, never against a real modem or server.
   at once. 20 ms lost in it were enough. The retrain offers PCM upstream
   once more; a second failure within a minute of V.92 data still ends in
   V.90. Simulation only.
+- V.92 answering with PCM upstream: the same one more try, shared with the
+  entry above, for the start-up after a retrain in a call that has had V.92
+  data, when it fails before data mode or the caller retrains in it. Until
+  now one such failure (40 ms lost were enough) meant V.90 for the rest of
+  the call. At once still: a start-up whose design finds no rate, a line
+  that does not hold the lowest rate, and a call without V.92 data yet. A
+  line that carries PCM upstream no more takes one start-up longer to get
+  to V.90 (21.3 s for 13.3 s in simulation). Simulation only.
 - V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
   instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.

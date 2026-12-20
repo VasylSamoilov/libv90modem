@@ -270,14 +270,14 @@ const ans_scheme_t ans_v90 = { tick_v90, v90_cleardown, v90_retrain, v90_moving,
 /* ---- ans_v92: ANS_P3X, ANS_V92 ---- */
 
 /* A failure that a fault of a moment on the line can cause (tick_v92): 1 to
- * keep PCM upstream on offer in the retrain, the call's one more try. Once,
- * then again after a minute of V.92 data in one stretch, not as soon as data
+ * keep PCM upstream on offer in the retrain, the one more try of a call that
+ * has had V.92 data, a renegotiation's and a start-up's alike. Once, then again after a minute of V.92 data in one stretch, not as soon as data
  * mode is back: a line that reaches it and fails over and over would spend
  * its retrains (ans_rt_v90) on V.92 and the call would end, where V.90 may
  * hold. For the same reason not when V.90 would have no retrain left. */
 static int v92_again(answer_t *a)
 {
-    if ((a->v92_data & ANS_V92_SPENT) || a->rt_recent + 2 > ans_rt_v90.limit) return 0;
+    if (!(a->v92_data & ANS_V92_HAD) || (a->v92_data & ANS_V92_SPENT) || a->rt_recent + 2 > ans_rt_v90.limit) return 0;
     a->v92_data |= ANS_V92_SPENT;
     return 1;
 }
@@ -302,14 +302,15 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
          * stalled, 9.8). Phase 2 of that retrain is V.92's (9.3), and
          * it measures the line again: PCM upstream is offered in it
          * again, except when
-         *   - this start-up never reached data mode, whoever gave up, or
-         *   - v92d failed in a rate renegotiation (its design, the
-         *     caller's CPu, B1u) a second time: the first may be a fault
-         *     of a moment (20 ms lost spoil the estimate, and with it the
-         *     design), so it has one more try (v92_again), or
          *   - v92d retrains because the upstream did not hold even the
-         *     lowest PCM rate in data mode (the line does not carry PCM
-         *     upstream, whatever a new design says):
+         *     lowest PCM rate in data mode, or a start-up's design found
+         *     no rate at all: the line does not carry PCM upstream, or
+         *   - this start-up never reached data mode, whoever gave up, or
+         *     v92d failed in a rate renegotiation (its design, the
+         *     caller's CPu, B1u), in a call without V.92 data so far or
+         *     with its one more try spent (v92_again). A line that has
+         *     carried V.92 data is not the likely cause of the first such
+         *     failure: 20 or 40 ms lost at the wrong moment do it:
          * then bit 70 of INFO1d says "no PCM upstream" for the rest of
          * the call and the caller is left with V.34 upstream (V.90).
          * One exception (qc-facts.md, Readings 9): the call's first
@@ -323,8 +324,8 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
         if ((a->v8.qc.flags & V8A_QC_TONEQ) && !(a->v8.qc.aux & V8A_QCX_SPENT)
             && a->retrains == 0 && !(a->v92_data & ANS_V92_NOW))
             a->v8.qc.aux |= V8A_QCX_SPENT;
-        else if (!(a->v92_data & ANS_V92_NOW) || m->up_floor) a->pcm_up = 0;
-        else if (m->state == V92D_FAILED) again = a->pcm_up = v92_again(a);
+        else if (m->up_floor || (!(a->v92_data & ANS_V92_NOW) && m->state == V92D_FAILED && m->dsn_state == 3)) a->pcm_up = 0;
+        else if (!(a->v92_data & ANS_V92_NOW) || m->state == V92D_FAILED) again = a->pcm_up = v92_again(a);
         /* (0.8.12, #88) a design that carries no rate the caller's Ja allows
          * (V.92 Table 30: CPd names an enabled rate or none, so there is no
          * lower one to offer it): PCM upstream given up as above, and said
@@ -336,7 +337,7 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
         /* also after a rate renegotiation */
         a->connected = 1; a->modulation = ANS_MOD_V92;
         a->bitrate = m->down_rate; a->rx_bitrate = m->up_rate;
-        a->phase = ANS_V92; a->retraining = 0; a->v92_data |= ANS_V92_NOW;
+        a->phase = ANS_V92; a->retraining = 0; a->v92_data |= ANS_V92_NOW | ANS_V92_HAD;
         if ((a->v92_data & ANS_V92_SPENT) && m->t > (uint32_t)MS(T_RD_FORGIVE_MS)) a->v92_data &= ~ANS_V92_SPENT;
         if ((a->rd_gone & ANS_RD_SPENT) && m->t > (uint32_t)MS(T_RD_FORGIVE_MS)) {   /* (as V.90, review M5) */
             a->rd_gone &= (uint8_t)~ANS_RD_SPENT; m->rd_unanswered = 0;

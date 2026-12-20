@@ -793,7 +793,9 @@ sample; both include the transmitter and the echo canceller).
     modems is V.92's (9.3). We offer PCM upstream in it again (INFO1d bit
     70) unless this start-up never reached data mode, or `v92_p34d` itself
     gave up in data mode; then bit 70 is 0 for the rest of the call and the
-    caller is left with V.34 upstream: the call goes on as V.90. A retrain
+    caller is left with V.34 upstream: the call goes on as V.90. A call that
+    has had V.92 data gets one more try first, unless the line did not hold
+    the lowest rate or a start-up's design found none. A retrain
     the owner asked for (`answer_retrain`) or the caller began from data
     mode keeps the offer. `answer` ends the call at the fourth retrain in a
     row, as for V.90.
