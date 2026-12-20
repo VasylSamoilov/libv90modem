@@ -17,7 +17,8 @@ What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegot
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
 `v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
-`v90m_reset` returns `V90M_ESTATE` and changes nothing. `v90m_destroy`
+`v90m_reset` and `v90m_process_*` return `V90M_ESTATE` and change nothing
+(the sample under way is not done yet). `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
 rest of the block is silence (linear 0, mu-law 0xFF, A-law 0xD5), the
 modem is freed (when it came from `v90m_create`) and `v90m_process_*`
@@ -203,8 +204,9 @@ the three for a call: `_g711` codewords both ways (the interface for a
 codec, and the one V.90 / V.92 need); `_lin_rx` a receive side in 16-bit
 linear (Table 1 scale: what `v90m_g711_decode` gives), codewords out;
 `_linear` linear both ways (a PCM modulation then sends the linear value of
-its codewords). Return `V90M_OK`, or `V90M_EINVAL` (m NULL, or rx or tx
-NULL with n > 0). A `v90m_destroy` from a callback ends the block early
+its codewords). Return `V90M_OK`, `V90M_EINVAL` (m NULL, or rx or tx
+NULL with n > 0), or `V90M_ESTATE` from a callback of m's own (nothing
+taken, tx not written). A `v90m_destroy` from a callback ends the block early
 (above). See [line-interface.md](line-interface.md).
 
 ### G.711

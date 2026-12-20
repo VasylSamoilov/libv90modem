@@ -1057,6 +1057,7 @@ int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
     size_t i;
     uint32_t t0;
     if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    if (m->busy) return V90M_ESTATE;        /* from a callback of its own: this sample is not done */
     t0 = now_of(m);
     m->busy = 1;
     if (ORIGINATING(m)) {
@@ -1078,6 +1079,7 @@ int v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n)
     size_t i;
     uint32_t t0;
     if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    if (m->busy) return V90M_ESTATE;        /* from a callback of its own: this sample is not done */
     t0 = now_of(m);
     m->busy = 1;
     if (ORIGINATING(m)) {
@@ -1099,6 +1101,7 @@ int v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n)
     size_t i;
     uint32_t t0;
     if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
+    if (m->busy) return V90M_ESTATE;        /* from a callback of its own: this sample is not done */
     t0 = now_of(m);
     m->busy = 1;
     if (ORIGINATING(m))

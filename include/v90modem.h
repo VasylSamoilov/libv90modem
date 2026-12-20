@@ -30,7 +30,8 @@
  * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
  * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
  * (and anything on another object: every v90m_ec_*, v90m_async_* and v90m_spec_* function).
- * v90m_reset returns V90M_ESTATE and changes nothing. v90m_destroy takes effect at the end of
+ * v90m_reset and v90m_process_* return V90M_ESTATE and change nothing: the
+ * sample under way is not done yet. v90m_destroy takes effect at the end of
  * the sample under way: no event after it, the rest of the block is
  * silence (linear 0, mu-law 0xFF, A-law 0xD5), the modem is freed (when it
  * came from v90m_create) and v90m_process_* returns V90M_OK. After a
@@ -953,7 +954,8 @@ void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: se
  *             v90m_g711_decode gives), codewords out; V.90 / V.92 work too
  *   _linear   linear both ways (a PCM modulation then sends the linear value
  *             of its codewords)
- * Return V90M_OK, or V90M_EINVAL (m NULL, or rx or tx NULL with n > 0).
+ * Return V90M_OK, V90M_EINVAL (m NULL, or rx or tx NULL with n > 0), or
+ * V90M_ESTATE from a callback of m's own: nothing taken, tx not written.
  * A v90m_destroy from a callback ends the block early (see the top). */
 int      v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n);
 int      v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n);
