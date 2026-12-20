@@ -151,8 +151,9 @@ void v90a__job_step(v90a_t *a)
         if (v90dil_design_step(&a->jw.cp, &a->res, &a->cp, &a->cp_ch)) {
             a->job = JOB_NONE;
             if (a->jw.cp.k == 0 || v90_map_from_cp(&a->dmap, &a->cp) != 0) {
+                if (rate_again(a)) { v90a__end(a, V90A_ERR_RATE); return; }
                 /* nothing fits: CP with drn = 0 is the cleardown (8.5.2; V.92: CPu, 9.11) */
-                a->clearing = 1; a->error = V90A_ERR_RATE; a->cpus_left = CLEAR_CPS;
+                a->clearing = 1; a->clear_err = V90A_ERR_RATE; a->cpus_left = CLEAR_CPS;
             }
             a->cp_ready = 1;
         }

@@ -26,9 +26,9 @@
  * the answerer told); a retrain that the answerer never answers ends the call
  * (ORIG_END_RETRAIN) with our transmitter silent.
  * Then the start-up: the downstream lost for a moment at chosen points of
- * Phases 2, 3 and 4 gives a retrain and data mode, not the call's end; an
- * answerer gone, one never heard in Phase 3 and one that retrains in each
- * still end the call, and when. Host: everything; TEST_SHORT (32-bit ARM under
+ * Phases 2, 3 and 4 gives a retrain and data mode, not the call's end; a
+ * line on which no rate fits, an answerer gone and one never heard in Phase
+ * 3 still end the call, and when. Host: everything; TEST_SHORT (32-bit ARM under
  * qemu): V.90's cases and the limits. */
 #include <stdio.h>
 #include <inttypes.h>
@@ -430,20 +430,21 @@ static void gap(const gap_t *g)
     CHECK_EQ_I(l->down.fails - fd, 0); CHECK_EQ_I(l->up.fails - fu, 0);
 }
 
-/* A start-up that cannot succeed: how it ends and when. K_S_GONE: the
- * answerer silent from the caller's Phase 3 on. K_S_DEAF: every Phase 2
- * works, no Phase 3 is heard. K_S_FAR: a retrain of the answerer's 2 s into
- * every Phase 3 */
-enum { K_S_GONE, K_S_DEAF, K_S_FAR };
-static void hopeless(int v92, int kind, int err, int rt, int ans_end, int lo, int hi)
+/* A start-up that cannot succeed: how it ends and when. K_S_NORATE: noise
+ * (dBm0) on which no downstream rate fits. K_S_GONE: the answerer silent
+ * from the caller's Phase 3 on. K_S_DEAF: every Phase 2 works, no Phase 3 is
+ * heard. K_S_FAR: a retrain of the answerer's 2 s into every Phase 3 */
+enum { K_S_NORATE, K_S_GONE, K_S_DEAF, K_S_FAR };
+static void hopeless(int v92, int kind, double noise, int err, int rt, int ans_end, int lo, int hi)
 {
-    static const char *const what[] = { "the answerer gone from Phase 3 on", "no Phase 3 heard",
+    static const char *const what[] = { "no rate fits", "the answerer gone from Phase 3 on", "no Phase 3 heard",
                                         "a retrain of the answerer's in every Phase 3" };
     vl_cfg c;
     vl_t *l = &L;
     int64_t t0 = -1, tv = -1;
     int ms;
     line(&c, v92, 1);
+    if (kind == K_S_NORATE) c.noise_dbm0 = noise;
     vl_init(l, &c);
     while (l->k < MS(90000) && !both(l) && l->org.phase != ORIG_FAILED) {
         if (tv < 0 && l->org.phase == ORIG_V90) tv = l->k;
@@ -455,8 +456,10 @@ static void hopeless(int v92, int kind, int err, int rt, int ans_end, int lo, in
     }
     ms = (int)((l->k - t0) / 8);
     run_ms(l, 1500);
-    printf("  %s %s: end %d %d ms after Phase 3 began (%d ms after V.8), error %d (Phase 2's %d), retrains %d; the answerer's end %d\n",
-           v92 ? "V.92" : "V.90", what[kind], l->org.end, ms, (int)(ms + (t0 - tv) / 8), l->org.e.v90.error, l->org.e.v90.p2.error, l->org.e.v90.retrains, answer_end(&l->ans));
+    printf("  %s %s", v92 ? "V.92" : "V.90", what[kind]);
+    if (kind == K_S_NORATE) printf(" (noise %d dBm0)", (int)noise);
+    printf(": end %d %d ms after Phase 3 began (%d ms after V.8), error %d (Phase 2's %d), retrains %d; the answerer's end %d\n",
+           l->org.end, ms, (int)(ms + (t0 - tv) / 8), l->org.e.v90.error, l->org.e.v90.p2.error, l->org.e.v90.retrains, answer_end(&l->ans));
     CHECK_EQ_I(l->org.phase, ORIG_FAILED);
     CHECK_EQ_I(l->org.end, ORIG_END_NO_CARRIER);
     CHECK_EQ_I(l->org.connected, 0);
@@ -466,6 +469,38 @@ static void hopeless(int v92, int kind, int err, int rt, int ans_end, int lo, in
     CHECK(ms + (t0 - tv) / 8 < 60000);          /* (its own limits, not the start-up's 60 s) */
     if (ans_end >= 0) CHECK_EQ_I(answer_end(&l->ans), ans_end);
     CHECK_EQ_I(l->last_tx, 0);
+}
+
+/* Connected, and the noise up by 30 dB as a retrain of ours begins, or on
+ * the TRN2d of a renegotiation of ours, so that no rate fits any more: the far end is told (9.7, 9.11),
+ * and the end is the retrain's or the connection's, not our cleardown */
+static void no_rate(int v92, int reneg, int end)
+{
+    vl_t *l = &L;
+    int64_t t0;
+    int told = 0, up = 0;
+    CHECK(connect(l, v92, 1));
+    t0 = l->k;
+    if (reneg) CHECK_EQ_I(orig_renegotiate(&l->org, 0), 0);
+    else CHECK_EQ_I(orig_retrain(&l->org), 0);
+    while (l->k < t0 + MS(20000) && l->org.phase != ORIG_FAILED) {
+        const v90a_t *a = &l->org.e.v90;
+        if (!up && (!reneg || (a->state == V90A_RENEG && !a->cp_ready && a->trn2d_syms > 0 && a->trn2d_syms < 100))) {
+            l->ch.nrms *= pow(10, 30 / 20.0);
+            up = 1;
+        }
+        vl_tick(l);
+        told |= a->clearing;
+    }
+    CHECK_EQ_I(up, 1);
+    printf("  %s connected, no rate fits in a %s: end %d after %d ms, error %d, cleared down %d\n", v92 ? "V.92" : "V.90",
+           reneg ? "renegotiation" : "retrain", l->org.end, (int)((l->k - t0) / 8), l->org.e.v90.error, told);
+    run_ms(l, 1500);
+    CHECK_EQ_I(l->org.phase, ORIG_FAILED);
+    CHECK_EQ_I(l->org.end, end);
+    CHECK_EQ_I(l->org.e.v90.error, V90A_ERR_RATE);
+    CHECK_EQ_I(told, 1);
+    CHECK_EQ_I(answer_end(&l->ans), ANS_END_CLEARDOWN_FAR);
 }
 
 static void startup(int v92)
@@ -481,13 +516,23 @@ static void startup(int v92)
         { "Phase 2, INFO1d", 1, 2, 1650, 60, 0, 1 },
         { "Sd", 1, 3, 1000, 100, 1, 1 },
         { "the DIL", 1, 3, 2200, 100, 1, 1 },
-        { "B1d", 1, 3, 5900, 100, 1, 5 } };
+        { "B1d", 1, 3, 5900, 100, 1, 5 },
+        /* Jd and the DIL's end: no rate fits what was measured, the first time */
+        { "Jd (no rate from it)", 0, 3, 2400, 100, 1, 1 },
+        { "the DIL (no rate from it)", 0, 3, 3300, 100, 1, 1 },
+        { "Jd (no rate from it)", 1, 3, 1300, 100, 1, 1 },
+        { "the DIL (no rate from it)", 1, 3, 2500, 100, 1, 1 } };
     int i;
     printf("%s: the start-up\n", v92 ? "V.92" : "V.90");
     for (i = 0; i < (int)(sizeof G / sizeof G[0]); i++) if (G[i].v92 == v92) gap(&G[i]);
-    hopeless(v92, K_S_GONE, V90A_ERR_PHASE2, 1, -1, 10000, 13000);
-    hopeless(v92, K_S_DEAF, V90A_ERR_SD, V90A_MAX_RETRAINS, -1, 17000, 22000);
-    hopeless(v92, K_S_FAR, V90A_ERR_RETRAINS, V90A_MAX_RETRAINS, -1, 10000, 20000);
+    /* (-42: found on the DIL, CPt; -45: on TRN2d, CP, where the far end is told) */
+    hopeless(v92, K_S_NORATE, -42, V90A_ERR_RATE, 1, -1, 7000, 13000);
+    hopeless(v92, K_S_NORATE, -45, V90A_ERR_RATE, 1, ANS_END_CLEARDOWN_FAR, 7000, 13000);
+    no_rate(v92, 0, ORIG_END_RETRAIN);
+    no_rate(v92, 1, ORIG_END_LOST);
+    hopeless(v92, K_S_GONE, 0, V90A_ERR_PHASE2, 1, -1, 10000, 13000);
+    hopeless(v92, K_S_DEAF, 0, V90A_ERR_SD, V90A_MAX_RETRAINS, -1, 17000, 22000);
+    hopeless(v92, K_S_FAR, 0, V90A_ERR_RETRAINS, V90A_MAX_RETRAINS, -1, 10000, 20000);
 }
 
 int main(void)

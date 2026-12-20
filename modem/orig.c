@@ -207,7 +207,9 @@ static int v90_end(const orig_t *o)
     case V90A_ERR_CLEARDOWN: return ORIG_END_CLEARDOWN;
     case V90A_ERR_HANGUP: return ORIG_END_HANGUP;
     case V90A_ERR_RETRAINS: return o->connected ? ORIG_END_RETRAIN : ORIG_END_NO_CARRIER;
-    case V90A_ERR_RATE: return o->connected ? ORIG_END_LOST : ORIG_END_NO_COMMON;
+    case V90A_ERR_RATE:
+        /* once connected: in a retrain (no downstream in it yet), or a renegotiation */
+        return !o->connected ? ORIG_END_NO_CARRIER : o->e.v90.down_rate ? ORIG_END_LOST : ORIG_END_RETRAIN;
     default: return o->connected ? ORIG_END_LOST : ORIG_END_NO_CARRIER;
     }
 }

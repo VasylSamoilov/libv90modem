@@ -1881,7 +1881,10 @@ Every wait of a call is bounded, and every end of a call has an end code
   the end. So an answerer gone as Phase 3 begins ends the call some 13 s
   after V.8 (5 s up to 0.9.7: no Sd within 2 s of Ja), and one that does
   every Phase 2 and no Phase 3 some 21 s after it. One that fails late in
-  every Phase 4 (15 or 20 s each) meets the start-up's 60 s.
+  every Phase 4 (15 or 20 s each) meets the start-up's 60 s. No rate that
+  fits what was measured gets one retrain, the start-up's first; on a line
+  that carries none the call ends some 11 to 13 s after V.8 (5 to 7 s up to
+  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our

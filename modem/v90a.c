@@ -12,9 +12,9 @@ void v90a__end(v90a_t *a, int err)
      * first or a retrain's, and a renegotiation without Ed (9.6.2) are a
      * retrain of ours (v90a_tick). A start-up with its retrains used up ends
      * here, with what failed last; after data the retrain refused ends the
-     * call (V90A_ERR_RETRAINS) */
+     * call (V90A_ERR_RETRAINS). No rate that fits: one retrain, then the end */
     a->rt_check = (a->state == V90A_P3 || a->state == V90A_P4 || a->state == V90A_RENEG)
-                  && err != V90A_ERR_CLEARDOWN && err != V90A_ERR_HANGUP && err != V90A_ERR_RATE
+                  && err != V90A_ERR_CLEARDOWN && err != V90A_ERR_HANGUP && (err != V90A_ERR_RATE || rate_again(a))
                   && err != V90A_ERR_RETRAINS && !a->clearing
                   && (a->t_data != CLK_NONE || a->rt_recent < V90A_MAX_RETRAINS);
     a->state = V90A_ENDED; a->error = err; a->t = 0;

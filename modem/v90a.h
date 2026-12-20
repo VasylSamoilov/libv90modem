@@ -151,7 +151,8 @@ enum {
     V90A_ERR_RI,                    /* no Ri after the DIL */
     V90A_ERR_PHASE4,                /* no B1d within 15 s of INFO1a (9.4.2), or no MP / Ed */
     V90A_ERR_B1D,                   /* B1d decoded wrong */
-    V90A_ERR_RATE,                  /* no downstream rate fits (we cleared down), or no upstream rate */
+    V90A_ERR_RATE,                  /* no downstream rate fits (we cleared down), or no upstream rate;
+                                       in a start-up, after one retrain */
     V90A_ERR_CLEARDOWN,             /* the digital modem cleared down (MP with drn = 0) */
     V90A_ERR_HANGUP,                /* we cleared down (v90a_cleardown) */
     V90A_ERR_CARRIER,               /* the downstream went away (or the digital modem retrained) */

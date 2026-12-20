@@ -171,6 +171,11 @@ rule: no recording past error control up). Not yet run.
   same three, within the start-up's 60 s: a gap in what the answerer sends
   there costs some seconds, not the call. A start-up that fails for good
   ends `V90M_END_FAILED`, `v90m_diag.error` saying what failed last.
+- **No rate that fits** the line: in the start-up one retrain, then
+  `V90M_END_FAILED`; once connected, `V90M_END_RETRAIN_FAILED` in a retrain
+  and `V90M_END_LOST` in a renegotiation. `v90m_diag.error` is
+  `V90A_ERR_RATE` in all three; the answerer is told with a cleardown when
+  it is found in Phase 4 or a renegotiation.
 - **Cleardown** either way (`v90m_cleardown`; `V90M_END_CLEARDOWN_FAR`
   when the answerer clears down).
 - **Not done on the calling side:** V.92 quick connect, short Phase 2,

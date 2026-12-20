@@ -34,6 +34,14 @@ this library's own answering modem, never against a real modem or server.
 - Calling: a V.90 or V.92 start-up that never reached data mode and met the
   limit of three retrains ends `V90M_END_FAILED`, as the header says of the
   other modulations; it was `V90M_END_RETRAIN_FAILED`.
+- V.90 and V.92 calling: no downstream rate that fits gets one retrain in
+  the start-up before the call is given up; a 100 ms gap in Jd or the DIL
+  could look like such a line. On a line that has none the call ends some 6 s
+  later than before. Its end code was wrong: `V90M_END_NO_COMMON` (V.8's) or
+  `V90M_END_CLEARDOWN_OURS` (the host's `v90m_cleardown`). It is now
+  `V90M_END_FAILED` in the start-up, `V90M_END_RETRAIN_FAILED` in a retrain
+  and `V90M_END_LOST` in a renegotiation, with `V90A_ERR_RATE` in
+  `v90m_diag.error`. Simulation and own answerer only.
 
 ## 0.9.7 (2026-12-19)
 

@@ -77,6 +77,11 @@ static inline void ugo(v90a_t *a, int s) { a->us = s; a->un = 0; }
 /* S (a renegotiation, a cleardown): in data mode once the mapping frame
  * under way is out, so that every bit taken from getbit is sent whole */
 static inline void go_s(v90a_t *a) { if (a->us != U_DATA_END) ugo(a, a->us == U_DATA ? U_DATA_END : U_RS); }
+/* No downstream rate fits what was measured. In the start-up that may be a
+ * gap in Jd or the DIL, not the line: measured again in one retrain (9.3.2,
+ * 9.4.2), when it has had none yet. After that, and after data mode, it is
+ * the line */
+static inline int rate_again(const v90a_t *a) { return a->t_data == CLK_NONE && a->rt_recent == 0; }
 static inline unsigned fr_bit(const v90a_t *a, int i) { return (unsigned)(a->fr[i >> 3] >> (i & 7)) & 1u; }
 
 /* modem/v90a.c */
