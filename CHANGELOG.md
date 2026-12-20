@@ -16,6 +16,13 @@ this library's own answering modem, never against a real modem or server.
   (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
   (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
   retrain then connects is not shown. V.92's answerer listened already.
+- V.92 answering with PCM upstream: a silence of 60 to 480 ms on the
+  caller's way to us (packets lost with no fill) no longer costs the call
+  its rate or its PCM upstream. The receiver ran after the silence and took
+  its own error for a worse line: 100 ms cost a rate step of 4000 bit/s,
+  380 ms V.92 for the rest of the call. Now the rate stays and the data is
+  right again at once. Half a second is still the caller gone, and a line
+  that did get worse still gets its step down. Simulation only.
 - V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
   instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.

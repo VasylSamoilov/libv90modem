@@ -77,6 +77,9 @@ static void start(const scen_t *s)
  * comes back a round trip late; 0: no such delay */
 #define FARN 4096
 static int far_d; static uint8_t far_dn[FARN], far_up[FARN];
+/* the caller's signal replaced by the idle code from hole_at for hole_n
+ * samples (packets lost on its way to us); hole_n 0: no hole */
+static long hole_at, hole_n;
 
 static void run(long samples)
 {
@@ -86,7 +89,8 @@ static void run(long samples)
         if (far_d) { far_dn[now & (FARN - 1)] = to_c; to_c = far_dn[(now - far_d) & (FARN - 1)]; }
         from_c = v92call_tick(&C, to_c);
         if (far_d) { far_up[now & (FARN - 1)] = from_c; from_c = far_up[(now - far_d) & (FARN - 1)]; }
-        atx = answer_tick_pcm(&A, from_c);
+        if (hole_n && now >= hole_at && now < hole_at + hole_n) from_c = v90_pcm_octet(A.p2cfg.alaw, 0, 1);
+        atx =answer_tick_pcm(&A, from_c);
         now++;
     }
 }
@@ -233,6 +237,40 @@ static void noise_burst(double nz, double rise_db, int burst_ms, int period_ms, 
            " phase %d, PCM upstream %d; %d bit/s up at the end, %.1f s under; %ld bits (%ld bad), the last 5 s %ld (%ld bad)\n",
            secs, rate_up ? ", the rate-up on" : "", o->up0, o->drops, o->low, o->back_s, o->renegs, o->retrains, o->phase,
            o->pcm_up, o->up1, o->under_s, o->all, o->all_bad, o->n, o->bad);
+}
+
+/* ms of silence on the caller's way to us, 2 s into V.92 data on a line of
+ * noise nz (after it rise_db more): the rates, what we did about it, and the
+ * upstream's bits from 0.1 to 0.5 s after it and over the last 4 s of secs */
+typedef struct { int up0, up1, drops, retrains, phase, pcm_up, floor; long n, bad, n4, bad4; } quiet_t;
+static void quiet(double nz, int alaw, int ms, double rise_db, int secs, quiet_t *o)
+{
+    scen_t s;
+    memset(o, 0, sizeof *o);
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return; }
+    run(8000L * 2);
+    o->up0 = A.rx_bitrate;
+    hole_at = now; hole_n = 8L * ms;
+    run(8L * ms);
+    hole_n = 0;
+    C.vch.cfg.noise = nz * pow(10.0, rise_db / 20);
+    run(800);
+    UA.n = UA.bad = 0;
+    run(3200);
+    o->n = UA.n; o->bad = UA.bad;
+    run(8000L * (secs - 4) - 4000);
+    UA.n = UA.bad = 0;
+    run(8000L * 4);
+    o->n4 = UA.n; o->bad4 = UA.bad;
+    o->up1 = A.rx_bitrate; o->retrains = A.retrains; o->phase = (int)A.phase; o->pcm_up = A.pcm_up;
+    o->drops = A.phase == ANS_V92 ? A.u.v92.rate_drops : -1;
+    o->floor = A.phase == ANS_V92 ? A.u.v92.up_floor : -1;
+    printf("  %s, noise RMS %.0f, %d ms of silence, then +%.0f dB: %d bit/s up, then %d; %d drop(s), %d retrain(s), PCM upstream %d;"
+           " %ld bits (%ld bad) soon after, %ld (%ld bad) in the last 4 s of %d\n",
+           alaw ? "A-law" : "mu-law", nz, ms, rise_db, o->up0, o->up1, o->drops, o->retrains, o->pcm_up, o->n, o->bad, o->n4, o->bad4, secs);
 }
 
 int main(void)
@@ -635,6 +673,36 @@ int main(void)
         noise_burst(60, 5, 800, 20000, 90, 1, &o);
         CHECK_EQ_I(o.drops, 2); CHECK_EQ_I(o.renegs, 3); CHECK_EQ_I(o.retrains, 0);
 #endif
+    }
+
+    /* ---- the caller's signal silent for a moment in data mode, shorter than
+     * the carrier watch's half second (packets lost with no fill): the line
+     * is as it was, and so are the call and its rate. The baseline used to
+     * follow the silence off the points, the symbols after it were decided
+     * against that, and the decisions' watch took them for a worse line: 380
+     * ms cost PCM upstream for the rest of the call (a drop, its B1u failed,
+     * a retrain to V.90), 100 ms a rate step ---- */
+    printf("silence in data mode\n");
+    {
+        static const struct { double nz; int alaw, ms; } c[] = {
+            { 120, 0, 380 }, { 3, 0, 100 },
+#ifndef TEST_SHORT
+            { 120, 1, 380 }, { 40, 0, 300 }, { 80, 1, 460 },
+#endif
+        };
+        quiet_t o;
+        unsigned k;
+        for (k = 0; k < sizeof c / sizeof c[0]; k++) {
+            quiet(c[k].nz, c[k].alaw, c[k].ms, 0, 8, &o);
+            CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
+            CHECK_EQ_I(o.drops, 0); CHECK_EQ_I(o.up1, o.up0); CHECK_EQ_I(o.floor, 0);
+            CHECK(o.n > o.up0 / 4); CHECK(o.bad <= 7); CHECK(o.n4 > 3L * o.up0); CHECK(o.bad4 <= 7);
+        }
+        /* a line that did get worse with it still gets its step down (a
+         * caller gone is noticed as ever: 10 above) */
+        quiet(60, 0, 200, 5, 12, &o);
+        CHECK_EQ_I(o.phase, ANS_V92); CHECK_EQ_I(o.pcm_up, 1); CHECK_EQ_I(o.retrains, 0);
+        CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
     }
 
     T_REPORT("answer_v92");

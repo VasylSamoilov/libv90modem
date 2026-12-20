@@ -60,7 +60,8 @@ typedef char on_win_fits[ON_WIN < 1024 && ON_HIST <= 16 && ON_HIST < 32 && (CLK_
 #define CD_BLOCK       80       /* carrier watch: 10 ms */
 #define CD_BLOCKS      50       /* about half a second without signal in data mode */
 #define CD_SHIFT       6        /* "without": 18 dB under the power of B1u */
-#define CD_LINE_SHIFT  5        /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
+#define QUIET_BACK     (3 * CD_BLOCK)   /* the baseline of before a silence: samples back (under 256) */
+#define CD_LINE_SHIFT  5       /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
 #define LINE_IDLE      8        /* |line| up to this is the idle code (A-law 0xD5, 0x55: +-8; mu-law: 0) */
 #define LINE_IDLE_RUN  24       /* ... for 4 periods of Ru: nobody sends Ru, whatever the detector reads */
 
@@ -1255,6 +1256,23 @@ static int line_idle(v92d_t *p, int16_t rxs)
     return p->cd_idle >= LINE_IDLE_RUN;
 }
 
+/* The line has just gone quiet (carrier_lost, its first block without the
+ * caller's signal): packets lost, or the caller gone. What the decoder made
+ * of the silence says nothing of the line, so the baseline goes back to what
+ * it was QUIET_BACK samples ago (trn.sb has the last 256), before the first
+ * quiet sample (a block and the part of one before it), and stays there
+ * until the signal is back (v92d_tick); the watches' windows under way are
+ * dropped. The baseline used to run after the silence, some 170 units
+ * off the points on mu-law, and the symbols after it were decided against
+ * that: a rate step lost, or V.92's data. The windows already counted stay,
+ * so a bad line full of holes still gets its drop. */
+static void quiet_begin(v92d_t *p)
+{
+    p->base_q4 = p->trn.sb[(p->data_k - QUIET_BACK) & 255] * 16;
+    p->on_win &= ~(0x3FFu | 1u << 26);
+    memset(&p->acc.dn, 0, sizeof p->acc.dn);
+}
+
 /* Loss of the upstream signal in data mode: far below what B1u brought, in
  * the line or after the canceller, for about half a second. One sample in:
  * the line, what the canceller left; 1 = lost. */
@@ -1265,7 +1283,8 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
     p->cd_line += (uint32_t)((int32_t)rxs * rxs) >> CD_LINE_SHIFT;
     if (++p->cd_n < CD_BLOCK) return 0;
     line = (uint64_t)p->cd_line << CD_LINE_SHIFT;
-    if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) p->cd_quiet++; else p->cd_quiet = 0;
+    if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) { if (!p->cd_quiet++) quiet_begin(p); }
+    else p->cd_quiet = 0;
     p->cd_acc = 0; p->cd_line = 0; p->cd_n = 0;
     return p->cd_quiet >= CD_BLOCKS;
 }
@@ -1704,8 +1723,8 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 q = q_at(p, tent);
                 /* The fit uses raw levels. Do not chase the remaining
                  * decision errors with a second, moving correction. */
-                if (!p->up_equalized) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
-                if (p->state == V92D_DATA && p->rx_ready) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
+                if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
+                if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;
