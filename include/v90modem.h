@@ -2512,7 +2512,8 @@ int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
-void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0) */
+void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0);
+                                                           every timer but a release's is held until: */
 void        v90m_ec_line_restored(v90m_ec_t *e);        /* on V90M_EV_DATA_MOVING (moving 0 -> 1) */
 /* the line's rates, ours and the far end's (v90m_state.tx_bps, rx_bps), each
  * > 0: after v90m_ec_reset at V90M_EV_CONNECTED (a reset forgets them), and

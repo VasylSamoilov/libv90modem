@@ -228,6 +228,9 @@ int v42ec__hst_window(v42ec_t *e, const hst_link_t *L, unsigned ms)
         if (!L || L->trained) e->hst_win = V42EC_HST_WINDOW_MS;
         return 0;
     }
+    /* stopped, no LR can come; on the XID path the stop is the switch
+     * itself, up to the caller's back channel, and the window its limit */
+    if (e->stopped && !xid) return 0;
     e->hst_win -= (int)ms;
     if (e->hst_win > 0) return 0;
     e->hst_win = 0;

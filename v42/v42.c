@@ -1109,9 +1109,11 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
 
     /* linked: T400 is held while the modem has not decided and counts
      * once it has decided against HST (HST_LINK_NONE, as unlinked); on an
-     * HST call the window takes its place for the whole call */
+     * HST call the window takes its place for the whole call. T400,
+     * the window's wait for an LR and t_est below stand still while the
+     * line is stopped: nothing can arrive */
     if (e->hst_call && v42ec__hst_window(e, L, ms)) return;
-    if (e->t400 >= 0 && !e->hst_call && ls != HST_LINK_UNDECIDED) {
+    if (e->t400 >= 0 && !e->stopped && !e->hst_call && ls != HST_LINK_UNDECIDED) {
         e->t400 -= (int)ms;
         if (e->t400 <= 0) {
             int remaining = e->t400;
@@ -1139,7 +1141,7 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
             return;
         }
     }
-    if (e->t_est >= 0 && !(e->hst_call && v42ec__hst_hunting(e))) {   /* HST: the window's */
+    if (e->t_est >= 0 && !e->stopped && !(e->hst_call && v42ec__hst_hunting(e))) {   /* HST: the window's */
         e->t_est -= (int)ms;
         if (e->t_est <= 0) {
             v42lapm_abort(&e->l.lapm, V42LAPM_R_PROTOCOL);
@@ -1151,9 +1153,9 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
         mnp_tick(&e->l.mnp, ms);
         v42ec__mnp_sync(e);
     } else if (e->state != V42EC_DETECT) {
-        /* stopped, a connected link waits: nothing sent can be answered, and
-         * a stop must not use up N400. A release still runs out */
-        if (!e->stopped || e->state != V42EC_CONNECTED) {
+        /* stopped, the link waits: nothing sent can be answered, and a
+         * stop must not use up N400. A release still runs out */
+        if (!e->stopped || e->state == V42EC_RELEASING) {
             v42lapm_tick(&e->l.lapm, ms);
             if (e->silent_asks && !e->l.lapm.timer_rec) {
                 if (e->silent_ms > ms) e->silent_ms = (uint16_t)(e->silent_ms - ms);

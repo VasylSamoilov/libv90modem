@@ -376,8 +376,10 @@ void   v42ec_rx_octets(v42ec_t *e, const uint8_t *buf, size_t n);
 void   v42ec_tick(v42ec_t *e, unsigned ms);
 /* The modem has stopped carrying data (a retrain, a rate renegotiation;
  * V90M_EV_DATA_STOPPED): the frame in flight, if any, is noted, and no new
- * frame is begun until the line is back. A connected link's timers are held
- * meanwhile (LAPM's as MNP's): no answer can come. Optional: without it
+ * frame is begun until the line is back. Every timer but a release's is held
+ * meanwhile (T400, the establishment's, the HST window for an LR, LAPM's and
+ * MNP's; not the window of a switch to HST through the XID, itself a stop):
+ * nothing can come. Optional: without it the stop counts against them and
  * v42ec_line_restored() only polls. */
 void   v42ec_line_stopped(v42ec_t *e);
 /* The modem carries data again (V90M_EV_DATA_MOVING). After

@@ -265,9 +265,15 @@ The receiver for its part takes a frame whose opening flag was lost after a
 run of ones when its FCS holds (`v42/v42_hdlc.h`), which is how a U.S.
 Robotics x2 client resumes after its rate change.
 
-A connected link's timers are held between the two calls (LAPM's since
-0.9.7; MNP's always were): no poll can be answered then, and a stop must
-not use up `n400`. A release begun meanwhile still runs out.
+The endpoint's timers are held between the two calls, whatever it is doing:
+the detection phase's T400 (both roles), the establishment's
+(`establish_ms`), the wait for an MNP caller's LR on an HST call, a
+connected link's. Nothing can arrive or be answered then, and a retrain in
+the first seconds of data mode must neither end in start-stop mode nor use
+up `n400`. A release begun meanwhile still runs out, and so does the window
+of a switch to HST through the XID, which is itself a stop (5 s from the end
+of our training). Without the two calls the stop counts against every one of
+them.
 
 **A far end that stops answering.** A modem can lose its place in the data
 while its carrier stays good: it answers no poll, neither modem sees

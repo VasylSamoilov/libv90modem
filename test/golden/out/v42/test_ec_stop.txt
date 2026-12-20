@@ -1,0 +1,39 @@
+  T400 answering, stop of     0 ms: connected, caller connected
+  T400 answering, stop of  1900 ms: connected, caller connected
+  T400 answering, stop of  2100 ms: connected, caller connected
+  T400 answering, stop of  8000 ms: connected, caller connected
+  T400 answering, stop of 35000 ms: connected, caller connected
+  T400 answering, stop of  8000 ms not told: async, caller async
+  T400 calling, stop of     0 ms: connected, answerer connected
+  T400 calling, stop of  1900 ms: connected, answerer connected
+  T400 calling, stop of  2100 ms: connected, answerer connected
+  T400 calling, stop of  8000 ms: connected, answerer connected
+  T400 calling, stop of 35000 ms: connected, answerer connected
+  establishing, stop of     0 ms: caller connected (0), answerer connected (0)
+  establishing, stop of  1900 ms: caller connected (0), answerer connected (0)
+  establishing, stop of  2100 ms: caller connected (0), answerer connected (0)
+  establishing, stop of  8000 ms: caller connected (0), answerer connected (0)
+  establishing, stop of 35000 ms: caller connected (0), answerer connected (0)
+  MNP framing 2, stop of     0 ms before its LR : connected, protocol 2
+  MNP framing 2, stop of  8000 ms before its LR : connected, protocol 2
+  MNP framing 2, stop of 35000 ms before its LR : connected, protocol 2
+  MNP framing 2, stop of     0 ms our LR owed   : connected, protocol 2
+  MNP framing 2, stop of  8000 ms our LR owed   : connected, protocol 2
+  MNP framing 2, stop of 35000 ms our LR owed   : connected, protocol 2
+  MNP framing 2, stop of     0 ms inside its LR : connected, protocol 2
+  MNP framing 2, stop of  8000 ms inside its LR : connected, protocol 2
+  MNP framing 2, stop of 35000 ms inside its LR : connected, protocol 2
+  MNP framing 3, stop of     0 ms before its LR : connected, protocol 2
+  MNP framing 3, stop of  8000 ms before its LR : connected, protocol 2
+  MNP framing 3, stop of 35000 ms before its LR : connected, protocol 2
+  MNP framing 3, stop of     0 ms our LR owed   : connected, protocol 2
+  MNP framing 3, stop of  8000 ms our LR owed   : connected, protocol 2
+  MNP framing 3, stop of 35000 ms our LR owed   : connected, protocol 2
+  MNP framing 3, stop of     0 ms inside its LR : connected, protocol 2
+  MNP framing 3, stop of  8000 ms inside its LR : connected, protocol 2
+  MNP framing 3, stop of 35000 ms inside its LR : connected, protocol 2
+  HST window, stop of     0 ms: connected (0)
+  HST window, stop of  3000 ms: connected (0)
+  HST window, stop of  8000 ms: connected (0)
+  HST window, stop of 35000 ms: connected (0)
+test_ec_stop: 130 checks, 0 failures
