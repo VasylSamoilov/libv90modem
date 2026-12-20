@@ -302,8 +302,10 @@ cleardown, where there is one.
 
 What the far end was told had arrived is the program's, also after the
 end: a far end may release the moment its last frame is acknowledged,
-with the program still behind. Read until `v90m_ec_read_avail` is 0 before
-`v90m_ec_reset` or `v90m_ec_destroy`; more can stand behind it than it says
+with the program still behind. If the modem ends while the line is stopped
+(`V90M_EV_ENDED` with no `V90M_EV_DATA_MOVING` before it), no timer will end
+the endpoint: call `v90m_ec_abort`. Read until `v90m_ec_read_avail` is 0 before
+`v90m_ec_reset`, `v90m_ec_link_hst` or `v90m_ec_destroy`; more can stand behind it than it says
 (a compressed frame is many times its size). Two ends leave less: after
 our own `v90m_ec_release` only what `v90m_ec_read_avail` gave then, and what
 follows a decompression error is dropped (`V90M_EC_R_COMPRESSION`, also

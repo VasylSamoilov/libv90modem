@@ -253,6 +253,8 @@ int main(void)
         v90m_get_state(modem, &st);
         if (st.end != V90M_END_NONE) break;
     }
+    /* what the far end sent last can still be in the endpoint */
+    if (ec_on) while (v90m_ec_read(ec, buf, sizeof buf) > 0) { /* nowhere to echo it: a server keeps it */ }
     v90m_destroy(modem);
     v90m_ec_destroy(ec);
     return 0;
@@ -340,6 +342,10 @@ int main(void)
             fwrite(buf, 1, n, stderr);
             if (v90m_cleardown(m) != V90M_OK) break;    /* no cleardown signal: just stop */
         }
+    }
+    if (ec_on) {                        /* what the far end sent last */
+        size_t n;
+        while ((n = v90m_ec_read(ec, buf, sizeof buf)) > 0) fwrite(buf, 1, n, stderr);
     }
     v90m_destroy(m);
     v90m_ec_destroy(ec);
