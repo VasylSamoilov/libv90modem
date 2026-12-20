@@ -15,8 +15,8 @@ v92_upslip: the V.92 PCM upstream's slip watch (V90M_OPT_UP_SLIP_REPAIR) off and
   drift+60     both on  up    981 per mille; checked 5731381, wrong 2; renegotiations 0, retrains 0; upstream 41333; slip repairs 29 / 0
   drift-60     both off up    762 per mille; checked 2379992, wrong 0; renegotiations 24, retrains 2; upstream 12000; slip repairs 0 / 0
   drift-60     both on  up    989 per mille; checked 5618453, wrong 0; renegotiations 0, retrains 0; upstream 38666; slip repairs 29 / 0
-  drift+100    both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 1; upstream 0; slip repairs 0 / 0
-  drift+100    both on  no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 1; upstream 0; slip repairs 0 / 0
+  drift+100    both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 4; upstream 0; slip repairs 0 / 0
+  drift+100    both on  no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 4; upstream 31200; slip repairs 0 / 0
   drift-100    both off up    553 per mille; checked 1726114, wrong 0; renegotiations 18, retrains 4; upstream 12000; slip repairs 0 / 0
   drift-100    both on  up    873 per mille; checked 3632779, wrong 0; renegotiations 0, retrains 2; upstream 24000; slip repairs 41 / 0
   clean        both on  up    999 per mille; checked 5439921, wrong 0; renegotiations 0, retrains 0; upstream 37333; slip repairs 0 / 0
