@@ -225,10 +225,11 @@ compiler and its flags; the counts are in
 builds REF's library and this tree's with the compiler `A5` names, both
 under this tree's benches, recorders and simulator, so that a changed bench
 is not taken for a changed library, and fails when a count is over REF's by
-more than 1 %. A target whose bench does not build or run over REF's library
+more than 1 %. The library files the Makefile names one by one (`V42_SRC`,
+`API_SRC`, `LIB_HDR`) are each half's own. A target whose bench does not build or run over REF's library
 (it uses a function REF did not have) is named on a `NOT COMPARED` line and
-left out, but must count this tree's; when none is left, or fewer than 30
-of a full run's 38 counts, it fails. It takes
+left out, but must count this tree's; when none is left, or more than 8 of a
+full run's counts are missing, it fails. It takes
 twice as long as `check`. Growth that stays under 1 % a release it does not
 see, however many releases it goes on: `test/golden/costs.txt`, recorded
 once and kept, is what does.
