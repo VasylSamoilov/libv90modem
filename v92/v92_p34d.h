@@ -125,17 +125,17 @@ enum {
 #define V92D_RD_RETRAIN 1
 #define V92D_RD_SPENT   2
 
+/* v92d_t.reneg_ours, a renegotiation of ours that the supervisor's rules
+ * (../modem/sup92d.c) began */
+#define V92D_OURS_DROP 2        /* to drop the upstream rate (its design one step, 4000 bit/s, below up_rate) */
+#define V92D_OURS_UP   3        /* to raise it again (0.9.0, #31) */
+
 /* v92d_t.sil: in a rate renegotiation the caller's SUVu may ask for silence
  * (bit 32; 9.8.1.1.3, 9.8.1.1.4, Figure 18). It then sends no CPu and wants
  * no CPd until it has had it: SUVd' from us, its acknowledge (or E2u), our
  * Ed and Ucode 0 while it sends TRN2u (up to 8004 T), its SUVu with the bit
  * clear, our Rt, Rt-bar and SUVd; then 9.6.1.1.2 as without it. Once in a
  * renegotiation, and not in our cleardown. The design runs on meanwhile. */
-/* v92d_t.reneg_ours, a renegotiation of ours that the supervisor's rules
- * (../modem/sup92d.c) began */
-#define V92D_OURS_DROP 2        /* to drop the upstream rate (its design one step, 4000 bit/s, below up_rate) */
-#define V92D_OURS_UP   3        /* to raise it again (0.9.0, #31) */
-
 #define V92D_SIL_NONE  0
 #define V92D_SIL_ASKED 1        /* SUVu with bit 32: SUVd' */
 #define V92D_SIL_ACKED 2        /* ... and SUVu' or E2u: Ed after the SUVd' */

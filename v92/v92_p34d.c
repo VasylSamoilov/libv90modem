@@ -61,7 +61,7 @@ typedef char on_win_fits[ON_WIN < 1024 && ON_HIST <= 16 && ON_HIST < 32 && (CLK_
 #define CD_SHIFT       6        /* "without": 18 dB under the power of B1u */
 #define QUIET_BACK     (3 * CD_BLOCK)   /* the baseline of before a silence: samples back (under 256) */
 #define QUIET_HOLD     3        /* blocks, the one the signal is back in included: over V92_DEC_DELAY symbols after it */
-#define CD_LINE_SHIFT  5      /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
+#define CD_LINE_SHIFT  5        /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
 #define LINE_IDLE      8        /* |line| up to this is the idle code (A-law 0xD5, 0x55: +-8; mu-law: 0) */
 #define LINE_IDLE_RUN  24       /* ... for 4 periods of Ru: nobody sends Ru, whatever the detector reads */
 
@@ -1169,7 +1169,7 @@ static void design_start(v92d_t *p)
      * caller's renegotiations (data mode's measure carries the residual
      * interference the design adds again by itself: on it, RMS 80's 32000
      * came back as 30666) */
-    if (p->reneg_ours == V92D_OURS_UP &&(!c.max_rate || p->up_from < c.max_rate)) c.max_rate = p->up_from;
+    if (p->reneg_ours == V92D_OURS_UP && (!c.max_rate || p->up_from < c.max_rate)) c.max_rate = p->up_from;
     c.kappa_q4 = p->cfg.kappa_q4;
     c.lc_cap = p->cfg.up_lc_cap;
     v92_dsn_start(&p->dsn, &c);

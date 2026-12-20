@@ -26,8 +26,10 @@ this library's own answering modem, never against a real modem or server.
   lengths, each at 96 places over the supervisor's second, on 8 lines at
   24000 to 40000 bit/s up, both laws; nor for 20 to 60 ms lost every 150 to
   1000 ms. Half a second is still the caller gone, and a line that did get
-  worse still gets its step down, but mostly not while it also loses 20 ms
-  every 40 to 80 ms (docs/limits.md). Simulation only.
+  worse still gets its step down: mostly not while it also loses 20 ms
+  every 40 to 80 ms, and with losses 120 ms or more apart within 1.5 s of
+  when it comes without them, in the median (docs/limits.md). Simulation
+  only.
 - V.92 answering with PCM upstream: a rate renegotiation that fails (its
   design, the caller's CPu, B1u) no longer costs the call its PCM upstream
   at once. 20 ms lost in it were enough. The retrain offers PCM upstream
