@@ -41,6 +41,10 @@ this library's own answering modem, never against a real modem or server.
   trip seldom waits out 10 s any more because the caller's S was too short:
   S now lasts at least the longest round trip that led to data in the call.
   Simulation only.
+- V.32bis and V.32terbo calling: start-up on lines whose band edges have 0.8
+  to 3 ms of group delay, about half of which failed before. The caller's CC
+  is then up to 6 T later than V.32bis 6.1's 64 +- 2 T (docs/limits.md).
+  Simulation only.
 - x2 answering: the client's Tone A in a retrain's training is answered,
   within the two retrains a call. Simulation only.
 - K56flex calling: the server's E stands for an MP' of its that was lost.
