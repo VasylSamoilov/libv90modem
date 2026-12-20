@@ -548,7 +548,8 @@ exactly as in 0.7.3.
   `v90m_retrain` asks for one in data mode of those (`V90M_ESTATE`
   otherwise, or while one is under way). In V.90 the far end's Tone A is
   listened for through Phase 4 and data mode, with its 1800 Hz guard tone
-  as V.34 10.1.2.1 sends it (1 dB above Tone A; from 0.7.5); our own retrain
+  as V.34 10.1.2.1 sends it (1 dB above Tone A; from 0.7.5), and in Phase 3
+  during the DIL (from 0.8.1) and from the start of Jd (from 0.9.8); our own retrain
   is 70 ms of silence and Phase 2 again from Tone B. Ours also comes when
   V.90 has not reached B1 15 s plus five round trips after INFO1a
   (9.4.1; from 0.7.5, and from 0.8.0 before Ri too, where 0.7.4 counted 15 s in each state and then
