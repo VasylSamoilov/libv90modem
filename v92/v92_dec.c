@@ -300,7 +300,7 @@ static void viterbi_step(v92_dec_t *d)
         emit_step(d, d->head, trace(d, best_state(d), V92_VIT_DEPTH - 1));
 }
 
-void v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
+int v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
 {
     int i = d->i_in, k = i % V92_TFRAME;
     int near;
@@ -316,6 +316,7 @@ void v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
     }
     if (tent) *tent = v92_point(d->map, i, near);
     d->i_in = (uint8_t)(i + 1 == V92_DFRAME ? 0 : i + 1);
+    return near;
 }
 
 void v92_dec_erase(v92_dec_t *d)

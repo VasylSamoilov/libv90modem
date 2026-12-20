@@ -1698,9 +1698,8 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4);
                 y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k)) - (p->base_q4 >> 4);
                 p->data_k++;
-                v92_dec_put(&p->dec, y, &tent);
+                eta = v92_dec_put(&p->dec, y, &tent);
                 i = p->dec.i_in == 0 ? V92_DFRAME - 1 : p->dec.i_in - 1;    /* the interval of tent */
-                eta = v92_slice(p->dec.map, i, tent);
                 row = row_of(p->dec.map, i);
                 q = q_at(p, tent);
                 /* The fit uses raw levels. Do not chase the remaining

@@ -106,6 +106,20 @@ static void test_worked(void)
     CHECK_EQ_I(d.bad_frames, 0);
     CHECK_EQ_I(v92_dec_quality(&d), 0);
 
+    /* the index v92_dec_put returns is the slicer's of the point it gives,
+     * in every interval, whatever the symbol, in both modes */
+    for (i = 0, bad = 0; i < 2; i++) {
+        CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), 0);
+        v92_dec_set_hard(&d, i);
+        for (n = 0; n < 4000; n++) {
+            int iv = d.i_in, eta;
+            g_nrx = 0;
+            eta = v92_dec_put(&d, (int32_t)(n * 7919L % 1201) - 600, &tent);
+            if (eta != v92_slice(&m, iv, tent) || tent != v92_point(&m, iv, eta)) bad++;
+        }
+    }
+    CHECK_EQ_I(bad, 0);
+
     /* the frame of ones, in hard mode: no delay, bits out with symbol 12 */
     g_nrx = 0;
     CHECK_EQ_I(v92_dec_init(&d, &m, put_bit, NULL), 0);
