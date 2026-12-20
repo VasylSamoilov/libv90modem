@@ -496,6 +496,8 @@ typedef struct {
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */
     uint8_t   force_uncoded, failed_state;       /* wait in progress on entry to V32S_FAILED */
+    uint8_t   rt_again, rt_asked;   /* retrains begun in the middle of this one: ours (a step of it
+                                       failed), the far end's (its tone); 0 once data moves */
     /* rate renegotiation (8), either mode, either role (v32_rn.c) */
     int       rn;              /* one is under way (data mode until the far E's 24 T are over) */
     int       rn_init;         /* 1: we began it (8.1), 0: the far end did (8.2) */
