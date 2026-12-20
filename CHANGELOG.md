@@ -60,7 +60,7 @@ this library's own answering modem, never against a real modem or server.
 - Docs: the sketches pass the line's stops to the endpoint and tick it with
   the modem at hand; api.md has `v90m_ec_get_link_status`,
   `v90m_link_status`, `v90m_ec_set_mnp5` and `V90M_EC_COMP_MNP5`.
-- x2 answering costs 4.8 % fewer instructions on ARMv5 (2.5 to 4.5 % with
+- x2 answering costs 8.8 % fewer instructions on ARMv5 (4.5 to 8.4 % with
   V.42 running), V.90 and V.92 calling 2.3 to 3.1 % fewer, with the same
   output.
 - pkg-config's description names every modulation and protocol.
