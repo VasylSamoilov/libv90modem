@@ -240,8 +240,8 @@ typedef struct {
  * count of cost-v92a, 34666 bit/s): 0.67 % of the call's (some 200k
  * instructions a second, about 6 a bit), where the first version, a bit
  * at a time in put_data, took 1.48 %. The decoder's descrambler working a
- * frame at a time (v90_descramble_gpa_bits) saves 0.70 % beside it, so
- * cost-v92a is 0.04 % under main's at 3c5d9c52. */
+ * frame at a time (v90_descramble_gpa_bits), which came in with it, saved
+ * 0.70 %: cost-v92a went from 29478774 to 29467736 with the two. */
 #define V92D_HD_FILL      4     /* flags in a row, contiguous: fill */
 #define V92D_HD_MARK      32    /* ones in a row: a marking idle */
 #define V92D_HD_GARBLED   1024  /* bits per illegal run at most, in a garbled second */
