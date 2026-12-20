@@ -103,6 +103,9 @@ void v32_vit_init(v32_vit_t *v, int rate);
  * nearest point. Returns the label decided for the symbol V32_VDEPTH symbols
  * ago, or -1 while the decoder is still filling. */
 int  v32_vit_step(v32_vit_t *v, int32_t zr, int32_t zi, int *hard);
+/* The same by searching the points of each subset: the reference of the step
+ * above, which takes it at 4800 and V.32terbo's rates */
+int  v32_vit_search(v32_vit_t *v, int32_t zr, int32_t zi, int *hard);
 /* Differential decoding of one decided label: returns the symbol's data bits
  * (Q1 in the most significant position); *yprev is the decoder's memory. */
 int  v32_decode_bits(int rate, int label, int *yprev);

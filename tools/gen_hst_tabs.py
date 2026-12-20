@@ -109,7 +109,7 @@ The trellis decoder (Task 23c):
                  v32/v32_tabs.c: each of the 8 subsets lies on one square
                  grid (4 or 8 units apart), and the grid's cells hold the
                  labels (-1 where the cross-shaped set has no point), so
-                 that hst_vit_step finds a subset's nearest point by
+                 that v32_vit_step finds a subset's nearest point by
                  rounding each coordinate (modem/hst_fwd.c).
 
 To add a table: write a function that returns (header lines, source
@@ -835,7 +835,7 @@ def tab_vgrid():
          " * hst_vgrid_step[rate - 1] units apart on both axes, from",
          " * hst_vgrid_org[rate - 1][k] (x, y), hst_vgrid_dim[..][k] (columns,",
          " * rows) of it; hst_vgrid_idx[..][k][column * rows + row] is the point's",
-         " * label there, -1 none (the set's corners). For hst_vit_step */",
+         " * label there, -1 none (the set's corners). For v32_vit_step */",
          define("HST_VG_N", VG_N, "cells of a subset's grid at most"),
          "extern const int8_t hst_vgrid_step[4];",
          "extern const int8_t hst_vgrid_org[4][8][2];",

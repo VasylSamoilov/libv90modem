@@ -18,7 +18,7 @@ extern const int16_t v32_rxg[V32_RXP][V32_RXN][2];
 /* V.32terbo's (v32_tabs_terbo.c, tools/gen_terbo.py): V32_PQ units */
 extern const int16_t v32_c16800[256][2], v32_c19200[512][2];
 
-/* the Viterbi's subset slicer at 14400, 16800 and 19200 (v32_slice_tabs.c,
+/* v32_vit_search's subset slicer at 14400, 16800 and 19200 (v32_slice_tabs.c,
  * tools/gen_slice.c): the input square (zr >> 2, zi >> 2, held to +-16
  * units) in V32_SLICE_N by V32_SLICE_N cells, and for each cell and subset
  * the points that can be nearest there. NULL off for any other rate */

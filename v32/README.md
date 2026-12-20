@@ -601,8 +601,13 @@ among 128 points (the counts above). Since then the search at 14400, 16800
 and 19200 looks only at the points that can be nearest in the input's cell
 (`v32_slice_tabs.c`: 2.25, 3.45 and 5.66 of a subset's 16, 32 and 64 on
 average), with the same result: on the host the decoder step takes 58 %
-fewer instructions at 14400 and 74 % fewer over V.32terbo's API test. The
-ARM rows have not been counted again.
+fewer instructions at 14400 and 74 % fewer over V.32terbo's API test. At
+7200 to 14400 the step now finds each subset's nearest point by rounding
+on the subset's grid (`v32_vit_step`, until then HST's own, with its
+tables `../modem/hst_tabs.c`; `v32_vit_search` is the search, its
+reference in `../test/test_hst_fwd.c`): on ARMv5 (tools/armcount.sh) 1342,
+1280, 1769 and 1364 instructions a symbol at 7200, 9600, 12000 and 14400,
+for 1469, 1821, 2525 and 1856. The ARM rows have not been counted again.
 The difference between TRN1 and the rest is the echo canceller's adaptation
 (192 coefficient updates and one 64-bit division per sample). The remainder
 was not broken down by measurement; by tap count the two frozen 96-tap echo

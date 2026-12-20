@@ -273,8 +273,8 @@ ab_loud, code 5: AB -6 dB over the data; data mode reached (state 3); 0 errors i
   data mode, no error in 20000 bits: pass
 ab_loud, code 6: AB -6 dB over the data; data mode reached (state 3); 0 errors in 20000 bits
   data mode, no error in 20000 bits: pass
-fast_paths: hst_vit_step against v32_vit_step, codes 3..6: 200000 steps, 0 different
-  hst_vit_step gives v32_vit_step's decisions, metrics and history: pass
+fast_paths: v32_vit_step against v32_vit_search, codes 3..6: 200000 steps, 0 different
+  v32_vit_step gives v32_vit_search's decisions, metrics and history: pass
 fast_paths: a stopped transmitter, 17998 ticks against v32tx_tick, 0 different
   a stopped transmitter gives v32tx_tick's samples and state: pass
 train_courier, code 4: S1 72 S2 8 ACCB 4 S3 189 data 8; data from symbol 273
