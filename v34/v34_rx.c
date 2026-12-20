@@ -707,8 +707,12 @@ static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
 
     /* add-compare-select, per target state. A state that cannot be reached
      * yet has metric PM_INF and never wins. st->pair first receives the
-     * winning branch label, then the subset pair that gave its metric. */
-    if (nk != 16 || !acs64(pm, bm, (const uint8_t *)rx->pred, npm, st->prev, st->pair, &bs, &best))
+     * winning branch label, then the subset pair that gave its metric.
+     * The 4-point constellation leaves half the subsets, and so half the
+     * labels, without a point in every step: acs64 would lay out its rows
+     * only to turn each one down. */
+    if (nk != 16 || (p->npts == 1 && !p->precode)
+        || !acs64(pm, bm, (const uint8_t *)rx->pred, npm, st->prev, st->pair, &bs, &best))
         best = v34_acs(pm, bm, (const uint8_t *)rx->pred, ns, nk, PM_INF, npm, st->prev, st->pair, &bs);
     for (t = 0; t < ns; t++) {
         st->pair[t] = bpair[st->pair[t]];

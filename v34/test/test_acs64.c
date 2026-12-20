@@ -14,6 +14,9 @@
  *     a subset without a point (2 V34_M_BIG) at each place, and the first
  *     steps of a decoder, where one state alone is reached: acs64 returns 0
  *     and has written nothing, so that v34_acs decides the step;
+ *   - the constellations: without precoding the one of 4 points leaves labels
+ *     without a point, and no other does (rx_trellis_step does not try acs64
+ *     with it, and would in vain);
  *   - the decoder itself, with a constant added to every path metric half of
  *     the time, which puts those steps past 2^25 and so through v34_acs: the
  *     same decisions, metrics and bits as the decoder left alone.
@@ -122,6 +125,36 @@ static void metrics(void)
     CHECK(bad == 0 && n_fell == 4 * 96 + 1);
 }
 
+static void points(void)
+{
+    static const unsigned SR[] = { 2400, 2743, 2800, 3000, 3200, 3429 };
+    v34_params_t p;
+    v34_cfg_t c;
+    unsigned i, r, e, n = 0, four = 0, bad = 0;
+    int k, x, y;
+    memset(&c, 0, sizeof c);
+    c.trellis = V34_TRELLIS_64; c.scrambler = V34_GPA;
+    for (i = 0; i < 6; i++)
+        for (r = 2400; r <= 33600; r += 2400)
+            for (e = 0; e < 2; e++) {
+                unsigned have = 0, labels = 0;
+                c.symbol_rate = (uint16_t)SR[i]; c.data_rate = (uint16_t)r; c.expanded = (uint8_t)e;
+                if (v34_params_init(&p, &c) != 0) continue;
+                for (y = -45; y <= 45; y += 2)
+                    for (x = -45; x <= 45; x += 2)
+                        if (v34_inside(&p, x, y)) have |= 1u << v34_fig9[((y + 67) >> 1) & 3][((x + 67) >> 1) & 3];
+                for (k = 0; k < A.npairs; k++) {
+                    unsigned pr = A.pairlist[k];
+                    if ((have >> (pr >> 3) & 1) && (have >> (pr & 7) & 1)) labels |= 1u << A.pairidx[pr];
+                }
+                n++;
+                four += p.npts == 1;
+                bad += (labels == 0xFFFFFFFFu) == (p.npts == 1);
+            }
+    printf("  %u constellations, %u of 4 points: %u with labels without a point and more than 4, or the other way round\n", n, four, bad);
+    CHECK(n > 50 && four > 0 && bad == 0);
+}
+
 static uint32_t ha, hb;
 static void put_a(void *u, int bit) { (void)u; ha = (ha ^ (uint32_t)bit) * 16777619u; }
 static void put_b(void *u, int bit) { (void)u; hb = (hb ^ (uint32_t)bit) * 16777619u; }
@@ -167,6 +200,7 @@ int main(void)
     v34_rx_init(&A, &P, put_a, NULL);
     table();
     metrics();
+    points();
     decoder();
     T_REPORT("test_acs64");
 }
