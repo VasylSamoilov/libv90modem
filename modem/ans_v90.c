@@ -304,9 +304,12 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
          * again, except when
          *   - v92d retrains because the upstream did not hold even the
          *     lowest PCM rate in data mode, or a start-up's design found
-         *     no rate at all: the line does not carry PCM upstream, or
+         *     no rate at all, or v92d failed in a rate renegotiation it
+         *     began for data gone bad (a slip in the caller's path does
+         *     that, and the next one garbles V.92's data unseen): the line
+         *     does not carry PCM upstream, or
          *   - this start-up never reached data mode, whoever gave up, or
-         *     v92d failed in a rate renegotiation (its design, the
+         *     v92d failed in any other rate renegotiation (its design, the
          *     caller's CPu, B1u), in a call without V.92 data so far or
          *     with its one more try spent (v92_again). A line that has
          *     carried V.92 data is not the likely cause of the first such
@@ -324,7 +327,8 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
         if ((a->v8.qc.flags & V8A_QC_TONEQ) && !(a->v8.qc.aux & V8A_QCX_SPENT)
             && a->retrains == 0 && !(a->v92_data & ANS_V92_NOW))
             a->v8.qc.aux |= V8A_QCX_SPENT;
-        else if (m->up_floor || (!(a->v92_data & ANS_V92_NOW) && m->state == V92D_FAILED && m->dsn_state == 3)) a->pcm_up = 0;
+        else if (m->up_floor || (m->state == V92D_FAILED
+                                 && ((a->v92_data & ANS_V92_NOW) ? m->reneg_ours == 2 : m->dsn_state == 3))) a->pcm_up = 0;
         else if (!(a->v92_data & ANS_V92_NOW) || m->state == V92D_FAILED) again = a->pcm_up = v92_again(a);
         /* (0.8.12, #88) a design that carries no rate the caller's Ja allows
          * (V.92 Table 30: CPd names an enabled rate or none, so there is no

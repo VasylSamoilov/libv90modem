@@ -795,7 +795,8 @@ sample; both include the transmitter and the echo canceller).
     gave up in data mode; then bit 70 is 0 for the rest of the call and the
     caller is left with V.34 upstream: the call goes on as V.90. A call that
     has had V.92 data gets one more try first, unless the line did not hold
-    the lowest rate or a start-up's design found none. A retrain
+    the lowest rate, a start-up's design found none, or our own rate drop's
+    renegotiation failed. A retrain
     the owner asked for (`answer_retrain`) or the caller began from data
     mode keeps the offer. `answer` ends the call at the fourth retrain in a
     row, as for V.90.

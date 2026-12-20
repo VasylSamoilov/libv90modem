@@ -54,10 +54,13 @@ typedef struct {
     int c_v92, c_pcm, dil_n, mute_pcm, shape; double noise;     /* the caller */
 } scen_t;
 
+/* the caller's octets one late from when it is set (a slip of one sample) */
+static int up_late; static uint8_t up_was;
+
 static void start(const scen_t *s)
 {
     answer_cfg ac; v92call_cfg cc;
-    memset(&UA, 0, sizeof UA); memset(&UC, 0, sizeof UC); UA.tx = 1; UC.tx = 77;
+    memset(&UA, 0, sizeof UA); memset(&UC, 0, sizeof UC); UA.tx = 1; UC.tx = 77; up_late = 0;
     memset(&ac, 0, sizeof ac);
     ac.level = 3000; ac.modes = s->modes; ac.getbit = p_get; ac.putbit = p_put; ac.user = &UA;
     answer_init(&A, &ac);
@@ -80,7 +83,6 @@ static int far_d; static uint8_t far_dn[FARN], far_up[FARN];
 /* the caller's signal replaced by the idle code from hole_at for hole_n
  * samples (packets lost on its way to us); hole_n 0: no hole */
 static long hole_at, hole_n;
-
 static void run(long samples)
 {
     while (samples-- > 0) {
@@ -89,6 +91,7 @@ static void run(long samples)
         if (far_d) { far_dn[now & (FARN - 1)] = to_c; to_c = far_dn[(now - far_d) & (FARN - 1)]; }
         from_c = v92call_tick(&C, to_c);
         if (far_d) { far_up[now & (FARN - 1)] = from_c; from_c = far_up[(now - far_d) & (FARN - 1)]; }
+        { uint8_t o = from_c; if (up_late) from_c = up_was; up_was = o; }
         if (hole_n && now >= hole_at && now < hole_at + hole_n) from_c = v90_pcm_octet(A.p2cfg.alaw, 0, 1);
         atx =answer_tick_pcm(&A, from_c);
         now++;
@@ -742,9 +745,6 @@ int main(void)
         CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.up1, o.up0 - 4000); CHECK(o.bad4 <= 7);
     }
 
-    /* ---- a call that has had V.92 data gets one more start-up with PCM
-     * upstream after a failure: 20 ms of silence in a rate renegotiation (the
-     * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
     printf("the caller's Tone A in place of Ru\n");
     {
         /* V.92 9.5.1.2: Tone A anywhere in Phase 3 is a retrain. Where its Ru
@@ -780,6 +780,9 @@ int main(void)
         printf("  our retrain after the caller's begins: in place of Ru %d and %d ms, in data mode %d and %d ms\n",
                t_ru[0], t_ru[1], t_data[0], t_data[1]);
     }
+    /* ---- a call that has had V.92 data gets one more start-up with PCM
+     * upstream after a failure: 20 ms of silence in a rate renegotiation (the
+     * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
     printf("one more V.92 start-up after a failed renegotiation\n");
     {
         static const int at[] = { 20, 1380 };
@@ -795,6 +798,15 @@ int main(void)
         CHECK_EQ_I(reneg_hole(60, 20), 1);
         CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
         data_ok("... and again: V.90", ANS_MOD_V90);
+        /* a slip of one sample in the data: the renegotiation is our watch's,
+         * for data gone bad, and it fails too. Not a fault of a moment: V.90,
+         * which the next slip does not leave garbled unseen */
+        v92_call();
+        up_late = 1;
+        for (t = 0; t < 8L * 20000 && A.phase != ANS_RETRAIN; t++) run(1);
+        CHECK_EQ_I(to_data(30000), 1); failed_why();
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("a slip, then a renegotiation of ours: V.90", ANS_MOD_V90);
 #ifndef TEST_SHORT
         /* a minute of V.92 data gives it back */
         v92_call();

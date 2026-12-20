@@ -585,7 +585,9 @@ exactly as in 0.7.3.
   fails, keeps PCM upstream on offer in the next retrain; a second such
   failure withdraws it. A minute of V.92 data in one stretch gives the try
   back. It is not given when it would take the last of the 3 retrains in a
-  row that V.90 then needs.
+  row that V.90 then needs, nor for a renegotiation the modem began itself
+  because the upstream had gone bad (a slip in the caller's path): that one
+  failing too withdraws PCM upstream at once.
 - **B1u gate.** A start-up's B1u whose symbols sit on none of the
   constellation's scales (under 100 of its first 144 within a quarter
   spacing of their point: `V92D_B1U_MIN`, v92/v92_p34d.h) fails the V.92

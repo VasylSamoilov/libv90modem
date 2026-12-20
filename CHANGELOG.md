@@ -27,7 +27,8 @@ this library's own answering modem, never against a real modem or server.
   design, the caller's CPu, B1u) no longer costs the call its PCM upstream
   at once. 20 ms lost in it were enough. The retrain offers PCM upstream
   once more; a second failure within a minute of V.92 data still ends in
-  V.90. Simulation only.
+  V.90. So does, at once, a renegotiation the modem began itself because
+  the upstream had gone bad. Simulation only.
 - V.92 answering with PCM upstream: the same one more try, shared with the
   entry above, for the start-up after a retrain in a call that has had V.92
   data, when it fails before data mode or the caller retrains in it. Until
