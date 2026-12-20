@@ -42,6 +42,11 @@ this library's own answering modem, never against a real modem or server.
   `V90M_END_FAILED` in the start-up, `V90M_END_RETRAIN_FAILED` in a retrain
   and `V90M_END_LOST` in a renegotiation, with `V90A_ERR_RATE` in
   `v90m_diag.error`. Simulation and own answerer only.
+- V.92 calling with PCM upstream: our cleardown (`v90m_cleardown`) sends the
+  whole TRN2u of its renegotiation (V.92 9.8.2.1.2: 2400 symbols, or until
+  the answerer's SUVd). It took the SUVd heard in Phase 4 for this one's and
+  sent 12 symbols, too few for a receiver to train on. The call ends 0.6 s
+  after the request in place of 0.3 s. Simulation and own answerer only.
 
 ## 0.9.7 (2026-12-19)
 

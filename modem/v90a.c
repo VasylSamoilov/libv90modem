@@ -357,8 +357,12 @@ int v90a_cleardown(v90a_t *a)
     a->clearing = 1;
     a->rx_ready = a->tx_ready = 0;
     a->state = V90A_RENEG; a->t = 0;
-    if (a->pcm) { a->ru_due = 1; a->cpus_left = CLEAR_CPS; }    /* 9.11: a renegotiation, CPu with drn = 0 */
-    else go_s(a);
+    if (a->pcm) {
+        /* 9.11: a renegotiation, CPu with drn = 0; what an earlier one or
+         * Phase 4 heard is not this one's (v90a__renegotiate) */
+        v92aseq_restart(&a->aseq); a->got_suvd = a->got_cpd = a->got_ack = a->got_ed = 0;
+        a->ru_due = 1; a->cpus_left = CLEAR_CPS;
+    } else go_s(a);
     return 0;
 }
 

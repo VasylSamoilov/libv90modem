@@ -12,7 +12,9 @@
 #include "test.h"
 #include "v90link.h"
 #include "../modem/clock.h"
+#include "../modem/v90a_priv.h"
 
+#undef MS                       /* (v90a_priv.h has a 32-bit one) */
 #define MS(x) ((int64_t)(x) * 8)
 
 static vl_t L;
@@ -152,10 +154,20 @@ int main(void)
     printf("cleardown by us\n");
     {
         int64_t t0 = l->k;
+        int trn2u = 0;
+        CHECK_EQ_I(l->va.pcm, 1);
         CHECK_EQ_I(v90a_cleardown(&l->va), 0);
-        run_for(l, MS(4000));
+        while (l->k < t0 + MS(4000) && l->va.state != V90A_ENDED) {
+            vl_tick(l);
+            if (l->va.us == P_TRN2U && l->va.un > trn2u) trn2u = l->va.un;
+        }
         printf("  ours %d (error %d) after %d ms; digital %d (error %d)\n", l->va.state, l->va.error, (int)ms((int32_t)(l->k - t0)),
                l->v92d.state, l->v92d.error);
+        /* 9.8.2.1.2: TRN2u until 2400T, or until this renegotiation's SUVd
+         * (the digital modem's comes later here); not one heard in Phase 4 */
+        printf("  our TRN2u %d symbols\n", trn2u);
+        CHECK(trn2u >= 2390);
+        CHECK(l->k - t0 < MS(1000));
         CHECK_EQ_I(l->va.error, V90A_ERR_HANGUP);
         CHECK_EQ_I(l->v92d.state, V92D_FAILED);
         CHECK_EQ_I(l->v92d.error, V92D_ERR_CLEARDOWN);
