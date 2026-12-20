@@ -1432,7 +1432,8 @@ $(BUILD)/rec_orig: tools/rec_orig.c $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 # rec_orig's, through the public API (our transmit must be the recording's,
 # and the host's output the target's); cost-v92a counts the ARM
 # instructions of a second of its data mode, 0.5 to 1.5 s after it
-# connected (two stops, the difference) ----
+# connected (two stops, the difference), the bench's hash of the received
+# bits off (-n) ----
 .PHONY: cost-v92a
 cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_DEP)
 	@r=$(BUILD)/v92a.rec; $(abspath $(BUILD))/rec_orig v92 $$r > $(BUILD)/v92a.log || { cat $(BUILD)/v92a.log; exit 1; }; \
@@ -1441,8 +1442,8 @@ cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_D
 	 h=$$($(abspath $(BUILD))/bench_v92a $$r $$((c + 150))); a=$$($(QEMU) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 150))); \
 	 [ "$$h" = "$$a" ] || { echo "bench_v92a: host '$$h', target '$$a'"; exit 1; }; \
 	 echo "$$h" | grep -q 'differs from the recording in 0$$' || { echo "bench_v92a: not the recording's transmit ($$h)"; exit 1; }; \
-	 x=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 50))); \
-	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 150))); \
+	 x=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n $$r $$((c + 50))); \
+	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n $$r $$((c + 150))); \
 	 echo "$$h"; \
 	 echo "V.92 answering, PCM upstream: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
 $(BUILD)/bench_v92a: rig/bench_v92a.c $(STATIC)
