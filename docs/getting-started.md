@@ -39,8 +39,8 @@ make CFLAGS="-std=c99 -O3 -march=native -Wall -Wextra -Werror" BUILD=build/nativ
 
 On an x86-64 host, this made V.90 answering about 28 % faster (61 to
 44 ms of CPU for a 20 s call) and x2 about 15 % faster (107 to 91 ms).
-The output was bit for bit the same: `make check`, the 241 golden
-outputs and the 29 bench hashes all pass with these flags. A build with
+The output was bit for bit the same: `make check`, the golden
+outputs (`tools/golden.sh`) and the bench hashes all pass with these flags. A build with
 `-march=native` runs only on processors with the build host's
 instruction set, so build it on the server (or set `-march` to the
 oldest processor it must run on).
@@ -61,8 +61,12 @@ its part of the layout.
 
 ```
 cc -std=c99 prog.c $(pkg-config --cflags --libs libv90modem)              # shared
-cc -std=c99 prog.c $(pkg-config --cflags --libs --static libv90modem)     # static (adds -lm)
+cc -std=c99 prog.c $(pkg-config --cflags libv90modem) \
+   "$(pkg-config --variable=libdir libv90modem)/libv90modem.a" -lm         # static
 ```
+
+The static form names the archive: with both libraries installed, the
+linker takes the shared one for `pkg-config --libs --static` too.
 
 From the source tree without installing:
 `cc -std=c99 -Iinclude prog.c build/libv90modem.a -lm`.
@@ -273,7 +277,7 @@ and clears down; where the modulation has no cleardown signal
 (`V90M_ESTATE`) it just stops.
 
 The calling side has been tried in simulation and against this library's
-own answerer only, never against a real modem or server
+own answerer only, but for V.FC and HST, which have called a USR Courier
 ([calling.md](calling.md)).
 
 ```c

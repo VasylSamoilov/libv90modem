@@ -45,9 +45,9 @@ alone cannot identify its cause.
   up, two rate changes up, no retrain, the modem's SNR 59.7 dB; its counters
   293 blocks sent, 4 resent, 2 link NAKs, block error rate 0; pings across
   PPP 90 of 90 (average 148 ms, worst 590 ms). Not shown on a live call: a
-  client's retrain (it ends the call, as `V90M_END_RETRAIN_FAILED` within
-  some 70 ms of its Tone A in the replay of an earlier live call; no live
-  call since has asked for one), a pad or robbed bits, the rates between the
+  client's retrain (answered since 0.8.0, two a call: below, "Retrains";
+  until then it ended the call, as the replay of an earlier live call
+  showed; no live call since has asked for one), a pad or robbed bits, the rates between the
   start-up and 56000 held for long, any other x2 modem.
   (`docs/history/PROGRESS.md`, "k56 13, fix round 1";
   `docs/history/x2-facts.md`; the emulated Courier and the oracle before it:
@@ -98,9 +98,13 @@ alone cannot identify its cause.
   on data (14943 times at the caller, 5981 at the answerer in those 30
   min), each holding the received bits back for a few ms (below); no bit
   was lost or wrong.
-- **V.34 at 3429 symbols a second (0.8.0 F19, on by default): simulation
-  and our own pair only.** No real modem has trained with ours at 3429
-  yet; the D-Modem and BinModem runs at 3429 are a release gate.
+- **V.34 at 3429 symbols a second (0.8.0 F19, on by default): few real
+  callers so far.** The answerer has reached data at 3429 with Motorola's
+  SM56 soft modem over a local bridge (33600 down, 28800 up, 3 of 3;
+  `docs/history/live-0.8.md` A7) and live with a Trust Communicator 28K8
+  (CHANGELOG 0.9.3, 0.9.4), which is why our MP stops at 28800 once a
+  caller's asks for precoding there. The calling side at 3429 has met our
+  own answerer only.
   `V90M_OPT_V34_NO_3429` returns a call to 2400 / 3000 / 3200 sample for
   sample. Through G.711 at the default level the rate rule (TRN's 9 dB and
   3 dB a bit per symbol, about 3 dB in hand) stops at 31200 at 3429 (28800
@@ -314,11 +318,10 @@ alone cannot identify its cause.
   quieter samples still raise, has followed (untested). The echo
   canceller still adapts on the click.
   Also not covered: an impulse during training (training is not blanked, since some of its own
-  peaks are that loud); and bursts of clicks. There is no watch that ends
-  a K56flex call whose upstream stays deaf. Measured by mse alone, a
+  peaks are that loud); and bursts of clicks. Measured by mse alone, a
   line deafened by a click looks the same as a clean low-SNR line (Task 20,
-  `docs/history/audit-0.6.md`); x2's deaf watchdog (below) asks for 5 s of
-  it in a row.
+  `docs/history/audit-0.6.md`), so the deaf watches ask for 5 s of it in a
+  row: x2 then retrains (below), K56flex ends the call (`K56D_ERR_DEAF`).
 - **x2 on a noisy line retrains, then ends** (0.8.0, owner's decision
   D-F2; before, by the 0.6.0 ruling, there was no watchdog). In the noise
   test (RMS 92, some 23 dB) the call stayed up for 60 s with about 46 % of
@@ -409,8 +412,8 @@ alone cannot identify its cause.
   especially where no bearer fault is known. The jerk's real size on an HT802v2 is not known
   (40 samples is a guess). The data of the 2.6 s and of the retrain (some
   3 to 7 s) is lost; V.42 sends it again. **x2 and K56flex** share the
-  decoder and see the same, but have no retrain: they go on as before,
-  out of step (no line has shown it yet). The decoder never finds the
+  decoder and its watch: from 0.8.0 x2 retrains on it, K56flex ends the
+  call, `V90M_END_LOST` (no line has shown either yet). The decoder never finds the
   frames again by itself (no alignment search), and a lost packet with
   its timing kept is held as before (no retrain).
 
@@ -1165,8 +1168,9 @@ From 0.7.4.
 ## HST (answering)
 
 The answering branch, channel reversals, rate changes and the watchdogs
-shipped in 0.7.0. Measured against `sim/hstcall` only; no real HST modem
-has called it yet.
+shipped in 0.7.0. The figures below were measured against `sim/hstcall`
+only. A USR Courier V.Everything has since called it on the bench and
+reached data mode (`CHANGELOG.md`); no other real HST modem has.
 
 - **W, the wait after ANSam, is 650 ms, and up to 2000 ms while the back
   channel's band holds energy** (`HST_W_MS`, `HST_W_MAX_MS` in

@@ -804,7 +804,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
             p->in_reneg = 0;
             p->up_flags = (uint8_t)(p->up_flags & ~DX_RN_FRAMES);
             /* (after a resync: when, for the error watch's next alarm) */
-            p->up_flags2 = (uint8_t)((p->up_flags2 & DX_RESYNC) ? (DX_RS_ENTRY | (p->up_flags2 & 0x3Cu)) : 0u);
+            p->up_flags2 = resync_back(p->up_flags2);
             if (p->cfg.srch) sup34_search_data(p);
             enter(p, DX_DATA);
             /* #133: the caller's MP came after our MPs, so ours could not

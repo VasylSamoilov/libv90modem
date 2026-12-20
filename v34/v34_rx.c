@@ -587,6 +587,54 @@ static V90M_NOINLINE uint32_t acs(const uint32_t *pm, const uint32_t *bm, const 
     return best;
 }
 
+/* acs() for the 64-state code (nk 16), whose 16 predecessors of any state
+ * are four runs of four: states s, s + 1, s + 2, s + 3, s a multiple of 4
+ * with the run in its bits 3:4,
+ * and the labels l, l ^ 24, l ^ 26, l ^ 2 (test/test_acs64 holds rx->pred
+ * to it). The branch metrics are laid out once a step as rows of those
+ * four, and each metric carries its state in its low 6 bits, so that the
+ * least value is the least metric and, of equal ones, the first
+ * predecessor, as acs() has it. Only while every metric is below 2^25 (a
+ * sum and its state in 32 bits): else 0 with nothing written, and acs()
+ * does the step (a start, with states not yet reached; a subset without a
+ * point). Otherwise 1, acs()'s results, its return value in *bestp. */
+static V90M_NOINLINE int acs64(const uint32_t *pm, const uint32_t *bm, const uint8_t *pp,
+                               uint32_t *npm, uint8_t *prev, uint8_t *lab, unsigned *bsp, uint32_t *bestp)
+{
+    uint32_t pk[64], qb[32][4], any = 0, best = UINT32_MAX;
+    unsigned s, t, bs = 0;
+    for (s = 0; s < 64; s++) { uint32_t v = pm[s]; any |= v; pk[s] = v << 6 | s; }
+    for (s = 0; s < 32; s++) {
+        uint32_t v = bm[s];
+        any |= v; v <<= 6;
+        qb[s][0] = v; qb[s ^ 24][1] = v; qb[s ^ 26][2] = v; qb[s ^ 2][3] = v;
+    }
+    if (any >> 25) return 0;
+    for (t = 0; t < 64; t++, pp += 32) {
+        uint32_t cb, c;
+        const uint32_t *p = pk + pp[0], *q = qb[pp[1]];
+        cb = p[0] + q[0];
+        c = p[1] + q[1]; if (c < cb) cb = c;
+        c = p[2] + q[2]; if (c < cb) cb = c;
+        c = p[3] + q[3]; if (c < cb) cb = c;
+#define RUN4(o) p = pk + pp[o]; q = qb[pp[(o) + 1]]; \
+        c = p[0] + q[0]; if (c < cb) cb = c; \
+        c = p[1] + q[1]; if (c < cb) cb = c; \
+        c = p[2] + q[2]; if (c < cb) cb = c; \
+        c = p[3] + q[3]; if (c < cb) cb = c
+        RUN4(8); RUN4(16); RUN4(24);
+#undef RUN4
+        s = cb & 63;
+        cb >>= 6;
+        npm[t] = cb;
+        prev[t] = (uint8_t)s;
+        lab[t] = pp[2 * ((s & 3) | ((s >> 1) & 12)) + 1];
+        if (cb < best) { best = cb; bs = t; }
+    }
+    *bsp = bs; *bestp = best;
+    return 1;
+}
+
 /* The frame watch (README "Resynchronisation"). 9.6.3: the encoder makes
  * the parity of every 4D symbol's two subset labels Y0 ^ V0, Y0 from its
  * state and V0 the bit inversion "for purposes of superframe
@@ -694,7 +742,8 @@ static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
     /* add-compare-select, per target state. A state that cannot be reached
      * yet has metric PM_INF and never wins. st->pair first receives the
      * winning branch label, then the subset pair that gave its metric. */
-    best = acs(pm, bm, (const uint8_t *)rx->pred, ns, nk, npm, st->prev, st->pair, &bs);
+    if (nk != 16 || !acs64(pm, bm, (const uint8_t *)rx->pred, npm, st->prev, st->pair, &bs, &best))
+        best = acs(pm, bm, (const uint8_t *)rx->pred, ns, nk, npm, st->prev, st->pair, &bs);
     for (t = 0; t < ns; t++) {
         st->pair[t] = bpair[st->pair[t]];
         rx->pm[t] = (npm[t] >= PM_INF) ? PM_INF : npm[t] - best;

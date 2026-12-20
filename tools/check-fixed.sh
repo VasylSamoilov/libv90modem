@@ -15,7 +15,8 @@
 # Anything else fails: a soft-float helper (__aeabi_f*, __aeabi_d*,
 # __aeabi_i2d, __addsf3 ...), a libm function (sin, sqrt, lrint ...), any
 # other C library function. A symbol new to the library is added to ALLOW
-# only when it is an integer helper or a memory primitive.
+# only when it is an integer helper or a memory primitive. An NM that fails,
+# or finds no symbol defined, fails the check: nothing was looked at.
 set -u
 NM=$1; D=${2%/}; shift 2
 ALLOW='__aeabi_idiv __aeabi_idivmod __aeabi_uidiv __aeabi_uidivmod __aeabi_ldivmod __aeabi_uldivmod
@@ -28,13 +29,18 @@ ALLOC='malloc calloc realloc free'
 objs=$(printf '%s\n' "$@")
 [ -n "$objs" ] || { echo "check-fixed: no objects in $D"; exit 1; }
 n=$(echo "$objs" | wc -l | tr -d ' ')
-tmp=$D/.defined
+tmp=$D/.defined; out=$D/.nm
+trap 'rm -f "$tmp" "$out"' EXIT
+# to a file, not down a pipe: the pipe's status would be awk's
 # shellcheck disable=SC2086
-"$NM" --defined-only $objs | awk 'NF == 3 { print $3 }' | sort -u > "$tmp" || exit 1
+"$NM" --defined-only $objs > "$out" || { echo "check-fixed: $NM failed"; exit 1; }
+awk 'NF == 3 { print $3 }' "$out" | sort -u > "$tmp"
+[ -s "$tmp" ] || { echo "check-fixed: $NM names no symbol defined in $n objects"; exit 1; }
 fail=0
 for o in $objs; do
     rel=${o#"$D"/}
-    bad=$("$NM" -u "$o" | awk '{ print $NF }' | sort -u | comm -23 - "$tmp" \
+    "$NM" -u "$o" > "$out" || { echo "check-fixed: $NM -u $rel failed"; exit 1; }
+    bad=$(awk '{ print $NF }' "$out" | sort -u | comm -23 - "$tmp" \
         | awk -v allow="$ALLOW" -v alloc="$ALLOC" -v api="$([ "$rel" = api/v90modem.o ] && echo 1 || echo 0)" '
         BEGIN { n = split(allow, a); for (i = 1; i <= n; i++) ok[a[i]] = 1
                 n = split(alloc, m); for (i = 1; i <= n; i++) al[m[i]] = 1 }
@@ -42,6 +48,5 @@ for o in $objs; do
         { printf "%s%s", sep, $1; sep = " " }')
     [ -z "$bad" ] || { echo "check-fixed: $rel calls $bad"; fail=1; }
 done
-rm -f "$tmp"
 [ $fail -eq 0 ] || { echo "check-fixed: FAILED (no float, no libm, allocation only in api/v90modem.o)"; exit 1; }
 echo "fixed: $n objects, 0 float helpers, allocation only in api/v90modem.o"

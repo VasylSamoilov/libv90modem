@@ -1,0 +1,6 @@
+  the table: 64 states, four runs of four each, 0 not as acs64 reads them
+  random metrics below 2^25: 420000 steps, 0 differ
+  2^25 - 1 everywhere, at one place and at all but one: 0 differ
+  2^25 and more at one place, and a start: 385 steps left to acs, 0 not or not untouched
+  the decoder, 60000 symbols, 15137 steps of it put through acs, 1 more left to it by a state not reached: 0 differ, bits the same
+test_acs64: 6 checks, 0 failures

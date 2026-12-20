@@ -16,7 +16,7 @@ void sup34_rules(v34dx_t *p, int ev, int32_t inrow);
  * training watch on (suptrn.h) */
 static inline void sup34_data(v34dx_t *p, int ev, int32_t inrow)
 {
-    if (ev != V34UP_NONE || (p->up_spare & DX_SLIP_ON) || (p->up_flags & DX_UP_DROPPED) || (p->noisy_fl & SUP_NF_ON))
+    if (ev != V34UP_NONE || p->slip_on || (p->up_flags & DX_UP_DROPPED) || (p->noisy_fl & SUP_NF_ON))
         sup34_rules(p, ev, inrow);
 }
 /* a renegotiation's MP, our receive ceiling (the end of our TRN) */

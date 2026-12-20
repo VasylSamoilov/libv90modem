@@ -599,11 +599,11 @@ static void k56_reneg(void)
 /* The error watch's alarm after an unbroken run of bad symbols may be a
  * slip's and is answered by a resync where the drop would come (0.8.0 F19
  * review), but a run with no hole in the signal at its start (no fill: no
- * slip's) only DX_RS_RUN times in a streak of alarms: noise bursts of 1 s
+ * slip's) only RESYNC_RUN times in a streak of alarms: noise bursts of 1 s
  * (15 dB under the signal: past every rate's limit, short of dead) every
  * 2.5 s, which make such a run each time and pass before the resync's B1,
  * still step the rate down, and below the lowest a retrain comes. Each
- * streak's resyncs are bounded (DX_RS_RUN bypasses, the others by the
+ * streak's resyncs are bounded (RESYNC_RUN bypasses, the others by the
  * rules before them) */
 typedef struct { int r0, drops, most_between, renegs; } runs_t;
 /* (ramp: the noise that many dB a second louder, to as loud as the signal) */
@@ -645,8 +645,8 @@ static void long_runs(void)
            A.m.retrains ? "retrained" : A.m.state == V34A_ENDED ? "ended" : "in data", A.m.dx.rx_rate);
     CHECK(o.drops >= 2);
     CHECK(A.m.retrains >= 1 || A.m.state == V34A_ENDED || A.m.dx.rx_rate < o.r0);
-    /* each streak of resyncs bounded: DX_RS_RUN taken for slips, the others by the rules before them */
-    CHECK(o.most_between <= 2 * DX_RS_RUN + 2);
+    /* each streak of resyncs bounded: RESYNC_RUN taken for slips, the others by the rules before them */
+    CHECK(o.most_between <= 2 * RESYNC_RUN + 2);
 }
 
 /* ---------------- case 10: garbage that never stops ---------------- */
@@ -666,8 +666,8 @@ static void garbage(void)
            A.m.retrains ? "retrained" : A.m.state == V34A_ENDED ? "ended" : "in data", A.m.dx.rx_rate);
     CHECK(o.drops >= 1);
     CHECK(A.m.retrains >= 1 || A.m.state == V34A_ENDED);
-    CHECK(o.most_between <= 2 * DX_RS_RUN + 2);
-    CHECK(o.renegs <= (o.drops + 1) * (2 * DX_RS_RUN + 2));
+    CHECK(o.most_between <= 2 * RESYNC_RUN + 2);
+    CHECK(o.renegs <= (o.drops + 1) * (2 * RESYNC_RUN + 2));
 }
 
 /* ---------------- case 11: noise bursts that are no slip, spaced out ---------------- */
@@ -678,7 +678,7 @@ static void garbage(void)
  * count started afresh after each resync that held) 1 s bursts every 3 to
  * 5 s were resynced at 31200 for the whole call, garbled a second in every
  * few. They keep F19's rule: where the alarms make a streak (under
- * DX_RS_GAP_MS apart) the rate steps down after DX_RS_RUN bypasses, as
+ * RESYNC_GAP_MS apart) the rate steps down after RESYNC_RUN bypasses, as
  * F19 alone did; spaced wider (6 s) each alarm is a first one, answered by a
  * resync, as before F19 (a resync every 6 s, for the length of the call) */
 static void spaced_bursts(void)
@@ -691,11 +691,11 @@ static void spaced_bursts(void)
         printf("  noise bursts 1 s every %ld.%02ld s, 15 dB down, 88 s: %d drops, %d renegotiations, at most %d between two;"
                " %s, %d bit/s\n", SP[i] / 8000, SP[i] % 8000 / 80, o.drops, o.renegs, o.most_between,
                A.m.retrains ? "retrained" : A.m.state == V34A_ENDED ? "ended" : "in data", A.m.dx.rx_rate);
-        if (SP[i] <= 8000L * DX_RS_GAP_MS / 1000) {
+        if (SP[i] <= 8000L * RESYNC_GAP_MS / 1000) {
             /* a streak: down a rate (or a retrain), each streak's resyncs bounded */
             CHECK(o.drops >= 1 || A.m.retrains >= 1 || A.m.state == V34A_ENDED);
             CHECK(A.m.retrains >= 1 || A.m.state == V34A_ENDED || A.m.dx.rx_rate < o.r0);
-            CHECK(o.most_between <= 2 * DX_RS_RUN + 2);
+            CHECK(o.most_between <= 2 * RESYNC_RUN + 2);
         } else {
             /* each alarm a first one: a resync a burst, no more */
             CHECK(o.renegs <= 90 * 8000L / SP[i] + 1);
@@ -709,7 +709,7 @@ static void spaced_bursts(void)
  * its echo canceller): 20 or 60 ms of silence or of comfort noise (RMS 50,
  * about -50 dBm0), as a bearer's fill would make. Each burst's run then
  * begins at a hole, as a slip's does, and is taken for a slip's; but the
- * slips' budget (DX_BYP_*: 15 a minute, here 20 come) and their count of
+ * slips' budget (RESYNC_BYP_*: 15 a minute, here 20 come) and their count of
  * resyncs that relapse bound it: the rate drops within 90 s (20 ms holes:
  * once, then back up; before the re-review's fix such a
  * stream never dropped, F19's rule granting what the budget refused). A

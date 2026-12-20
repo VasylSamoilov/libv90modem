@@ -253,8 +253,8 @@ handled.
   28800 with PPP, held 3 min 50 s until we hung up, two rate changes up, no
   retrain, the modem's SNR 59.7 dB; its counters 293 blocks sent, 4 resent,
   2 link NAKs, block error rate 0; pings across PPP 90 of 90 (average 148
-  ms, worst 590 ms). Not shown on a live call: a client's retrain (it ends
-  the call), pads, robbed bits, another x2 modem ([limits.md](limits.md)).
+  ms, worst 590 ms). Not shown on a live call: a client's retrain
+  (answered since 0.8.0, above), pads, robbed bits, another x2 modem ([limits.md](limits.md)).
 - **CPU.** x2 data mode costs about 1.8 times V.90's (55.25 M ARM
   instructions a second against 30.74 M; the upstream the client
   dictates): one x2 call per ARM926 box, with V.42bis too; two do not fit
@@ -670,8 +670,9 @@ carries the data, including USR's link-request parameters and attention
 frames; see [error-control.md](error-control.md), [api.md](api.md)'s HST
 configuration and [limits.md](limits.md), "HST (answering)" for the
 watchdogs, evidence and remaining limits. It is experimental: tested in
-simulation and against the library's own HST peer, not yet against the
-owner's real Courier.
+simulation, against the library's own HST peer and in bench calls from a
+USR Courier V.Everything, which found several of the faults `CHANGELOG.md`
+lists under HST.
 
 **HST through the V.42 XID** (`V90M_OPT_HST_XID`, from 0.8.0, off by
 default) is the start-up a real Courier uses calling a Courier: V.8 with

@@ -303,8 +303,6 @@ typedef struct {
 void v32rx_init(v32rx_t *r, int answer, v32_putbit_fn putbit, void *user);
 void v32rx_tick(v32rx_t *r, int32_t sample);
 void v32rx_set_mode(v32rx_t *r, v32_rxmode mode);
-/* received line level, RMS in 16-bit sample units */
-int  v32rx_level(const v32rx_t *r);
 /* data mode: from now on decided symbols are held, not delivered (a full
  * hold delivers its oldest symbol and goes on holding); release: the held ones
  * delivered, holding ends */

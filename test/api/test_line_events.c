@@ -518,7 +518,7 @@ static void slips(void)
              * of unreported's in the row, 60 % over every row (a slip
              * the receiver rides out partly, or one the frame watch
              * catches, can cost less unreported than a reported one's
-             * DX_SLIP_HOST_MS wait); the false reports before them cost a
+             * RESYNC_SLIP_HOST_MS wait); the false reports before them cost a
              * renegotiation at most */
             long sr = 0, su = 0;
             CHECK(r.false_rst <= 1);

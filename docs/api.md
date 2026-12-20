@@ -60,7 +60,7 @@ Negative returns.
 |---|---|---|
 | `V90M_OK` | 0 | |
 | `V90M_EINVAL` | -1 | a NULL or misaligned argument, or a configuration value out of range |
-| `V90M_ENOTSUP` | -2 | a combination not implemented in this version: V.92 without V.90; x2 or K56flex without V.34, or calling; answering Bell 212A without V.22; calling, no modulation the calling role has |
+| `V90M_ENOTSUP` | -2 | a combination not implemented in this version: V.92 without V.90; x2 or K56flex without V.34; answering Bell 212A without V.22; calling, no modulation the calling role has |
 | `V90M_ENOMEM` | -3 | create could not allocate, or init was given too little memory |
 | `V90M_ESTATE` | -4 | not possible in the present state of the call |
 
@@ -91,7 +91,7 @@ version; the init functions check the length given):
 | field | |
 |---|---|
 | `role` | `V90M_ROLE_ANSWER` (0, the called modem) or `V90M_ROLE_ORIGINATE` (1, the calling modem) |
-| `modulations` | `V90M_MOD_*`; default all but V.92, Bell, x2, K56flex, HST, V.23, V.32terbo and V.FC. Either role: at least one (0 gives `V90M_EINVAL`), V.92 only with V.90 and V.32terbo only with V.32bis (else `V90M_ENOTSUP`); x2 and K56flex answering only and with V.34 (else `V90M_ENOTSUP`); HST calling only with V.22 (else `V90M_ENOTSUP`) |
+| `modulations` | `V90M_MOD_*`; default all but V.92, Bell, x2, K56flex, HST, V.23, V.32terbo and V.FC. Either role: at least one (0 gives `V90M_EINVAL`), V.92 only with V.90 and V.32terbo only with V.32bis (else `V90M_ENOTSUP`); x2 and K56flex only with V.34 (else `V90M_ENOTSUP`); HST calling only with V.22 (else `V90M_ENOTSUP`) |
 | `alaw` | the codec's law: 0 mu-law, 1 A-law |
 | `codec_linear_rx` | answering: 1 = the codec receives in 16-bit linear, with no G.711 quantiser on the receive path (V.92 then designs the upstream constellation without its share of the noise); 0 = the received samples went through G.711, also when handed over as linear values. Calling: unused |
 | `tx_level` | transmit RMS outside PCM modes, 16-bit units, 0 .. `V90M_TX_LEVEL_MAX` (16384; else `V90M_EINVAL`); default 3000. Near the top the peaks of V.34-family signals clip: a calling V.90 modem's V.34 upstream at 15360 or 16384 goes over full scale some tens of samples a call, and whether its B1 then gets through depends on the upstream rate the answerer picks. Back to back at 16384 (mu-law) the answerer picked 26400 and B1 failed up to 0.5.0; since 0.6.0's start-up it picks 24000 and the call connects. That is luck of the measurement, not headroom: 15360 is the level tested to connect |
@@ -279,7 +279,7 @@ in `v90m_state.modulation`, `v90m_diag.selected` and
 `V90M_CONN_VFC` name the family exactly, and only `v90m_get_conn` and
 `v90m_decision.conn` give them:
 
-`v90m_conn v90m_get_conn(const v90m_t *m)` (Unreleased): the connection in
+`v90m_conn v90m_get_conn(const v90m_t *m)` (0.8.14): the connection in
 force (during a retrain the one before, after the end the last), as
 `v90m_state.modulation` but for `V90M_CONN_V32` where the far end's rate
 signal (R2 answering, R1 calling) had B4 or B8 clear (V.32bis
@@ -308,7 +308,7 @@ specification was to hand to tell its caller from V.22's: docs/limits.md).
 | `V90M_END_NO_ANSWER_TONE` | calling only: no answer tone came |
 | `V90M_END_NO_JM` | calling only: ANSam came, but no JM in answer to CM (V.8) |
 | `V90M_END_NO_COMMON` | V.8 found no modulation in common with the far modem |
-| `V90M_END_RETRAIN_FAILED` | V.90 / V.92, V.34 (either role) (appended): a retrain failed (in its Phase 2, 3 or 4), or one more was due past the limit (see `v90m_retrain`; after data mode only: a start-up that never reached it ends `V90M_END_FAILED`, answering from 0.8.0, calling from the version after 0.9.7); answering x2: the client asked for a retrain in data mode or its rate change (its Tone A), which x2 cannot serve (0.8.0: x2 retrains, spec X1; one more due past the two a call, the client's or ours, among them the deaf watchdog's, ends it so); answering HST, holding the back channel at the lowest agreed rate: 3 failed retrains within 10 s, or the 4th loss of data mode within 30 s |
+| `V90M_END_RETRAIN_FAILED` | V.90 / V.92, V.34 (either role) (appended): a retrain failed (in its Phase 2, 3 or 4), or one more was due past the limit (see `v90m_retrain`; after data mode only: a start-up that never reached it ends `V90M_END_FAILED`, answering from 0.8.0, calling from the version after 0.9.7); answering x2 (which retrains from 0.8.0, spec X1): one more retrain due past the two a call, the client's or ours, the deaf watchdog's among them; answering HST, holding the back channel at the lowest agreed rate: 3 failed retrains within 10 s, or the 4th loss of data mode within 30 s |
 | `V90M_END_X2_FAILED` | answering (appended): the client took up x2 (its marker came) and the x2 start-up, or a rate change of the client's, did not complete |
 | `V90M_END_K56_FAILED` | answering (appended): K56flex was agreed and went past the point of no return (our INFO1a flagged), and the start-up, a rate renegotiation or a retrain of the client's did not complete, or the client retrained a third time in a row |
 | `V90M_END_HST_FAILED` | (appended) calling (0.9.0): our switch to HST after our DM not in data within 5 s (`ORIG_ERR_HST_LINK`); answering: an HST call had no MNP link within its limit, 15 s after HST began (a host that did not clear down when the endpoint gave up, `V90M_EC_R_NO_EC`) |
@@ -398,7 +398,7 @@ if (st.end != V90M_END_NONE && !d.data_reached)
 *v90m_conn_name(v90m_conn c)`: short names for a log line, never NULL,
 `"?"` outside the enum, the same within 0.7.x. Modulations: `none`,
 `V.21`, `V.22`, `V.22bis`, `V.90`, `V.34`, `V.32bis`, `V.92`, `Bell 103`,
-`Bell 212A`, `x2`, `K56flex`, `HST`, `V.23`, `V.FC`, and (Unreleased) `V.32`,
+`Bell 212A`, `x2`, `K56flex`, `HST`, `V.23`, `V.FC`, and (0.8.14) `V.32`,
 `V.32terbo`.
 
 `const char *v90m_err_name(int code)`: the name of an `error`, `"none"`
@@ -1121,7 +1121,7 @@ their own) shows the gap.
 | member | |
 |---|---|
 | `seq` | the decision's number this call, from 1 (the shadow records numbered on their own, from 1) |
-| `ms` | data mode this call, ms, at the end of the block it came in (it stands still in a renegotiation or retrain). (Unreleased) A record made in a start-up, before the call's first data mode (`v92_no_rate`): the call's time, ms from its first sample |
+| `ms` | data mode this call, ms, at the end of the block it came in (it stands still in a renegotiation or retrain). (0.8.14) A record made in a start-up, before the call's first data mode (`v92_no_rate`): the call's time, ms from its first sample |
 | `modulation` | the connection's |
 | `rule` | `v90m_rule`, the branch taken (`V90M_RULE_*`, only ever appended to): `v90m_rule_name` (below) |
 | `action` | `v90m_action`: `V90M_ACT_NONE` (nothing: a request refused, an up-step our own measure turned down), `_RENEG_SAME`, `_RATE_DOWN`, `_RETRAIN`, `_RATE_UP`, `_GIVE_UP`; `_COAST` (an alarm waits for the echo search) and `_REPAIR` (the canceller moved, the receiver put back) with the echo search (on unless `V90M_OPT_NO_ECHO_SEARCH`); `_REPAIR` also with `V90M_OPT_V32_SLIP_REPAIR` (the V.32 receiver moved back in step after a slip), `V90M_OPT_V90_SLIP_REPAIR` (the V.90 downstream's symbols numbered again) and `V90M_OPT_UP_SLIP_REPAIR` (the V.90 upstream's or V.34's receiver, or the V.92 PCM upstream's decoder, moved back in step) |
@@ -1140,7 +1140,7 @@ their own) shows the gap.
 | `evid` | `V90M_EVID_*`: `STEP`, `LEVEL` (3 dB from the data mode's own), `COLLAPSE` (the error 12 dB over the limit), `DEAD`, `LOST`, `HOLE` (within a second), `HOST_GAP`, `HOST_SLIP` (the host's reports within a second), `FRAMES` (the frame watch's suspicion), `B1_BAD`; with the echo search (within a second): `ECHO_MOVED` (it moved a canceller), `TX_SLIP` (it read a slip on the path to the far end) |
 | `echo_move` | with `V90M_EVID_ECHO_MOVED`, what the echo search last moved a canceller by, samples; 0 none |
 | `link` | the host's last `v90m_link_report`; `link.size` 0: none yet (`v90m_link_counts` ends with a `reserved0`, as `v90m_echo` does) |
-| `conn` | (appended, Unreleased) `modulation` named exactly, as `v90m_get_conn` names it, by the record's rates: `V90M_CONN_V32` or `V90M_CONN_V32TERBO` where `modulation` is `V90M_CONN_V32BIS`; else `modulation` itself |
+| `conn` | (appended, 0.8.14) `modulation` named exactly, as `v90m_get_conn` names it, by the record's rates: `V90M_CONN_V32` or `V90M_CONN_V32TERBO` where `modulation` is `V90M_CONN_V32BIS`; else `modulation` itself |
 
 A figure the modulation in force does not measure reads `V90M_NA`
 (-32768): the V.90 / V.92 caller has its watch's margin and the SNR only,
@@ -1186,7 +1186,7 @@ The rules (`V90M_RULE_*`, appended to only; `v90m_rule_name`):
 | `hst_louder` | HST's level (`V90M_OPT_HST_ADAPT`) | ... a step louder |
 | `vfc_lost` | V.FC, either role (#52) | the far carrier gone 1 s in data mode: the end (give up, cause `rx_lost`; the call ends `V90M_END_LOST`) |
 | `echo_armed` | V.34's echo search (0.9.0, #69) | a start-up reached data mode with the search on: it runs from here (none; once a start-up), so a call's log shows it on a line where it never finds anything. Made as data mode begins: its `ms` is 0 and its measurements are not yet taken (`V90M_NA`) |
-| `v92_no_rate` | the V.92 answerer's design of the PCM upstream (0.8.12, #88) | the design carries none of the upstream rates the caller's Ja enables (V.92 Table 30: CPd names an enabled rate or none): PCM upstream given up for the call, a retrain to V.90 with V.34 upstream (`V90M_ACT_RETRAIN`, cause `ours`). Made when the start-up or renegotiation ends; see "The V.92 upstream design". (Unreleased) Made in the call's first start-up, before any data mode, it carries the call's time in `ms`, `modulation` V.92, `tx_bps` the downstream rate the caller's CPu chose (0 when the design ended before CPu), `rx_bps` 0 (no upstream rate was designed), and `snr_db10` the PCM upstream training receiver's signal to error; the other figures are data mode's, `V90M_NA` (up to 0.8.13 it carried 0 ms, modulation none, rates 0 and every figure `V90M_NA`). A renegotiation's carries data mode's, as every other record |
+| `v92_no_rate` | the V.92 answerer's design of the PCM upstream (0.8.12, #88) | the design carries none of the upstream rates the caller's Ja enables (V.92 Table 30: CPd names an enabled rate or none): PCM upstream given up for the call, a retrain to V.90 with V.34 upstream (`V90M_ACT_RETRAIN`, cause `ours`). Made when the start-up or renegotiation ends; see "The V.92 upstream design". Since 0.8.14, made in the call's first start-up, before any data mode, it carries the call's time in `ms`, `modulation` V.92, `tx_bps` the downstream rate the caller's CPu chose (0 when the design ended before CPu), `rx_bps` 0 (no upstream rate was designed), and `snr_db10` the PCM upstream training receiver's signal to error; the other figures are data mode's, `V90M_NA` (up to 0.8.13 it carried 0 ms, modulation none, rates 0 and every figure `V90M_NA`). A renegotiation's carries data mode's, as every other record |
 | `sup_dead`, `sup_lost`, `sup_slip`, `sup_hole`, `sup_step`, `sup_long`, `sup_unknown`, `sup_noise`, `sup_room` | the supervisor, in shadow (0.9.0, stage 2; `shadow` 1 only) | the cause it named: below |
 
 `int v90m_link_report(v90m_t *m, const v90m_link_counts *c)`: the host's

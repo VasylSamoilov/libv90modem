@@ -184,7 +184,7 @@ count of V.32bis's rates, for a loop over them.
 * Diagnostics: `m.mt` (round trip as measured, samples, includes the
   caller's 64 T), `m.erle_db10` (echo attenuation at the end of TRN, 0.1 dB),
   `m.rx.mse` (decision error, 4096 = one signal-space unit squared),
-  `v32rx_level(&m.rx)` (received RMS), `m.seg_len[]` (symbols sent in each
+  `m.seg_len[]` (symbols sent in each
   state), `m.carrier`.
 
 The building blocks (`v32_scramble`, `v32_encode`, `v32_vit_*`, `v32tx_*`,

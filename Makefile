@@ -170,14 +170,14 @@ DEV      := $(BUILD)/$(NAME)-dev.a
 
 # ---- the simulator and the test suite ----
 SIM_SRC  := sim/g711.c sim/noise.c sim/filt.c sim/resamp.c sim/channel.c sim/v8call.c sim/callpeer.c sim/p2a.c sim/qammod.c \
-            sim/p34a.c v90/test/v90_dec.c sim/p2c.c sim/v34peer.c sim/v32call.c sim/v32line.c sim/v92chan.c sim/v92a.c sim/v92call.c sim/qca.c sim/v8bisc.c sim/dschan.c sim/x2call.c sim/k56call.c sim/mnppeer.c sim/hstcall.c sim/x2rtc.c \
+            sim/p34a.c v90/test/v90_dec.c v92/test/v92_info.c sim/p2c.c sim/v34peer.c sim/v32call.c sim/v32line.c sim/v92chan.c sim/v92a.c sim/v92call.c sim/qca.c sim/v8bisc.c sim/dschan.c sim/x2call.c sim/k56call.c sim/mnppeer.c sim/hstcall.c sim/x2rtc.c \
             sim/v42xid.c sim/hstxid.c sim/bert.c sim/impair.c sim/vfccall.c
 SIM_OBJ  := $(patsubst %.c,$(BUILD)/obj/%.o,$(SIM_SRC))
 # every modem source, and the modulations' directories
 MODEM_SRC := $(wildcard modem/*.c) \
              $(wildcard v90/*.c) $(wildcard v34/*.c) $(wildcard v32/*.c) $(wildcard vfc/*.c) $(wildcard v92/*.c)
 T_SRC    := $(SIM_SRC) $(MODEM_SRC)
-HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v92/*.h v90/test/v90_dec.h)
+HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v42/*.h v92/*.h v90/test/v90_dec.h v92/test/v92_info.h)
 # where the tests read their data files (test/test.h), unless EXTRA_CPPFLAGS names it
 TEST_DATA := $(if $(findstring TEST_DATA_DIR,$(EXTRA_CPPFLAGS)),,-DTEST_DATA_DIR="\"$(CURDIR)/test/data\"")
 T_CFLAGS := $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) $(TEST_DATA) -Iv90 -Imodem -Isim -Iv92 -Iv34
@@ -185,7 +185,7 @@ TESTS    := test_g711 test_noise test_filt test_resamp test_channel test_v21 tes
             test_v22tx test_v22rx test_v22bis test_v14 test_answer test_info test_dpsk test_probe test_p2 test_qamrx test_ec test_ecdly test_ecfind test_v34train test_sres test_answer_v90 test_p34 test_pcmenc \
             test_v34mp test_p2ans test_v34mod test_v34dx test_v34call test_answer_v34 test_answer_v32 test_answer_v90_v34 test_echo_search test_echo_union \
             test_p2_v92 test_v92call test_answer_v92 test_v92real test_answer_lin \
-            test_anstone test_v8orig test_orig test_orig_v32 test_p2call test_orig_v34 test_v90arx test_v90arx_robust test_v90adec test_v90dil test_p2v90 test_v90a test_orig_v90 test_v90_ata test_click_reneg test_orig_v90_te test_orig_seeds test_orig_retrain test_pcmtx test_v92aseq test_p2v92a test_v92a test_orig_v92 test_belltone test_orig_bell test_realcheck test_x2_pad test_answer_x2 test_x2rec test_x2map test_x2tx test_x2rt test_k56tab test_k56enc test_k56tx test_v8bismsg test_v8bis test_answer_k56 test_clock test_shared test_fixmath test_v34up test_ans_table test_exact test_interp_bound test_v90arx_paths test_small_exact test_v92_hostile test_hst_back test_hst_det test_hst_fwd test_hstcall test_suphst test_qca test_qcsig test_qc1a test_answer_qc test_p2_qc test_dsp_exact test_dsp_exact_nb \
+            test_anstone test_v8orig test_orig test_orig_v32 test_p2call test_orig_v34 test_v90arx test_v90arx_robust test_v90adec test_v90dil test_p2v90 test_v90a test_orig_v90 test_v90_ata test_click_reneg test_orig_v90_te test_orig_seeds test_orig_retrain test_pcmtx test_v92aseq test_p2v92a test_v92a test_orig_v92 test_belltone test_orig_bell test_realcheck test_x2_pad test_answer_x2 test_x2rec test_x2map test_x2tx test_x2rt test_k56tab test_k56enc test_k56tx test_v8bismsg test_v8bis test_answer_k56 test_clock test_shared test_fixmath test_v34up test_ans_table test_exact test_interp_bound test_v90arx_paths test_v90arx_upd test_small_exact test_v92_hostile test_hst_back test_hst_det test_hst_fwd test_hstcall test_suphst test_qca test_qcsig test_qc1a test_answer_qc test_p2_qc test_dsp_exact test_dsp_exact_nb \
             test_hstxid test_ans_hstxid test_impair test_orig_x2 test_x2demap test_orig_k56 test_k56dec test_v34_3429 test_v90_3429 test_answer_vfc
 # the slowest programs, split by case: `prog --cases` prints the count, `prog N`
 # runs case N alone, no argument all of them (tools/split-check.sh); the ARM
@@ -220,7 +220,7 @@ $(BUILD)/pic/%.o: %.c
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
 # with a program's symbols. Renamed, not made local: some targets' code
 # cannot reach a local symbol the way it reaches a global one.
-$(STATIC): $(LIB_OBJ) tools/symmap.sh
+$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
 	$(LD) -r -o $(BUILD)/$(NAME).o $(LIB_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/$(NAME).o > $(BUILD)/$(NAME).map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
@@ -228,7 +228,7 @@ $(STATIC): $(LIB_OBJ) tools/symmap.sh
 # what the static library defines: the public API, its internals renamed,
 # and the compiler's own helpers; nothing else
 .PHONY: check-symbols
-check-symbols: $(STATIC)
+check-symbols: $(STATIC) $(SHARED)
 	@bad=$$($(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | sed 's/^_v90m_/v90m_/' \
 	      | grep -vE '^(v90m_|__|\.)' || true); \
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines symbols outside v90m_*:"; echo "$$bad" | head; exit 1; fi; \
@@ -236,6 +236,12 @@ check-symbols: $(STATIC)
 	      | grep -E '^v90m__' | grep -vE '^v90m__i_' || true); \
 	 if [ -n "$$bad" ]; then echo "$(STATIC) defines internal v90m__* names not renamed v90m__i_*:"; echo "$$bad" | head; exit 1; fi; \
 	 echo "symbols: $(STATIC) defines only v90m_* ($$($(NM) -g --defined-only $(STATIC) | grep -c ' _*v90m__i_') internal)"
+	@$(NM) -g --defined-only $(STATIC) | awk 'NF >= 3 { print $$3 }' | grep '^v90m_' | grep -v '^v90m__i_' | sort > $(BUILD)/symbols.static; \
+	 $(NM) -D --defined-only $(SHARED) | awk 'NF >= 3 { print $$3 }' | sort > $(BUILD)/symbols.shared; \
+	 if [ ! -s $(BUILD)/symbols.shared ] || ! cmp -s $(BUILD)/symbols.static $(BUILD)/symbols.shared; then \
+	   echo "$(SHARED) does not export what $(STATIC) defines of the API (< static, > shared):"; \
+	   diff $(BUILD)/symbols.static $(BUILD)/symbols.shared | grep '^[<>]' | head; exit 1; fi; \
+	 echo "symbols: $(SHARED) exports the same $$(grep -c . $(BUILD)/symbols.shared) v90m_*"
 # Check the ELF SONAME against the ABI version used by the manifests.
 .PHONY: check-soname
 check-soname: $(SHARED)
@@ -343,7 +349,7 @@ $(BUILD)/pc.vars: .pc-force
 $(PCFILE): $(NAME).pc.in Makefile $(BUILD)/pc.vars
 	@mkdir -p $(BUILD)
 	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCDIR@|$(INCDIR)|' -e 's|@VERSION@|$(VERSION)|' $< > $@
-$(DEV): $(LIB_OBJ) $(SIM_OBJ)
+$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile
 	rm -f $@ && $(AR) rcs $@ $(LIB_OBJ) $(SIM_OBJ)
 
 install: lib $(BUILD)/v90m-replay
@@ -571,7 +577,7 @@ test-times:
 # With PAR, test-all owns the API tests and the shared log/entries.txt.
 # Keep the ordinary and sanitizer suites on the same list of targets.
 HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
-check: check-short-api $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
+check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -670,6 +676,10 @@ test-fixtures: $(BUILD)/v90m-replay $(BUILD)/rec_orig $(BUILD)/rec_hst $(BUILD)/
 	 else echo "  python3 not found: rtp2rec's self-test skipped"; fi
 	@echo "== tools/g711_path.py --self-test =="; if command -v python3 >/dev/null 2>&1; then python3 tools/g711_path.py --self-test; \
 	 else echo "  python3 not found: g711_path's self-test skipped"; fi
+# the check scripts fail when they have checked nothing (a broken nm, an empty share)
+.PHONY: check-tools
+check-tools:
+	@tools/test-check-tools.sh
 .PHONY: check-short-api
 check-short-api:
 	@sh tools/test-short-api.sh
@@ -900,7 +910,7 @@ $(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard
 $(BUILD)/bench_v90.arm: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iv42 -static -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
-	$(dir $(ARM_CC))arm-linux-strip $@
+	$(patsubst %gcc,%strip,$(ARM_CC)) $@
 $(BUILD)/bench_api: rig/bench_api.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
 $(BUILD)/bench_api.so: rig/bench_api.c $(SHARED)
@@ -1426,7 +1436,8 @@ $(BUILD)/rec_orig: tools/rec_orig.c $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
 # rec_orig's, through the public API (our transmit must be the recording's,
 # and the host's output the target's); cost-v92a counts the ARM
 # instructions of a second of its data mode, 0.5 to 1.5 s after it
-# connected (two stops, the difference) ----
+# connected (two stops, the difference), the bench's hash of the received
+# bits off (-n) ----
 .PHONY: cost-v92a
 cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_DEP)
 	@r=$(BUILD)/v92a.rec; $(abspath $(BUILD))/rec_orig v92 $$r > $(BUILD)/v92a.log || { cat $(BUILD)/v92a.log; exit 1; }; \
@@ -1435,8 +1446,8 @@ cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_D
 	 h=$$($(abspath $(BUILD))/bench_v92a $$r $$((c + 150))); a=$$($(QEMU) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 150))); \
 	 [ "$$h" = "$$a" ] || { echo "bench_v92a: host '$$h', target '$$a'"; exit 1; }; \
 	 echo "$$h" | grep -q 'differs from the recording in 0$$' || { echo "bench_v92a: not the recording's transmit ($$h)"; exit 1; }; \
-	 x=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 50))); \
-	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm $$r $$((c + 150))); \
+	 x=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n $$r $$((c + 50))); \
+	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n $$r $$((c + 150))); \
 	 echo "$$h"; \
 	 echo "V.92 answering, PCM upstream: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
 $(BUILD)/bench_v92a: rig/bench_v92a.c $(STATIC)

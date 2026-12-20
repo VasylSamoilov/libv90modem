@@ -248,7 +248,7 @@ never starts with HST's back channel.
    260 ms (`ORIG_USB1_MS` past the tone watch's 60 ms) while V.8 still
    listens for its answer tone starts V.22bis's caller. Bell's 2225 Hz,
    which the watch also hears, is told by the Bell watch first. Without HST
-   such a call ends `V90M_END_NO_TONE`, as before.
+   such a call ends `V90M_END_NO_ANSWER_TONE`, as before.
 2. V.22bis at 2400 bit/s, `CONNECTED`; V.42's ODP and ADP; our XID carries
    the USR "HST" set after the compression sets (flags 0x07, our rates
    under `max_down_bps`, 0xF1 6); no set when 9600 is not among them.
@@ -381,8 +381,8 @@ start-up failed if, and only if, the call ended and `data_reached` is 0
 
 ## Limits
 
-Everything on this page was tried in simulation and against this
-library's own answerer only. What a real digital modem sends in a retrain's
+Everything on this page but V.FC and HST (above) was tried in simulation
+and against this library's own answerer only. What a real digital modem sends in a retrain's
 Phase 2 is not known: this library's answerer sends no INFO0 there, V.92
 9.7 asks for "the full Phase 2", and the caller takes either form, tried
 only against its own answerer made to send INFO0d. One V.92 call takes

@@ -2,8 +2,9 @@
 
 A voice-band data modem in software: V.92, V.90, V.34, V.32bis, V.22bis,
 V.22, V.21, V.23, Bell 212A and Bell 103, started by V.8, and U.S. Robotics' x2
-and (experimental) K56flex on the answering side only, on mu-law lines and,
-with experimental options, on A-law lines (0.8.0), with V.42 error control
+and (experimental) K56flex, whose calling side is a test client for the
+answering one, on mu-law lines and, with experimental options, on A-law
+lines (0.8.0), with V.42 error control
 (LAPM) and V.42bis / V.44 compression. It answers (for V.90 and V.92 as the
 digital, server side) and calls (for V.90 and V.92 as the analogue, client
 side). Portable C99, fixed-point in the signal path, no allocation after
@@ -81,7 +82,8 @@ ones go out and what arrives is dropped).
   (client) side, and needs its received samples linear there
   (`v90m_process_linear` or `v90m_process_lin_rx`). For coverage by
   modulation, see [Calling](docs/calling.md).
-- **x2 and K56flex** (answering only; no calling side) are off by default.
+- **x2 and K56flex** are off by default, in either role; calling (0.8.0) is
+  a test client, tried against this library's own answerer only.
   To offer them, set `cfg.modulations |= V90M_MOD_X2` or `cfg.modulations
   |= V90M_MOD_K56` (each needs `V90M_MOD_V34`, which the default has). On
   a mu-law line that is all. In 0.8.0, options in `cfg.modulations` (bits
@@ -128,14 +130,16 @@ built and why; `docs/history/` keeps the development logs.
 | V.90 | digital (server) side | analogue (client) side | PCM downstream, V.34 upstream at 3000, 3200 and (0.9.0, on by default; `V90M_OPT_V34_NO_3429` leaves it out) 3429 symbols a second. Both: retrains and rate renegotiation begun by either end, cleardown. Calling: the DIL measured (pads, robbed bits, the law); its receiver asks for a renegotiation or a retrain when the line changes |
 | V.92 | digital side | analogue side | PCM upstream (24000 to 48000 bit/s) after V.90's start-up, retrains and rate renegotiation as V.90; falls back to V.90 when the other end does not take PCM upstream |
 | Bell 103 | `V90M_MOD_BELL103`, not in the defaults | the same | 300 bit/s FSK; answering a caller without V.8 that sends 1270 Hz; calling on the 2225 Hz Bell answer tone or a carrier in the Bell answer channel |
-| x2 | `V90M_MOD_X2` with V.34, not in the defaults: the server side | no | U.S. Robotics' 56k of 1997: PCM downstream 32000 to 56000 bit/s, V.34 upstream (28800; 31200 with `V90M_OPT_X2_UP31200`); the client's rate changes and retrains followed (retrains: 0.8.0), our own retrain on a lost upstream only with `V90M_OPT_X2_SERVER_RETRAIN`; mu-law, and A-law only with `V90M_OPT_X2_ALAW` (experimental, simulation only); no robbed bits; no way back to V.34 once the client takes it up (below, and [docs/answering.md](docs/answering.md)) |
-| K56flex | `V90M_MOD_K56` with V.34, not in the defaults: the server side; experimental | no | Rockwell's and Lucent's 56k of 1997, agreed in V.8bis before V.8: PCM downstream 32000 to 56000 bit/s behind no pad, 3 dB or 6 dB, with robbed bits; V.34 upstream; the client's renegotiations and retrains followed (ours never begun); mu-law, and A-law only with `V90M_OPT_K56_ALAW` (experimental, 0 dB only); training lengths SM56's, or a real server's with `V90M_OPT_K56_REAL` (experimental); a version 1 client declined, or taken with `V90M_OPT_K56_V1` (experimental); no way back to V.34 once the client takes it up ([docs/answering.md](docs/answering.md)) |
+| x2 | `V90M_MOD_X2` with V.34, not in the defaults: the server side | the same: the client side, a test peer (0.8.0) | U.S. Robotics' 56k of 1997: PCM downstream 32000 to 56000 bit/s, V.34 upstream (28800; 31200 with `V90M_OPT_X2_UP31200`); the client's rate changes and retrains followed (retrains: 0.8.0), our own retrain on a lost upstream only with `V90M_OPT_X2_SERVER_RETRAIN`; mu-law, and A-law only with `V90M_OPT_X2_ALAW` (experimental, simulation only); no robbed bits; no way back to V.34 once the client takes it up (below, and [docs/answering.md](docs/answering.md)) |
+| K56flex | `V90M_MOD_K56` with V.34, not in the defaults: the server side; experimental | the same: the client side, a test peer (0.8.0) | Rockwell's and Lucent's 56k of 1997, agreed in V.8bis before V.8: PCM downstream 32000 to 56000 bit/s behind no pad, 3 dB or 6 dB, with robbed bits; V.34 upstream; the client's renegotiations and retrains followed (ours never begun); mu-law, and A-law only with `V90M_OPT_K56_ALAW` (experimental, 0 dB only); training lengths SM56's, or a real server's with `V90M_OPT_K56_REAL` (experimental); a version 1 client declined, or taken with `V90M_OPT_K56_V1` (experimental); no way back to V.34 once the client takes it up ([docs/answering.md](docs/answering.md)) |
 | Bell 212A | `V90M_MOD_BELL212A` with V.22, not in the defaults | the same | 1200 bit/s; answering with 2225 Hz after 4 s of an unanswered V.22bis answer sequence; calling on hearing 2225 Hz (Bell 103 when no 1200 bit/s answer comes) |
 | V.FC | `V90M_MOD_VFC`, experimental and off by default | the same | Rockwell’s V.Fast Class negotiates one rate for both directions, 14400 to 28800 bit/s. See [bench results](vfc/README.md) and [caller detection](docs/calling.md#vfc). |
+| HST | `V90M_MOD_HST` with an MNP endpoint linked, experimental and not in the defaults | the same, through the V.42 XID of a V.22bis call | U.S. Robotics' asymmetric modulation: 7200 to 16800 bit/s one way, 450 or 300 the other, the channels turned round on demand. See [answering](docs/answering.md#hst) and [calling](docs/calling.md). |
 | V.23 | `V90M_MOD_V23`, not in the defaults | the same | 1200 bit/s forward channel (1300 / 2100 Hz; 600 bit/s in mode 1) / 75 bit/s backward channel (390 / 450 Hz) FSK; by default the answering side sends the fast channel, the calling side the slow one; turned round or half duplex (with `v90m_v23_rts`) by options; after V.8 or an answer tone; no error control |
 | V.14 | yes | yes | start-stop characters on the synchronous bit pump |
 | V.42 | yes | yes | LAPM, detection phase, start-stop fallback, breaks |
 | V.42bis, V.44 | yes | yes | V.44 preferred when both ends have it |
+| MNP | off by default | with HST only, off by default | V.42 (1996) Annex A, [error control](docs/error-control.md); class 5 compression when answering only, [docs/mnp5.md](docs/mnp5.md) |
 
 ### What has been tried where
 
@@ -201,9 +205,11 @@ built and why; `docs/history/` keeps the development logs.
     detector found in his recordings is found, 135 ms sooner), and the
     start-up's upstream rate, E and B1 timing and silence 2 changed
     (`CHANGELOG.md`).
-- **Calling, in simulation only:** every modulation of the calling side has
-  run against simulated lines and this library's own answerer, never
-  against a real modem or a real server. What it sends has been compared,
+- **Calling, in simulation only but for V.FC and HST:** every modulation of
+  the calling side has run against simulated lines and this library's own
+  answerer. V.FC has also connected to a USR Courier and to D-Modem, and
+  HST to a Courier in one bench call; nothing else has called a real modem
+  or a real server. What it sends has been compared,
   field by field, with what real callers sent in 106 recorded calls
   (`test/test_realcheck.c`); that checks the sequences' formats, not how a
   real answerer responds to them.
@@ -221,20 +227,21 @@ built and why; `docs/history/` keeps the development logs.
 - V.8 never falls back to Bell: a caller that has heard ANSam with a V.8
   modulation on offer goes V.8, and a V.8 exchange with nothing in common
   ends the call (`V90M_END_NO_COMMON`).
-- Calling against real modems and real servers: untested (above).
+- Calling real modems and real servers with anything but V.FC and HST:
+  untested (above).
 - A rate renegotiation of the calling side's own is not in the public API
   (the analogue V.90 / V.92 modem does one by itself when its receiver
   needs it).
-- x2: answering only, off unless `V90M_MOD_X2` is set; no calling side, no
-  robbed-bit lines, no symmetric x2 (a caller choosing it goes on as V.34),
-  no downstream cap (`max_down_bps` is advisory: a client's request above
+- x2: off unless `V90M_MOD_X2` is set; the calling side a test client for
+  this library's own answerer; no robbed-bit lines, no symmetric x2 (a
+  caller choosing it goes on as V.34), no downstream cap (`max_down_bps` is advisory: a client's request above
   it is served). A-law only with `V90M_OPT_X2_ALAW`, experimental,
   simulation only. 31200 bit/s upstream only with `V90M_OPT_X2_UP31200`,
   not shown on the emulated Courier. Retrains answered, but never on a real
   Courier. Our own retrain only with `V90M_OPT_X2_SERVER_RETRAIN`; no way
   back to V.34 once the client's marker has come.
-- K56flex: answering only, experimental, off unless `V90M_MOD_K56` is set;
-  no calling side, and we never renegotiate or retrain ourselves
+- K56flex: experimental, off unless `V90M_MOD_K56` is set; the calling side
+  a test client as x2's; we never renegotiate or retrain ourselves
   (`v90m_retrain` gives `V90M_ESTATE`). A-law only with
   `V90M_OPT_K56_ALAW` and at 0 dB only, never completed with a client.
   Version 1 clients declined unless `V90M_OPT_K56_V1`. Our modem has
@@ -304,8 +311,8 @@ calling side.
 ## Memory and CPU
 
 One modem, either role, takes `v90m_mem_size()` octets, at most
-`V90M_MEM_SIZE` (108 KiB) on every platform: 106568 on x86-64, 106092 on i386, ARMv5 to be
-measured at F15 (0.7.7: 106320, 105860 and 106016). The answering side's state sets it; the calling side's, whose
+`V90M_MEM_SIZE` (108 KiB) on every platform: 107344 on x86-64, 106856 on i386, 107032 on ARMv5
+(0.7.7: 106320, 105860 and 106016). The answering side's state sets it; the calling side's, whose
 modulations after V.8 share memory, is some 52 KiB, so making the calling
 side smaller no longer lowers `v90m_mem_size()`. A V.42 endpoint takes at
 most `V90M_EC_MEM_SIZE` (56 KiB; 54640 octets on x86-64, 54396 on i386), a start-stop
@@ -404,8 +411,10 @@ calling; the figures are downstream / upstream bit/s.
 | U.S. Robotics 56K FAX EXT of 1998 (x2, V.90 upgrade) | flash 5.1.4 | 2026-11-16 | V.90 54666 to 56000 / 28800; V.34 28800 when its V.90 start-up failed |
 | the same | flash 5.1.4 | 2026-11-21 | x2 56000 / 28800 with PPP, 3 min 50 s, two rate changes up, 4 of 293 blocks resent (0.5.0's V.42 and x2 fixes) |
 
-Not tried: any other modem, and the calling side against any real modem or
-server. Seven of these calls are kept as fixtures (`test/fixtures/`), which
+Not in this table: the bench calls with a USR Courier V.Everything in V.FC
+(both roles; [vfc/README.md](vfc/README.md)) and HST (`CHANGELOG.md`). Not
+tried: the calling side against a real modem or server in any other
+modulation. Seven of these calls are kept as fixtures (`test/fixtures/`), which
 `make check` replays.
 
 ## Reporting a bug

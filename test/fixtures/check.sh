@@ -1,8 +1,8 @@
 #!/bin/sh
-# check.sh [--record] REPLAY: replay every fixture of fixtures.txt that is
-# here (all at once) and check what the modem connected with against
-# fixtures.txt, and the whole trace against golden/<name>.txt (cxa.raw.xz:
-# golden/cxa.txt). Exit 1 on any difference. --record writes the traces
+# check.sh [--record] REPLAY: replay every fixture of fixtures.txt (all at
+# once; one that is not here is a failure, in another list it is skipped)
+# and check what the modem connected with against fixtures.txt, and the
+# whole trace against golden/<name>.txt (cxa.raw.xz: golden/cxa.txt). Exit 1 on any difference. --record writes the traces
 # to golden/ instead (the connection is still checked); a trace is
 # re-recorded only when a change explains it, and the commit says why.
 # V90M_FIXTURE_LIST (default fixtures.txt) and V90M_FIXTURE_DIR (default: this
@@ -22,6 +22,7 @@ tmp=${TMPDIR:-/tmp}/v90m-fixtures.$$
 rm -rf "$tmp"; mkdir -p "$tmp" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 list=$(grep -v '^#' "$FL" | grep .)
+[ -n "$list" ] || { echo "fixtures: no recording named in $FL"; echo "FIXTURES FAILED"; exit 1; }
 
 # replay each present fixture in the background: TMP/<name>.txt, .rc
 while IFS= read -r line; do
@@ -38,11 +39,17 @@ $list
 EOT
 wait
 
-fail=0
+fail=0; ran=0; skipped=0
 [ $rec -eq 1 ] && mkdir -p golden
 while IFS= read -r line; do
     f=${line%% *}; n=${f%.raw.xz}
-    if [ ! -f "$FD/$f" ]; then echo "  $f: not here, skipped"; continue; fi
+    if [ ! -f "$FD/$f" ]; then
+        # fixtures.txt's recordings are in the repository: one that is not here was never checked
+        if [ "$FL" = fixtures.txt ]; then echo "  FAIL $f: not here"; fail=1
+        else echo "  $f: not here, skipped"; skipped=$((skipped + 1)); fi
+        continue
+    fi
+    ran=$((ran + 1))
     want=$(echo "$line" | grep -o 'modulation [0-9]*, [0-9]* bit/s down, [0-9]* up')
     got=$(grep -o 'modulation [0-9]*, [0-9]* bit/s down, [0-9]* up' "$tmp/$n.txt" 2>/dev/null)
     rc=$(cat "$tmp/$n.rc" 2>/dev/null || echo none)
@@ -64,4 +71,4 @@ done <<EOT
 $list
 EOT
 if [ $fail -ne 0 ]; then echo "FIXTURES FAILED"; exit 1; fi
-echo "fixtures: all present ones pass"
+echo "fixtures: $ran replayed, all pass$([ $skipped -eq 0 ] || echo "; $skipped not here, skipped")"

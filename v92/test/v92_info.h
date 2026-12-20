@@ -1,4 +1,7 @@
-/* V.92 forms of the DPSK and V.21 information sequences:
+/* V.92 forms of the DPSK and V.21 information sequences. Test side only: the
+ * library has its own INFO and Quick Connect codecs (../../modem/info.c,
+ * qc.c) and no modem-on-hold. test/test_p2_v92.c holds info.c's V.92 forms
+ * to these, written separately from the same tables.
  *
  *   Phase 2 (8.4.1):   INFO0d (Table 15), INFO0a (Table 16), INFO1d
  *                      (Table 17), INFO1a (Table 18 when PCM upstream is
@@ -28,7 +31,7 @@
  */
 #ifndef V90D_V92_INFO_H
 #define V90D_V92_INFO_H
-#include "v92.h"
+#include "../v92.h"
 
 #define V92_INFO_HDR_BITS   12      /* fill + frame sync */
 #define V92_INFO0D_BITS     62

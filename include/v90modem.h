@@ -3,7 +3,8 @@
  * (LAPM, V.42bis, V.44, MNP and optional MNP5). Both roles: answering (for V.90 / V.92 the digital,
  * server side) and calling (for V.90 / V.92 the analogue, client side). The
  * calling role has been tried in simulation and against this library's own
- * answerer only, never against a real modem.
+ * answerer; only its V.FC and HST have also called a real modem (README.md,
+ * "Tried on real modems").
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * The API is NOT stable before version 1.0: any 0.x release may change it.
@@ -89,7 +90,8 @@ typedef struct v90m v90m_t;
 /* The calling role (V90M_ROLE_ORIGINATE) starts when the far end has
  * answered; dialling and call progress are the owner's. Every modulation of
  * the calling role has been tried in simulation and against this library's
- * own answerer only.
+ * own answerer only, but for V.FC (a USR Courier and D-Modem answered it)
+ * and HST (one call to a Courier).
  *  - V.21, V.22, V.22bis, V.32bis, V.34: after V.8, or without it after a
  *    pre-V.8 answer tone (V.22bis, V.21; V.32bis Annex A).
  *  - V.90 (V90M_MOD_V90) as the analogue modem. It needs the received samples
@@ -145,8 +147,10 @@ typedef enum {
  * has a cleardown signal. */
 #define V90M_MOD_BELL103  0x0040u
 #define V90M_MOD_BELL212A 0x0080u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults: x2, U.S. Robotics' 56k of 1997, as
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults: x2, U.S. Robotics' 56k of 1997. Calling (from 0.8.0): as its
+ * client, a test peer tried against this library's own answerer only
+ * (docs/calling.md, "x2 and K56flex"). Answering, what follows: as
  * its server. Offered on a mu-law line to a caller whose V.8 CM offers V.34
  * and no PCM: the JM and INFO0a of an x2 server. A caller that does not
  * take it up still gets V.34, but sees that JM (carrier inverted after
@@ -168,9 +172,10 @@ typedef enum {
  * more, or one that fails, ends it with V90M_END_RETRAIN_FAILED
  * (v90m_get_x2, v90m_get_restarts). */
 #define V90M_MOD_X2       0x0100u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults; experimental: K56flex (Rockwell and
- * Lucent, 1997) as its server. Offered on a mu-law line, in V.8bis before
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults; experimental: K56flex (Rockwell and Lucent, 1997). Calling
+ * (from 0.8.0): as its client, a test peer as x2's above. Answering, what
+ * follows: as its server. Offered on a mu-law line, in V.8bis before
  * V.8: at least 400 ms of silence after answering, CRe, and to a caller
  * that answers with CRd, a CL with the K56flex block; a caller whose MS
  * carries the block gets ACK(1), and K56flex is agreed (x2, offered too, is
@@ -794,7 +799,7 @@ typedef enum {
     V90M_CONN_V23,              /* (appended) V.23: by default tx_bps 1200 answering, rx_bps 1200
                                    calling, 75 bit/s the other way (the modulation flag above) */
     V90M_CONN_VFC,              /* (appended) V.FC (V90M_MOD_VFC): one rate both ways, 14400 to 28800 bit/s */
-    /* (appended, Unreleased) the V.32 family named exactly, only by
+    /* (appended, 0.8.14) the V.32 family named exactly, only by
      * v90m_get_conn and v90m_decision.conn: v90m_state.modulation,
      * v90m_diag.selected and v90m_decision.modulation stay V90M_CONN_V32BIS
      * for all three, as before */
@@ -1216,7 +1221,7 @@ const char *v90m_err_name(int code);
  * "V.32terbo". */
 const char *v90m_phase_name(v90m_phase p);
 const char *v90m_conn_name(v90m_conn c);
-/* (Unreleased) The connection in force (during a retrain the one before,
+/* (0.8.14) The connection in force (during a retrain the one before,
  * after the end the last), named as exactly as the modem knows it: as
  * v90m_state.modulation, except V90M_CONN_V32 where the far end's rate
  * signal (R2 answering, R1 calling) had B4 or B8 clear (V.32bis Table 5
@@ -1884,7 +1889,7 @@ typedef struct {
                                    lost (more than four waiting, the oldest dropped). The
                                    shadow records (shadow 1) are counted on their own */
     uint32_t    ms;             /* data mode this call, ms, at the end of the block it came in.
-                                   (Unreleased) A record made in a start-up, before the
+                                   (0.8.14) A record made in a start-up, before the
                                    call's first data mode (V90M_RULE_V92_NO_RATE): the
                                    call's time, ms from its first sample */
     v90m_conn   modulation;
@@ -1914,7 +1919,7 @@ typedef struct {
     int         echo_move;      /* (0.9.0, #26) the echo search's last move of a canceller,
                                    samples later (V90M_EVID_ECHO_MOVED); 0 none */
     v90m_link_counts link;      /* the host's last v90m_link_report; link.size 0: none yet */
-    v90m_conn   conn;           /* (appended, Unreleased) modulation named exactly, as
+    v90m_conn   conn;           /* (appended, 0.8.14) modulation named exactly, as
                                    v90m_get_conn names it, by the rates above:
                                    V90M_CONN_V32 or V90M_CONN_V32TERBO where modulation
                                    is V90M_CONN_V32BIS; else modulation itself */
