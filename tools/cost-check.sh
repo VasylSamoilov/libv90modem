@@ -96,6 +96,10 @@ bell\1 \3/p' ;;
 }
 # how many counts each target gives
 ALL_COUNTS=38
+# since, a full run: the fewest of them compared with REF. A bench or two that
+# REF's library cannot have is expected (the largest target gives 6); more is
+# a tree that was not laid out right
+MIN_COMPARED=30
 want() {
     case $1 in
     k56|v92a|spec) echo 1 ;; x2|v90c|v92c|hst|hst-fwd) echo 2 ;; v42) echo 3 ;;
@@ -129,12 +133,13 @@ count() {
 }
 
 # old_tree DIR: REF's library under this tree's benches, recorders,
-# simulator, tests' headers and Makefile (as they stand, committed or not)
+# simulator, tests (v*/test too: the simulator has sources there) and
+# Makefile (as they stand, committed or not)
 old_tree() {
     ours='Makefile rig sim test tools'
     theirs=$(git ls-tree --name-only "$REF" | grep -vxE "$(echo "$ours" | tr ' ' '|')|docs")
     git archive "$REF" $theirs | tar -C "$1" -xf - || return 1
-    git ls-files -- $ours ':!test/golden' ':!test/fixtures' | tar -cf - -T - | tar -C "$1" -xf - || return 1
+    git ls-files -- $ours 'v*/test/*' ':!test/golden' ':!test/fixtures' | tar -cf - -T - | tar -C "$1" -xf - || return 1
 }
 
 # verdict BASE NOW WHAT: each count of NOW against BASE's; 1 when one is over
@@ -204,7 +209,10 @@ if [ "$mode" = since ]; then
     if [ -n "$left" ] && [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::cost-check since $REF: not compared:$left"; fi
     all=$(cat "$W/since.new" "$W/since.left" | wc -l | tr -d ' ')
     echo "cost-check: $(wc -l < "$W/since.new" | tr -d ' ') of $all counts compared with $REF"
-    if [ "$TARGETS" = "$ALL" ] && [ "$all" -lt "$ALL_COUNTS" ]; then echo "COST-CHECK FAILED: a full run gives $ALL_COUNTS counts"; exit 1; fi
+    if [ "$TARGETS" = "$ALL" ]; then
+        [ "$all" -ge "$ALL_COUNTS" ] || { echo "COST-CHECK FAILED: a full run gives $ALL_COUNTS counts"; exit 1; }
+        [ "$(wc -l < "$W/since.new")" -ge "$MIN_COMPARED" ] || { echo "COST-CHECK FAILED: a full run compares at least $MIN_COMPARED counts"; exit 1; }
+    fi
     [ -s "$W/since.new" ] || { echo "COST-CHECK FAILED: no count could be compared with $REF"; exit 1; }
     verdict "$W/since.old" "$W/since.new" ""
     exit $?

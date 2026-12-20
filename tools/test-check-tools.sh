@@ -2,7 +2,7 @@
 # The check scripts fail when they have checked nothing: a tool that does not
 # work, a list that is not there, a share without work must not end as a pass.
 set -u
-unset PAR_SHARD PAR_SKIP PAR_TIMES PAR_TIMES_OUT PAR_API_KEYS
+unset PAR_SHARD PAR_SKIP PAR_TIMES PAR_TIMES_OUT PAR_API_KEYS TARGETS GITHUB_ACTIONS
 cd "$(dirname "$0")/.." || exit 1
 d=$(mktemp -d) || exit 1
 trap 'rm -rf "$d"' EXIT
@@ -60,8 +60,23 @@ if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
 p=; for a; do [ "$p" = -C ] && dir=$a; p=$a; done
 [ "$dir" = "$(pwd -P)" ] && half=now || half=ref
 eval "v=\$$half"
-case " $broken " in *" $half "*) [ $a = cost-v92a ] && exit 1 ;; esac
+case " $broken " in *" $half "*) case " ${which:-cost-v92a} " in *" $a "*) exit 1 ;; esac ;; esac
+A="ARM instructions"
 case $a in
+cost-x2) echo "x2 data mode: $v $A"; echo "V.90 data mode: $v $A" ;;
+cost-k56) echo "k56 data mode: $v $A" ;;
+cost-v34) echo "V.34 data mode: $v $A"; echo "V.90 data mode: $v $A"; echo "V.34 data mode, the echo search on: $v $A"
+    echo "V.34 data mode, the echo search on, our echo moved 160 samples at 10 s: $v $A" ;;
+cost-v90a) for p in 0 100; do echo "V.90 downstream receiver, $p ppm: data mode $v $A; Sd and TRN1d (0.7 s) $v"; done ;;
+cost-v90c) for p in 0 100; do echo "V.90 caller, $p ppm: data mode $v $A"; done ;;
+cost-v92c) for p in 0 100; do echo "V.92 caller, $p ppm: data mode $v $A"; done ;;
+cost-bell) for p in 103 212A; do echo "Bell $p caller: $v $A to data mode, $v in its first second"; done ;;
+cost-hst) for p in forward back; do echo "cost-hst: holding $p 1 M/s ($v $A)"; done ;;
+cost-hst-fwd) echo "HST forward receiver, 14400 data mode: $v $A"; echo "HST forward receiver, a switch by marks: $v $A, x" ;;
+cost-hst-back) for p in 450 300; do echo "HST two back receivers, one band-pass, the caller at $p: $v $A"
+    echo "HST back-channel detector, the caller at $p: $v $A"; done ;;
+cost-v42) for p in "no compression" "V.42 bis" V.44; do echo "V.42, $p: $v $A"; done ;;
+cost-x2-v42) for p in 32000 56000; do for c in none v42bis v44; do echo "x2 data mode at $p, V.42 $c: $v $A"; done; done ;;
 cost-spec) echo "Spectrogram: $v ARM instructions" ;;
 cost-v92a) echo "V.92 answering, PCM upstream: data mode $v ARM instructions" ;;
 *) exit 1 ;;
@@ -78,6 +93,10 @@ EOF
     want fail "cost-check since, counts of 0" since TARGETS="spec v92a" ref=0 now=0
     want fail "cost-check since, no number" since TARGETS="spec v92a" ref= now=
     want fail "cost-check since, 0 here" since TARGETS="spec v92a" now=0
+    want pass "cost-check since, a full run" since
+    want pass "cost-check since, a full run, REF without one bench" since broken=ref which=cost-x2-v42
+    want fail "cost-check since, a full run, most benches not over REF" since broken=ref \
+        which="cost-x2 cost-k56 cost-v34 cost-v90a cost-v90c cost-v92c cost-v92a cost-bell cost-hst cost-hst-fwd cost-hst-back cost-x2-v42"
     want fail "cost-check since, its directory is left" sh -c 'ls -d "$1"/cost/since.*/' sh "$d"
 fi
 
