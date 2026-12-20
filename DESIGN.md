@@ -400,7 +400,8 @@ which the digital modem waited out). Phase 2 also measures our clock
 against the network's from the digital modem's L2: each tone turns from
 20 ms block to block by its frequency times the offset, and a weighted
 least squares over the tones with 20 dB SNR gives the offset within 0.1
-ppm on the test lines. Recovery 9.2.2.2.1 to .3; no INFO1d ends the call.
+ppm on the test lines. Recovery 9.2.2.2.1 to .4: without INFO1d a retrain
+within Phase 2 (70 ms of silence, Tone A), one of its four restarts.
 
 **The echo canceller** learns on MD (V.90): MD is manufacturer defined
 and the digital modem is silent through it, so it is white noise at the

@@ -1864,6 +1864,12 @@ Every wait of a call is bounded, and every end of a call has an end code
   ends the call when V.90's or V.92's Phase 2 (a retrain's included) or
   V.34's lasts 30 s, or V.90's or V.92's Phases 3 and 4 last 60 s. A normal
   Phase 2 takes 3 to 5 s.
+- **Phase 2, calling** (V.90, V.92): with no INFO1d within 2000 ms and two
+  round trips the caller sends Tone A again after 70 ms of silence
+  (9.2.2.2.4, 9.5.2.1) and goes on from its reversal. That, the other
+  time-outs (9.2.2.2.2, 9.2.2.2.3) and a repeated INFO0d are tried at most 4
+  times together. A far end gone from its INFO1d on ends the call some 10 s
+  later, 8 s more than up to 0.9.7.
 - **A retrain's Phase 2, calling** (V.90, V.92, V.34): each repeated INFO0
   of the answerer counts as one of Phase 2's 4 restarts, and a retrain's
   Phase 2 ends after 30 s: `V90M_END_RETRAIN_FAILED`. Start-up as a whole

@@ -36,13 +36,16 @@ typedef struct {
     const info1a_t *info1a;     /* the analogue modem sends this INFO1a instead of its own */
     int mute_first_in;          /* != 0: analogue -> digital dead while the digital modem is in
                                    this state before its first retrain within Phase 2 */
-    int quiet_info1d;           /* the digital modem's first INFO1d lost; the caller does not
-                                   start over (9.2.2.2.4) */
+    int quiet_info1d;           /* the digital modem's first INFO1d lost (2: every one); the caller
+                                   does not start over (9.2.2.2.4) */
+    int dead_info1d;            /* the digital modem gone from its INFO1d on */
     int a_rt_ms;                /* the caller, done with Phase 2 while the digital modem waits
                                    for INFO1a, retrains (Tone A, 9.5.2.1) this many ms later */
     int marks;                  /* the caller sends INFOMARKSa from 100 ms into its wait for
                                    INFO1d, in place of Tone A (9.2.2.2.4's, early) */
     int a_quiet;                /* the caller silent once our INFO1d has gone out */
+    int a_gives_up;             /* the caller silent for good where it would retrain within Phase 2
+                                   (9.2.2.2.4), as a caller that ends the call there */
     int answer_rt;              /* the caller answers our retrain (9.5.2.2): Tone B again */
     int mute_rev2_after_rt;     /* analogue -> digital dead in every P2D_WAIT_REV2 after our
                                    retrain within Phase 2 (its second reversal lost) */
@@ -109,7 +112,8 @@ static void run(const scen_t *s, run_t *r)
         dib[n % MAXD] = clip16(xd);
         td = (s->digital_dead_from && n >= s->digital_dead_from) ? 0 : p2d_tick(&r->d, dib[(n - s->dio / 2 + MAXD) % MAXD]);
         if (r->d.state == P2D_INFO1D) sent1d = 1;
-        if (s->quiet_info1d && !r->d.n_recover && r->d.state == P2D_INFO1D) td = 0;
+        if (s->quiet_info1d && (!r->d.n_recover || s->quiet_info1d == 2) && r->d.state == P2D_INFO1D) td = 0;
+        if (s->dead_info1d && sent1d) td = 0;
         if (r->d.state == P2D_RT_SIL && prev_d != P2D_RT_SIL) r->rt_sil++;
         if ((s->answer_rt && prev_d == P2D_RT_SIL && r->d.state == P2D_WAIT_REV1)
             || (s->a_rt_ms && !r->a_rt && r->a.state == P2L_DONE && r->d.state == P2D_WAIT_INFO1A
@@ -145,7 +149,8 @@ static void run(const scen_t *s, run_t *r)
             int was = r->a.state;
             ta = p2call_tick(&r->a, rxa);
             if (marks_on) { if (!dpsktx_busy(&mk)) dpsktx_send(&mk, ones, (int)sizeof ones); ta = dpsktx_tick(&mk); }
-            if (s->a_quiet && sent1d && !r->a_rt && (r->a.state == P2L_A_WAIT_INFO1D || r->a.state == P2L_FAILED)) ta = 0;
+            if (s->a_quiet && sent1d && !r->a_rt && (r->a.state == P2L_A_WAIT_INFO1D || r->a.state == P2L_FAILED || r->a.restarts)) ta = 0;
+            if (s->a_gives_up && r->a.restarts) ta = 0;
             if (s->info1a && was != P2L_A_INFO1A && r->a.state == P2L_A_INFO1A) {
                 /* in the tick that queued p2call's own INFO1a: ours instead, the same length */
                 uint8_t bits[INFO_MAX_BITS];
@@ -200,6 +205,7 @@ int main(void)
 {
     scen_t s;
     run_t r;
+    int i;
 
     printf("V.90 Phase 2: the analogue modem (p2call) against the digital modem (p2d)\n");
     s = base();
@@ -313,7 +319,7 @@ int main(void)
 
     /* 9.2.1.2.5: the caller's Tone A after our L2 not heard (before 0.8.0:
      * P2D_ERR_TONE_A); we retrain (9.5.1.1), the caller answers: re-made in
-     * a retrain's Phase 2 (p2call ends at 9.2.2.2.4, test answer_rt) */
+     * a retrain's Phase 2 (test answer_rt) */
     s = base(); s.mute_first_in = P2D_L2; s.answer_rt = 1; s.seconds = 20;
     run(&s, &r);
     report("no Tone A after our L2: our retrain (9.2.1.2.5)", &s, &r);
@@ -321,11 +327,19 @@ int main(void)
     check_ok(&s, &r);
     CHECK_EQ_I(r.rt_sil, 1); CHECK_EQ_I(r.a_rt, 1); CHECK_EQ_I(r.d.n_recover, 1);
 
+    /* ... our caller by itself: its Tone A on for INFO1d, it takes our Tone
+     * B after its 9.2.2.2.4 limit, within the window we give it */
+    s = base(); s.mute_first_in = P2D_L2; s.seconds = 20;
+    run(&s, &r);
+    report("... answered by the caller's 9.2.2.2.4", &s, &r);
+    CHECK_EQ_I(r.a.state, P2L_DONE); CHECK_EQ_I(r.d.state, P2D_DONE);
+    CHECK_EQ_I(r.rt_sil, 1); CHECK_EQ_I(r.a.restarts, 1);
+
     /* ... and a caller that does not answer our retrain (its Tone A on, no
-     * reversal): the error that began it, P2D_ERR_TONE_A, once the
+     * reversal, then gone): the error that began it, P2D_ERR_TONE_A, once the
      * caller's 9.2.2.2.4 window is past (P2D_RT_REV1_MS + 2 RTD + 300 ms
      * in WAIT_REV1), not P2D_ERR_REV 10 s on */
-    s = base(); s.mute_first_in = P2D_L2; s.seconds = 20;
+    s = base(); s.mute_first_in = P2D_L2; s.a_gives_up = 1; s.seconds = 20;
     run(&s, &r);
     printf("  no Tone A after our L2, our retrain unanswered: digital %d, error %d at %d ms, retrains in Phase 2 %d\n",
            r.d.state, r.d.error, r.d_done / 8, r.rt_sil);
@@ -388,6 +402,32 @@ int main(void)
     CHECK_EQ_I(r.d.state, P2D_FAILED);
     CHECK(r.d.error == P2D_ERR_TONE_A || r.d.error == P2D_ERR_TIME);
     CHECK(r.rt_sil <= P2D_MAX_RECOVER);
+
+    /* the caller's own recovery (9.2.2.2.4): no INFO1d within 2000 ms and
+     * two round trips, its retrain (9.5.2.1: 70 ms of silence, Tone A),
+     * which the digital modem takes as one (9.2.1.2.6) */
+    for (i = 0; i < 2; i++) {
+        s = base(); s.quiet_info1d = 1; s.v92 = i; s.seconds = 20;
+        run(&s, &r);
+        report(i ? "V.92: INFO1d lost, the caller's retrain" : "INFO1d lost, the caller's retrain (9.2.2.2.4)", &s, &r);
+        printf("    the caller's restarts %d\n", r.a.restarts);
+        CHECK_EQ_I(r.a.state, P2L_DONE); CHECK_EQ_I(r.d.state, P2D_DONE);
+        CHECK_EQ_I(r.a.restarts, 1);
+        CHECK_EQ_I(r.a.pcm_up, i);
+        CHECK_NEAR(r.a.rtd, s.d_ad + s.d_da, 3);
+        CHECK(r.a_done < 8 * 8000);
+    }
+    /* bounded: every one lost, and a digital modem that is gone */
+    s = base(); s.quiet_info1d = 2; s.seconds = 60;
+    run(&s, &r);
+    printf("  every INFO1d lost: the caller %d, error %d at %d ms, restarts %d\n", r.a.state, r.a.error, r.a_done / 8, r.a.restarts);
+    CHECK_EQ_I(r.a.state, P2L_FAILED);
+    CHECK(r.a.restarts <= 4 && r.a_done > 0 && r.a_done < 8 * 40000);
+    s = base(); s.dead_info1d = 1; s.seconds = 60;
+    run(&s, &r);
+    printf("  the digital modem gone from INFO1d on: the caller %d, error %d at %d ms, restarts %d\n", r.a.state, r.a.error, r.a_done / 8, r.a.restarts);
+    CHECK_EQ_I(r.a.state, P2L_FAILED); CHECK_EQ_I(r.a.error, P2L_ERR_REV);
+    CHECK(r.a_done > 0 && r.a_done < 8 * 13000);
 
     s = base(); s.drop_info1d = 1000; s.seconds = 40;
     run(&s, &r);

@@ -571,6 +571,16 @@ int32_t p2call_clock_q8(const proberx_t *r)
     return (int32_t)(q > 256000 ? 256000 : q < -256000 ? -256000 : q);
 }
 
+/* our retrain within Phase 2 (9.5.2.1): silence, then Tone A and 9.2.2.1.3
+ * again; one of the MAX_RESTARTS, past them the end (why) */
+static void retrain_v90(p2call_t *p, int why)
+{
+    if (p->restarts >= MAX_RESTARTS) { fail(p, why); return; }
+    p->restarts++;
+    dpsktx_off(&p->tx);
+    go(p, P2L_RT_SILENCE);
+}
+
 static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
 {
     int ev = dpskrx_tick(&p->rx, x);
@@ -704,7 +714,17 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
             p->t_info1a = p->now;
             go(p, P2L_A_INFO1A);
         } else if (p->t > MS(T_A_INFO1D_MS) + 2 * p->rtd) {
-            fail(p, P2L_ERR_INFO1A);                    /* 9.2.2.2.4: a retrain is not done here */
+            retrain_v90(p, P2L_ERR_INFO1A);             /* 9.2.2.2.4 */
+        }
+        break;
+
+    case P2L_RT_SILENCE:
+        if (p->t >= MS(70)) {
+            /* a late INFO1d is not an INFO0d: the receiver back at its length */
+            dpskrx_expect(&p->rx, INFO_PAYLOAD(INFO0D_BITS));
+            dpsktx_on(&p->tx);
+            p->tone_since = p->now;
+            go(p, P2L_A_INFO0);
         }
         break;
 
