@@ -472,7 +472,7 @@ typedef struct {
     int64_t   tone_ref;        /* level of the caller's tone */
     int       drop_run;
     int       ec_mu;           /* echo canceller step now */
-    int64_t   ec_best; uint32_t ec_block; int ec_stall;
+    int64_t   ec_best; uint32_t ec_block;
     uint32_t  trn1_min;           /* TRN1: 1280 symbols plus the round trip (the far echo of TRN is back only then) */
     int32_t   erle_db10;       /* echo attenuation reached in training, 0.1 dB (diagnostic) */
     unsigned  r2_rates;        /* what the caller offered, of our rates (cfg.rates) */
@@ -484,7 +484,6 @@ typedef struct {
     int       tx_ready, rx_ready;
     int       connected, bitrate;
     int       retrains;        /* retrains begun */
-    int32_t   tone_data_run;   /* data mode: how long an 1800 Hz tone has been there */
     int       carrier;         /* data mode: line signal present */
     int32_t   lost_run;        /* data mode: samples without it */
     /* call mode */

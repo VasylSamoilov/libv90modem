@@ -98,7 +98,7 @@ static void start(v32_t *m)
     m->ec_mu = -1;
     m->ca_len = 0; m->rerev = 0; m->drop_run = 0;
     m->rx_e_seen = 0; m->tx_ready = m->rx_ready = 0;
-    m->tone_data_run = 0; m->lost_run = 0; m->carrier = 0;
+    m->lost_run = 0; m->carrier = 0;
 }
 
 static void init(v32_t *m, const v32_cfg *cfg, int call)
@@ -116,7 +116,7 @@ static void init(v32_t *m, const v32_cfg *cfg, int call)
     m->nsamp = 0;
     m->t_ca = m->t_ac2 = 0; m->mt = 0;
     m->tone_ref = 0;
-    m->ec_best = 0; m->ec_block = 0; m->ec_stall = 0; m->erle_db10 = 0; m->trn1_min = TRN1_MIN;
+    m->ec_best = 0; m->ec_block = 0; m->erle_db10 = 0; m->trn1_min = TRN1_MIN;
     m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0; m->force_uncoded = 0;
     m->rt_again = m->rt_asked = 0;
     m->connected = 0; m->bitrate = 0; m->retrains = 0; m->retraining = 0; m->rt_why = V32_WHY_FAR;
@@ -256,7 +256,7 @@ static void tx_control(v32_t *m)
         if (m->seg >= 16) {
             v32_go(m, V32S_TRN1); v32tx_set_mode(t, V32_TX_TRN);
             m->ec_mu = 0;                       /* the caller is silent: full step */
-            m->ec_block = 0; m->ec_best = 0; m->ec_stall = 0;
+            m->ec_block = 0; m->ec_best = 0;
         }
         break;
     case V32S_TRN1:

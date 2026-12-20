@@ -81,7 +81,7 @@ void v32c_tx_control(v32_t *m)
         if (m->seg >= 16) {
             v32_go(m, V32S_C_TRN); v32tx_set_mode(t, V32_TX_TRN);
             m->ec_mu = 0;                       /* the answerer is silent: full step */
-            m->ec_block = 0; m->ec_best = 0; m->ec_stall = 0;
+            m->ec_block = 0; m->ec_best = 0;
         }
         break;
     case V32S_C_TRN:
