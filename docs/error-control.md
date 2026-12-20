@@ -46,8 +46,11 @@ One endpoint on the bit pump of a connected modem:
 ```
 getbit  -> v90m_ec_tx_bit(ec)          every bit the modem sends
 putbit  -> v90m_ec_rx_bit(ec, bit)     every bit the modem receives
-every ms   v90m_ec_tick(ec, ms)        timers (T400, T401, T403; MNP's T401, T402, T404)
+every ms   v90m_ec_tick_modem(ec, m, ms)
+                                       timers (T400, T401, T403; MNP's T401, T402, T404)
 octets     v90m_ec_write / v90m_ec_read
+data stops, moves, new rates (the modem's events)
+           v90m_ec_line_stopped, v90m_ec_line_restored, v90m_ec_set_rates
 ```
 
 `v90m_ec_cfg_default(&cfg, originator)` fills the configuration:
@@ -432,16 +435,29 @@ External reports via `v90m_link_report` remain diagnostic.
 static int  get_bit(void *u) { (void)u; return ec_on ? v90m_ec_tx_bit(ec) : 1; }
 static void put_bit(void *u, int bit) { (void)u; if (ec_on) v90m_ec_rx_bit(ec, bit); }
 
+/* cfg.on_event: without the first two a retrain runs the endpoint's timers
+ * out (start-stop mode in the detection phase, n400 later) */
+static void on_event(void *u, v90m_event ev)
+{
+    v90m_state s;
+    (void)u;
+    if (!ec_on) return;
+    if (ev == V90M_EV_DATA_STOPPED) v90m_ec_line_stopped(ec);
+    if (ev == V90M_EV_DATA_MOVING) v90m_ec_line_restored(ec);
+    if (ev == V90M_EV_RATES) { v90m_get_state(m, &s); v90m_ec_set_rates(ec, s.tx_bps, s.rx_bps); }
+}
+
 /* after each block of n samples */
 v90m_get_state(m, &st);
 if (st.connected && !ec_on) {
     v90m_ec_cfg_default(&c, originator);
     c.detect = !st.odp_bypass;
     v90m_ec_reset(ec, &c);
-    v90m_ec_set_rates(ec, st.tx_bps, st.rx_bps);    /* MNP's T401; again on V90M_EV_RATES */
+    v90m_ec_set_rates(ec, st.tx_bps, st.rx_bps);    /* MNP's T401 */
     ec_on = 1;
 }
 if (ec_on) v90m_ec_tick_modem(ec, m, n / 8);
+while (ec_on && (k = v90m_ec_read(ec, buf, sizeof buf)) > 0) user_data(buf, k);     /* also after the end */
 ```
 
 The complete programs are in [getting-started.md](getting-started.md).

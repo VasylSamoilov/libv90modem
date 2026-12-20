@@ -2452,6 +2452,7 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `v90m_ec_t *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err)` | `*err` as for `v90m_init` |
 | `int v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg)` | `V90M_OK`, or `V90M_EINVAL` for e or cfg NULL or a value outside the ranges, the endpoint left as it was |
 | `void v90m_ec_destroy(v90m_ec_t *e)` | NULL is fine |
+| `int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)` | (`V90M_HAS_MNP5`) an ordinary answering MNP link may take class 5: after each create, init or reset and before the first bits ([mnp5.md](mnp5.md)). `V90M_OK`; `V90M_EINVAL` for e NULL, `enable` not 0..1, `mnp.enable` 0, or 1 with `V90M_COMP_NEVER`; `V90M_ESTATE` once the negotiation has begun |
 | `int v90m_ec_tx_bit(v90m_ec_t *e)` | from the modem's getbit |
 | `void v90m_ec_rx_bit(v90m_ec_t *e, int bit)` | from the modem's putbit |
 | `void v90m_ec_tick(v90m_ec_t *e, unsigned ms)` | timers |
@@ -2472,6 +2473,7 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `int v90m_ec_get_break(v90m_ec_t *e, int *opt, int *len10ms)` | 1 with `*opt` and `*len10ms` when a break came (in its place among the octets read), else 0 |
 | `int v90m_ec_state(const v90m_ec_t *e)` | `V90M_EC_DETECT` ... |
 | `void v90m_ec_get_status(const v90m_ec_t *e, v90m_ec_status *st)` | |
+| `int v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status)` | the link supervisor's state and counts (`v90m_link_status`, below), since this connection was established and still after its end. `V90M_OK`; `V90M_EINVAL` for e or status NULL; `V90M_ESTATE` before a link was established, status all 0 |
 | `int v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info)` | (added in 0.8.0) How this call's HST was agreed: `via` `V90M_HST_VIA_NONE` (none yet, or not HST: every value -1, `trigger` `V90M_HST_BY_NONE`), `V90M_HST_VIA_LR` (the caller's LR with 0xC0) or `V90M_HST_VIA_XID` (`V90M_OPT_HST_XID`: the USR "HST" set in the V.42 XID); `their_flags`, `their_rates`, `their_f1`, the caller's 0xC0 flags and rates and 0xF1, and `our_flags`, `our_rates`, `our_f1`, ours (-1 absent; 0xF1 only on the XID path); `trigger`, on the XID path, `V90M_HST_BY_DM` (the caller's DM) or `V90M_HST_BY_CARRIER` (its carrier lost: the DM lost). Flags: bit 0 HST, bit 3 the back channel at 300; rates: bit n is 2400n bit/s. At any time. `V90M_OK`, or `V90M_EINVAL` for e or info NULL |
 
 Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
@@ -2488,11 +2490,16 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
   `V90M_EC_R_NEGOTIATION`, `V90M_EC_R_NO_EC` (16), `V90M_EC_R_COMPRESSION`,
   `V90M_EC_R_NO_SABME`.
 - Compression: `V90M_EC_COMP_NONE` (0), `V90M_EC_COMP_V42BIS`,
-  `V90M_EC_COMP_V44`.
+  `V90M_EC_COMP_V44`, `V90M_EC_COMP_MNP5`.
 - The protocol the answerer's detection chose (`v90m_ec_status.protocol`,
   added in 0.7.0): `V90M_EC_PROTO_NONE` (0, not yet), `V90M_EC_PROTO_LAPM`,
   `V90M_EC_PROTO_MNP`, `V90M_EC_PROTO_ASYNC` (start-stop, no error
   control).
+- The link supervisor's state (`v90m_link_status.state`):
+  `V90M_LINK_NORMAL` (0), `V90M_LINK_RETRY` (what was sent again is not
+  acknowledged), `V90M_LINK_POLL` (the far end polls again and again without
+  progress),
+  `V90M_LINK_RECOVER` (smaller frames, until the line has been clean).
 
 ### `v90m_ec_status`
 
@@ -2520,6 +2527,19 @@ Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
 
 `v90m_ec_status` grew in 0.7.0 (the fields from `protocol` on,
 appended): rebuild against the new header.
+
+### `v90m_link_status`
+
+What the endpoint sees of the link by itself, either role, LAPM and MNP
+([error-control.md](error-control.md), "Automatic link supervision").
+
+| field | |
+|---|---|
+| `state` | `V90M_LINK_*` |
+| `blocked` | 1: nothing is judged now (an end busy, the line stopped) |
+| `limit`, `normal` | the most payload octets a new frame carries now, and the negotiated size |
+| `stalls`, `polls` | times data sent again, and the far end's polls, brought no progress |
+| `cuts`, `raises` | times `limit` went down, and up |
 
 ### V.32 start-up trace
 
