@@ -30,12 +30,13 @@ this library's own answering modem, never against a real modem or server.
 - V.90 and V.92 answering: the caller's retrain after a lost INFO1a is
   waited for 1 s longer. This library's own caller asks 3.3 s after it, just
   after the answerer had given the call up. Simulation only.
-- V.32bis and V.32terbo, either role: a retrain asked for again during a
-  retrain is heard, and a step of a retrain that fails starts another,
-  three in a row at most, each counted in `retrains`; one failed step used
-  to end a connected call. A far modem gone in a retrain ends the call
-  after some 30 s (was 10), and one that is there but never trains after up
-  to about 50 s. Simulation only.
+- V.32bis and V.32terbo, either role: a retrain that the far modem asks for
+  again is heard in the middle of it, and a step of a retrain that fails
+  starts another, three in a row at most and 60 s in all, each counted in
+  `retrains`; one failed step used to end a connected call. A far modem gone
+  in a retrain is given up after 12 to 20 s (was 10) with
+  `V32_ERR_NO_TONE`. S is recognised on lines that weaken 600 and 3000 Hz,
+  where start-ups and retrains used to fail. Simulation only.
 - x2 answering: the client's Tone A in a retrain's training is answered,
   within the two retrains a call. Simulation only.
 - K56flex calling: the server's E stands for an MP' of its that was lost.
