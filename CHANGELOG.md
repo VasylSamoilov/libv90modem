@@ -16,6 +16,9 @@ this library's own answering modem, never against a real modem or server.
   (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
   (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
   retrain then connects is not shown. V.92's answerer listened already.
+- V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
+  instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
+  The same bits sent and received.
 
 ## 0.9.7 (2026-12-19)
 

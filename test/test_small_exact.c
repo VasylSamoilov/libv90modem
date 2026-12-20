@@ -223,9 +223,9 @@ static void test_scramblers(void)
                 for (j = 0; j < N_SCR / N_STATES / 32; j++) {
                     uint8_t x[64], y[64];
                     int nb = (int)(1 + rnd_below(64)), k;
-                    for (k = 0; k < nb; k++) x[k] = (uint8_t)(rnd32() & 1);
+                    for (k = 0; k < nb; k++) x[k] = (uint8_t)rnd32();   /* (bit 0 of each is taken) */
                     for (k = 0; k < nb; k++) {
-                        int bit = x[k];
+                        int bit = x[k] & 1;
                         if (poly == V34_GPC) y[k] = (uint8_t)(desc ? v90_descramble_gpc(&b, bit) : v90_scramble_gpc(&b, bit));
                         else                 y[k] = (uint8_t)(desc ? v90_descramble_gpa(&b, bit) : v90_scramble_gpa(&b, bit));
                     }
