@@ -279,6 +279,7 @@
 0.8 v32/test_tx
 0.6 v32/test_v8
 0.1 v32/test_viterbi
+0.2 v34/arm_test_acs64
 2.8 v34/arm_test_bench
 6.1 v34/arm_test_ber
 2.0 v34/arm_test_constel
@@ -291,6 +292,7 @@
 0.5 v34/arm_test_shell
 0.2 v34/arm_test_train
 0.3 v34/arm_test_trellis
+0.6 v34/test_acs64
 0.8 v34/test_bench
 4.9 v34/test_ber
 0.2 v34/test_constel
