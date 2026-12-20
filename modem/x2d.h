@@ -24,8 +24,9 @@
  * time limits below (all well under 10 s).
  *
  * The client's retrain (spec X1, x2-facts.md "Retrain"): its Tone A (2400
- * Hz, with its 1800 Hz guard tone) for more than 50 ms in data mode or in
- * its rate change (X2D_RT): the exchange of modem/x2rt (our 70 ms of
+ * Hz, with its 1800 Hz guard tone) for more than 50 ms in data mode, in its
+ * rate change or in a retrain's own training (X2D_RT; the start-up's training
+ * has no such way back): the exchange of modem/x2rt (our 70 ms of
  * silence, Tone B, the reversals, our L1, its marker 0x69 on 2400 Hz), then
  * Phase 3 and 4 afresh as at the start-up (from X2D_WAIT_J: index 1, the
  * start-up's records and levels, a new receiver; the pad from its new MP).
@@ -165,7 +166,7 @@ typedef struct {
     int        index, pad_mode;     /* from the MP */
     int        tx_ready;
     int        down_rate, up_rate;  /* bit/s */
-    tonedet_t  tone_a;              /* the client's Tone A (a retrain) in data mode and its rate change */
+    tonedet_t  tone_a;              /* the client's Tone A (a retrain) in data mode, its rate change and a retrain's training */
     /* retrains (spec X1; growth of 0.8.0 inside answer_t.u: the exchange's
      * DPSK, probe and state, the counts and the report) */
     x2rt_t     rt;

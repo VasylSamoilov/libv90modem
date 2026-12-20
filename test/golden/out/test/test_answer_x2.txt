@@ -50,13 +50,13 @@
   x2 client's Tone A in data mode, guard 1 dB above: ended 2.150 s after the tone began, error 13, x2_failed 2
   x2 retrain_far (its Tone A twice): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 16.74 s: data again 8.34 s later
-     retrain 2 at 31.08 s: data again 8.34 s later
-     words down 45156 (lost 600, breaks 2), up 36029 (lost 16, breaks 2); down 32000 / up 24000 bit/s
+     retrain 2 at 31.08 s: data again 8.33 s later
+     words down 45162 (lost 594, breaks 2), up 36036 (lost 16, breaks 2); down 32000 / up 24000 bit/s
   x2 retrain_third: NO DATA, end 6 (error 14); retrains 3 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 16.74 s: data again 8.34 s later
-     retrain 2 at 31.08 s: data again 8.34 s later
+     retrain 2 at 31.08 s: data again 8.33 s later
      retrain 3 at 45.42 s: data again -1.00 s later
-     words down 36000 (lost 600, breaks 2), up 29204 (lost 16, breaks 2); down 32000 / up 24000 bit/s
+     words down 36000 (lost 594, breaks 2), up 29204 (lost 16, breaks 2); down 32000 / up 24000 bit/s
   x2 retrain_reneg (its Tone A in its rate change): data, end 0 (error 0); retrains 1 (client 1, ours 0; counted 1, far 1), last cause 1
      retrain 1 at 12.94 s: data again 8.33 s later
      words down 21848 (lost 290, breaks 1), up 17508 (lost 8, breaks 1); down 32000 / up 24000 bit/s
@@ -79,6 +79,58 @@
   x2 server_rt_on (its upstream muted, the option): data, end 0 (error 0); retrains 1 (client 0, ours 1; counted 1, far 0), last cause 4
      retrain 1 at 14.41 s: data again 8.11 s later
      words down 22007 (lost 2, breaks 1), up 17140 (lost 1013, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its Phase 3): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 13.82 s: data again 8.33 s later
+     words down 39687 (lost 300, breaks 1), up 31195 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its Phase 3, late): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 14.22 s: data again 8.33 s later
+     words down 38887 (lost 300, breaks 1), up 30595 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in quiet, our TRN): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 15.94 s: data again 8.72 s later
+     words down 34668 (lost 300, breaks 1), up 27430 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in quiet, our TRN, late): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 16.74 s: data again 8.33 s later
+     words down 33847 (lost 300, breaks 1), up 26815 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its Phase 4): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 18.33 s: data again 8.34 s later
+     words down 30648 (lost 300, breaks 1), up 24415 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its MP): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 19.90 s: data again 8.33 s later
+     words down 27528 (lost 300, breaks 1), up 22075 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its E): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again -1.00 s later
+     retrain 2 at 20.64 s: data again 8.33 s later
+     words down 26040 (lost 300, breaks 1), up 21036 (lost 20, breaks 2); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in quiet, our TRN, A-law): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.97 s: data again -1.00 s later
+     retrain 2 at 16.57 s: data again 8.33 s later
+     words down 34182 (lost 300, breaks 1), up 27067 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its Phase 3, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 14.05 s: data again -1.00 s later
+     retrain 2 at 15.85 s: data again 9.41 s later
+     words down 33217 (lost 780, breaks 1), up 26883 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in quiet, our TRN, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 14.05 s: data again -1.00 s later
+     retrain 2 at 18.61 s: data again 9.41 s later
+     words down 27697 (lost 780, breaks 1), up 22743 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training (Tone A again in its MP, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 14.05 s: data again -1.00 s later
+     retrain 2 at 22.17 s: data again 9.41 s later
+     words down 20578 (lost 780, breaks 1), up 17403 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 retrain_training, a third: NO DATA, end 6 (error 14); retrains 3 (client 2, ours 0; counted 2, far 2), last cause 1
+     retrain 1 at 12.74 s: data again 8.34 s later
+     retrain 2 at 23.08 s: data again -1.00 s later
+     retrain 3 at 26.28 s: data again -1.00 s later
+     words down 7998 (lost 300, breaks 1), up 7469 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+  x2 Tone A in the start-up's training: NO DATA, end 7 (error 3); retrains 1 (client 0, ours 0; counted 0, far 0), last cause 0
+     retrain 1 at 5.60 s: data again -1.00 s later
+     words down 0 (lost 0, breaks 0), up 0 (lost 0, breaks 0); down 0 / up 0 bit/s
   x2 up31200 (the option): data 46666 / 31200 bit/s, record word 0 F37C, the client's N 13; up 527472 bits 0 bad after
   x2 up_cap (max_up 28800): data 46666 / 28800 bit/s, record word 0 F33C, the client's N 12; up 486948 bits 0 bad after
   x2 cap_ignored (max_down 44000, it asks 14): data 54666 / 28800 bit/s, cap_ignored 1, record word 1 7FFF; down 965994 bits 0 bad
@@ -121,4 +173,4 @@
   x2 Phase 4 slip of 40 samples in the client's MP (at 9.589 s): data, end 0 (x2d error 0), up 473520 bits 0 bad
   x2 Phase 4 slip of 40 samples in its MP' and E (at 10.201 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
   the deaf watchdog's retrains in the other calls: 0
-answer_x2: 799 checks, 0 failures
+answer_x2: 1082 checks, 0 failures

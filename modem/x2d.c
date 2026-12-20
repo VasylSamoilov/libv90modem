@@ -495,6 +495,14 @@ uint8_t x2d_tick(x2d_t *d, int16_t rxs)
         else if (d->rt.state == X2RT_FAILED) end(d, X2D_ERR_RETRAIN);
         return octet;
     }
+    /* its Tone A in a retrain's training: it has given that up and begins its
+     * retrain again. The guard tone is asked for: the line carries its S, TRN
+     * and MP and what the canceller leaves of our Phase 3 and 4 (no block of
+     * either detector on them in test_answer_x2's calls) */
+    if (d->in_rt && tonedet_tick_guarded(&d->tone_a, x)) {
+        rt_begin(d, 0, WHY_FAR);
+        return d->state == X2D_ENDED ? SILENCE(d) : octet;
+    }
     if (d->rxmode == RX_WAIT_S) {
         (void)qamrx_tick(&d->up.rx, x);         /* input level for the AGC */
         if (sdet_tick(&d->sdet, x)) {

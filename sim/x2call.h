@@ -99,6 +99,9 @@ typedef struct {
                                retrain_ms into data */
     int rt_marker;          /* the retrain's marker body; 0 = 0x69 */
     int rt_no_rev;          /* its Tone A never reverses */
+    int rt_tr_st, rt_tr_ms; /* its own retrain in the middle of a training, rt_tr_ms into the
+                               x2c_state rt_tr_st (X2C_P3 to X2C_E; 0 none) */
+    int rt_tr_n;            /* ... of the training after this many retrains (0: the start-up's) */
     int reneg_b1_flags;     /* its rate changes' B1 carries HDLC flags, not ones */
     int reneg_again;        /* after a retrain, its rate changes counted afresh */
     int mute_at_ms, mute_ms;    /* its upstream silent mute_ms from mute_at_ms into data */
@@ -185,6 +188,7 @@ typedef struct {
     tonedet_t    tone_b;            /* the server's Tone B */
     int32_t      rt_end;            /* its marker out: Phase 3 70 ms later (-1 none) */
     int          rts;               /* its own retrains begun */
+    int32_t      tr_n;              /* samples in cfg.rt_tr_st (-1 its retrain from there begun) */
     int          muted, mute_done;  /* cfg.mute_ms under way; done */
     int32_t      mute_until;
     int          rn_total;          /* rate changes begun in the call (renegs: since the last
