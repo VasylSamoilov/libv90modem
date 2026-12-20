@@ -37,6 +37,10 @@ this library's own answering modem, never against a real modem or server.
   in a retrain is given up after 12 to 20 s (was 10) with
   `V32_ERR_NO_TONE`. S is recognised on lines that weaken 600 and 3000 Hz,
   where start-ups and retrains used to fail. Simulation only.
+- V.32bis and V.32terbo calling: a retrain asked for again at a long round
+  trip seldom waits out 10 s any more because the caller's S was too short:
+  S now lasts at least the longest round trip that led to data in the call.
+  Simulation only.
 - x2 answering: the client's Tone A in a retrain's training is answered,
   within the two retrains a call. Simulation only.
 - K56flex calling: the server's E stands for an MP' of its that was lost.
