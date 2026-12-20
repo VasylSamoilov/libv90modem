@@ -95,13 +95,24 @@ int32_t v32_db10(int64_t a, int64_t b);
  * (7.1, 7.2) */
 #define V32_RT_TONE (2 * 128 + 16)
 /* a retrain one of whose steps failed begins again, this often in a row;
- * data mode clears the count. (Not AC1's and C_AA's limit, 20 s without the
- * far end's tone: to begin again there would be to go on the same.) */
+ * data mode clears the count. (Not AC1's and C_AA's limit, below: to begin
+ * again there would be to go on the same.) */
 #define RT_AGAIN   3
 /* the far end's requests taken in the middle of a retrain, in a row: more
  * than a modem in trouble makes, and an end to it if something on the line
  * only looks like them */
 #define RT_ASKED   8
+/* retrains one in the other, from the first one's beginning until data moves:
+ * this long in all, then the end of the call (V32_ERR_TRAIN), whatever the
+ * far end does */
+#define T_RETRAINS MS(60000)
+/* AC1, C_AA: the far end's tone (or the answerer's reversal in it) not there:
+ * 20 s; in a retrain begun again because a step of ours failed 8 s (the
+ * longest wait seen in one that went on to data is 3.3 s, at a round trip of
+ * 800 ms), so that a far modem that has gone is given up 12 to 20 s after */
+#define T_NO_TONE  MS(20000)
+#define T_NO_TONE2 MS(8000)
+#define NO_TONE(m) ((m)->t_state > ((m)->rt_again ? T_NO_TONE2 : T_NO_TONE))
 
 /* state changes, either mode (v32.c): the next state; the end of the call
  * with error; a retrain from data mode or a renegotiation, or begun again

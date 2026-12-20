@@ -18,7 +18,6 @@
 
 #define TRN2_LEN   1280
 #define BIS_TRN1_MIN 2560        /* receiver training before a V.32bis rate choice */
-#define T_NO_TONE  MS(20000)     /* AC with no AA in reply */
 
 /* mean-square error, 4096 per signal-space unit squared, below which a rate
  * is taken (see README: decisions 2.8 standard deviations from a boundary).
@@ -67,26 +66,40 @@ void v32_step_failed(v32_t *m, int error)
  * (7.1, 7.2), where it has no place. Not while our S and TRN train the echo
  * canceller: our own echo, the canceller left half trained, can look like
  * the tone then, and what is asked there goes on past it.
- * The caller's AA has gone by R1; still there in AC2 a second after our
- * reversal's round trip (MT), the caller has begun again. Its S is no AA,
- * however long (NT and 256 T): behind a high-pass near 800 Hz nearly all of
- * it that arrives is at 1800 Hz too, and only the S detector tells the two
- * apart. The answerer's AC goes on for a round trip (NT) after our CC has
- * stopped: in C_LISTEN it counts when it began after that (100 ms to spare),
- * or still goes on a second later */
+ * The caller's AA has gone by R1. In AC2 the tone is its CC, which may end
+ * late: it has begun again there when the tone has turned over once more,
+ * to AA, and gone on (with no such turn, AC2's limit begins the next
+ * retrain). The caller's S is no AA, however long (NT and 256 T): on a
+ * line that takes the band's edges nearly all of it that arrives is at
+ * 1800 Hz too, and what tells the two apart is that S has lines at 600 and
+ * 3000 Hz at all (ln_run). The answerer's AC goes on for a round trip (NT)
+ * after our CC has stopped: in C_LISTEN nothing counts until that has gone
+ * by, with 100 ms to spare and by the longest NT of the call (a reversal
+ * that was none, or the answer to an AA-CC before this one, measures it
+ * short). Then it counts when it began after that, or has turned over since
+ * our CC stopped and gone on. One that never stopped nor turned may only be
+ * late too: it counts after T_REVERSAL, and only once (rt_late), so that an
+ * answerer that is always that late is waited out in the next retrain */
+#define GONE_ON (V32_RT_TONE * 5 / 3)        /* V32_RT_TONE in samples: 5 / 3 a half symbol */
 static int asked_again(v32_t *m)
 {
     int32_t over;
     if (!m->call) {
-        if (m->rx.s_run >= 40) m->rx.pure_run = 0;
+        if (m->rx.ln_run >= 16) m->rx.pure_run = 0;
         if (m->rx.pure_run <= V32_RT_TONE) return 0;
-        if (m->state == V32S_AC2) return (int32_t)m->t_state > m->mt + (int32_t)MS(1000);
+        if (m->state == V32S_AC2)
+            return (int32_t)(m->rx.rev_t - m->t_ac2) > 0 && (int32_t)(m->nsamp - m->rx.rev_t) > GONE_ON;
         return m->state >= V32S_R1 && m->state <= V32S_B1;
     }
     if (m->rx.ac_pure <= V32_RT_TONE) return 0;
     if (m->state != V32S_C_LISTEN) return m->state >= V32S_C_R2 && m->state <= V32S_C_B1;
-    over = (int32_t)m->t_state - m->nt - (int32_t)MS(100);
-    return over > (int32_t)MS(1000) || over > m->rx.ac_pure * 5 / 3;      /* (5 / 3 samples a half symbol) */
+    over = (int32_t)m->t_state - m->nt_max - (int32_t)MS(100);
+    if (over <= 0) return 0;
+    if (over > m->rx.ac_pure * 5 / 3) return 1;
+    if ((int32_t)(m->rx.ac_rev_t - V32_AC_LAT - m->t_rev2) > 0) return (int32_t)(m->nsamp - m->rx.ac_rev_t) > GONE_ON;
+    if (over <= (int32_t)T_REVERSAL || m->rt_late) return 0;
+    m->rt_late = 1;
+    return 1;
 }
 
 static void start(v32_t *m)
@@ -118,10 +131,10 @@ static void init(v32_t *m, const v32_cfg *cfg, int call)
     m->tone_ref = 0;
     m->ec_best = 0; m->ec_block = 0; m->erle_db10 = 0; m->trn1_min = TRN1_MIN;
     m->r2_rates = 0; m->rate = -1; m->v32_only = 0; m->plain = 0; m->force_uncoded = 0;
-    m->rt_again = m->rt_asked = 0;
+    m->rt_again = m->rt_asked = m->rt_late = 0; m->rt_time = 0;
     m->connected = 0; m->bitrate = 0; m->retrains = 0; m->retraining = 0; m->rt_why = V32_WHY_FAR;
     m->call = call;
-    m->t_rev1 = m->t_cc = m->t_rev2 = 0; m->nt = 0; m->snt_len = 0; m->pw_data = 0;
+    m->t_rev1 = m->t_cc = m->t_rev2 = 0; m->nt = m->nt_max = 0; m->snt_len = 0; m->pw_data = 0;
     m->r1_word = m->r2_word = m->r3_word = 0;
     v32rn_init(m);
     for (i = 0; i < V32S_NSTATES; i++) m->seg_len[i] = 0;
@@ -171,6 +184,7 @@ void v32_restart(v32_t *m, int why)
      * failure: 8 Note 3, and the policy is told (V32_PEV_RN_FAILED) */
     if (m->rn && m->rn_init) { m->rn_failed = 1; m->reneg_deaf = 1; }   /* (cleared only when data moves again) */
     v32rx_drop(&m->rx);
+    if (!m->retraining) m->rt_time = 0;
     m->retrains++; m->retraining = 1; m->rn = 0; m->rt_why = why;
     m->seg_len[m->state] = m->seg;
     if (m->call) v32c_start(m); else start(m);
@@ -342,7 +356,7 @@ static void rx_control(v32_t *m)
     v32rx_t *r = &m->rx;
     switch (m->state) {
     case V32S_AC1:
-        if (m->t_state > T_NO_TONE) v32_fail(m, V32_ERR_NO_TONE);
+        if (NO_TONE(m)) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_CA:
         if (m->t_state > T_REVERSAL) { v32_step_failed(m, V32_ERR_NO_TONE); break; }
@@ -457,7 +471,8 @@ int16_t v32_tick(v32_t *m, int16_t rx)
     tx = v32tx_tick(&m->tx);
     e = v32ec_tick(&m->ec, m->tx.ref, rx, m->ec_mu);
     v32rx_tick(&m->rx, e);
-    if (m->retraining && m->rt_asked < RT_ASKED && asked_again(m)) { m->rt_asked++; v32_restart(m, V32_WHY_FAR); }
+    if (m->retraining && ++m->rt_time > T_RETRAINS) v32_fail(m, V32_ERR_TRAIN);
+    else if (m->retraining && m->rt_asked < RT_ASKED && asked_again(m)) { m->rt_asked++; v32_restart(m, V32_WHY_FAR); }
     else if (m->call) v32c_rx_control(m); else rx_control(m);
     return tx;
 }

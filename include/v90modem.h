@@ -1630,7 +1630,8 @@ typedef struct {
 int      v90m_get_step(const v90m_t *m, v90m_step *s, size_t size);
 
 /* V.32 family, either role. At V32_ERR_TRAIN the last wait and receiver
- * remain available until reset. No received data bits are reported.
+ * remain available until reset (a retrain whose far end has gone ends at
+ * V32_ERR_NO_TONE, waiting NONE). No received data bits are reported.
  * Safe in callbacks. Supply sizeof(v90m_v32_start). Returns the library's
  * struct size and fills up to size bytes, or V90M_EINVAL for NULL or
  * size below sizeof(size_t). Check present before reading other fields. */

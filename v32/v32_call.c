@@ -18,7 +18,6 @@
  */
 #include "v32_priv.h"
 
-#define T_NO_AC    MS(20000)     /* AA with no AC (or no reversal in it) in reply */
 /* Our own AA-CC transition comes straight back as near echo before the
  * canceller has trained, and the AC detector sees the step: no reversal is
  * taken until it has gone by (the near window, a pulse, the detector). The
@@ -148,7 +147,7 @@ void v32c_rx_control(v32_t *m)
         if (r->ac_rev) {
             m->t_rev1 = r->ac_rev_t - V32_AC_LAT;
             v32_go(m, V32S_C_AA64);
-        } else if (m->t_state > T_NO_AC) v32_fail(m, V32_ERR_NO_TONE);
+        } else if (NO_TONE(m)) v32_fail(m, V32_ERR_NO_TONE);
         break;
     case V32S_C_CC:
         if (r->ac_rev && ((int32_t)(r->ac_rev_t - m->t_cc) < m->cfg.echo_delay + BLANK ||
@@ -159,6 +158,7 @@ void v32c_rx_control(v32_t *m)
             int32_t rt;
             m->t_rev2 = r->ac_rev_t - V32_AC_LAT;
             m->nt = (int32_t)(m->t_rev2 - m->t_cc);
+            if (m->nt > m->nt_max) m->nt_max = m->nt;
             /* far echo: back after the round trip, NT less the answerer's
              * 64 T; placed as the answerer does (v32.c) */
             rt = m->nt - SYM2SAMP(64);

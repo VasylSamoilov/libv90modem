@@ -245,6 +245,7 @@ typedef struct {
     int64_t    c4;                /* smoothed Re(y y*[-4]): S and S-bar */
     int64_t    sq;                /* smoothed power at 1800 Hz, for the same */
     int        s_run;             /* half symbols S has been present */
+    int        ln_run;            /* ... an 1800 Hz tone with S's lines at 600 and 3000 Hz, however weak */
     /* gain, equaliser, carrier */
     int32_t    gain;              /* Q16 */
     int64_t    agc_acc; int agc_n;
@@ -492,12 +493,15 @@ typedef struct {
     uint32_t  t_cc;            /* our AA-CC transition leaving (pulse centre) */
     uint32_t  t_rev2;          /* the CA-AC reversal at our input */
     int32_t   nt;              /* round trip as measured, samples (includes the answerer's 64 T) */
+    int32_t   nt_max;          /* the longest of this call */
     int32_t   snt_len;         /* symbols of S for NT */
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */
     uint8_t   force_uncoded, failed_state;       /* wait in progress on entry to V32S_FAILED */
     uint8_t   rt_again, rt_asked;   /* retrains begun in the middle of this one: ours (a step of it
                                        failed), the far end's (its tone); 0 once data moves */
+    uint8_t   rt_late;         /* calling: an AC that never stopped has been taken for a request */
+    uint32_t  rt_time;         /* samples since the first of them began, data mode not back */
     /* rate renegotiation (8), either mode, either role (v32_rn.c) */
     int       rn;              /* one is under way (data mode until the far E's 24 T are over) */
     int       rn_init;         /* 1: we began it (8.1), 0: the far end did (8.2) */

@@ -2549,6 +2549,10 @@ alongside `v90m_get_diag` before reset. Log changes to `waiting` and
 words, ending the trace at first data or failure. No payload or login
 capture is needed. On V32_ERR_TRAIN the wait distinguishes the caller's
 S before or after MT, R2 and E on answer, or R1, R3 and E on originate.
+That is a start-up's error, and a retrain's whose far end is there but
+never trains: one that fails starts another, three of ours in a row and
+60 s in all at most. A far end that has gone in a retrain ends it 12 to
+20 s later with V32_ERR_NO_TONE (its tone never came back) and no wait.
 A timeout identifies the unmet condition, not which end caused it.
 The longer synthetic matrix runs with `v32/build/test_caller --sweep`.
 
