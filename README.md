@@ -325,23 +325,28 @@ real ARM926 have not been measured): the box v90d runs on, an ARM926EJ-S
 at 400 MHz, runs the answering modem's V.90 data mode of 0.5.0 at 32 % of
 its CPU, which makes it about 122 M counted instructions a second. `make
 cost-check` counts every figure below and fails when one grows by more
-than 1 % over `test/golden/costs.txt` (docs/testing.md). 0.6.0 and audit 2
-(for 0.8.0) each did the same arithmetic in fewer instructions, with output identical
-bit for bit (`docs/history/audit-0.6.md`, `docs/history/audit-0.8.md`):
+than 1 % over `test/golden/costs.txt` (docs/testing.md). 0.6.0, audit 2
+(for 0.8.0) and audit 3 (for 0.9.8) each did the same arithmetic in fewer
+instructions, with output identical bit for bit (`docs/history/audit-0.6.md`,
+`docs/history/audit-0.8.md`, `docs/history/audit-0.9.8.md`):
 
-| | M instructions per second of line, data mode: audit 2, for 0.8.0 (0.6.0; 0.5.0) | heaviest single tick |
+| | M instructions per second of line, data mode: 0.9.8 (audit 2, for 0.8.0; 0.6.0; 0.5.0) | heaviest single tick |
 |---|---|---|
-| answering, V.90 | 30.74 (31.19; 39.20) | 87 k at 0.5.0 |
-| answering, V.92 (PCM upstream) | 28.97 (not counted) | not measured |
-| answering, V.34 | 31.80 (33.42; 40.53) | not measured |
-| answering, x2 (32000) | 55.25 (56.58; 82.57) | not measured |
-| answering, x2 with V.42 (our endpoint counted), 32000 / 56000: no compression; V.42bis; V.44 | 57.99 / 60.82; 68.35 / 76.51; 88.35 / 108.10 (0.6.0: 58.89 / 61.50; 69.24 / 77.19; 89.25 / 108.78; text that compresses far beyond real traffic: a ceiling) | not measured |
-| answering, K56flex (56000) | 31.52 (32.12; 39.27); a client that ignores our MP 57.22 (58.60; 84.43) | not measured |
-| calling, V.90 (0 / 100 ppm clock offset) | 46.87 / 50.81 (46.97 / 50.95; 55.11 / 59.31) | 100 k at 0.7.5 (start of Phase 2) |
-| calling, V.92 (0 / 100 ppm) | 60.17 / 64.59 (62.12 / 66.52; 69.95 / 74.32) | 100 k at 0.7.5 |
-| calling, Bell 103 / Bell 212A | 9.88 / 4.73 (9.88 / 4.66; 9.86 / 4.43) | 2.3 k / 2.8 k at 0.5.0 |
-| V.42 endpoint, 56 kbit/s both ways: none / V.42bis / V.44 | 6.02 / 9.89 / 10.29 (5.21 / 9.08 / 9.48; before 0.6.0's V.42 work 7.96 / 11.81 / 12.19) | |
-| HST, holding the forward channel / the back channel (14400) | 13.48 / 28.32 (0.7.0: 14.47 / 29.29) | not measured |
+| answering, V.90 | 31.31 (30.74; 31.19; 39.20) | 87 k at 0.5.0 |
+| answering, V.92 (PCM upstream) | 26.49 (28.97; not counted) | not measured |
+| answering, V.34 | 32.46 (31.80; 33.42; 40.53) | not measured |
+| answering, x2 (32000) | 51.13 (55.25; 56.58; 82.57) | not measured |
+| answering, x2 with V.42 (our endpoint counted), 32000 / 56000: no compression; V.42bis; V.44 | 53.98 / 56.76; 64.40 / 72.52; 84.44 / 104.11 (audit 2: 57.99 / 60.82; 68.35 / 76.51; 88.35 / 108.10; text that compresses far beyond real traffic: a ceiling) | not measured |
+| answering, K56flex (56000) | 31.81 (31.52; 32.12; 39.27); a client that ignores our MP 52.90 (57.22; 58.60; 84.43) | not measured |
+| calling, V.90 (0 / 100 ppm clock offset) | 46.80 / 51.07 (46.87 / 50.81; 46.97 / 50.95; 55.11 / 59.31) | 100 k at 0.7.5 (start of Phase 2) |
+| calling, V.92 (0 / 100 ppm) | 59.76 / 64.13 (60.17 / 64.59; 62.12 / 66.52; 69.95 / 74.32) | 100 k at 0.7.5 |
+| calling, Bell 103 / Bell 212A | 9.85 / 4.74 (9.88 / 4.73; 9.88 / 4.66; 9.86 / 4.43) | 2.3 k / 2.8 k at 0.5.0 |
+| V.42 endpoint, 56 kbit/s both ways: none / V.42bis / V.44 | 6.07 / 9.95 / 10.36 (6.02 / 9.89 / 10.29; 0.6.0: 5.21 / 9.08 / 9.48) | |
+| HST, holding the forward channel / the back channel (14400) | 13.50 / 28.59 (13.48 / 28.32; 0.7.0: 14.47 / 29.29) | not measured |
+
+Between 0.8.0 and 0.9.8 some counts grew with what was added to the modems
+(V.90 answering +1.9 %, V.34 +2.1 %, V.42 +0.8 to 1.0 %, HST holding the back
+channel +0.9 %).
 
 Not every change was cheaper. 0.7.0's MNP and HST work put a link check
 and an out-of-line receive step on every bit of every V.42 endpoint:
@@ -352,12 +357,12 @@ and V.44, and x2 with V.44 at 56000 at 110.32 M of the box's 122 M. No
 output and added the `make cost-check` gate. Bell 212A calling is 1.5 %
 dearer since 0.7.1 (`v90m_get_restarts`' per-sample bookkeeping).
 
-x2 costs about 1.8 times V.90 (`make cost-x2`, which measures V.90
+x2 costs about 1.6 times V.90 (`make cost-x2`, which measures V.90
 answering the same way): the V.34 upstream the client dictates (64-state
 trellis, non-linear encoding, expanded shaping). One x2 call fits the box,
-with V.42bis too (76.51 M at 56000); two do not (2 x 76.51 = 153.02 M of
-about 122 M; without compression 2 x 60.82 = 121.64 M, too close to the
-whole box to count on). K56flex
+with V.42bis too (72.52 M at 56000); two do not (2 x 72.52 = 145.04 M of
+about 122 M; without compression 2 x 56.76 = 113.52 M, 93 % of the box,
+too close to count on). K56flex
 costs about what V.90 does (`make cost-k56`), because it asks the client
 in its MP for the upstream V.90 has (16 states, linear, minimum shaping);
 a client that ignores that and sends x2's upstream costs about what x2
