@@ -745,6 +745,41 @@ int main(void)
     /* ---- a call that has had V.92 data gets one more start-up with PCM
      * upstream after a failure: 20 ms of silence in a rate renegotiation (the
      * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
+    printf("the caller's Tone A in place of Ru\n");
+    {
+        /* V.92 9.5.1.2: Tone A anywhere in Phase 3 is a retrain. Where its Ru
+         * was due it went unheard until the wait ended, 6 s in. In a first
+         * start-up, and in one after a retrain (whose later Tone A, in
+         * data mode, is heard as soon as ever) */
+        int k, t_ru[2], t_data[2];
+        for (k = 0; k < 2; k++) {
+            if (k) {
+                v92_call();
+                C.cfg.mute_pcm = C.pcm_starts + 1;
+                CHECK_EQ_I(answer_retrain(&A), 0);
+            } else {
+                scen(&s, V92, 0, 1, 1); s.mute_pcm = 1; start(&s);
+            }
+            for (t = 0; t < 8L * 20000 && A.phase != ANS_P3X; t++) run(1);
+            CHECK_EQ_I(A.phase, ANS_P3X);
+            run(1600);
+            CHECK_EQ_I(A.u.v92.state, V92D_WAIT_RU);
+            v92call_retrain(&C);
+            for (t = 0; t < 8L * 8000 && A.phase == ANS_P3X; t++) run(1);
+            t_ru[k] = (int)(t / 8);
+            CHECK_EQ_I(A.phase, ANS_RETRAIN); CHECK_EQ_I(A.u.v92.state, V92D_RETRAIN);
+            CHECK(t < 8L * 200);
+            CHECK_EQ_I(to_data(30000), 1); failed_why();
+            CHECK_EQ_I(A.modulation, k ? ANS_MOD_V92 : ANS_MOD_V90);
+            run(8000);
+            v92call_retrain(&C);
+            for (t = 0; t < 8L * 8000 && A.phase != ANS_RETRAIN; t++) run(1);
+            t_data[k] = (int)(t / 8);
+            CHECK(t < 8L * 200);
+        }
+        printf("  our retrain after the caller's begins: in place of Ru %d and %d ms, in data mode %d and %d ms\n",
+               t_ru[0], t_ru[1], t_data[0], t_data[1]);
+    }
     printf("one more V.92 start-up after a failed renegotiation\n");
     {
         static const int at[] = { 20, 1380 };

@@ -27,6 +27,7 @@
 
 /* time limits */
 #define T_RU_MS        6000     /* INFO1a to Ru: 70 ms nominal */
+#define T_RU_SIL_MS    70       /* ... the caller's silence: Tone A is listened for after it */
 #define T_JA_MS        6000     /* 9.5.1.2.1: 4500 ms + round trip from the end of INFO1a */
 #define T_SU_MS        5100     /* 9.5.1.2.2, from the start of TRN1d, plus a round trip */
 #define T_TRAIN_MS     8000     /* 9.5.2.1.11: CPt within 5000 ms of Su-bar */
@@ -1299,6 +1300,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
     case V92D_WAIT_RU:
         r = v92_p6_tick(&p->p6, x, RU_FLOOR);
         if (r & V92_P6_REV) {
+            tonedet_init(&p->tone_a, TONEDET_2400);     /* (its blocks counted from here, as without that wait's) */
             if (p->cfg.md_len > 0 && !p->revs) { p->revs = 1; enter(p, V92D_MD); break; }     /* 9.5.1.1.1 */
             p->trn_at = p->now - V92_P6_REV_LAG + 24 - TRN_LEAD;
             enter(p, V92D_TRN1U);
@@ -1645,7 +1647,14 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
     if (p->state >= V92D_RETRAIN) return octet;
 
     /* ---- receiver ---- */
-    if (p->state != V92D_WAIT_RU && p->state != V92D_MD && tonedet_tick(&p->tone_a, x)) { retrain(p, 0); return octet; }
+    /* the caller's Tone A (9.5.1.2, 9.7.1.2). Where its Ru is due too, once
+     * the 70 ms of silence after its INFO1a are over, its guard tone required
+     * as in V.90's Phase 3 (modem/p34d.c): a caller that could not go on
+     * after INFO1a went unheard until T_RU_MS. Not in MD, which may be any
+     * signal. The watch starts afresh at the end of that wait (tick_ph3) */
+    if (p->state == V92D_WAIT_RU) {
+        if (p->t > MS(T_RU_SIL_MS) && tonedet_tick_guarded(&p->tone_a, x)) { retrain(p, 0); return octet; }
+    } else if (p->state != V92D_MD && tonedet_tick(&p->tone_a, x)) { retrain(p, 0); return octet; }
 
     if (p->trn_at && p->now == p->trn_at) {
         p->trn_at = 0;

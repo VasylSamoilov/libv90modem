@@ -36,6 +36,10 @@ this library's own answering modem, never against a real modem or server.
   that does not hold the lowest rate, and a call without V.92 data yet. A
   line that carries PCM upstream no more takes one start-up longer to get
   to V.90 (21.3 s for 13.3 s in simulation). Simulation only.
+- V.92 answering with PCM upstream: a caller that asks for a retrain (Tone A
+  with its guard tone) where its first training signal, Ru, was due gets it
+  in 0.1 s. It went unheard for some 6 s, and the caller could be gone by
+  then. Simulation only.
 - V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
   instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.
