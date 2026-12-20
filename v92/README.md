@@ -131,11 +131,12 @@ differential sign of 6.4.1 (tested for all three codes).
 Cost, ARM instruction counts from qemu (`make cost-arm`), 64- and 48-point
 constellations, 36000 bit/s, all four filter sections in the encoder:
 
-    trellis 0 (16 states): encoder model 820, decoder 1649 instructions per symbol
-    trellis 1 (32 states): encoder model 819, decoder 2494 instructions per symbol
-    trellis 2 (64 states): encoder model 823, decoder 5528 instructions per symbol
+    trellis 0 (16 states): encoder model 709, decoder 1413 instructions per symbol
+    trellis 1 (32 states): encoder model 708, decoder 2005 instructions per symbol
+    trellis 2 (64 states): encoder model 712, decoder 4029 instructions per symbol
 
-At 8000 symbols/s that is 13, 20 and 44 million instructions per second.
+At 8000 symbols/s the decoder takes 11, 16 and 32 million instructions per
+second. Our CPd asks for the 16 states.
 These are instruction counts, not cycle counts on the ARM926.
 
 Sizes on ARM: `v92_dec_t` 6420 bytes, `v92_enc_t` 3308, `v92_map_t` 1562,

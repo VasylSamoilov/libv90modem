@@ -237,7 +237,8 @@ static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], u
 {
     uint32_t m2[2][8];
     uint8_t r2[2][8];
-    unsigned hf, s, s1, s2, l;
+    const uint8_t *pl;
+    unsigned hf, s, n, l;
 
     /* 2D subsets of the two halves: the better of the two residue pairs */
     for (hf = 0; hf < 2; hf++)
@@ -249,14 +250,19 @@ static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], u
             m2[hf][s] = va;
             r2[hf][s] = (uint8_t)ra;
         }
-    /* 4D subsets (branch labels): the best pair of 2D subsets */
+    /* 4D subsets (branch labels): the best pair of 2D subsets, its place in
+     * lr until the winners are known (every label has a pair:
+     * test/test_dec.c, test_step) */
     for (l = 0; l < d->nlab; l++) { lm[l] = 0xFFFFFFFFu; lr[l] = 0; }
-    for (s1 = 0; s1 < 8; s1++)
-        for (s2 = 0; s2 < 8; s2++) {
-            uint32_t v = m2[0][s1] + m2[1][s2];
-            l = d->pairlab[s1 << 3 | s2];
-            if (v < lm[l]) { lm[l] = v; lr[l] = (uint8_t)(r2[0][s1] | r2[1][s2] << 4); }
-        }
+    for (n = 0, pl = d->pairlab; n < 64; n += 4, pl += 4) {
+        uint32_t v1 = m2[0][n >> 3], v;
+        const uint32_t *q = &m2[1][n & 7];
+        v = v1 + q[0]; l = pl[0]; if (v < lm[l]) { lm[l] = v; lr[l] = (uint8_t)n; }
+        v = v1 + q[1]; l = pl[1]; if (v < lm[l]) { lm[l] = v; lr[l] = (uint8_t)(n + 1); }
+        v = v1 + q[2]; l = pl[2]; if (v < lm[l]) { lm[l] = v; lr[l] = (uint8_t)(n + 2); }
+        v = v1 + q[3]; l = pl[3]; if (v < lm[l]) { lm[l] = v; lr[l] = (uint8_t)(n + 3); }
+    }
+    for (l = 0; l < d->nlab; l++) lr[l] = (uint8_t)(r2[0][lr[l] >> 3] | r2[1][lr[l] & 7] << 4);
 }
 
 /* v34_acs walks d->pred a state at a time: 16 branches of 2 bytes each */
