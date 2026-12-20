@@ -495,7 +495,7 @@ typedef struct {
     uint32_t  t_cc;            /* our AA-CC transition leaving (pulse centre) */
     uint32_t  t_rev2;          /* the CA-AC reversal at our input */
     int32_t   nt;              /* round trip as measured, samples (includes the answerer's 64 T) */
-    int32_t   nt_max;          /* the longest of this call */
+    int32_t   nt_max;          /* the longest of this call that led to data mode */
     int32_t   snt_len;         /* symbols of S for NT */
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */

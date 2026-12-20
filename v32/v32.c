@@ -74,12 +74,12 @@ void v32_step_failed(v32_t *m, int error)
  * 1800 Hz too, and what tells the two apart is that S has lines at 600 and
  * 3000 Hz at all (ln_run). The answerer's AC goes on for a round trip (NT)
  * after our CC has stopped: in C_LISTEN nothing counts until that has gone
- * by, with 100 ms to spare and by the longest NT of the call (a reversal
- * that was none, or the answer to an AA-CC before this one, measures it
- * short). Then it counts when it began after that, or has turned over since
- * our CC stopped and gone on. One that never stopped nor turned may only be
- * late too: it counts after T_REVERSAL, and only once (rt_late), so that an
- * answerer that is always that late is waited out in the next retrain */
+ * by, with 100 ms to spare and by NT_LONGEST (a reversal that was none, or
+ * the answer to an AA-CC before this one, measures NT short). Then it counts
+ * when it began after that, or has turned over since our CC stopped and gone
+ * on. One that never stopped nor turned may only be late too: it counts
+ * after T_REVERSAL, and only once (rt_late), so that an answerer that is
+ * always that late is waited out in the next retrain */
 #define GONE_ON (V32_RT_TONE * 5 / 3)        /* V32_RT_TONE in samples: 5 / 3 a half symbol */
 static int asked_again(v32_t *m)
 {
@@ -93,7 +93,7 @@ static int asked_again(v32_t *m)
     }
     if (m->rx.ac_pure <= V32_RT_TONE) return 0;
     if (m->state != V32S_C_LISTEN) return m->state >= V32S_C_R2 && m->state <= V32S_C_B1;
-    over = (int32_t)m->t_state - m->nt_max - (int32_t)MS(100);
+    over = (int32_t)m->t_state - NT_LONGEST(m) - (int32_t)MS(100);
     if (over <= 0) return 0;
     if (over > m->rx.ac_pure * 5 / 3) return 1;
     if ((int32_t)(m->rx.ac_rev_t - V32_AC_LAT - m->t_rev2) > 0) return (int32_t)(m->nsamp - m->rx.ac_rev_t) > GONE_ON;
