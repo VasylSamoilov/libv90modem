@@ -192,6 +192,7 @@ make cost-check                       # tools/cost-check.sh check
 tools/cost-check.sh record            # write test/golden/costs.txt
 tools/cost-check.sh agree             # both counters, every count: their difference
 TARGETS="v42 hst" tools/cost-check.sh check     # a subset
+tools/cost-check.sh since v0.9.7     # against that release's library instead
 ```
 
 The counts come from `tools/armcount.sh`, which every `cost-*` target
@@ -218,6 +219,16 @@ under `../toolchains`); `JOBS` is each target's `make -j` (4). Each
 target builds in `build/cost-check/<target>`; the counts are in
 `build/cost-check/costs.txt`.
 
+`costs.txt` holds only for the compiler it was recorded with. `since REF`
+(a tag or commit; default the last `v*` tag) needs no stored counts: it
+builds REF's library and this tree's with the compiler `A5` names, both
+under this tree's benches, recorders and simulator, so that a changed bench
+is not taken for a changed library, and fails when a count is over REF's by
+more than 1 %. A target whose bench does not build or run over REF's library
+(it uses a function REF did not have) is named on a `NOT COMPARED` line and
+left out; when none is left, it fails. It takes twice as long as `check`,
+and leaves REF's tree in `build/cost-check/since.*`.
+
 ## The CI
 
 `.github/workflows/ci.yml`, on every push to main and every pull request
@@ -237,6 +248,12 @@ push of the same commit runs the rest. The first ARMv5 share also runs
 qemu, as six jobs that each run a sixth of the programs, balanced by
 `tools/test-times.txt` (`PAR_SHARD=K/6`, tools/par-run.sh). The replay proof is skipped there (`V90M_NO_RECS=1`): the recordings
 are private, so `make verify` on a machine that has them is the gate.
+
+Nightly and by hand, never on a pull request or a tag: the cost gate
+against the last release, `tools/cost-check.sh since` (above) with Debian's
+`arm-linux-gnueabi-gcc`. A pull request that makes a mode dearer therefore
+shows only in the next nightly; run `make cost-check` before merging one
+that touches a receiver.
 
 ## `make check-arm`
 

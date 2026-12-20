@@ -906,7 +906,7 @@ $(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard
 $(BUILD)/bench_v90.arm: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(T_CFLAGS) -Iv42 -static -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
-	$(dir $(ARM_CC))arm-linux-strip $@
+	$(patsubst %gcc,%strip,$(ARM_CC)) $@
 $(BUILD)/bench_api: rig/bench_api.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
 $(BUILD)/bench_api.so: rig/bench_api.c $(SHARED)
