@@ -100,6 +100,10 @@ void    v90a__jd92_bit(v90a_t *a, const v90arx_dec_t *d);
 void    v90a__train92(v90a_t *a, const uint8_t *bits, int D, int32_t m0);
 int16_t v90a__up92_symbol(v90a_t *a);
 /* modem/v90a_down.c */
+/* Jd and what follows it (D_JD), the parts V.90 and V.92 share: */
+int     v90a__jd_sign(v90a_t *a, const v90arx_dec_t *d);        /* the symbol's bit */
+int     v90a__jd_collect(v90a_t *a, int bit, int n);            /* 1: a sequence of n bits is in jb */
+int     v90a__jdp_bit(v90a_t *a, const v90arx_dec_t *d, int bit, int may);  /* 1: Jd' (Jp') is complete, the DIL next */
 int     v90a__dil_known(void *ctx, int32_t m, int *u, int *pos, int32_t *lev);   /* v90arx_cfg_t.known_lv */
 void    v90a__set_cons(v90a_t *a, const v90_cp_t *cp, int32_t m);
 void    v90a__cp_to_cpu(const v90_cp_t *cp, int type, v92_cpu_t *u);
