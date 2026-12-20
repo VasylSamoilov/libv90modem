@@ -26,7 +26,7 @@ the retrain asked for again in the middle of it
   round trip  200 ms, AC again, the other in state 26: data  6.18 s later; 14400 bit/s, retrains C 2 A 2
   round trip  200 ms, AC again, the other in state 27: data  4.93 s later; 14400 bit/s, retrains C 2 A 2
   round trip  400 ms, AA again, the other in state  2: data  5.52 s later; 9600 bit/s, retrains C 2 A 2
-  round trip  400 ms, AA again, the other in state  6: data 16.19 s later; 14400 bit/s, retrains C 3 A 2
+  round trip  400 ms, AA again, the other in state  6: data 16.25 s later; 14400 bit/s, retrains C 3 A 2
   round trip  400 ms, AA again, the other in state  7: data  6.03 s later; 14400 bit/s, retrains C 2 A 2
   round trip  400 ms, AA again, the other in state  8: data  5.46 s later; 9600 bit/s, retrains C 2 A 2
   round trip  400 ms, AA again, the other in state  9: data  6.03 s later; 14400 bit/s, retrains C 2 A 2

@@ -429,7 +429,7 @@ static void timing(v32rx_t *r, int p)
 static int ac_turned(v32rx_t *r, int32_t a0r, int32_t a0i, int32_t a1r, int32_t a1i)
 {
     int32_t d0r, d0i, d1r, d1i;
-    int64_t m, pw;
+    int64_t m, pw, pn;
     r->ac_dp++;
     r->ac_dr[r->ac_dp & 31] = a0r; r->ac_di[r->ac_dp & 31] = a0i;
     if (r->ac_since < 1000) r->ac_since++;
@@ -438,6 +438,10 @@ static int ac_turned(v32rx_t *r, int32_t a0r, int32_t a0i, int32_t a1r, int32_t 
     d0r = OLD(r->ac_dr, AC_LAG); d0i = OLD(r->ac_di, AC_LAG); d1r = OLD(r->ac_dr, AC_LAG + 1); d1i = OLD(r->ac_di, AC_LAG + 1);
     m = ((int64_t)a0r * d0r + (int64_t)a0i * d0i + (int64_t)a1r * d1r + (int64_t)a1i * d1i) >> 1;
     pw = ((int64_t)d0r * d0r + (int64_t)d0i * d0i + (int64_t)d1r * d1r + (int64_t)d1i * d1i) >> 1;
+    /* the newest pair 12 dB down: AC is over (the answerer's 16 T of silence
+     * before S), and what is left of it is compared with itself: forget it */
+    pn = ((int64_t)a0r * a0r + (int64_t)a0i * a0i + (int64_t)a1r * a1r + (int64_t)a1i * a1i) >> 1;
+    if (pn * 16 < r->ac_p) r->ac_co = 0;
     if (m > r->ac_p >> 2) { if (r->ac_co < 64) r->ac_co++; } else if (r->ac_co > 0) r->ac_co--;
     /* (against the old pair's power too: a signal that has just ended, our
      * own S's echo, is far above what is left) */

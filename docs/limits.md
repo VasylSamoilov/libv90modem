@@ -754,8 +754,8 @@ delivered).
   come out longer by as much; the far echo stays well inside its 12 ms
   window (at 3 ms the last 0.75 ms of the window holds some 25 dB less than
   the whole). Data at 4800 on most of these lines. An answerer that insists
-  on 64 +- 2 T could refuse; none is known to. Before 0.9.0 there was no
-  start-up on them.
+  on 64 +- 2 T could refuse; none is known to. Before 0.9.8 most had
+  no start-up on them.
 - **V.92 upstream: a caller off the designed level.** The answering modem
   measures the caller's gain on B1u and scales what it decodes (within 1 %
   from 0.4 to 3.0 of the design on the simulator), but the constellation

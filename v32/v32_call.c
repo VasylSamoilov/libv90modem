@@ -175,7 +175,7 @@ void v32c_rx_control(v32_t *m)
              * retrain NT can be measured short (asked_again, v32.c), and S
              * would be over before the answerer, its MT waited out, looks
              * for it (6.2): not less than the longest NT that led to data
-             * (one measured too long never did). A longer S does no harm:
+             * (one measured too long rarely does). A longer S does no harm:
              * the answerer trains on one that persists, until S-bar */
             m->snt_len = (NT_LONGEST(m) * 3 + 10) / 20 * 2;
             v32_go(m, V32S_C_LISTEN);

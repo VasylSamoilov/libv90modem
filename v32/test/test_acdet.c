@@ -126,6 +126,26 @@ static int abab(int hz, double noise_dbm0, long n)
     return r.ac_rev;
 }
 
+/* the answerer's last AC, its 16 T of silence, then S (6.2), under our own AA
+ * echo at -30 dBm0: the reversals counted, which are none. What is left in
+ * the silence, 12 symbols back, is no AC to compare S with */
+static int ac_ends(int delay, double noise_dbm0)
+{
+    static sig_t s;
+    static v32rx_t r;
+    long n;
+    sig_init(&s, V32_TX_AC, 0, -16, -30, delay);
+    s.mode = -1;                       /* (not sig_tick's own CA and AC) */
+    s.sigma = v32line_rms(noise_dbm0);
+    v32rx_init(&r, 0, NULL, NULL);
+    for (n = 0; n < 2000; n++) {
+        v32rx_tick(&r, sig_tick(&s));
+        if (s.nsym == 300) v32tx_set_mode(&s.far, V32_TX_SILENCE);
+        if (s.nsym == 316) v32tx_set_mode(&s.far, V32_TX_S);
+    }
+    return r.ac_rev;
+}
+
 int main(void)
 {
     static v32rx_t r;
@@ -232,5 +252,14 @@ int main(void)
     }
     printf("  2400 Bd A B A B on 1700 Hz, 30 s: %d reversals; with noise at -35 dBm0 %d\n", abab(1700, -70, 240000), abab(1700, -35, 240000));
     CHECK(abab(1700, -70, 240000) <= 1); CHECK(abab(1700, -35, 240000) <= 1);
+    {
+        static const int nz[] = { -75, -60, -50 };
+        int k, n;
+        for (k = 0; k < 3; k++) {
+            for (n = d = 0; d < 10; d++) n += ac_ends(d, nz[k]);
+            printf("  AC, 16 T of silence, S, noise at %d dBm0: %d reversals in 10 sampling phases\n", nz[k], n);
+            CHECK_EQ_I(n, 0);
+        }
+    }
     T_REPORT("test_acdet");
 }
