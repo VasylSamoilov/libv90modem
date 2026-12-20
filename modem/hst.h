@@ -687,11 +687,6 @@ void hst_frx_set_code(hst_frx_t *r, int code);
 /* one line sample; returns the number of bits decided, in r->bits[] */
 int  hst_frx_tick(hst_frx_t *r, int16_t x);
 int  hst_frx_state(const hst_frx_t *r);
-/* v32_vit_step's twin, the receiver's (Task 23c): the same decisions,
- * metrics and history (test_hst_fwd fast_paths), each subset's nearest
- * point found by rounding on the subset's grid (hst_vgrid_*), the
- * add-compare-select written out; rates 1..4 */
-int  hst_vit_step(v32_vit_t *v, int32_t zr, int32_t zi, int *hard);
 /* the nearest of A B C D (V.32's decision regions, quadrants turned by
  * 2 + j: independent of scale), as training decides them; tools/hst_scan
  * uses it too */

@@ -297,7 +297,7 @@ static int fires_all;
  * flags (and counted afresh after a retrain: again), its upstream muted
  * (mute_ms from mute_at into data), the server's option; words: counter
  * words both ways (WD down, WU up) */
-static struct { int ms, n, in_reneg, marker, no_rev, b1_flags, again, mute_at, mute_ms, server_rt, words; } RT;
+static struct { int ms, n, in_reneg, marker, no_rev, b1_flags, again, mute_at, mute_ms, server_rt, words, tr_st, tr_ms, tr_n; } RT;
 /* the host's ceilings (answer_v90_line's max_down, max_up), for the next
  * x2_call (which clears them) */
 static struct { int down, up, u31; } CAP;     /* u31: answer_x2_up31200 (V90M_OPT_X2_UP31200) */
@@ -407,6 +407,7 @@ static void x2_call(int pad, int index, uint16_t up_mask, int silent, int echo_d
     xc.retrain_ms = RT.ms; xc.retrains = RT.n; xc.rt_in_reneg = RT.in_reneg; xc.rt_marker = RT.marker;
     xc.rt_no_rev = RT.no_rev; xc.reneg_b1_flags = RT.b1_flags; xc.reneg_again = RT.again;
     xc.mute_at_ms = RT.mute_at; xc.mute_ms = RT.mute_ms;
+    xc.rt_tr_st = RT.tr_st; xc.rt_tr_ms = RT.tr_ms; xc.rt_tr_n = RT.tr_n;
     xc.alaw = XL.alaw;
     memset(&RO, 0, sizeof RO); memset(&SS, 0, sizeof SS);
     memset(&WU, 0, sizeof WU); WU.gen = 0x2c00;
@@ -653,6 +654,53 @@ static void rt_tests(void)
     CHECK(o.ok); CHECK_EQ_I(A.u.x2.rt_ours, 1); CHECK_EQ_I(X.seen.rt_answered, 1);
     CHECK_EQ_I(A.ev.last, CEV_OF(WHY_RX_LOST));
     rt_back_clean(1);
+}
+
+/* The client gives a retrain's training up and begins its retrain again, its
+ * Tone A in the middle of our Phases 3 and 4: heard there as in data
+ * mode, within the two a call. The start-up's own training has no way back
+ * to Phase 2 and stays as it was */
+static void rt_training_tests(void)
+{
+    static const struct { const char *name; int st, ms, far; unsigned alaw; } T[] = {
+        { "its Phase 3", X2C_P3, 300, 0, 0 },          { "its Phase 3, late", X2C_P3, 700, 0, 0 },
+        { "quiet, our TRN", X2C_QUIET, 100, 0, 0 },    { "quiet, our TRN, late", X2C_QUIET, 900, 0, 0 },
+        { "its Phase 4", X2C_P4, 100, 0, 0 },          { "its MP", X2C_MP, 20, 0, 0 },
+        { "its E", X2C_E, 100, 0, 0 },                 { "quiet, our TRN, A-law", X2C_QUIET, 500, 0, 1 },
+        { "its Phase 3, 250 ms round trip", X2C_P3, 300, 1000, 0 },
+        { "quiet, our TRN, 250 ms round trip", X2C_QUIET, 500, 1000, 0 },
+        { "its MP, 250 ms round trip", X2C_MP, 20, 1000, 0 } };
+    x2_outcome o;
+    unsigned i;
+    for (i = 0; i < sizeof T / sizeof *T; i++) {
+        char what[96];
+#ifdef TEST_SHORT
+        if (i != 2 && i != 5) continue;
+#endif
+        RT.ms = 2000; RT.n = 1; RT.words = 1; RT.tr_st = T[i].st; RT.tr_ms = T[i].ms; RT.tr_n = 1;
+        FAR.d = T[i].far; XL.alaw = XL.opt = (int)T[i].alaw;
+        x2_call(0, 1, 0x03FE, X2C_SIL_NONE, T[i].far ? -1 : 0, 40, 0, &o);
+        snprintf(what, sizeof what, "retrain_training (Tone A again in %s)", T[i].name);
+        rt_report(what, &o);
+        CHECK(o.ok); CHECK_EQ_I(X.seen.retrains, 2);
+        CHECK_EQ_I(A.u.x2.rt_far, 2); CHECK_EQ_I(A.u.x2.rt_ours, 0);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.ev.last, CEV_FAR);
+        CHECK(RO.n == 2 && RO.back[1] > RO.at[1] && RO.back[1] - RO.at[1] <= 8000L * 12);
+        CHECK_EQ_I(WD.again, 0); CHECK_EQ_I(WU.again, 0); CHECK_EQ_I(WD.locked, 1); CHECK_EQ_I(WU.locked, 1);
+        x2_seen_clean();
+    }
+    /* in the training of its second retrain: one past the limit */
+    RT.ms = 2000; RT.n = 2; RT.words = 1; RT.tr_st = X2C_QUIET; RT.tr_ms = 100; RT.tr_n = 2;
+    x2_call(0, 1, 0x03FE, X2C_SIL_NONE, 0, 40, 0, &o);
+    rt_report("retrain_training, a third", &o);
+    CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_RETRAIN_FAILED);
+    CHECK_EQ_I(o.error, X2D_ERR_RETRAINS); CHECK_EQ_I(A.u.x2.rt_far, 2);
+    CHECK(RO.n == 3 && o.end_at > RO.at[2] && o.end_at - RO.at[2] <= 8000L);
+    /* in the start-up's training: no retrain, the call ends as before */
+    RT.tr_st = X2C_QUIET; RT.tr_ms = 100; RT.tr_n = 0;
+    x2_call(0, 1, 0x03FE, X2C_SIL_NONE, 0, 40, 0, &o);
+    rt_report("Tone A in the start-up's training", &o);
+    CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_X2_FAILED); CHECK_EQ_I(A.retrains, 0);
 }
 
 /* Task 9 (spec X2): our record from its fields; the host's ceilings */
@@ -1009,6 +1057,7 @@ static void x2_tests(void)
         CHECK(o.end_at - TA.at >= 8000L * 2 && o.end_at - TA.at <= 8000L * 5 / 2);
     }
     rt_tests();
+    rt_training_tests();
     cap_tests();
     start_segment_tests();
     alaw_tests();

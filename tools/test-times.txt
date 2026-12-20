@@ -269,6 +269,7 @@
 62.9 v32/arm_test_v8
 1.3 v32/arm_test_viterbi
 0.1 v32/test_acdet
+17.2 v32/test_again
 14.1 v32/test_call
 2.9 v32/test_caller
 0.0 v32/test_code

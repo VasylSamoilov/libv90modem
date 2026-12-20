@@ -96,7 +96,7 @@
  *                 AB 6, 10 and 12 dB over the rest and 6 dB under it, codes
  *                 2..6: data mode, no error in 20000 data bits (Task 23e: the
  *                 training takes the level again)
- *   fast_paths    (Task 23c) hst_vit_step gives v32_vit_step's output, hard
+ *   fast_paths    (Task 23c) v32_vit_step gives v32_vit_search's output, hard
  *                 decision, metrics and history on 50 000 random points a
  *                 code (3..6; near the points, ties, past the clamp); a
  *                 stopped transmitter's ticks give v32tx_tick's samples and
@@ -1897,8 +1897,8 @@ static void fast_paths(void)
              * columns or rows, or on one), one coordinate or both */
             if ((n & 15) == 3 || (n & 15) == 5) zr = zr / V32_UNIT * V32_UNIT;
             if ((n & 15) == 3 || (n & 15) == 9) zi = zi / V32_UNIT * V32_UNIT;
-            oa = v32_vit_step(&a, zr, zi, &ha);
-            ob = hst_vit_step(&b, zr, zi, &hb);
+            oa = v32_vit_search(&a, zr, zi, &ha);
+            ob = v32_vit_step(&b, zr, zi, &hb);
             {
                 int bad = oa != ob || ha != hb || a.pos != b.pos || a.n != b.n;
                 for (k = 0; k < 8; k++) bad |= a.pm[k] != b.pm[k];
@@ -1908,8 +1908,8 @@ static void fast_paths(void)
             steps++;
         }
     }
-    printf("fast_paths: hst_vit_step against v32_vit_step, codes 3..6: %ld steps, %ld different\n", steps, diff);
-    bound("hst_vit_step gives v32_vit_step's decisions, metrics and history", steps == 200000 && diff == 0);
+    printf("fast_paths: v32_vit_step against v32_vit_search, codes 3..6: %ld steps, %ld different\n", steps, diff);
+    bound("v32_vit_step gives v32_vit_search's decisions, metrics and history", steps == 200000 && diff == 0);
     /* the transmitter stopped and rung out: the same samples and state as
      * v32tx_tick's, through a training, a stop, silence and a training again */
     hst_ftx_init(&t, 3000, src_bit, &s);

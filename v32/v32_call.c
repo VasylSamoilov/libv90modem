@@ -81,7 +81,7 @@ void v32c_tx_control(v32_t *m)
         if (m->seg >= 16) {
             v32_go(m, V32S_C_TRN); v32tx_set_mode(t, V32_TX_TRN);
             m->ec_mu = 0;                       /* the answerer is silent: full step */
-            m->ec_block = 0; m->ec_best = 0; m->ec_stall = 0;
+            m->ec_block = 0; m->ec_best = 0;
         }
         break;
     case V32S_C_TRN:
@@ -176,7 +176,7 @@ void v32c_rx_control(v32_t *m)
             v32_go(m, V32S_C_LISTEN);
             v32tx_set_mode(&m->tx, V32_TX_SILENCE);
             r->s_run = 0;
-        } else if (m->t_state > T_REVERSAL) v32_fail(m, V32_ERR_NO_TONE);
+        } else if (m->t_state > T_REVERSAL) v32_step_failed(m, V32_ERR_NO_TONE);
         break;
     case V32S_C_LISTEN:
         /* 6.1: on the answerer's S, train the receiver; then R1 */
@@ -192,7 +192,7 @@ void v32c_rx_control(v32_t *m)
             v32tx_set_mode(&m->tx, V32_TX_S);
             break;
         }
-        if (m->t_state > T_TRAIN) v32_fail(m, V32_ERR_TRAIN);
+        if (m->t_state > T_TRAIN) v32_step_failed(m, V32_ERR_TRAIN);
         break;
     case V32S_C_R2:
         /* the answerer's second S, S-bar and TRN train the receiver again,
@@ -209,16 +209,16 @@ void v32c_rx_control(v32_t *m)
             /* R3 calling for a cleardown (or for nothing R2 had): disconnect */
             if (m->rate < 0) { v32_fail(m, V32_ERR_NO_RATE); break; }
         }
-        if (m->t_state > T_TRAIN) v32_fail(m, V32_ERR_TRAIN);
+        if (m->t_state > T_TRAIN) v32_step_failed(m, V32_ERR_TRAIN);
         break;
     case V32S_C_E: case V32S_C_B1:
-        if (r->e_word && r->mode != V32_RX_DATA) { v32_fail(m, V32_ERR_NO_RATE); break; }     /* E naming no rate */
-        if (m->state == V32S_C_B1 && m->t_state > T_TRAIN) v32_fail(m, V32_ERR_TRAIN);
+        if (r->e_word && r->mode != V32_RX_DATA) { v32_step_failed(m, V32_ERR_NO_RATE); break; }     /* E naming no rate */
+        if (m->state == V32S_C_B1 && m->t_state > T_TRAIN) v32_step_failed(m, V32_ERR_TRAIN);
         break;
     case V32S_DATA:
         /* 7.1: the answerer's AC for more than 128 symbol intervals asks for
          * a retrain */
-        if (r->ac_pure > 2 * 128 + 16) { v32_restart(m, V32_WHY_FAR); break; }
+        if (r->ac_pure > V32_RT_TONE) { v32_restart(m, V32_WHY_FAR); break; }
         if (!m->connected || m->retraining) break;
         /* our renegotiation's part done: the far E and its 24 T to come */
         if (m->rn) { v32rn_rx(m); break; }
