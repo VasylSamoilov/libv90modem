@@ -1864,10 +1864,28 @@ Every wait of a call is bounded, and every end of a call has an end code
   ends the call when V.90's or V.92's Phase 2 (a retrain's included) or
   V.34's lasts 30 s, or V.90's or V.92's Phases 3 and 4 last 60 s. A normal
   Phase 2 takes 3 to 5 s.
+- **Phase 2, calling** (V.90, V.92): with no INFO1d within 2000 ms and two
+  round trips the caller sends Tone A again after 70 ms of silence
+  (9.2.2.2.4, 9.5.2.1) and goes on from its reversal; the same when the
+  answerer's reversal before its L1 has not come within 3 s. Those, the other
+  time-outs (9.2.2.2.2, 9.2.2.2.3) and a repeated INFO0d are tried at most 4
+  times together. A far end gone from its INFO1d on ends the call some 10 s
+  later, 8 s more than up to 0.9.7.
 - **A retrain's Phase 2, calling** (V.90, V.92, V.34): each repeated INFO0
   of the answerer counts as one of Phase 2's 4 restarts, and a retrain's
   Phase 2 ends after 30 s: `V90M_END_RETRAIN_FAILED`. Start-up as a whole
   has the 60 s limit.
+- **Phases 3 and 4, calling** (V.90, V.92): each wait has its own limit,
+  and one that runs out, or a training that fails, is a retrain, the
+  start-up's as a later one's; three without a minute of data mode, then
+  the end. So an answerer gone as Phase 3 begins ends the call some 13 s
+  after V.8 (5 s up to 0.9.7: no Sd within 2 s of Ja), and one that does
+  every Phase 2 and no Phase 3 some 21 s after it. One that fails late in
+  every Phase 4 (15 or 20 s each) meets the start-up's 60 s. No rate that
+  fits what was measured gets one retrain, the start-up's first; on a line
+  that carries none the call ends some 11 to 13 s after V.8 (5 to 7 s up to
+  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. These times are without a
+  round trip; at 800 ms they are 17, 37 and 24 to 29 s.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our

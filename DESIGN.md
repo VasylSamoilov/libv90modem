@@ -400,7 +400,9 @@ which the digital modem waited out). Phase 2 also measures our clock
 against the network's from the digital modem's L2: each tone turns from
 20 ms block to block by its frequency times the offset, and a weighted
 least squares over the tones with 20 dB SNR gives the offset within 0.1
-ppm on the test lines. Recovery 9.2.2.2.1 to .3; no INFO1d ends the call.
+ppm on the test lines. Recovery 9.2.2.2.1 to .4: without INFO1d, and
+without the reversal before the digital modem's L1, a retrain within Phase 2
+(70 ms of silence, Tone A), one of its four restarts.
 
 **The echo canceller** learns on MD (V.90): MD is manufacturer defined
 and the digital modem is silent through it, so it is white noise at the
@@ -561,8 +563,8 @@ and nothing follows the loop.
 - Then Phases 3 and 4 with everything fresh, `v90a` re-initialised in
   place (receiver, DIL, canceller, V.92's `pcmtx`) but the call's counts,
   the clock and the first INFO0d. A rate renegotiation without Ed (9.6.2)
-  and a Phase 3 or 4 that fails once the call has carried data are retrains
-  too; a retrain's Phase 2 that fails ends the call.
+  and a Phase 3 or 4 that fails, the start-up's or a retrain's, are
+  retrains too; a retrain's Phase 2 that fails ends the call.
 - The limit is the answering side's: 3 retrains without a minute of data
   mode between them, one forgotten per minute. Past it a retrain the far end
   asks for, or one that fails, ends the call, and one our receiver needs is

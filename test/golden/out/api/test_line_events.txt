@@ -210,15 +210,15 @@
      +40: 0 of 799760 bits wrong (the slip's: 267), restarts 0, stops 0, up; within the slip
           unreported: 14626 wrong, restarts 1, stops 1, up
      -40: 2998 of 797002 bits wrong (the slip's: 267), restarts 0, stops 0, up; beyond the slip's bits (60 ms out of step before the report)
-          unreported: 21507 wrong, restarts 0, stops 1, ENDED
+          unreported: 37825 wrong, restarts 0, stops 1, ENDED
     +160: 0 of 798960 bits wrong (the slip's: 1067), restarts 0, stops 0, up; within the slip
     -160: 3008 of 796992 bits wrong (the slip's: 1067), restarts 0, stops 0, up; beyond the slip's bits (60 ms out of step before the report)
     +240: 0 of 798400 bits wrong (the slip's: 1600), restarts 0, stops 0, up; within the slip
     -240: 207 of 799793 bits wrong (the slip's: 1600), restarts 0, stops 0, up; within the slip
     +480: 0 of 796800 bits wrong (the slip's: 3200), restarts 0, stops 0, up; within the slip
     -480: 210 of 799790 bits wrong (the slip's: 3200), restarts 0, stops 0, up; within the slip
-      false reports: restarts 0; bits wrong reported 5974, unreported 63823
-  the rows that act on reports: bits wrong reported 859983, unreported 1990873
+      false reports: restarts 0; bits wrong reported 5974, unreported 80141
+  the rows that act on reports: bits wrong reported 859983, unreported 2007191
 4. report spam: a slip report and a hint every 100 ms for 60 s, the answerer hearing (and the caller)
   V.34 clean line: 600 reports taken, restarts 0 (unreported 0), up, 31200 bit/s at the end (unreported 31200)
   V.34 +-40 every 6 s: 560 reports taken, restarts 10 (unreported 10), up, 31200 bit/s at the end (unreported 31200)
@@ -433,7 +433,7 @@
     slip    +1: 13588 of 218982 bits wrong (bound 7), restarts 1, stops 1, up
     slip    -1 60 ms late: 14102 of 218708 bits wrong (bound 9866), restarts 1, stops 1, up
     slip   +40: 14626 of 209352 bits wrong (bound 267), restarts 1, stops 1, up
-    slip   -40 60 ms late: 21507 of 428 bits wrong (bound 9866), restarts 0, stops 1, ENDED
+    slip   -40 60 ms late: 37825 of 428 bits wrong (bound 9866), restarts 0, stops 1, ENDED
     4 slips, ENDED; the far end: 7490 of 567858 bits wrong
   V.92, clean bearer, b (53333 bit/s received):
     slip    +1: 0 of 800000 bits wrong (bound 7), restarts 0, stops 0, up

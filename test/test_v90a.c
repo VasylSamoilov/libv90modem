@@ -47,6 +47,18 @@ static uint8_t click(void *ctx, uint8_t in)
     return v90_pcm_octet(l->cfg.alaw, 75, 0);
 }
 
+/* the time-outs' cases: has the caller got to where the digital modem goes silent */
+static int silent_from(const v90a_t *a, int at)
+{
+    switch (at) {
+    case 0: return a->state == V90A_P3;
+    case 1: return a->rx.state == V90ARX_DD;
+    case 2: return a->t_jdp != CLK_NONE;
+    case 3: return a->t_ribar != CLK_NONE;
+    default: return a->state == V90A_DATA;
+    }
+}
+
 int main(void)
 {
     vl_cfg c;
@@ -212,18 +224,22 @@ int main(void)
      * wanted within 9.3.1.5's 5100 ms of the start of TRN1d. Jd is within
      * 9.3.2.7's 4500 ms of the end of Ja, S follows it at once. Jd in 4100 ms
      * (past 9.3.1.4) is still taken; in 4600 ms, past 9.3.2.7's limit, it is
-     * a retrain's (V90A_ERR_JD). */
+     * a retrain. */
     printf("a server's long TRN1d, Jd at its end\n");
     {
         static const int TJ[] = { 4000, 4100, 4600 };
         int i;
         for (i = 0; i < 3; i++) {
             int32_t jd_at = -1;
+            uint32_t ja_end = 0;
+            int rt_at = -1;
             c = base(); c.seed = (uint32_t)(30 + i); c.trn1d_ms = TJ[i];
             vl_init(l, &c);
             while (l->k < MS(30000) && l->va.state != V90A_DATA && l->va.state != V90A_ENDED) {
                 vl_tick(l);
                 if (jd_at < 0 && l->p34.state == P34_JD) jd_at = (int32_t)(l->p34.now - l->p34.t_mark);
+                if (l->va.retrains == 0) ja_end = l->va.t_ja_end;
+                else if (rt_at < 0) rt_at = (int)ms(clk_diff(l->va.now, ja_end));
             }
             printf("  TRN1d %d ms: Jd %d ms into it; ours %d (error %d), Jd read %d ms after the end of Ja, Jd' %d ms after that; digital %d\n",
                    TJ[i], jd_at < 0 ? -1 : (int)ms(jd_at), l->va.state, l->va.error,
@@ -235,8 +251,13 @@ int main(void)
                 CHECK(l->p34.state != P34_FAILED);
                 CHECK(clk_diff(l->va.t_jdp, l->va.t_jd) < MS(200));
             } else {
+                /* (the digital modem of this test follows no retrain: ours
+                 * ends in its Phase 2) */
+                printf("    our retrain %d ms after the end of Ja\n", rt_at);
+                CHECK_EQ_I(l->va.retrains_ours, 1);
+                CHECK(rt_at >= 4500 && rt_at < 4510);
                 CHECK_EQ_I(l->va.state, V90A_ENDED);
-                CHECK_EQ_I(l->va.error, V90A_ERR_JD);
+                CHECK_EQ_I(l->va.error, V90A_ERR_PHASE2);
             }
         }
     }
@@ -273,21 +294,22 @@ int main(void)
             { "Ri-bar (no MP): 15 s from INFO1a", 3, V90A_ERR_PHASE4, 0, 16000 },
             { "data mode: carrier lost", 4, V90A_ERR_CARRIER, 0, 1200 },
         };
+        /* each limit twice: with the retrains used up it ends the call, and
+         * says which limit it was; the first time it is a retrain (9.3.2.4,
+         * 9.3.2.7, 9.4.2), begun at the same moment, whose Phase 2 the
+         * silent digital modem does not answer: the end 8 s later */
+        const int nt = (int)(sizeof T / sizeof T[0]);
         int i;
-        for (i = 0; i < (int)(sizeof T / sizeof T[0]); i++) {
+        for (i = 0; i < nt; i++) {
             int32_t from = -1;
             uint32_t ref;
             c = base(); c.seed = (uint32_t)(10 + i);
             vl_init(l, &c);
+            l->va.rt_recent = V90A_MAX_RETRAINS;
             while (l->k < MS(40000) && l->va.state != V90A_ENDED) {
                 vl_tick(l);
                 if (from < 0) {
-                    int go = T[i].at == 0 ? l->va.state == V90A_P3
-                           : T[i].at == 1 ? l->va.rx.state == V90ARX_DD
-                           : T[i].at == 2 ? l->va.t_jdp != CLK_NONE
-                           : T[i].at == 3 ? l->va.t_ribar != CLK_NONE
-                           : l->va.state == V90A_DATA;
-                    if (go) { from = (int32_t)l->k; l->dmute = 1; }
+                    if (silent_from(&l->va, T[i].at)) { from = (int32_t)l->k; l->dmute = 1; }
                 }
             }
             /* the reference each limit runs from */
@@ -297,6 +319,26 @@ int main(void)
             CHECK_EQ_I(l->va.state, V90A_ENDED);
             CHECK_EQ_I(l->va.error, T[i].err);
             CHECK(ms(clk_diff(l->va.now, ref)) >= T[i].lo && ms(clk_diff(l->va.now, ref)) <= T[i].hi);
+        }
+        for (i = 0; i < nt; i++) {
+            uint32_t ref = 0, rt_at = 0;
+            int32_t at, end;
+            if (T[i].err == V90A_ERR_CARRIER) continue;         /* (data mode's: no retrain) */
+            c = base(); c.seed = (uint32_t)(10 + i);
+            vl_init(l, &c);
+            while (l->k < MS(60000) && l->va.state != V90A_ENDED) {
+                vl_tick(l);
+                if (!l->dmute && silent_from(&l->va, T[i].at)) { l->dmute = 1; ref = l->va.now; }
+                if (l->va.retrains == 0) ref = T[i].at == 0 ? l->va.t_ja : T[i].at == 1 ? l->va.t_ja_end : T[i].at == 3 ? l->va.t_info1a : ref;
+                else if (!rt_at) rt_at = l->va.now;
+            }
+            at = ms(clk_diff(rt_at, ref)); end = ms(clk_diff(l->va.now, rt_at));
+            printf("  %-48s a retrain %d ms after %s, unanswered: error %d %d ms on\n", T[i].name, (int)at, T[i].at == 0 ? "Ja" : T[i].at == 1 ? "the end of Ja" : T[i].at == 3 ? "INFO1a" : "the silence", l->va.error, (int)end);
+            CHECK_EQ_I(l->va.retrains, 1); CHECK_EQ_I(l->va.retrains_ours, 1);
+            CHECK(at >= T[i].lo && at <= T[i].hi);
+            CHECK_EQ_I(l->va.state, V90A_ENDED);
+            CHECK_EQ_I(l->va.error, V90A_ERR_PHASE2);
+            CHECK(end >= 8000 && end < 8200);
         }
     }
     T_REPORT("v90a");

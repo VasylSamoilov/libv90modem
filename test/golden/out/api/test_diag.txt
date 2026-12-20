@@ -4,10 +4,10 @@
     caller end 1: P2L_ERR_REV, phase2, V.90, data reached 0
   V.90, the answerer hears nothing from its Phase 3 on (a retrain, which fails):
     answerer end 1: P2D_ERR_REV, phase3, V.90, data reached 0
-    caller end 1: V90A_ERR_SD, phase3, V.90, data reached 0
+    caller end 1: P2L_ERR_REV, phase3, V.90, data reached 0
   V.92, the answerer hears nothing from its Phase 3 on (a retrain, which fails):
     answerer end 1: P2D_ERR_REV, phase3, V.92, data reached 0
-    caller end 1: V90A_ERR_SD, phase3, V.92, data reached 0
+    caller end 1: P2L_ERR_REV, phase3, V.90, data reached 0
   V.34, the answerer hears nothing from its Phase 3 on (a retrain, which fails):
     answerer end 1: P2N_ERR_REV, phase3, V.34, data reached 0
     caller end 1: P2L_ERR_REV, phase3, V.34, data reached 0
@@ -37,4 +37,4 @@
   V.22bis to data mode (no cleardown signal: the call goes on):
     answerer end 0: none, data, V.22bis, data reached 1
     caller end 0: none, data, V.22bis, data reached 1
-diag: 13873 checks, 0 failures
+diag: 13874 checks, 0 failures

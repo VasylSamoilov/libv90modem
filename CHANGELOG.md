@@ -27,6 +27,9 @@ this library's own answering modem, never against a real modem or server.
   up unnoticed holds the line some 10 s longer, and `v90m_get_diag` then
   names the retrain's Phase 2 (`P2D_ERR_`), not `P34_ERR_NO_S`, `JA`,
   `NO_S2`, `DIL_END` or `DX_ERR_NO_S`. Simulation only.
+- V.90 and V.92 answering: the caller's retrain after a lost INFO1a is
+  waited for 1 s longer. This library's own caller asks 3.3 s after it, just
+  after the answerer had given the call up. Simulation only.
 - V.32bis and V.32terbo, either role: a retrain asked for again during a
   retrain is heard, and a step of a retrain that fails starts another,
   three in a row at most, each counted in `retrains`; one failed step used
@@ -60,6 +63,39 @@ this library's own answering modem, never against a real modem or server.
 - Docs: the sketches pass the line's stops to the endpoint and tick it with
   the modem at hand; api.md has `v90m_ec_get_link_status`,
   `v90m_link_status`, `v90m_ec_set_mnp5` and `V90M_EC_COMP_MNP5`.
+- V.90 and V.92 calling: a lost INFO1d no longer ends the call. With none
+  within 2000 ms and two round trips the caller retrains within Phase 2
+  (V.90 9.2.2.2.4, 9.5.2.1: 70 ms of silence, Tone A); it ended the start-up
+  there (`P2L_ERR_INFO1A`). Phase 2's limit of four restarts holds, and an
+  answerer gone from INFO1d on now ends the call some 8 s later than before.
+  Simulation and own answerer only.
+- V.90 and V.92 calling: the same retrain within Phase 2 when the answerer's
+  Tone B reversal before its L1 is lost (none within 3 s). It ended the
+  start-up (`P2L_ERR_REV`). Simulation and own answerer only.
+- V.90 and V.92 calling: a Phase 3 or 4 that fails before data mode is a
+  retrain (V.90 9.3.2, 9.4.2; V.92 9.5.2.2, 9.6.2.2), as it was after it, at
+  most three and within the start-up's 60 s. One gap of 100 ms in what the
+  answerer sent there could end the call. A start-up that cannot succeed
+  takes longer to say so: with the answerer gone as Phase 3 begins, 13 s
+  after V.8 in place of 5 s, and `v90m_diag.error` is then the unanswered
+  retrain's (`P2L_ERR_REV`, not `V90A_ERR_SD`; `phase` is still phase3).
+  Simulation and own answerer only.
+- Calling: a V.90 or V.92 start-up that never reached data mode and met the
+  limit of three retrains ends `V90M_END_FAILED`, as the header says of the
+  other modulations; it was `V90M_END_RETRAIN_FAILED`.
+- V.90 and V.92 calling: no downstream rate that fits gets one retrain in
+  the start-up before the call is given up; a 100 ms gap in Jd or the DIL
+  could look like such a line. On a line that has none the call ends some 6 s
+  later than before. Its end code was wrong: `V90M_END_NO_COMMON` (V.8's) or
+  `V90M_END_CLEARDOWN_OURS` (the host's `v90m_cleardown`). It is now
+  `V90M_END_FAILED` in the start-up, `V90M_END_RETRAIN_FAILED` in a retrain
+  and `V90M_END_LOST` in a renegotiation, with `V90A_ERR_RATE` in
+  `v90m_diag.error`. Simulation and own answerer only.
+- V.92 calling with PCM upstream: our cleardown (`v90m_cleardown`) sends the
+  whole TRN2u of its renegotiation (V.92 9.8.2.1.2: 2400 symbols, or until
+  the answerer's SUVd). It took the SUVd heard in Phase 4 for this one's and
+  sent 12 symbols, too few for a receiver to train on. The call ends 0.6 s
+  after the request in place of 0.3 s. Simulation and own answerer only.
 
 ## 0.9.7 (2026-12-19)
 

@@ -1053,9 +1053,8 @@ typedef enum {
     V90M_END_RETRAIN_FAILED,    /* (appended) V.90 / V.92, V.34 (either role):
                                    a retrain failed (in its Phase 2, 3 or 4), or one
                                    more was due past the limit
-                                   (see v90m_retrain; answering V.90 / V.92
-                                   / V.34: after data mode only, a start-up
-                                   that never reached it ends
+                                   (see v90m_retrain; after data mode only,
+                                   a start-up that never reached it ends
                                    V90M_END_FAILED); answering x2 (0.8.0): a retrain,
                                    the client's or ours, failed, or a third was due
                                    (before 0.8.0: the client's Tone A, which x2 did
@@ -1259,7 +1258,8 @@ void     v90m_get_v34_cap(const v90m_t *m, v90m_v34_cap *c);
  * v90m_v34_cap: v90m_stats keeps its size within 0.7, and so does
  * v90m_restarts from 0.7.1 on. Cheap; fine to read after every sample.
  * reneg_ours + reneg_far is renegotiations and retrain_ours + retrain_far
- * is retrains (calling, after a V.22bis or V.32bis call has ended, when
+ * is retrains (calling, after a V.22bis or V.32bis call has ended or a
+ * V.90 or V.92 start-up has failed, when
  * v90m_stats.retrains reads 0, these still read the call's). A
  * renegotiation is the far end's when its signal stopped the data (its S,
  * its Rd or Ru, V.32bis's preamble; x2's and K56flex's clients: always),

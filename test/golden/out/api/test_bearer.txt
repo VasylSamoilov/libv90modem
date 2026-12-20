@@ -58,10 +58,10 @@ bearer: a packet bearer's faults through 60 s of data mode, both directions
       faults A->B: lost 0, late 0, dup 4, slips 0/0, jerks 0, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 0, late 0, dup 3, slips 0/0, jerks 0, spikes 0/0, underruns 0, re-centres 0
       (lost, as expected today)
   V.90    drift+100    no data mode
-      faults A->B: lost 0, late 0, dup 0, slips 7/0, jerks 0, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 0, late 0, dup 0, slips 7/0, jerks 0, spikes 0/0, underruns 0, re-centres 0
+      faults A->B: lost 0, late 0, dup 0, slips 17/0, jerks 0, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 0, late 0, dup 0, slips 17/0, jerks 0, spikes 0/0, underruns 0, re-centres 0
       (lost, as expected today)
   V.90    drift-100    no data mode
-      faults A->B: lost 0, late 0, dup 0, slips 0/7, jerks 0, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 0, late 0, dup 0, slips 0/7, jerks 0, spikes 0/0, underruns 0, re-centres 0
+      faults A->B: lost 0, late 0, dup 0, slips 0/13, jerks 0, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 0, late 0, dup 0, slips 0/13, jerks 0, spikes 0/0, underruns 0, re-centres 0
       (lost, as expected today)
   V.90    ht802v2      up after 60 s of data; rates 31200/52000; data stopped 2x, retrains 2, renegotiations 0; 4361570 bits checked, 0 wrong, 17517 unchecked, 4 lock losses; 87.3 % delivered right
       faults A->B: lost 1, late 0, dup 0, slips 0/0, jerks 1, spikes 0/0 re-timed, underruns 0, re-centres 0; B->A: lost 1, late 0, dup 0, slips 0/0, jerks 1, spikes 0/0, underruns 0, re-centres 0
