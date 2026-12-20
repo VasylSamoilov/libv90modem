@@ -71,4 +71,5 @@ done <<EOT
 $list
 EOT
 if [ $fail -ne 0 ]; then echo "FIXTURES FAILED"; exit 1; fi
+if [ $ran -eq 0 ]; then echo "fixtures: nothing replayed; $skipped not here, skipped"; exit 0; fi
 echo "fixtures: $ran replayed, all pass$([ $skipped -eq 0 ] || echo "; $skipped not here, skipped")"

@@ -29,6 +29,9 @@ want fail "check-fixed, no such nm" tools/check-fixed.sh "$d/none" "$d/obj" "$d/
 want fail "check-fixed, nm fails" tools/check-fixed.sh "$d/nm-bad" "$d/obj" "$d/obj/a.o"
 want fail "check-fixed, nm prints nothing" tools/check-fixed.sh "$d/nm-empty" "$d/obj" "$d/obj/a.o"
 want fail "check-fixed, nm -u fails" tools/check-fixed.sh "$d/nm-half" "$d/obj" "$d/obj/a.o"
+# and the nm make finds beside a compiler with a version in its name
+want pass "check-fixed, the compiler's nm" sh -c 'unset MAKEFLAGS MFLAGS FIXED_NM
+    for c in a-gcc a-gcc-13 a-gcc-12.3; do make -n check-fixed FIXED_CC=/gcc-9/bin/$c | grep -q "check-fixed.sh /gcc-9/bin/a-nm " || exit 1; done'
 
 # tools/symmap.sh, at each build of the static library: the same nms
 want pass "symmap" tools/symmap.sh "$d/nm-ok" "$d/obj/a.o"
@@ -48,6 +51,10 @@ want fail "par-run, no program" tools/par-run.sh "$d/log" sh ""
 : > "$d/empty.txt"
 want fail "fixtures, no list" env V90M_FIXTURE_LIST="$d/none.txt" test/fixtures/check.sh /bin/true
 want fail "fixtures, an empty list" env V90M_FIXTURE_LIST="$d/empty.txt" test/fixtures/check.sh /bin/true
+# another list, none of whose recordings is here: no failure, and no "pass" said
+echo "none.raw.xz v34 modulation 1, 1 bit/s down, 1 up" > "$d/extra.txt"
+want pass "fixtures, another list, no recording here" env V90M_FIXTURE_LIST="$d/extra.txt" test/fixtures/check.sh /bin/true
+want pass "fixtures, the same: nothing replayed" sh -c 'V90M_FIXTURE_LIST="$1" test/fixtures/check.sh /bin/true | grep -q "nothing replayed"' sh "$d/extra.txt"
 
 # tools/cost-check.sh: no target (A5: any program, none is run)
 want fail "cost-check, no target" env A5=/bin/sh COUNTER=qprof TARGETS=" " tools/cost-check.sh check

@@ -327,7 +327,8 @@ check-headers:
 # (-fno-stack-protector -U_FORTIFY_SOURCE: distro cross compilers turn both on by default, the box's
 # uclibc one does not, and their __stack_chk_* and __*_chk symbols are not what this checks)
 FIXED_CC  ?= $(firstword $(wildcard $(CURDIR)/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc))
-FIXED_NM   = $(patsubst %gcc,%nm,$(FIXED_CC))
+# its nm: ...-nm for ...-gcc and for ...-gcc-13
+FIXED_NM  ?= $(shell echo '$(FIXED_CC)' | sed 's/gcc\(-[0-9][0-9.]*\)\{0,1\}$$/nm/')
 FIXED_OBJ := $(patsubst %.c,$(BUILD)/fixed/%.o,$(LIB_SRC))
 $(BUILD)/fixed/%.o: %.c
 	@mkdir -p $(dir $@)
