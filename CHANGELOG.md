@@ -41,6 +41,25 @@ this library's own answering modem, never against a real modem or server.
   fewer instructions a symbol on ARMv5, with the same decisions.
 - V.34 answering: the cap for a caller that asks us to precode at 3429 baud
   holds through a retrain, as it was meant to.
+- V.42: no timer but a release's runs between `v90m_ec_line_stopped` and
+  `v90m_ec_line_restored`. Until now only a connected link's were held: a
+  retrain in the first seconds of data mode ran out T400, and the call went
+  on in start-stop mode, or, a long one, ended the link being established.
+  The HST call's wait for the caller's LR is held too; the window of a
+  switch to HST through the XID is not.
+- V.42: what the far end was told had arrived stays readable after the
+  link's end (`v90m_ec_read` after `V90M_EC_DISCONNECTED`), for LAPM and
+  MNP. With a slow reader the last frame, and what the decoder still gave of
+  it, was lost. Read until `v90m_ec_read_avail` is 0 before a reset or
+  destroy.
+- `v90m_process_g711`, `_lin_rx` and `_linear` return `V90M_ESTATE` from a
+  callback of the same modem; they ran the modem inside its own sample.
+- MNP5: `v90m_ec_link_hst` keeps what `v90m_ec_set_mnp5` said.
+- The ABI check reads the header's unnamed enums (38 values more in each
+  manifest).
+- Docs: the sketches pass the line's stops to the endpoint and tick it with
+  the modem at hand; api.md has `v90m_ec_get_link_status`,
+  `v90m_link_status`, `v90m_ec_set_mnp5` and `V90M_EC_COMP_MNP5`.
 
 ## 0.9.7 (2026-12-19)
 
