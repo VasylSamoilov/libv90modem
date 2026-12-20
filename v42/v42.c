@@ -267,7 +267,6 @@ static int dec_pending(const v42ec_t *e)
 }
 
 int v42ec__enc_idle(const v42ec_t *e) { return !e->enc_dirty && !enc_pending(e); }
-int v42ec__dec_pending(const v42ec_t *e) { return dec_pending(e); }
 
 size_t v42ec__fill(v42ec_t *e, uint8_t *info, size_t room)
 {
@@ -411,46 +410,86 @@ void v42ec_init(v42ec_t *e, const v42ec_cfg_t *cfg)
     }
 }
 
-/* ------------------------------------------- follow what LAPM has done */
-static void drain_rx(v42ec_t *e)
+/* what the link in use has acknowledged and not handed on: one frame's data */
+static int held(v42ec_t *e, const uint8_t **p)
+{
+    *p = NULL;
+    return e->protocol == V42EC_PROTO_MNP ? mnp_rx_avail(&e->l.mnp, p) : v42lapm_rx_avail(&e->l.lapm, p);
+}
+
+static void held_consume(v42ec_t *e, int n)
+{
+    if (e->protocol == V42EC_PROTO_MNP) mnp_rx_consume(&e->l.mnp, n);
+    else v42lapm_rx_consume(&e->l.lapm, n);
+}
+
+int v42ec__drain(v42ec_t *e)
 {
     for (;;) {
         const uint8_t *p;
-        int n = v42lapm_rx_avail(&e->l.lapm, &p);
-        size_t room = ring_free(&e->rxr);
-
+        size_t n = (size_t)held(e, &p), used;
         if (e->comp_rx) {
-            size_t used;
-            int rc = v42ec__decode_step(e, p, (size_t)n, &used);
-            if (used) v42lapm_rx_consume(&e->l.lapm, (int)used);
+            int rc = v42ec__decode_step(e, p, n, &used);
+            if (used) held_consume(e, (int)used);
             if (rc < 0) {
                 /* C-ERROR (V.42 bis 5.8, V.44 7.15). V.42 bis asks for
                  * "appropriate recovery action, including re-establishment";
                  * this implementation does not re-establish, it releases
                  * the connection so no doubtful data reaches the user. */
-                if (n > (int)used) v42lapm_rx_consume(&e->l.lapm, n - (int)used);
+                if (n > used) held_consume(e, (int)(n - used));
                 e->reason_override = V42EC_R_COMPRESSION;
-                v42lapm_release(&e->l.lapm);
-                break;
+                e->rx_left = 0;
+                if (e->protocol == V42EC_PROTO_MNP) mnp_release(&e->l.mnp);
+                else v42lapm_release(&e->l.lapm);
+                return -1;
             }
-            if (rc == 0) break;
+            if (rc == 0) return 0;
         } else {
-            size_t c = (size_t)n < room ? (size_t)n : room;
-            if (c == 0) break;
-            ring_put(&e->rxr, p, c);
-            v42lapm_rx_consume(&e->l.lapm, (int)c);
+            used = ring_put(&e->rxr, p, n);
+            if (used == 0) return 0;
+            held_consume(e, (int)used);
         }
     }
 }
 
-static void sync(v42ec_t *e)
+int v42ec__drained(v42ec_t *e)
 {
     const uint8_t *p;
+    return held(e, &p) == 0 && !dec_pending(e);
+}
 
+void v42ec__ended(v42ec_t *e, int reason)
+{
+    /* released by us, or after a C-ERROR: no more than the ring has */
+    e->rx_left = e->state == V42EC_CONNECTED && !e->reason_override && reason != V42LAPM_R_LOCAL;
+    v42ec__finish(e, e->reason_override ? e->reason_override : reason);
+}
+
+/* ------------------------------------------- follow what LAPM has done */
+/* a break is handed up once everything received before it is in the
+ * user's buffer */
+static void lapm_brk_up(v42ec_t *e)
+{
+    if (!e->brk_have && v42ec__drained(e) && v42lapm_get_break(&e->l.lapm, &e->brk_opt, &e->brk_len))
+        brk_up(e, e->brk_opt, e->brk_len);
+}
+
+/* the link has ended: what is left of its data, and a break behind it, as
+ * the user makes room */
+static void drain_left(v42ec_t *e)
+{
+    if (!e->rx_left) return;
+    if (v42ec__drain(e) < 0) { e->reason = e->reason_override; return; }
+    if (e->protocol == V42EC_PROTO_MNP) v42ec__mnp_brk_up(e);
+    else lapm_brk_up(e);
+}
+
+static void sync(v42ec_t *e)
+{
+    if (e->state == V42EC_DISCONNECTED) { drain_left(e); return; }
     if (e->protocol == V42EC_PROTO_MNP) { v42ec__mnp_sync(e); return; }
 
-    if (e->state == V42EC_DETECT || e->state == V42EC_ASYNC || e->state == V42EC_DISCONNECTED)
-        return;
+    if (e->state == V42EC_DETECT || e->state == V42EC_ASYNC) return;
     v42hdlc_rx_set_fcs(&e->hrx, e->l.lapm.rx_fcs_mode);
 
     if (e->l.lapm.established != e->seen_established) {
@@ -480,13 +519,13 @@ static void sync(v42ec_t *e)
     case V42LAPM_CONNECTED:    e->state = V42EC_CONNECTED; break;
     case V42LAPM_RELEASING:    e->state = V42EC_RELEASING; break;
     case V42LAPM_DISCONNECTED:
-        v42ec__finish(e, e->reason_override ? e->reason_override : e->l.lapm.reason);
+        v42ec__ended(e, e->l.lapm.reason);
         return;
     default:                   e->state = V42EC_ESTABLISH; break;
     }
     if (e->state != V42EC_CONNECTED) return;
 
-    drain_rx(e);
+    (void)v42ec__drain(e);
     if (e->l.lapm.state != V42LAPM_CONNECTED) { sync(e); return; }
 
     /* Own-receiver busy (8.4.7) is left to LAPM, which declares it when a
@@ -494,12 +533,7 @@ static void sync(v42ec_t *e)
      * hold buffer above. Declaring it earlier from the buffer fill would
      * only make it discard frames that still fit. */
 
-    /* a break is handed up once everything received before it is in the
-     * user's buffer */
-    if (!e->brk_have && v42lapm_rx_avail(&e->l.lapm, &p) == 0
-        && !dec_pending(e)
-        && v42lapm_get_break(&e->l.lapm, &e->brk_opt, &e->brk_len))
-        brk_up(e, e->brk_opt, e->brk_len);
+    lapm_brk_up(e);
 }
 
 /* -------------------------------------------------------------------- MNP */
@@ -1246,6 +1280,7 @@ void v42ec_release(v42ec_t *e)
 void v42ec_abort(v42ec_t *e)
 {
     if (e->state == V42EC_DISCONNECTED) return;
+    e->rx_left = e->state == V42EC_CONNECTED && !e->reason_override;
     if (e->protocol == V42EC_PROTO_MNP) mnp_abort(&e->l.mnp);   /* only an LD owed still goes */
     else v42lapm_abort(&e->l.lapm, V42LAPM_R_LOCAL);   /* only a UA or DM owed still goes */
     e->orig_wait = 0;

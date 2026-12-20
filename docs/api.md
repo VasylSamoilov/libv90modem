@@ -2460,8 +2460,8 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `int v90m_ec_set_rates(v90m_ec_t *e, int tx_bps, int rx_bps)` | the line's rates (`v90m_state.tx_bps`, `rx_bps`), each > 0: after `v90m_ec_reset` at `V90M_EV_CONNECTED` (a reset forgets them) and at each `V90M_EV_RATES`. MNP computes T401 and T404 from them (2400 bit/s until given); an answerer's detection phase asks for more flags from 14400 received up ([error-control.md](error-control.md)); LAPM's timers are the configured ones. `V90M_OK`, or `V90M_EINVAL` (e NULL, a rate <= 0), nothing changed |
 | `size_t v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len)` | |
 | `size_t v90m_ec_write_space(const v90m_ec_t *e)` | |
-| `size_t v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max)` | |
-| `size_t v90m_ec_read_avail(const v90m_ec_t *e)` | |
+| `size_t v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max)` | octets received, up to max. Goes on after `V90M_EC_DISCONNECTED` until everything the far end was told had arrived is read; not after `v90m_ec_release` (only what `read_avail` gave then), nor past a decompression error |
+| `size_t v90m_ec_read_avail(const v90m_ec_t *e)` | what one read can give now. After the end there can be more behind it: read until it is 0 (and no break is due, `v90m_ec_get_break`) before a reset or destroy |
 | `int v90m_ec_tx_idle(const v90m_ec_t *e)` | everything written was acknowledged |
 | `int v90m_ec_tx_busy(const v90m_ec_t *e)` | a frame is still leaving the transmitter (MNP: an LD owed too, either framing) |
 | `void v90m_ec_release(v90m_ec_t *e)` | orderly: DISC, wait for UA. MNP: LD 255, `V90M_EC_DISCONNECTED` at once (wait for `v90m_ec_tx_busy` 0 before stopping the line) |

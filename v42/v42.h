@@ -282,8 +282,12 @@ typedef struct v42ec {
     unsigned long stop_frames;
 
     int protocol;            /* V42EC_PROTO_* */
-    int mnp_brk;             /* MNP: our destructive break waits for its LNA; that
+    uint8_t mnp_brk;         /* MNP: our destructive break waits for its LNA; that
                                 LNA's reset flushes nothing (mnp.h, Breaks) */
+    /* (with mnp_brk in what that took as an int: no size change) the link
+     * ended with data it had acknowledged still outside rxr: v42ec_read
+     * goes on with it */
+    uint8_t rx_left;
     union { mnp2_rx_t hunt2; v42watch_t watch; } phase;
     int tx_bps, rx_bps;      /* v42ec_set_rates; 0 = not given */
     uint8_t watch_live;       /* phase.watch initialized, kept through disconnect */
@@ -417,7 +421,12 @@ int    v42ec_set_rates(v42ec_t *e, int tx_bps, int rx_bps);
 
 /* User side. v42ec_write() returns how many octets were taken (0..len);
  * data written before the connection is up is held. v42ec_read() returns
- * how many octets were delivered (0..max). */
+ * how many octets were delivered (0..max). What the far end was told had
+ * arrived stays readable after V42EC_DISCONNECTED, whichever way the link
+ * ended but two: after v42ec_release() only what v42ec_read_avail() gave
+ * then is, and what follows a decompression error is dropped. It can be
+ * more than v42ec_read_avail() says: read until that is 0. (An error met
+ * only then: the reason becomes V42EC_R_COMPRESSION.) */
 size_t v42ec_write(v42ec_t *e, const uint8_t *data, size_t len);
 size_t v42ec_write_space(const v42ec_t *e);
 size_t v42ec_read(v42ec_t *e, uint8_t *data, size_t max);

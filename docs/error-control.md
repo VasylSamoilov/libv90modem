@@ -294,9 +294,17 @@ MNP, or `n400` of 3 or less.
 state (detection and start-stop mode included), and the state is
 `V90M_EC_DISCONNECTED` (`V90M_EC_R_LOCAL`) on return. After
 `V90M_EC_DISCONNECTED`, if the line is still up, keep the bits moving for a
-few dozen more so that a final UA or DM gets out; data already received
-stays readable (`v42/v42.h`). Then the modem's cleardown, where there is
-one.
+few dozen more so that a final UA or DM gets out. Then the modem's
+cleardown, where there is one.
+
+What the far end was told had arrived is the program's, also after the
+end: a far end may release the moment its last frame is acknowledged,
+with the program still behind. Read until `v90m_ec_read_avail` is 0 before
+`v90m_ec_reset` or `v90m_ec_destroy`; more can stand behind it than it says
+(a compressed frame is many times its size). Two ends leave less: after
+our own `v90m_ec_release` only what `v90m_ec_read_avail` gave then, and what
+follows a decompression error is dropped (`V90M_EC_R_COMPRESSION`, also
+when the error is met only in this reading).
 
 **Breaks** (V.42 12.3.1). `v90m_ec_send_break(ec, opt, len10ms)`, `opt`
 one of `V90M_BRK_NONDESTRUCTIVE_INSEQ`, `V90M_BRK_NONDESTRUCTIVE_EXPEDITED`,

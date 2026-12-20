@@ -66,13 +66,23 @@ void v42ec__mnp_pick(v42ec_t *e, const uint8_t *f, int len, int fr)
     v42ec__mnp_sync(e);
 }
 
+/* a break is handed up once everything received before it is in the
+ * user's buffer; LN types that are no break are dropped */
+void v42ec__mnp_brk_up(v42ec_t *e)
+{
+    int code;
+    while (!e->brk_have && v42ec__drained(e) && mnp_get_ln(&e->l.mnp, &code)) {
+        int opt = mnp_brk_of_ln(code);
+        if (opt < 0) continue;
+        brk_up(e, opt, 0);
+    }
+}
+
 /* follow what the MNP link has done: resets, state, the LT it holds,
  * busy, LNs */
 void v42ec__mnp_sync(v42ec_t *e)
 {
     mnp_t *m = &e->l.mnp;
-    const uint8_t *p;
-    int code;
 
     if (e->state == V42EC_DISCONNECTED) return;
     if (m->resets != e->seen_resets) {
@@ -104,41 +114,15 @@ void v42ec__mnp_sync(v42ec_t *e)
             if (m->lr.mnp5 && v42ec__comp_start(e)) { mnp_release(m); return; }
         }
         e->state = V42EC_CONNECTED; e->lr_cap_len = 0; break;
-    case MNP_S_DISCONNECTED: v42ec__finish(e, e->reason_override ? e->reason_override : m->reason); return;
+    case MNP_S_DISCONNECTED: v42ec__ended(e, m->reason); return;
     default:                 e->state = V42EC_ESTABLISH; return;
     }
     /* the link holds one LT: into the ring before the next frame; through
      * the negotiated decoder, its stream running on from LT to LT */
-    for (;;) {
-        int n = mnp_rx_avail(m, &p);
-        size_t c;
-        if (e->comp_rx) {
-            int rc = v42ec__decode_step(e, p, (size_t)n, &c);
-            if (c) mnp_rx_consume(m, (int)c);
-            if (rc < 0) {
-                /* C-ERROR: released as LAPM is (v42.c drain_rx) */
-                if (n > (int)c) mnp_rx_consume(m, n - (int)c);
-                e->reason_override = V42EC_R_COMPRESSION;
-                mnp_release(m);
-                return;
-            }
-            if (rc == 0) break;
-            continue;
-        }
-        c = (size_t)n < ring_free(&e->rxr) ? (size_t)n : ring_free(&e->rxr);
-        if (c == 0) break;
-        ring_put(&e->rxr, p, c);
-        mnp_rx_consume(m, (int)c);
-    }
+    if (v42ec__drain(e) < 0) return;
     /* our credit is k: busy while the ring cannot take k LTs */
     mnp_set_busy(m, ring_free(&e->rxr) < (size_t)m->k * (size_t)m->n401);
-    /* a break is handed up once everything received before it is in the
-     * user's buffer; LN types that are no break are dropped */
-    while (!e->brk_have && mnp_rx_avail(m, &p) == 0 && !v42ec__dec_pending(e) && mnp_get_ln(m, &code)) {
-        int opt = mnp_brk_of_ln(code);
-        if (opt < 0) continue;
-        brk_up(e, opt, 0);
-    }
+    v42ec__mnp_brk_up(e);
 }
 
 /* queued user data into at most one new LT, and an in-sequence break

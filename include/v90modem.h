@@ -2570,8 +2570,15 @@ int         v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info);
 
 size_t      v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len);
 size_t      v90m_ec_write_space(const v90m_ec_t *e);
+/* What the far end was told had arrived stays readable after
+ * V90M_EC_DISCONNECTED: there can be more than read_avail says, so read
+ * until that is 0 before v90m_ec_reset or v90m_ec_destroy. Not after
+ * v90m_ec_release (only what read_avail gave then), nor what follows a
+ * decompression error (V90M_EC_R_COMPRESSION; met only then, the reason
+ * becomes that). */
 size_t      v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max);
-size_t      v90m_ec_read_avail(const v90m_ec_t *e);
+size_t      v90m_ec_read_avail(const v90m_ec_t *e);     /* above 0 as long as there is any, or 0 with a
+                                                           break due first (v90m_ec_get_break) */
 int         v90m_ec_tx_idle(const v90m_ec_t *e);        /* everything written was acknowledged */
 int         v90m_ec_tx_busy(const v90m_ec_t *e);        /* a frame is still leaving the transmitter
                                                            (MNP: an LD owed too, either framing) */
