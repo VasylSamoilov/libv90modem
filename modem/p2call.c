@@ -698,8 +698,6 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
                 dpsktx_on(&p->tx);                      /* Tone A; INFO1d comes */
                 go(p, P2L_A_WAIT_INFO1D);
             }
-        } else if (p->t > MS(1000)) {
-            fail(p, P2L_ERR_REV);
         }
         break;
 
