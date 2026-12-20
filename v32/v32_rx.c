@@ -93,11 +93,6 @@ void v32rx_set_mode(v32rx_t *r, v32_rxmode mode)
     r->nsym = 0;
 }
 
-int v32rx_level(const v32rx_t *r)
-{
-    return (int)(isqrt_u64((uint64_t)r->pw_raw / 2) >> 4);     /* envelope^2 / 2 = RMS^2 */
-}
-
 /* ---------------- bits ---------------- */
 
 /* a rate sequence or E has been completed on a frame boundary */
