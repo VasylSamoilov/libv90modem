@@ -60,7 +60,7 @@ Negative returns.
 |---|---|---|
 | `V90M_OK` | 0 | |
 | `V90M_EINVAL` | -1 | a NULL or misaligned argument, or a configuration value out of range |
-| `V90M_ENOTSUP` | -2 | a combination not implemented in this version: V.92 without V.90; x2 or K56flex without V.34, or calling; answering Bell 212A without V.22; calling, no modulation the calling role has |
+| `V90M_ENOTSUP` | -2 | a combination not implemented in this version: V.92 without V.90; x2 or K56flex without V.34; answering Bell 212A without V.22; calling, no modulation the calling role has |
 | `V90M_ENOMEM` | -3 | create could not allocate, or init was given too little memory |
 | `V90M_ESTATE` | -4 | not possible in the present state of the call |
 
@@ -91,7 +91,7 @@ version; the init functions check the length given):
 | field | |
 |---|---|
 | `role` | `V90M_ROLE_ANSWER` (0, the called modem) or `V90M_ROLE_ORIGINATE` (1, the calling modem) |
-| `modulations` | `V90M_MOD_*`; default all but V.92, Bell, x2, K56flex, HST, V.23, V.32terbo and V.FC. Either role: at least one (0 gives `V90M_EINVAL`), V.92 only with V.90 and V.32terbo only with V.32bis (else `V90M_ENOTSUP`); x2 and K56flex answering only and with V.34 (else `V90M_ENOTSUP`); HST calling only with V.22 (else `V90M_ENOTSUP`) |
+| `modulations` | `V90M_MOD_*`; default all but V.92, Bell, x2, K56flex, HST, V.23, V.32terbo and V.FC. Either role: at least one (0 gives `V90M_EINVAL`), V.92 only with V.90 and V.32terbo only with V.32bis (else `V90M_ENOTSUP`); x2 and K56flex only with V.34 (else `V90M_ENOTSUP`); HST calling only with V.22 (else `V90M_ENOTSUP`) |
 | `alaw` | the codec's law: 0 mu-law, 1 A-law |
 | `codec_linear_rx` | answering: 1 = the codec receives in 16-bit linear, with no G.711 quantiser on the receive path (V.92 then designs the upstream constellation without its share of the noise); 0 = the received samples went through G.711, also when handed over as linear values. Calling: unused |
 | `tx_level` | transmit RMS outside PCM modes, 16-bit units, 0 .. `V90M_TX_LEVEL_MAX` (16384; else `V90M_EINVAL`); default 3000. Near the top the peaks of V.34-family signals clip: a calling V.90 modem's V.34 upstream at 15360 or 16384 goes over full scale some tens of samples a call, and whether its B1 then gets through depends on the upstream rate the answerer picks. Back to back at 16384 (mu-law) the answerer picked 26400 and B1 failed up to 0.5.0; since 0.6.0's start-up it picks 24000 and the call connects. That is luck of the measurement, not headroom: 15360 is the level tested to connect |

@@ -145,8 +145,10 @@ typedef enum {
  * has a cleardown signal. */
 #define V90M_MOD_BELL103  0x0040u
 #define V90M_MOD_BELL212A 0x0080u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults: x2, U.S. Robotics' 56k of 1997, as
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults: x2, U.S. Robotics' 56k of 1997. Calling (from 0.8.0): as its
+ * client, a test peer tried against this library's own answerer only
+ * (docs/calling.md, "x2 and K56flex"). Answering, what follows: as
  * its server. Offered on a mu-law line to a caller whose V.8 CM offers V.34
  * and no PCM: the JM and INFO0a of an x2 server. A caller that does not
  * take it up still gets V.34, but sees that JM (carrier inverted after
@@ -168,9 +170,10 @@ typedef enum {
  * more, or one that fails, ends it with V90M_END_RETRAIN_FAILED
  * (v90m_get_x2, v90m_get_restarts). */
 #define V90M_MOD_X2       0x0100u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults; experimental: K56flex (Rockwell and
- * Lucent, 1997) as its server. Offered on a mu-law line, in V.8bis before
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults; experimental: K56flex (Rockwell and Lucent, 1997). Calling
+ * (from 0.8.0): as its client, a test peer as x2's above. Answering, what
+ * follows: as its server. Offered on a mu-law line, in V.8bis before
  * V.8: at least 400 ms of silence after answering, CRe, and to a caller
  * that answers with CRd, a CL with the K56flex block; a caller whose MS
  * carries the block gets ACK(1), and K56flex is agreed (x2, offered too, is
