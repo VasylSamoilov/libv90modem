@@ -223,7 +223,9 @@ target builds in `build/cost-check/<target>`; the counts are in
 (another branch by hand, `gh workflow run CI --ref BRANCH`): host gcc and
 clang (`make check`, the golden files, the bench hashes, the split-case
 check, an install and the example built with pkg-config), `check-ubsan`
-and the HST link's ASan lifetimes, armv7hf under qemu against the host's
+with the HST link's lifetimes and the echo search's storage under ASan
+(`check-asan-hstlink`, `check-asan-echo`), `check-fixed` for ARMv5,
+armv7hf under qemu against the host's
 short set, s390x (big-endian) under qemu the same way, and a win32 (mingw)
 build. armv7hf and s390x each run as four shares (`PAR_SHARD=K/4`), whose
 logs one job per target joins and compares with the host's short set
