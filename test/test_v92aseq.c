@@ -266,7 +266,7 @@ int main(void)
         CHECK_EQ_I(v92aseq_cpd_complete(&s), 1);
 
         /* the next Phase 4: B alone is not a whole CPd */
-        v92aseq_phase4(&s);
+        v92aseq_init(&s);
         CHECK_EQ_I(v92aseq_cpd_complete(&s), 0);
         pos = 0;
         put_const(&pos, 1, 10 * D2);

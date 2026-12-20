@@ -2193,7 +2193,21 @@ static void test_end_codes(void)
 }
 
 /* ---- callbacks (docs/api.md "Callbacks"): what one may do to its own modem ---- */
-enum { CB_RESET = 1, CB_DESTROY, CB_CLEARDOWN };
+enum { CB_RESET = 1, CB_DESTROY, CB_CLEARDOWN, CB_NEST };
+/* the modem given samples from inside its own callback: each of the three
+ * functions, with samples and with none; how many were not refused */
+static int nested(v90m_t *m)
+{
+    static const int16_t rx16[8]; static const uint8_t rx8[8];
+    int16_t tx16[8]; uint8_t tx8[8];
+    int n, bad = 0;
+    for (n = 0; n <= 8; n += 8) {
+        bad += v90m_process_g711(m, rx8, tx8, (size_t)n) != V90M_ESTATE;
+        bad += v90m_process_lin_rx(m, rx16, tx8, (size_t)n) != V90M_ESTATE;
+        bad += v90m_process_linear(m, rx16, tx16, (size_t)n) != V90M_ESTATE;
+    }
+    return bad;
+}
 typedef struct {
     v90m_t *m; int what; int rc; int fired; long at;
     int ev[NEV]; int n_ev;
@@ -2211,6 +2225,8 @@ static void cb_event(void *u, v90m_event ev)
         v90m_destroy(c->m); c->fired = 1;
     } else if (c->what == CB_CLEARDOWN && ev == V90M_EV_DATA_MOVING) {
         c->rc = v90m_cleardown(c->m); c->fired = 1;
+    } else if (c->what == CB_NEST) {
+        c->rc += nested(c->m); c->fired = 1;
     }
 }
 
@@ -2274,6 +2290,17 @@ static void test_callbacks(void)
             CHECK_EQ_I(c.rc, V90M_ESTATE); CHECK_EQ_I(rc, V90M_OK); CHECK_EQ_I(st.end, V90M_END_FAILED);
             v90m_destroy(c.m);
         }
+        /* process from the callback: refused, and the modem goes on */
+        memset(&c, 0, sizeof c);
+        c.what = CB_NEST;
+        c.m = owned ? v90m_create(&cfg, &err) : v90m_init(mem.b, sizeof mem.b, &cfg, &err);
+        CHECK(c.m != NULL);
+        if (!c.m) continue;
+        k = cb_silence(&c, law, 160, 8000L * 200, tx8, tx16, &rc);
+        CHECK_EQ_I(c.fired, 1); CHECK_EQ_I(c.rc, 0); CHECK_EQ_I(rc, V90M_OK);
+        CHECK(k >= k_end && k < k_end + 160);        /* the same end, no sample taken twice */
+        CHECK_EQ_I(v90m_process_g711(c.m, tx8, tx8, 0), V90M_OK);
+        v90m_destroy(c.m);
         /* destroy from the callback at the end, in the middle of a block of
          * 1000: the block finishes in silence, the modem freed when owned */
         memset(&c, 0, sizeof c);
@@ -2303,13 +2330,19 @@ static void test_callbacks(void)
  * and from putbit, the caller run through v90m_process_lin_rx in blocks of
  * 160. A V.22 call to an API answerer; 2 s into data mode the caller hears
  * silence, so the call ends. */
-enum { DX_NONE, DX_EVENT, DX_GETBIT, DX_PUTBIT };
+enum { DX_NONE, DX_EVENT, DX_GETBIT, DX_PUTBIT, DX_NEST };
 typedef struct {
     v90m_t *m; v90m_async_t *a;
     int mode, at_ev, moving, dead;
     long sample, ev_sample[NEV], bits, bits_after;
     int ev[NEV], n_ev, ev_after;
+    int nests[3], taken;         /* DX_NEST: tried from on_event, getbit, putbit; not refused */
+    uint32_t hash;               /* of what the caller sends */
 } dx_t;
+static void dx_nest(dx_t *d, int from)
+{
+    if (d->mode == DX_NEST) { d->nests[from]++; d->taken += nested(d->m); }
+}
 static void dx_event(void *u, v90m_event ev)
 {
     dx_t *d = u;
@@ -2317,6 +2350,7 @@ static void dx_event(void *u, v90m_event ev)
     if (d->n_ev < NEV) { d->ev[d->n_ev] = (int)ev; d->ev_sample[d->n_ev] = d->sample; }
     d->n_ev++;
     if (ev == V90M_EV_DATA_MOVING) d->moving = 1;
+    dx_nest(d, 0);
     if (d->mode == DX_EVENT && d->n_ev == d->at_ev) { v90m_destroy(d->m); d->dead = 1; }
 }
 static void dx_bit(dx_t *d, int mode)
@@ -2324,8 +2358,8 @@ static void dx_bit(dx_t *d, int mode)
     if (d->dead) { d->bits_after++; return; }
     if (d->moving && d->mode == mode && ++d->bits == 1000) { v90m_destroy(d->m); d->dead = 1; }
 }
-static int dx_get(void *u) { dx_t *d = u; dx_bit(d, DX_GETBIT); return v90m_async_getbit(d->a); }
-static void dx_put(void *u, int b) { dx_t *d = u; dx_bit(d, DX_PUTBIT); v90m_async_putbit(d->a, b); }
+static int dx_get(void *u) { dx_t *d = u; dx_nest(d, 1); dx_bit(d, DX_GETBIT); return v90m_async_getbit(d->a); }
+static void dx_put(void *u, int b) { dx_t *d = u; dx_nest(d, 2); dx_bit(d, DX_PUTBIT); v90m_async_putbit(d->a, b); }
 
 /* the call; blk 1 numbers each event's sample. The caller's last
  * v90m_process_lin_rx return code. */
@@ -2336,7 +2370,7 @@ static int dx_call(dx_t *d, int mode, int at_ev, int blk)
     v90m_cfg c; int err, i, rc = V90M_OK;
     long k, cut = -1;
     memset(d, 0, sizeof *d);
-    d->mode = mode; d->at_ev = at_ev;
+    d->mode = mode; d->at_ev = at_ev; d->hash = 2166136261u;
     d->a = v90m_async_create(&err);
     v90m_cfg_default(&c);
     c.role = V90M_ROLE_ORIGINATE; c.modulations = V90M_MOD_V22 | V90M_MOD_V21;
@@ -2350,7 +2384,7 @@ static int dx_call(dx_t *d, int mode, int at_ev, int blk)
         d->sample = k;
         rc = v90m_process_lin_rx(d->m, c_rx, c_tx, (size_t)blk);
         if (d->dead) break;
-        for (i = 0; i < blk; i++) a_rx[i] = v90m_g711_decode(0, c_tx[i]);
+        for (i = 0; i < blk; i++) { a_rx[i] = v90m_g711_decode(0, c_tx[i]); d->hash = (d->hash ^ c_tx[i]) * 16777619u; }
         v90m_process_linear(an.m, a_rx, a_tx, (size_t)blk);
         memcpy(c_rx, a_tx, sizeof c_rx[0] * (size_t)blk);
         if (cut < 0 && d->moving) cut = k + 8000L * 2;
@@ -2364,7 +2398,18 @@ static int dx_call(dx_t *d, int mode, int at_ev, int blk)
 static void test_destroy_calling(void)
 {
     static dx_t d;
-    int i, pair = -1, rc;
+    int i, pair = -1, rc, n_ev;
+    uint32_t hash;
+    /* process from each of the three callbacks, every time: always refused,
+     * and the call is the one without it, sample for sample */
+    dx_call(&d, DX_NONE, 0, 160);
+    hash = d.hash; n_ev = d.n_ev;
+    rc = dx_call(&d, DX_NEST, 0, 160);
+    CHECK_EQ_I(rc, V90M_OK); CHECK_EQ_I(d.taken, 0);
+    CHECK(d.nests[0] > 2 && d.nests[1] > 1000 && d.nests[2] > 1000);
+    CHECK_EQ_I(d.n_ev, n_ev); CHECK(d.hash == hash);
+    printf("  calling role, process from callbacks: %s, the call %s\n", d.taken ? "taken" : "refused each time",
+           d.hash == hash ? "unchanged" : "changed");
     /* which event has a successor in its own sample */
     dx_call(&d, DX_NONE, 0, 1);
     CHECK(d.n_ev >= 3);

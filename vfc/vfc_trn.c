@@ -84,6 +84,24 @@ unsigned vfc_rn_q(vfc_trn_t *t, unsigned i, int answering, unsigned w)
 
 unsigned vfc_cd_q(vfc_trn_t *t, unsigned i, int answering) { return vfc_rn_q(t, i, answering, VFC_RATE_NONE); }
 
+void vfc_cd_push(vfc_mod_t *mod, vfc_trn_t *trn, vfc_enc_t *enc, const vfc_rate_t *rate,
+                 uint16_t *sym, uint8_t *ext, int far_cd, int answering)
+{
+    if (*sym < VFC_CD_DATA)
+        vfc_mod_push_pt(mod, rate, vfc_enc_symbol(enc), (trn->q + 2u) & 3u);
+    else if (*sym < VFC_CD_DATA + VFC_CD_LEN)
+        vfc_mod_push_q(mod, vfc_cd_q(trn, *sym - VFC_CD_DATA, answering));
+    else if (far_cd && *sym == VFC_CD_DATA + VFC_CD_LEN) {
+        /* straight on from the R (not once the tail has begun): its last 8
+         * symbols over again, unbroken */
+        vfc_mod_push_q(mod, vfc_cd_q(trn, VFC_CD_LEN - 8u + (*ext & 7u), answering));
+        ++*ext;
+        return;
+    } else
+        vfc_mod_push(mod, 0, 0);
+    if (*sym < VFC_CD_END) ++*sym;
+}
+
 /* ---- sequence 2's content (spec 6.2, 6.3) ---- */
 
 /* the message: a 16-bit header, a 4-bit field and 20 zeros, six times */

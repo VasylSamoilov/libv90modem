@@ -25,6 +25,7 @@
 #include "tonedet.h"
 #include "callev.h"
 #include "supnote.h"
+#include "resync.h"
 #include "v34up.h"
 #include "../v90/v90_tx.h"
 #include "../v34/v34.h"
@@ -83,11 +84,11 @@ typedef enum {
 
 enum {
     P34_OK = 0,
-    P34_ERR_NO_S,       /* the caller's first S never came */
+    P34_ERR_NO_S,       /* the caller's first S never came (not since 0.9.8: a retrain) */
     P34_ERR_JA,         /* no valid DIL descriptor */
     P34_ERR_UINFO,      /* UINFO outside what Sd can carry */
-    P34_ERR_NO_S2,      /* no S after Jd (9.3.1.5) */
-    P34_ERR_DIL_END,    /* the DIL was never ended */
+    P34_ERR_NO_S2,      /* no S after Jd (9.3.1.5; not since 0.9.8: a retrain) */
+    P34_ERR_DIL_END,    /* the DIL was never ended (not since 0.9.8: a retrain) */
     P34_ERR_CPT,        /* a CPt we cannot use */
     P34_ERR_CP,         /* a CP we cannot use */
     P34_ERR_RATE,       /* no common upstream rate */
@@ -124,26 +125,11 @@ enum {
  * (mp.max_rate), no higher than the rate the drop came from. reneg_limit
  * still only lowers it within a renegotiation the caller began */
 #define P34_UP_GRACE_MS 10000
-#define P34_RESYNC_MS 2500          /* as v34dx's DX_RESYNC_MS */
 #define P34_UP_SYMS(sym_rate) (5 * (sym_rate))
 #define P34_UP_DROPPED 0x01
 #define P34_UP_LAST    0x02
 #define P34_RN_FRAMES  0x04     /* our Rd under way is for the frames (0.7.7's watch): a renegotiation
                                    at the same ceiling, where 0.7.7 retrained (as v34dx's DX_RN_FRAMES) */
-#define P34_RS_ENTRY   0x02     /* as v34dx's DX_RS_ENTRY (DX_RS_RUN, DX_RS_GAP_MS) */
-#define P34_RS_RUN     3
-#define P34_RS_GAP_MS  5000
-#define P34_RS_BYP     0x30     /* up_flags2 bits 4:5: as v34dx's DX_RS_BYP */
-#define P34_HOLE_SLACK 32       /* as v34dx's DX_HOLE_SLACK, DX_HOLE_LEAD, DX_BYP_*, DX_SLIP_*, DX_HOST_* */
-#define P34_HOLE_LEAD  64
-#define P34_BYP_BURST  4
-#define P34_BYP_EVERY_MS 4000
-#define P34_SLIP_HOST_MS 400
-#define P34_HOST_BURST 2
-#define P34_HOST_EVERY_MS 5000
-#define P34_SLIP_WAIT_MS 250
-#define P34_RESYNC     0x01     /* up_flags2: our Rd under way is the error watch's first answer,
-                                   at the same ceiling (as v34dx's DX_RESYNC) */
 #define P34_HOLD       0x08     /* nothing decoded goes to putbit (v34up_hold): from a renegotiation for the frames
                                    to its B1 (upstream_start clears it; 0.8.0 review I1, as v34dx's) */
 
@@ -226,7 +212,7 @@ typedef struct {
     uint8_t    rd_unanswered;       /* P34_RD_*: our Rd that no S answered (0.8.0; with clearing
                                        and up_flags2, the int that was clearing: p34d_t keeps its
                                        size) */
-    uint8_t    up_flags2;           /* P34_RESYNC (0.8.0 review C1; was rd_spare) */
+    uint8_t    up_flags2;           /* RESYNC_* (resync.h; 0.8.0 review C1; was rd_spare) */
     tonedet_t  tone_a;              /* Tone A (2400 Hz) watch */
     int16_t    retrain_ours;        /* P34_RETRAIN: we asked for it, why (WHY_* of callev.h; 0 the caller's) */
     int16_t    stop_note;           /* for v90m_get_data_end: P34_NOTE_FAR while the renegotiation under
@@ -246,7 +232,7 @@ typedef struct {
     uint32_t   slip_at;             /* the host's slip report waiting for its confirmation (slip_on): from
                                        this sample of our clock on (p34d_slip, 0.8.0 follow-up) */
     uint8_t    slip_on;
-    uint8_t    byp_used, host_used; /* v34up_budget: P34_BYP_*, P34_HOST_* (0.8.0 follow-up) */
+    uint8_t    byp_used, host_used; /* v34up_budget: RESYNC_BYP_*, RESYNC_HOST_* (0.8.0 follow-up) */
     uint32_t   byp_at, host_at;
     supnote_t  note;                /* the decision taken last (the supervisor's records) */
 } p34d_t;
@@ -272,12 +258,12 @@ int     p34d_renegotiate(p34d_t *p);
 static inline int p34d_reneg_cev(const p34d_t *p)
 {
     return p->state == P34_RENEG_S ? CEV_FAR : (p->up_flags & P34_RN_FRAMES) ? CEV_FRAMES
-         : (p->up_flags2 & P34_RESYNC) ? CEV_OF(WHY_RX_ERRORS)
+         : (p->up_flags2 & RESYNC_ON) ? CEV_OF(WHY_RX_ERRORS)
          : (p->up_flags & P34_UP_LAST) ? CEV_OF(WHY_OURS) : CEV_OF(WHY_RX_ERRORS);
 }
 /* The host says the stream slipped rel samples from now (rel < 0: before): from
  * data mode, the error watch's resync as soon as a run of bad symbols that
- * follows it lasts P34_SLIP_HOST_MS (as v34dx_slip). Returns 0, or -1 when not in
+ * follows it lasts RESYNC_SLIP_HOST_MS (as v34dx_slip). Returns 0, or -1 when not in
  * data mode. */
 int     p34d_slip(p34d_t *p, int32_t rel);
 /* From data mode: clear down (9.7): a rate renegotiation whose MP carries

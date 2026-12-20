@@ -20,11 +20,16 @@ a retrain's Phase 2 bounded: 30000 ms (spec D5)
 a server's long TRN1d, Jd at its end
   TRN1d 4000 ms: Jd 4000 ms into it; ours 3 (error 0), Jd read 4028 ms after the end of Ja, Jd' 46 ms after that; digital 10
   TRN1d 4100 ms: Jd 4100 ms into it; ours 3 (error 0), Jd read 4127 ms after the end of Ja, Jd' 46 ms after that; digital 10
-  TRN1d 4600 ms: Jd -1 ms into it; ours 5 (error 4), Jd read -1 ms after the end of Ja, Jd' -1 ms after that; digital 3
+  TRN1d 4600 ms: Jd 4600 ms into it; ours 5 (error 1), Jd read -1 ms after the end of Ja, Jd' -1 ms after that; digital 16
+    our retrain 4500 ms after the end of Ja
 time-outs: the digital modem silent from
   the start of Phase 3 (no Sd): 2000 ms from Ja    ended 5, error 2, 2000 ms after Ja
   TRN1d learnt (no Jd): 4500 ms from Ja's end      ended 5, error 4, 4500 ms after the end of Ja
   Jd' (no DIL)                                     ended 5, error 6, 916 ms after the silence
   Ri-bar (no MP): 15 s from INFO1a                 ended 5, error 8, 15028 ms after INFO1a
   data mode: carrier lost                          ended 5, error 13, 593 ms after the silence
-v90a: 82 checks, 0 failures
+  the start of Phase 3 (no Sd): 2000 ms from Ja    a retrain 2000 ms after Ja, unanswered: error 1 8070 ms on
+  TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
+  Jd' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
+  Ri-bar (no MP): 15 s from INFO1a                 a retrain 15028 ms after INFO1a, unanswered: error 1 8070 ms on
+v90a: 108 checks, 0 failures

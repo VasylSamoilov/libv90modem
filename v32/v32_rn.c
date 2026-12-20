@@ -27,7 +27,7 @@
 static int far_pre(const v32_t *m) { return m->call ? m->rx.ac_rev != 0 : m->rx.rev_count != 0; }
 static void far_pre_clear(v32_t *m) { if (m->call) m->rx.ac_rev = 0; else m->rx.rev_count = 0; }
 /* 7.1 / 7.2: the far end's AC or AA for more than 128 T asks for a retrain */
-static int far_retrain(const v32_t *m) { return (m->call ? m->rx.ac_pure : m->rx.pure_run) > 2 * 128 + 16; }
+static int far_retrain(const v32_t *m) { return (m->call ? m->rx.ac_pure : m->rx.pure_run) > V32_RT_TONE; }
 
 /* round trip, samples, as the start-up measured it (less the far end's 64 T) */
 static uint32_t rtd(const v32_t *m)
@@ -403,6 +403,7 @@ void v32rn_tail(v32_t *m)
             m->pol_ev_far = m->rn ? !m->rn_init : !m->rn_failed && m->rt_why == V32_WHY_FAR;
         }
         m->connected = 1; m->retraining = 0; m->rn = 0; m->rn_failed = 0;
+        m->rt_again = m->rt_asked = m->rt_late = 0;
         m->bitrate = V32_BITRATE(m->rate);
         m->pw_data = r->pw_raw;
         m->mse_avg = 0;

@@ -122,8 +122,7 @@ static void terminate(v42lapm_t *l, int reason)
     l->pend &= (P_UA | P_DM);         /* replies already owed still go out */
     l->t401 = l->t403 = l->brk_timer = -1;
     l->vq = l->vs = l->vh = l->va;
-    l->timer_rec = 0; l->brk_tx = 0;
-    l->hold_len = l->hold_pos = 0;
+    l->timer_rec = 0; l->brk_tx = 0;  /* the hold is kept: it was acknowledged */
 }
 
 void v42lapm_abort(v42lapm_t *l, int reason)

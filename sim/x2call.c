@@ -545,6 +545,14 @@ int16_t x2call_tick(x2call_t *c, uint8_t octet)
             out = x2rtc_tick(&c->rtc, (int16_t)lin);
             break;
         }
+        /* ... or in a training */
+        if (c->cfg.rt_tr_st && (int)c->state == c->cfg.rt_tr_st && c->seen.retrains == c->cfg.rt_tr_n && c->tr_n >= 0
+            && ++c->tr_n > MS(c->cfg.rt_tr_ms)) {
+            c->tr_n = -1;
+            rt_start(c, 0);
+            out = x2rtc_tick(&c->rtc, (int16_t)lin);
+            break;
+        }
         /* its upstream muted a while */
         if (c->cfg.mute_ms && !c->mute_done && c->state == X2C_DATA && c->now - c->data_at >= MS(c->cfg.mute_at_ms)) {
             c->muted = 1; c->mute_done = 1; c->mute_until = c->now + MS(c->cfg.mute_ms);

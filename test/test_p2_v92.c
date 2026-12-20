@@ -3,13 +3,13 @@
  * makes of the caller's INFO1a: V.92 with PCM upstream, V.90, or V.34.
  *
  * The codec of modem/info.c is compared bit by bit with the one of
- * v92/v92_info.c, which was written separately from the same tables. */
+ * v92/test/v92_info.c, which was written separately from the same tables. */
 #include <string.h>
 #include "test.h"
 #include "../modem/p2d.h"
 #include "../sim/p2a.h"
 #include "../sim/noise.h"
-#include "../v92/v92_info.h"
+#include "../v92/test/v92_info.h"
 
 #define MAXD 2048
 

@@ -39,8 +39,8 @@ make CFLAGS="-std=c99 -O3 -march=native -Wall -Wextra -Werror" BUILD=build/nativ
 
 On an x86-64 host, this made V.90 answering about 28 % faster (61 to
 44 ms of CPU for a 20 s call) and x2 about 15 % faster (107 to 91 ms).
-The output was bit for bit the same: `make check`, the 241 golden
-outputs and the 29 bench hashes all pass with these flags. A build with
+The output was bit for bit the same: `make check`, the golden
+outputs (`tools/golden.sh`) and the bench hashes all pass with these flags. A build with
 `-march=native` runs only on processors with the build host's
 instruction set, so build it on the server (or set `-march` to the
 oldest processor it must run on).
@@ -61,8 +61,12 @@ its part of the layout.
 
 ```
 cc -std=c99 prog.c $(pkg-config --cflags --libs libv90modem)              # shared
-cc -std=c99 prog.c $(pkg-config --cflags --libs --static libv90modem)     # static (adds -lm)
+cc -std=c99 prog.c $(pkg-config --cflags libv90modem) \
+   "$(pkg-config --variable=libdir libv90modem)/libv90modem.a" -lm         # static
 ```
+
+The static form names the archive: with both libraries installed, the
+linker takes the shared one for `pkg-config --libs --static` too.
 
 From the source tree without installing:
 `cc -std=c99 -Iinclude prog.c build/libv90modem.a -lm`.
@@ -154,7 +158,9 @@ It uses the `on_event` callback; the events are reported from inside
   rate renegotiation are passed to V.42 with `v90m_ec_line_stopped` and
   `v90m_ec_line_restored`, from the callback, so within the sample they
   happen ([error-control.md](error-control.md)).
-- `v90m_ec_tick` gets the milliseconds that went by (10 per block here).
+- `v90m_ec_tick_modem` gets the modem and the milliseconds that went by (10
+  per block here). With the modem at hand the endpoint can have it retrain
+  when the far end stops answering; `v90m_ec_tick` runs the timers alone.
 - `v90m_ec_set_rates` gives the endpoint the line's rates after the reset
   at `V90M_EV_CONNECTED` (a reset forgets them) and again at
   `V90M_EV_RATES`: MNP's timers come from them, when `mnp.enable` is set
@@ -244,13 +250,15 @@ int main(void)
         codec_write(tx, BLOCK);
         if (ec_on) {
             size_t n;
-            v90m_ec_tick(ec, 10);       /* 10 ms of line went by */
+            v90m_ec_tick_modem(ec, modem, 10);  /* 10 ms of line went by */
             n = v90m_ec_read(ec, buf, v90m_ec_write_space(ec) < sizeof buf ? v90m_ec_write_space(ec) : sizeof buf);
             v90m_ec_write(ec, buf, n);  /* echo it back */
         }
         v90m_get_state(modem, &st);
         if (st.end != V90M_END_NONE) break;
     }
+    /* what the far end sent last can still be in the endpoint */
+    if (ec_on) while (v90m_ec_read(ec, buf, sizeof buf) > 0) { /* nowhere to echo it: a server keeps it */ }
     v90m_destroy(modem);
     v90m_ec_destroy(ec);
     return 0;
@@ -269,7 +277,7 @@ and clears down; where the modulation has no cleardown signal
 (`V90M_ESTATE`) it just stops.
 
 The calling side has been tried in simulation and against this library's
-own answerer only, never against a real modem or server
+own answerer only, but for V.FC and HST, which have called a USR Courier
 ([calling.md](calling.md)).
 
 ```c
@@ -327,9 +335,10 @@ int main(void)
             ec_on = 1;
         }
         if (!ec_on) continue;
+        if (!st.moving && was_moving) v90m_ec_line_stopped(ec);     /* a retrain */
         if (st.moving && !was_moving) v90m_ec_line_restored(ec);
         was_moving = st.moving;
-        v90m_ec_tick(ec, 10);
+        v90m_ec_tick_modem(ec, m, 10);
         if (!sent && v90m_ec_state(ec) == V90M_EC_CONNECTED)
             sent = v90m_ec_write(ec, (const uint8_t *)hello, strlen(hello)) == strlen(hello);
         if (v90m_ec_read_avail(ec)) {
@@ -337,6 +346,10 @@ int main(void)
             fwrite(buf, 1, n, stderr);
             if (v90m_cleardown(m) != V90M_OK) break;    /* no cleardown signal: just stop */
         }
+    }
+    if (ec_on) {                        /* what the far end sent last */
+        size_t n;
+        while ((n = v90m_ec_read(ec, buf, sizeof buf)) > 0) fwrite(buf, 1, n, stderr);
     }
     v90m_destroy(m);
     v90m_ec_destroy(ec);

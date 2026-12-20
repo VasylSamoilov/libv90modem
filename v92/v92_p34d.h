@@ -125,6 +125,11 @@ enum {
 #define V92D_RD_RETRAIN 1
 #define V92D_RD_SPENT   2
 
+/* v92d_t.reneg_ours, a renegotiation of ours that the supervisor's rules
+ * (../modem/sup92d.c) began */
+#define V92D_OURS_DROP 2        /* to drop the upstream rate (its design one step, 4000 bit/s, below up_rate) */
+#define V92D_OURS_UP   3        /* to raise it again (0.9.0, #31) */
+
 /* v92d_t.sil: in a rate renegotiation the caller's SUVu may ask for silence
  * (bit 32; 9.8.1.1.3, 9.8.1.1.4, Figure 18). It then sends no CPu and wants
  * no CPd until it has had it: SUVd' from us, its acknowledge (or E2u), our
@@ -240,8 +245,8 @@ typedef struct {
  * count of cost-v92a, 34666 bit/s): 0.67 % of the call's (some 200k
  * instructions a second, about 6 a bit), where the first version, a bit
  * at a time in put_data, took 1.48 %. The decoder's descrambler working a
- * frame at a time (v90_descramble_gpa_bits) saves 0.70 % beside it, so
- * cost-v92a is 0.04 % under main's at 3c5d9c52. */
+ * frame at a time (v90_descramble_gpa_bits), which came in with it, saved
+ * 0.70 %: cost-v92a went from 29478774 to 29467736 with the two. */
 #define V92D_HD_FILL      4     /* flags in a row, contiguous: fill */
 #define V92D_HD_MARK      32    /* ones in a row: a marking idle */
 #define V92D_HD_GARBLED   1024  /* bits per illegal run at most, in a garbled second */
@@ -368,12 +373,16 @@ typedef struct {
     uint8_t    rd_unanswered;       /* V92D_RD_*: our Rd that no Ru answered (0.8.0; with clearing
                                        and on_mild_n, the int that was clearing: no growth) */
     uint8_t    on_mild_n;           /* windows under 13/16 among the last 16 (on_mild; 0.8.0, T21.10) */
-    int        reneg_ours;          /* 0 the caller's, 1 ours, 2 ours to drop the upstream rate
-                                       (its design one step, 4000 bit/s, below up_rate) */
+    int        reneg_ours;          /* 0 the caller's, 1 ours, V92D_OURS_DROP, V92D_OURS_UP */
     int        renegs;              /* renegotiations completed */
     int        retrain_ours;        /* V92D_RETRAIN: ours, why (WHY_* of callev.h; 0 the caller's) */
-    int        up_floor;            /* the retrain is ours because the upstream did not hold
+    uint8_t    up_floor;            /* the retrain is ours because the upstream did not hold
                                        even the lowest PCM rate in data mode */
+    uint8_t    bad_hold;            /* blocks of 10 ms that the frames watch's count still stands
+                                       at bad_kept: a silence, and the decoder's memory of it
+                                       (v92_p34d.c, quiet_begin) */
+    uint8_t    bad_at[2];           /* dec.bad_frames, its low octet, at the last block's end and
+                                       the one before's (in what was up_floor's int) */
     tonedet_t  tone_a;              /* Tone A (2400 Hz) watch */
     /* line quality in data mode */
     uint32_t   on_win;              /* the decisions' watch (v92_p34d.c, on_watch): in bits 0:9
@@ -381,7 +390,8 @@ typedef struct {
                                        spacing of their point, 10:25 one bit per window of the
                                        last 16, 1 = off the points, 26 a window has begun,
                                        27:31 how many of those 16 are off (on_bad; 0.8.0) */
-    int16_t    q_bad;               /* seconds in a row with 4 or more bad frames (0 to 2) */
+    int8_t     q_bad;               /* seconds in a row with 4 or more bad frames (0 to 2) */
+    uint8_t    bad_kept;            /* this second's bad frames of before a silence (255: or more) */
     uint16_t   on_mild;             /* one bit per window of the last 16, 1 = under 13/16 near the
                                        points (on_watch; 0.8.0, T21.10: in what was q_bad's int) */
     uint32_t   bad_seen;

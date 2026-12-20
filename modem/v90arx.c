@@ -179,6 +179,34 @@ static int64_t upd_sb(int32_t *h, const int16_t *sb, int32_t m0, int64_t es)
 }
 #undef UPD1
 
+/* upd_sb for |es| < 2^16: es s is then below 2^31 in magnitude, so
+ * (es s) >> 8 is one 32-bit product. The same taps and the same sum. */
+#define UPD2(jj, ss) do { int32_t s_ = (ss), v_ = (int32_t)((uint32_t)h[jj] + (uint32_t)((es * s_) >> 8)); \
+        h[jj] = v_; an += (int64_t)v_ * p_; p_ = s_; } while (0)
+static V90M_NOINLINE int64_t upd_small(int32_t *h, const int16_t *sb, int32_t m0, int32_t es)
+{
+    int32_t p_ = 0;
+    int64_t an = 0;
+    int i0 = (int)(m0 & 255), j = 0, n1 = i0 + 1 < V90ARX_NCH ? i0 + 1 : V90ARX_NCH;
+    const int16_t *s = sb + i0;
+    for (; j + 4 <= n1; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+    for (; j < n1; j++, s--) UPD2(j, s[0]);
+    s = sb + i0 - j + 256;
+    for (; j + 4 <= V90ARX_NCH; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+    for (; j < V90ARX_NCH; j++, s--) UPD2(j, s[0]);
+    return an;
+}
+#undef UPD2
+
+/* the tap update by the size of its step. A step of 0 leaves the taps as
+ * they are: the next sum is dot_sb's but its newest term */
+static int64_t upd_step(int32_t *h, const int16_t *sb, int32_t m0, int64_t es)
+{
+    if (es == 0) return dot_sb(h, sb, m0 + 1) - (int64_t)h[0] * sb[(m0 + 1) & 255];
+    if (es > -65536 && es < 65536) return upd_small(h, sb, m0, (int32_t)es);
+    return upd_sb(h, sb, m0, es);
+}
+
 /* n / L (truncated, as C divides) by L's reciprocal (divrcp.h): L is fixed
  * for the call (UINFO's level) */
 static int64_t div_l(const v90arx_t *r, int64_t n) { return divrcp_sdiv(n, (uint64_t)r->L, r->l_rcp); }
@@ -229,7 +257,7 @@ static void estimate(v90arx_t *r, int32_t k, int64_t pd, int g)
     else if (pd <= (int64_t)UINT32_MAX) es = div_s64_u32(n, (uint32_t)pd);
     else es = n / pd;
     es >>= g;
-    r->hnext = upd_sb(r->h, r->sb, m0, es);
+    r->hnext = upd_step(r->h, r->sb, m0, es);
     r->hnext_m0 = m0 + 1;
     r->res += (((int64_t)e * e) - r->res) / 64;
     r->nest = clk_sat_inc(r->nest);

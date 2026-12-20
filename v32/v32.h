@@ -103,6 +103,9 @@ void v32_vit_init(v32_vit_t *v, int rate);
  * nearest point. Returns the label decided for the symbol V32_VDEPTH symbols
  * ago, or -1 while the decoder is still filling. */
 int  v32_vit_step(v32_vit_t *v, int32_t zr, int32_t zi, int *hard);
+/* The same by searching the points of each subset: the reference of the step
+ * above, which takes it at 4800 and V.32terbo's rates */
+int  v32_vit_search(v32_vit_t *v, int32_t zr, int32_t zi, int *hard);
 /* Differential decoding of one decided label: returns the symbol's data bits
  * (Q1 in the most significant position); *yprev is the decoder's memory. */
 int  v32_decode_bits(int rate, int label, int *yprev);
@@ -242,6 +245,7 @@ typedef struct {
     int64_t    c4;                /* smoothed Re(y y*[-4]): S and S-bar */
     int64_t    sq;                /* smoothed power at 1800 Hz, for the same */
     int        s_run;             /* half symbols S has been present */
+    int        ln_run;            /* ... an 1800 Hz tone with S's lines at 600 and 3000 Hz, however weak */
     /* gain, equaliser, carrier */
     int32_t    gain;              /* Q16 */
     int64_t    agc_acc; int agc_n;
@@ -291,6 +295,8 @@ typedef struct {
     int        ac_run;            /* half symbols AC has been there */
     int        ac_pure;           /* ... and has been all there is on the line */
     int        ac_rev; uint32_t ac_rev_t; int ac_hold;   /* AC <-> CA reversals seen, time of the last */
+    int32_t    ac_dr[32], ac_di[32]; unsigned ac_dp;     /* the alternating part, the last 32 half symbols */
+    int        ac_co, ac_neg, ac_since;   /* its product with itself AC_LAG back: positive, negative for so long; half symbols since a reversal */
 } v32rx_t;
 
 /* samples from the pulse centre of the first reversed AC / CA symbol arriving
@@ -300,8 +306,6 @@ typedef struct {
 void v32rx_init(v32rx_t *r, int answer, v32_putbit_fn putbit, void *user);
 void v32rx_tick(v32rx_t *r, int32_t sample);
 void v32rx_set_mode(v32rx_t *r, v32_rxmode mode);
-/* received line level, RMS in 16-bit sample units */
-int  v32rx_level(const v32rx_t *r);
 /* data mode: from now on decided symbols are held, not delivered (a full
  * hold delivers its oldest symbol and goes on holding); release: the held ones
  * delivered, holding ends */
@@ -472,7 +476,7 @@ typedef struct {
     int64_t   tone_ref;        /* level of the caller's tone */
     int       drop_run;
     int       ec_mu;           /* echo canceller step now */
-    int64_t   ec_best; uint32_t ec_block; int ec_stall;
+    int64_t   ec_best; uint32_t ec_block;
     uint32_t  trn1_min;           /* TRN1: 1280 symbols plus the round trip (the far echo of TRN is back only then) */
     int32_t   erle_db10;       /* echo attenuation reached in training, 0.1 dB (diagnostic) */
     unsigned  r2_rates;        /* what the caller offered, of our rates (cfg.rates) */
@@ -484,7 +488,6 @@ typedef struct {
     int       tx_ready, rx_ready;
     int       connected, bitrate;
     int       retrains;        /* retrains begun */
-    int32_t   tone_data_run;   /* data mode: how long an 1800 Hz tone has been there */
     int       carrier;         /* data mode: line signal present */
     int32_t   lost_run;        /* data mode: samples without it */
     /* call mode */
@@ -492,10 +495,15 @@ typedef struct {
     uint32_t  t_cc;            /* our AA-CC transition leaving (pulse centre) */
     uint32_t  t_rev2;          /* the CA-AC reversal at our input */
     int32_t   nt;              /* round trip as measured, samples (includes the answerer's 64 T) */
+    int32_t   nt_max;          /* the longest of this call that led to data mode */
     int32_t   snt_len;         /* symbols of S for NT */
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */
     uint8_t   force_uncoded, failed_state;       /* wait in progress on entry to V32S_FAILED */
+    uint8_t   rt_again, rt_asked;   /* retrains begun in the middle of this one: ours (a step of it
+                                       failed), the far end's (its tone); 0 once data moves */
+    uint8_t   rt_late;         /* calling: an AC that never stopped has been taken for a request */
+    uint32_t  rt_time;         /* samples since the first of them began, data mode not back */
     /* rate renegotiation (8), either mode, either role (v32_rn.c) */
     int       rn;              /* one is under way (data mode until the far E's 24 T are over) */
     int       rn_init;         /* 1: we began it (8.1), 0: the far end did (8.2) */

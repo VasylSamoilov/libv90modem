@@ -322,6 +322,28 @@ static void mp_type1(void)
            c.far_mp.h[0][0], c.far_mp.h[1][1]);
 }
 
+/* the server's MP' damaged each time it comes, its E heard: that E says as
+ * much (it follows our MP' heard, V.34 11.4.1.2.2), so ours must go out */
+static void mpa_lost(void)
+{
+    const long lim = 8000L * 60;
+    int hit = 0, was = 0;
+    lc_reset(); LC.max_rx = 52000;
+    start(K56A, K56O, 0, 0);
+    while (L.n < lim && O.phase != ORIG_FAILED && A.phase != ANS_FAILED && !(orig_moving(&O) && answer_moving(&A))) {
+        step();
+        /* a server that sends its E after so many MP', not waiting for ours */
+        if (hit == 60 && A.phase == ANS_K56 && A.u.k56.tx.mpa_hold) k56tx_release_mpa(&A.u.k56.tx);
+        if (O.phase != ORIG_K56) continue;
+        /* one bit of every frame the client collects after its first MP */
+        if (O.e.k56.got_mp && was < 60 && O.e.k56.mpbn >= 60) { O.e.k56.mpb[40] ^= 1; hit++; }
+        was = O.e.k56.mpbn;
+    }
+    call_ok("the server's MP' never whole", 3000, 52000);
+    printf("    frames damaged %d\n", hit);
+    CHECK(hit > 0);
+}
+
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*fn)(void); } cases[] = {
@@ -330,7 +352,7 @@ int main(int argc, char **argv)
         { "data_52000", data_52000 }, { "rbs24", rbs24 }, { "pad6", pad6 }, { "real_profile", real_profile },
         { "v1_no_trn1b", v1_no_trn1b }, { "shift_any", shift_any }, { "rt250", rt250 }, { "alaw", alaw },
         { "alaw_sign_wrong", alaw_sign_wrong }, { "r58", r58 }, { "r60", r60 }, { "r14_no_opt", r14_no_opt },
-        { "lost_56000", lost_56000 }, { "mp_type1", mp_type1 },
+        { "lost_56000", lost_56000 }, { "mp_type1", mp_type1 }, { "mpa_lost", mpa_lost },
     };
     int ncases = (int)(sizeof cases / sizeof cases[0]), only = t_case_arg(argc, argv, ncases), i;
     for (i = 0; i < ncases; i++) {

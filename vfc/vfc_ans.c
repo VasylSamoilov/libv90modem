@@ -1,5 +1,6 @@
 /* v90d/vfc - V.FC's answerer (vfc_ans.h; spec 1-7). */
 #include "vfc_ans.h"
+#include "vfc_priv.h"
 #ifdef P34D_TRACE
 int16_t vfc_ans_trace_tx(int16_t y);    /* tools/trace.c: what the box really sent */
 #endif
@@ -388,24 +389,10 @@ static void tx_begin(vfc_ans_t *v, unsigned n_s)
     v->sym = 0;
 }
 
-/* once the host has cleared down (vfc.h VFC_CD_*): the rest of its data,
- * our cleardown, then silence; the far's heard (VFC_HOLD_MS), our R on
- * past its end until tick_state ends the hold */
+/* a data symbol once the host has cleared down (vfc_cd_push) */
 static void cd_push(vfc_ans_t *v)
 {
-    if (v->clr_sym < VFC_CD_DATA)
-        vfc_mod_push_pt(&v->mod, v->rate, vfc_enc_symbol(&v->enc), (v->trn.q + 2u) & 3u);
-    else if (v->clr_sym < VFC_CD_DATA + VFC_CD_LEN)
-        vfc_mod_push_q(&v->mod, vfc_cd_q(&v->trn, v->clr_sym - VFC_CD_DATA, 1));
-    else if (v->far_cd && v->clr_sym == VFC_CD_DATA + VFC_CD_LEN) {
-        /* straight on from the R (not once the tail has begun): its last 8
-         * symbols over again, unbroken */
-        vfc_mod_push_q(&v->mod, vfc_cd_q(&v->trn, VFC_CD_LEN - 8u + (v->clr_ext & 7u), 1));
-        v->clr_ext++;
-        return;
-    } else
-        vfc_mod_push(&v->mod, 0, 0);
-    if (v->clr_sym < VFC_CD_END) v->clr_sym++;
+    vfc_cd_push(&v->mod, &v->trn, &v->enc, v->rate, &v->clr_sym, &v->clr_ext, v->far_cd, 1);
 }
 
 /* (0.8.13) the receiver did not lock on what the S watch heard: drop it,
@@ -874,25 +861,12 @@ static void s_watch(vfc_ans_t *v, int16_t rx)
     v->e_acc = 0; v->e_n = 0;
 }
 
-/* the caller's carrier gone in data mode: 20 ms blocks under -43 dBm0
- * (our echo cancelled) for LOST_MS. A Courier that hangs up sends a rate
- * renegotiation with no rate first, for about 350 ms (vfc/README.md, "The
- * Courier's own cleardown"): read as data out of step, then this. quiet:
- * the last block under the floor (the hold's end, vfc.h VFC_HOLD_MS) */
-#define LOST_BLOCK  160
-#define LOST_FLOOR  (12400LL * LOST_BLOCK)
-#define LOST_MS     1000
+/* the caller's carrier gone in data mode (vfc_lost) */
 static void lost_watch(vfc_ans_t *v, int16_t rx)
 {
-    v->e_acc += (int32_t)rx * rx;
-    if (++v->e_n < LOST_BLOCK) return;
-    v->quiet = v->e_acc < LOST_FLOOR;
-    if (!v->quiet) v->e_blocks = 0;
-    else if (++v->e_blocks >= LOST_MS / 20) {
-        supnote(&v->note, SUPR_VFC_LOST, SUPA_GIVE_UP, CEV_OF(WHY_RX_LOST), 0);
-        fail(v, VFCA_ERR_LOST);
-    }
-    v->e_acc = 0; v->e_n = 0;
+    if (!vfc_lost(&v->e_acc, &v->e_n, &v->e_blocks, &v->quiet, rx)) return;
+    supnote(&v->note, SUPR_VFC_LOST, SUPA_GIVE_UP, CEV_OF(WHY_RX_LOST), 0);
+    fail(v, VFCA_ERR_LOST);
 }
 
 /* the caller's frames C0-C4 (spec 4.2, 10 row 5), told apart by their

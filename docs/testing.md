@@ -21,7 +21,8 @@ The host suite:
   public API);
 - the real-modem fixtures through `v90m-replay` (below);
 - `check-symbols`: the static library defines only `v90m_*` (its
-  internals renamed `v90m__i_*`) and the compiler's helpers;
+  internals renamed `v90m__i_*`) and the compiler's helpers, and the
+  shared library exports exactly its `v90m_*`;
 - `check-version`: the Makefile's `VERSION` is the header's
   `V90M_VERSION_*`, README's "This is X" and the `.so` names of
   [getting-started.md](getting-started.md) (`version: 0.9.7 everywhere`);
@@ -30,7 +31,7 @@ The host suite:
 - `check-abi`: the public header's layout as this compiler builds it
   (each struct's size, alignment and member offsets, each enumerator and
   `V90M_*` constant, each `v90m_*` function) against
-  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 766 lines as
+  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 824 lines as
   recorded (x86_64, .so.0.9)`). Within one soname a member that moves, a
   struct that grows without a leading `size` member, or a value or
   function that goes fails; additions ask for `make abi-record`.
@@ -49,7 +50,7 @@ The host suite:
   header rebuilds the tools `make check` runs (`rec_orig`, `rec_hst`,
   `bench_hst`), and a changed `sim/` or `test/` header the development
   archive's simulator objects and the API tests (`tools/check-deps.sh`,
-  `make -n -W` on them once built; `deps: 31 rebuilds named, ...`);
+  `make -n -W` on them once built; `deps: 57 rebuilds named, ...`);
 - the tests of the subdirectories `v34`, `v90`, `v92`, `v42` and `v32`.
 
 It ends with `ALL HOST CHECKS PASS`. The simulated peers and channels are
@@ -123,7 +124,7 @@ FAILED` and the end of each failed stage's log (`build/verify/log/`):
 under `../toolchains`), `RECS` the recordings.
 
 **Golden files.** `test/golden/out/<dir>/<program>.txt` holds what each
-test program printed (181 programs), filtered by `tools/out-filter.sh` (no
+test program printed (252 programs, `make -s print-golden`), filtered by `tools/out-filter.sh` (no
 CPU or wall time, no structure sizes). `make golden` runs `make check` and
 compares; `make golden-record` writes them. The rule: a golden file is
 re-recorded only when a change explains it, and the commit lists each
@@ -156,8 +157,8 @@ would be declined and answered as with `-H`).
 `V90M_NO_RECS=1` skips it (the CI has no recordings).
 
 **Split programs.** On ARM the slowest programs (`SPLIT_TESTS` in the
-Makefile: `test_p34`, `test_orig_v92`, `test_orig_seeds`,
-`test_orig_bell`) run case by case in parallel (`prog --cases` says how
+Makefile: `test_p34`, the long calling, HST and 3429-baud ones, eight in
+all) run case by case in parallel (`prog --cases` says how
 many, `prog N` runs one). `tools/split-check.sh` proves that the cases,
 one after another, print what the whole program prints.
 
@@ -191,6 +192,7 @@ make cost-check                       # tools/cost-check.sh check
 tools/cost-check.sh record            # write test/golden/costs.txt
 tools/cost-check.sh agree             # both counters, every count: their difference
 TARGETS="v42 hst" tools/cost-check.sh check     # a subset
+tools/cost-check.sh since v0.9.7     # against that release's library instead
 ```
 
 The counts come from `tools/armcount.sh`, which every `cost-*` target
@@ -214,8 +216,23 @@ mark function) and takes qprof if every difference is within 10 ppm of
 the official count, else it counts everything with the official one.
 `COUNTER=` forces one; `A5` names the armv5 compiler (default Bootlin's
 under `../toolchains`); `JOBS` is each target's `make -j` (4). Each
-target builds in `build/cost-check/<target>`; the counts are in
+target builds in `build/cost-check/KEY/<target>`, KEY a checksum of the
+compiler and its flags; the counts are in
 `build/cost-check/costs.txt`.
+
+`costs.txt` holds only for the compiler it was recorded with. `since REF`
+(a tag or commit; default the last `v*` tag) needs no stored counts: it
+builds REF's library and this tree's with the compiler `A5` names, both
+under this tree's benches, recorders and simulator, so that a changed bench
+is not taken for a changed library, and fails when a count is over REF's by
+more than 1 %. The library files the Makefile names one by one (`V42_SRC`,
+`API_SRC`, `LIB_HDR`) are each half's own. A target whose bench does not build or run over REF's library
+(it uses a function REF did not have) is named on a `NOT COMPARED` line and
+left out, but must count this tree's; when none is left, or more than 8 of a
+full run's counts are missing, it fails. It takes
+twice as long as `check`. Growth that stays under 1 % a release it does not
+see, however many releases it goes on: `test/golden/costs.txt`, recorded
+once and kept, is what does.
 
 ## The CI
 
@@ -223,7 +240,9 @@ target builds in `build/cost-check/<target>`; the counts are in
 (another branch by hand, `gh workflow run CI --ref BRANCH`): host gcc and
 clang (`make check`, the golden files, the bench hashes, the split-case
 check, an install and the example built with pkg-config), `check-ubsan`
-and the HST link's ASan lifetimes, armv7hf under qemu against the host's
+with the HST link's lifetimes and the echo search's storage under ASan
+(`check-asan-hstlink`, `check-asan-echo`), `check-fixed` for ARMv5,
+armv7hf under qemu against the host's
 short set, s390x (big-endian) under qemu the same way, and a win32 (mingw)
 build. armv7hf and s390x each run as four shares (`PAR_SHARD=K/4`), whose
 logs one job per target joins and compares with the host's short set
@@ -234,6 +253,12 @@ push of the same commit runs the rest. The first ARMv5 share also runs
 qemu, as six jobs that each run a sixth of the programs, balanced by
 `tools/test-times.txt` (`PAR_SHARD=K/6`, tools/par-run.sh). The replay proof is skipped there (`V90M_NO_RECS=1`): the recordings
 are private, so `make verify` on a machine that has them is the gate.
+
+Nightly and by hand, never on a pull request or a tag: the cost gate
+against the last release, `tools/cost-check.sh since` (above) with Debian's
+`arm-linux-gnueabi-gcc`. A pull request that makes a mode dearer therefore
+shows only in the next nightly; run `make cost-check` before merging one
+that touches a receiver.
 
 ## `make check-arm`
 
@@ -536,9 +561,10 @@ its transmit differs from the recording's; 0 until data mode means it was
 set up right. The recording format (companded, or linear receive with the
 `V90DLIN1` header) is in `tools/README.md`.
 
-**Fixtures.** `test/fixtures/` holds seven recordings of real calls to the
-answering modem, each ending 10 to 20 ms after the modem connected (the
-handshake, no user data). `test/fixtures/fixtures.txt` lists for each the
+**Fixtures.** `test/fixtures/` holds ten recordings of real calls to the
+answering modem (and four of HST and V.92 upstream faults, with checks of
+their own), each ending 10 to 20 ms after the modem connected (the
+handshake, no user data) or where the start-up failed. `test/fixtures/fixtures.txt` lists for each the
 replay options it was recorded with, the expected connection, the modem
 and the date; `test/fixtures/check.sh` replays them and `make check` runs
 it:
@@ -552,6 +578,9 @@ it:
 | `usr6.raw.xz` | U.S. Robotics 5686, firmware 5.4.62 | V.92 54666 / 32000 |
 | `x2r2.raw.xz` | U.S. Robotics 56K of 1998, flash 5.1.4 | V.90 54666 / 28800 |
 | `x2b.raw.xz` | U.S. Robotics 56K of 1998, flash 5.1.4 | V.34 28800 / 28800 |
+| `ht802-move.raw.xz` | U.S. Robotics 56K FAX EXT (Sportster), behind an HT802V2 | V.34 31200 / 28800 |
+| `usrc1.raw.xz` | U.S. Robotics Courier V.Everything, FXS gateway | did not connect |
+| `usrb1.raw.xz` | U.S. Robotics Courier V.Everything, Supervisor 2.2.09 | did not connect |
 
 A fault found on a call with a real modem comes with its recording as a
 fixture and a test that fails without the fix (`CONTRIBUTING.md`).
@@ -572,8 +601,8 @@ empty redundant block, and RFC 4733 telephone-events beside the G.711);
 `make check`'s fixtures run it where python3 is
 found, and say they skipped it where not.
 
-**The calling side and the recordings.** There is no real modem for the
-calling side to call yet. `tools/v90m_fields.c` (`make build/v90m-fields`,
+**The calling side and the recordings.** Outside V.FC and HST the
+calling side has had no real modem to call yet. `tools/v90m_fields.c` (`make build/v90m-fields`,
 not installed) reads what the caller of a recorded call sent, field by
 field, and `test/test_realcheck.c` compares the library's calling side
 with what real callers sent in 106 recorded calls: the formats of the

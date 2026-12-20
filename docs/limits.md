@@ -45,9 +45,9 @@ alone cannot identify its cause.
   up, two rate changes up, no retrain, the modem's SNR 59.7 dB; its counters
   293 blocks sent, 4 resent, 2 link NAKs, block error rate 0; pings across
   PPP 90 of 90 (average 148 ms, worst 590 ms). Not shown on a live call: a
-  client's retrain (it ends the call, as `V90M_END_RETRAIN_FAILED` within
-  some 70 ms of its Tone A in the replay of an earlier live call; no live
-  call since has asked for one), a pad or robbed bits, the rates between the
+  client's retrain (answered since 0.8.0, two a call: below, "Retrains";
+  until then it ended the call, as the replay of an earlier live call
+  showed; no live call since has asked for one), a pad or robbed bits, the rates between the
   start-up and 56000 held for long, any other x2 modem.
   (`docs/history/PROGRESS.md`, "k56 13, fix round 1";
   `docs/history/x2-facts.md`; the emulated Courier and the oracle before it:
@@ -98,9 +98,13 @@ alone cannot identify its cause.
   on data (14943 times at the caller, 5981 at the answerer in those 30
   min), each holding the received bits back for a few ms (below); no bit
   was lost or wrong.
-- **V.34 at 3429 symbols a second (0.8.0 F19, on by default): simulation
-  and our own pair only.** No real modem has trained with ours at 3429
-  yet; the D-Modem and BinModem runs at 3429 are a release gate.
+- **V.34 at 3429 symbols a second (0.8.0 F19, on by default): few real
+  callers so far.** The answerer has reached data at 3429 with Motorola's
+  SM56 soft modem over a local bridge (33600 down, 28800 up, 3 of 3;
+  `docs/history/live-0.8.md` A7) and live with a Trust Communicator 28K8
+  (CHANGELOG 0.9.3, 0.9.4), which is why our MP stops at 28800 once a
+  caller's asks for precoding there. The calling side at 3429 has met our
+  own answerer only.
   `V90M_OPT_V34_NO_3429` returns a call to 2400 / 3000 / 3200 sample for
   sample. Through G.711 at the default level the rate rule (TRN's 9 dB and
   3 dB a bit per symbol, about 3 dB in hand) stops at 31200 at 3429 (28800
@@ -243,6 +247,56 @@ alone cannot identify its cause.
   A rate renegotiation the caller starts is otherwise not affected.
   (`docs/history/audit-0.6.md`, T21.10; `test_answer_v92` case 12.)
 
+- **The V.92 answering side may not lower the rate of a line that loses
+  packets all the time.** What is lost with no fill is not counted against
+  the line, as a lower rate does not mend it. On a line that has also got 5
+  to 12 dB worse, 20 ms lost every 40 to 80 ms mostly hide that: the step
+  down comes when the losses stop, within 3 s. Losses 120 ms or more apart
+  delay it little: in the median it comes within 1.5 s of when it comes
+  without them (after 0.5 to 5 s), at worst after 12.4 s. Simulation, 16 or
+  32 starts each.
+- **A loss of 10 or 15 ms can still cost the V.92 upstream a step.** It is
+  too short to be seen as a silence, and over the end of a supervisor's
+  second its bad frames count twice: a step of 4000 bit/s, or under 28000
+  bit/s V.90 for the rest of the call. 3 of 1536 such losses in simulation,
+  two in three of them placed next to that end. 10 ms lost every 60 to 200
+  ms mostly costs it, in the median after 2 to 14 s.
+- **The V.92 answering side's one more try costs a start-up on a line that
+  carries PCM upstream no more.** A call that has had V.92 data keeps PCM
+  upstream on offer after its first failed start-up or renegotiation
+  (docs/answering.md, "V.92 after a retrain"). In simulation, the caller's
+  PCM upstream gone for good: V.90 data 21.3 s after our retrain, 13.3 s
+  without the try. And a loss in a start-up after a retrain can still cost
+  V.92 for the call: where it spoils the channel's estimate so far that the
+  design finds no rate, that is taken for the line (2 of 35 positions of a
+  40 ms loss, 200 ms apart; 4 without the try). A caller that has the
+  start-up fail on its side and hangs up is not helped.
+
+- **A lost packet can leave the V.92 upstream garbled at 24000 bit/s.** With
+  hardly any echo on the caller's line, 20 ms lost with no fill (or a slip
+  of 4 samples) puts the upstream's frames out of step, and on a link of
+  flags and few frames no watch of the modem sees it: the points still fit,
+  and what looks like flags passes for life. With V.42 and
+  `v90m_ec_tick_modem` the error control's watch (`V90M_CAUSE_EC_SILENT`)
+  retrains 4 to 5 s after we have something to send; when only the caller
+  sends, after an idle time, its modem gives the link up after some 11 s.
+  `lapm.t403_ms` at 3000 (5000 at most) polls an idle link and closes that:
+  one simulated run, no real caller. A stricter bits watch was tried and
+  left out: it also retrained a noisy line that it should leave alone.
+- **The V.92 answering side's bits watch can retrain good data on a link
+  that leaves HDLC.** The watch (rule `v92_garbled`) is armed by the first
+  second with HDLC's flag fill and stays armed until the next data mode. A
+  link that sent that fill and then carries something else at full load,
+  with every bit right, can pass for garbled: runs of 7 to 14 ones, no fill
+  and no marking idle. In simulation, 10 s of flags and then random octets
+  in 8N1, characters of 0x7F or random synchronous bits: a retrain within
+  4 s, PCM upstream offered again; with `V90M_OPT_UP_SLIP_REPAIR` the first
+  three of those seconds each also move the decoder 4 symbols on, on good
+  data. One retrain, then: the next data mode arms only on new fill. HDLC
+  frames at full load, flags, marking, text, zeros and 8N1 that no fill
+  came before bring nothing. V.42's LAPM is HDLC from its start to its end,
+  so this takes a link that ends LAPM and goes on with raw data.
+
 - **Clicks on the line in data mode** (the upstream QAM receiver: V.34,
   V.90 answering, x2, K56flex). The receiver's AGC gain is set once, when
   the far end's S is detected, and is not changed in data mode. A data-mode
@@ -264,11 +318,10 @@ alone cannot identify its cause.
   quieter samples still raise, has followed (untested). The echo
   canceller still adapts on the click.
   Also not covered: an impulse during training (training is not blanked, since some of its own
-  peaks are that loud); and bursts of clicks. There is no watch that ends
-  a K56flex call whose upstream stays deaf. Measured by mse alone, a
+  peaks are that loud); and bursts of clicks. Measured by mse alone, a
   line deafened by a click looks the same as a clean low-SNR line (Task 20,
-  `docs/history/audit-0.6.md`); x2's deaf watchdog (below) asks for 5 s of
-  it in a row.
+  `docs/history/audit-0.6.md`), so the deaf watches ask for 5 s of it in a
+  row: x2 then retrains (below), K56flex ends the call (`K56D_ERR_DEAF`).
 - **x2 on a noisy line retrains, then ends** (0.8.0, owner's decision
   D-F2; before, by the 0.6.0 ruling, there was no watchdog). In the noise
   test (RMS 92, some 23 dB) the call stayed up for 60 s with about 46 % of
@@ -359,8 +412,8 @@ alone cannot identify its cause.
   especially where no bearer fault is known. The jerk's real size on an HT802v2 is not known
   (40 samples is a guess). The data of the 2.6 s and of the retrain (some
   3 to 7 s) is lost; V.42 sends it again. **x2 and K56flex** share the
-  decoder and see the same, but have no retrain: they go on as before,
-  out of step (no line has shown it yet). The decoder never finds the
+  decoder and its watch: from 0.8.0 x2 retrains on it, K56flex ends the
+  call, `V90M_END_LOST` (no line has shown either yet). The decoder never finds the
   frames again by itself (no alignment search), and a lost packet with
   its timing kept is held as before (no retrain).
 
@@ -683,8 +736,8 @@ delivered).
     group delay of 0.5 ms (the start-up takes 4800 there) left 9 of 30
     directions out of step, each some 12 bits added (about 6 preamble
     symbols at 4800 let through: the hold begun late or the cut late; not
-    told apart); 1 ms has no start-up at all (the answerer's
-    `V32_ERR_NO_TONE`: the start-up's limit, not the renegotiation's).
+    told apart); so did 1 ms toward one end, in the 3 toward the caller
+    (data after it clean): 12 of 36.
   - At 4800 the hold starts with under 2 symbols of margin: there is no
     Viterbi delay to hide the detector's own, and holding from 2 symbols
     into its run already lets preamble symbols through on flat lines.
@@ -692,6 +745,17 @@ delivered).
     after the detector's run ends (a run of 96 symbols delivers the oldest
     one by one).
   Not fixed in 0.9.0; with error control the frame is sent again.
+- **V.32bis calling, a line with group delay at the band's edges (0.8 to
+  3 ms at 600 Hz more than at 1800): CC outside 6.1's 64 +- 2 T.** The
+  answerer's two lines, 600 and 3000 Hz, turn over 2 symbols or more apart
+  there, and the caller counts the reversal up to 20 samples (6 T) later
+  than on a flat line, by how far apart they turn, which it does not know:
+  its CC leaves 66 to 70 T after the reversal (`test_caller`). NT and MT
+  come out longer by as much; the far echo stays well inside its 12 ms
+  window (at 3 ms the last 0.75 ms of the window holds some 25 dB less than
+  the whole). Data at 4800 on most of these lines. An answerer that insists
+  on 64 +- 2 T could refuse; none is known to. Before 0.9.8
+  about half of such lines had no start-up.
 - **V.92 upstream: a caller off the designed level.** The answering modem
   measures the caller's gain on B1u and scales what it decodes (within 1 %
   from 0.4 to 3.0 of the design on the simulator), but the constellation
@@ -732,8 +796,8 @@ delivered).
   (rate index 0, a pad other than none / 3 / 6 dB, MD other than 5),
   ends the call with `V90M_END_X2_FAILED`.
 - **Retrains (0.8.0): simulation and the emulated Courier's exchange
-  only.** The client's retrain (its Tone A, in data mode or in its rate
-  change) is answered with x2's own exchange and Phases 3 and 4 afresh
+  only.** The client's retrain (its Tone A, in data mode, in its rate
+  change or, from 0.9.8, in a retrain's training) is answered with x2's own exchange and Phases 3 and 4 afresh
   (spec X1), and a rate change whose B1 cannot be decoded gets our
   retrain; two a call, either side's, then `V90M_END_RETRAIN_FAILED`. Our
   retrain on a lost upstream is an option, off
@@ -1115,8 +1179,9 @@ From 0.7.4.
 ## HST (answering)
 
 The answering branch, channel reversals, rate changes and the watchdogs
-shipped in 0.7.0. Measured against `sim/hstcall` only; no real HST modem
-has called it yet.
+shipped in 0.7.0. The figures below were measured against `sim/hstcall`
+only. A USR Courier V.Everything has since called it on the bench and
+reached data mode (`CHANGELOG.md`); no other real HST modem has.
 
 - **W, the wait after ANSam, is 650 ms, and up to 2000 ms while the back
   channel's band holds energy** (`HST_W_MS`, `HST_W_MAX_MS` in
@@ -1864,10 +1929,28 @@ Every wait of a call is bounded, and every end of a call has an end code
   ends the call when V.90's or V.92's Phase 2 (a retrain's included) or
   V.34's lasts 30 s, or V.90's or V.92's Phases 3 and 4 last 60 s. A normal
   Phase 2 takes 3 to 5 s.
+- **Phase 2, calling** (V.90, V.92): with no INFO1d within 2000 ms and two
+  round trips the caller sends Tone A again after 70 ms of silence
+  (9.2.2.2.4, 9.5.2.1) and goes on from its reversal; the same when the
+  answerer's reversal before its L1 has not come within 3 s. Those, the other
+  time-outs (9.2.2.2.2, 9.2.2.2.3) and a repeated INFO0d are tried at most 4
+  times together. A far end gone from its INFO1d on ends the call some 10 s
+  later, 8 s more than up to 0.9.7.
 - **A retrain's Phase 2, calling** (V.90, V.92, V.34): each repeated INFO0
   of the answerer counts as one of Phase 2's 4 restarts, and a retrain's
   Phase 2 ends after 30 s: `V90M_END_RETRAIN_FAILED`. Start-up as a whole
   has the 60 s limit.
+- **Phases 3 and 4, calling** (V.90, V.92): each wait has its own limit,
+  and one that runs out, or a training that fails, is a retrain, the
+  start-up's as a later one's; three without a minute of data mode, then
+  the end. So an answerer gone as Phase 3 begins ends the call some 13 s
+  after V.8 (5 s up to 0.9.7: no Sd within 2 s of Ja), and one that does
+  every Phase 2 and no Phase 3 some 21 s after it. One that fails late in
+  every Phase 4 (15 or 20 s each) meets the start-up's 60 s. No rate that
+  fits what was measured gets one retrain, the start-up's first; on a line
+  that carries none the call ends some 11 to 13 s after V.8 (5 to 7 s up to
+  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. These times are without a
+  round trip; at 800 ms they are 17, 37 and 24 to 29 s.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our
@@ -1906,33 +1989,33 @@ makes it about 122 M counted instructions a second.
 Every cost target is counted by `make cost-check` and compared with
 `test/golden/costs.txt`: a count more than 1 % over its stored value
 fails (docs/testing.md, "make cost-check"). The figures of audit 2 (for
-0.8.0) are those counts. 0.6.0's are from its audit
+0.8.0) and of 0.9.8 (audit 3) are those counts. 0.6.0's are from its audit
 (`docs/history/audit-0.6.md`, "after Phase 3"), 0.7.5's from audit 2's
 measurement of 0.7.5's code (`docs/history/audit-0.8.md`, "Figures").
 M instructions a second of line, data mode, unless the row says otherwise:
 
-| count (`costs.txt` name) | 0.6.0 (0.7.0 for HST) | 0.7.5 | audit 2 (for 0.8.0) |
-|---|---|---|---|
-| answering x2, 32000 (`x2`) | 56.58 | 56.70 | 55.25 |
-| answering V.90 (`v90`; `v90.s10` the same at second 10) | 31.19 | 31.36 | 30.74 |
-| answering V.92, PCM upstream, through the API (`v92a`) | not counted | 29.16 | 28.97 |
-| answering V.34 (`v34`) | 33.42 | 33.39 | 31.80 |
-| answering K56flex, 56000 (`k56`) | 32.12 | 32.11 | 31.52 |
-| answering K56flex, a client that ignores our MP (`K56_ARGS=heavy`, not in costs.txt) | 58.60 | 58.58 | 57.22 |
-| V.90 downstream receiver, 0 / 100 ppm (`v90a`) | 36.46 / 40.92 | 36.45 / 40.91 | 36.32 / 40.75 |
-| calling V.90, 0 / 100 ppm (`v90c`) | 46.97 / 50.95 | 46.96 / 50.94 | 46.87 / 50.81 |
-| calling V.92, 0 / 100 ppm (`v92c`) | 62.12 / 66.52 | 62.11 / 66.52 | 60.17 / 64.59 |
-| calling Bell 103 / Bell 212A, the first second (`bell103`, `bell212A`) | 9.88 / 4.66 | 9.88 / 4.73 | 9.88 / 4.73 |
-| V.42 endpoint, 56 kbit/s both ways: none / V.42bis / V.44 (`v42.*`) | 5.21 / 9.08 / 9.48 | 7.26 / 11.13 / 11.53 | 6.02 / 9.89 / 10.29 |
-| x2 + V.42 at 32000: none / V.42bis / V.44 (`x2v42.32000.*`) | 58.89 / 69.24 / 89.25 | 60.04 / 70.39 / 90.40 | 57.99 / 68.35 / 88.35 |
-| x2 + V.42 at 56000: none / V.42bis / V.44 (`x2v42.56000.*`) | 61.50 / 77.19 / 108.78 | 63.04 / 78.72 / 110.32 | 60.82 / 76.51 / 108.10 |
-| HST holding the forward channel (`hst.fwdhold`) | 14.47 | 14.58 | 13.48 |
-| HST holding the back channel (`hst.backhold`) | 29.29 | 29.42 | 28.32 |
-| HST forward receiver alone, 14400 data (`hstfwd.frx`) | 19.37 | 19.45 | 19.45 |
-| HST switch by marks, the forward receiver's 20 ms, instructions (`hstfwd.switch20ms`) | 443 923 | 445 616 | 445 616 |
-| HST 0x3R parallel decode, the whole modem, its 20 ms (cost-hst's line) | 31.98 | 32.11 | 31.01 |
-| HST two back receivers, caller at 450 / 300, net (`hstback.rx*`) | 1.89 / 1.88 | 2.01 / 2.01 | 2.03 / 2.03 |
-| HST back-channel detector, caller at 450 / 300, net (`hstback.det*`) | 3.70 | 3.89 / 3.89 | 3.91 / 3.90 |
+| count (`costs.txt` name) | 0.6.0 (0.7.0 for HST) | 0.7.5 | audit 2 (for 0.8.0) | 0.9.8 |
+|---|---|---|---|---|
+| answering x2, 32000 (`x2`) | 56.58 | 56.70 | 55.25 | 51.13 |
+| answering V.90 (`v90`; `v90.s10` the same at second 10) | 31.19 | 31.36 | 30.74 | 31.31 |
+| answering V.92, PCM upstream, through the API (`v92a`) | not counted | 29.16 | 28.97 | 26.49 |
+| answering V.34 (`v34`) | 33.42 | 33.39 | 31.80 | 32.46 |
+| answering K56flex, 56000 (`k56`) | 32.12 | 32.11 | 31.52 | 31.81 |
+| answering K56flex, a client that ignores our MP (`K56_ARGS=heavy`, not in costs.txt) | 58.60 | 58.58 | 57.22 | 52.90 |
+| V.90 downstream receiver, 0 / 100 ppm (`v90a`) | 36.46 / 40.92 | 36.45 / 40.91 | 36.32 / 40.75 | 35.45 / 39.81 |
+| calling V.90, 0 / 100 ppm (`v90c`) | 46.97 / 50.95 | 46.96 / 50.94 | 46.87 / 50.81 | 46.80 / 51.07 |
+| calling V.92, 0 / 100 ppm (`v92c`) | 62.12 / 66.52 | 62.11 / 66.52 | 60.17 / 64.59 | 59.76 / 64.13 |
+| calling Bell 103 / Bell 212A, the first second (`bell103`, `bell212A`) | 9.88 / 4.66 | 9.88 / 4.73 | 9.88 / 4.73 | 9.85 / 4.74 |
+| V.42 endpoint, 56 kbit/s both ways: none / V.42bis / V.44 (`v42.*`) | 5.21 / 9.08 / 9.48 | 7.26 / 11.13 / 11.53 | 6.02 / 9.89 / 10.29 | 6.07 / 9.95 / 10.36 |
+| x2 + V.42 at 32000: none / V.42bis / V.44 (`x2v42.32000.*`) | 58.89 / 69.24 / 89.25 | 60.04 / 70.39 / 90.40 | 57.99 / 68.35 / 88.35 | 53.98 / 64.40 / 84.44 |
+| x2 + V.42 at 56000: none / V.42bis / V.44 (`x2v42.56000.*`) | 61.50 / 77.19 / 108.78 | 63.04 / 78.72 / 110.32 | 60.82 / 76.51 / 108.10 | 56.76 / 72.52 / 104.11 |
+| HST holding the forward channel (`hst.fwdhold`) | 14.47 | 14.58 | 13.48 | 13.50 |
+| HST holding the back channel (`hst.backhold`) | 29.29 | 29.42 | 28.32 | 28.59 |
+| HST forward receiver alone, 14400 data (`hstfwd.frx`) | 19.37 | 19.45 | 19.45 | 19.50 |
+| HST switch by marks, the forward receiver's 20 ms, instructions (`hstfwd.switch20ms`) | 443 923 | 445 616 | 445 616 | 446 806 |
+| HST 0x3R parallel decode, the whole modem, its 20 ms (cost-hst's line) | 31.98 | 32.11 | 31.01 | 31.28 |
+| HST two back receivers, caller at 450 / 300, net (`hstback.rx*`) | 1.89 / 1.88 | 2.01 / 2.01 | 2.03 / 2.03 | 2.03 / 2.03 |
+| HST back-channel detector, caller at 450 / 300, net (`hstback.det*`) | 3.70 | 3.89 / 3.89 | 3.91 / 3.90 | 3.91 / 3.90 |
 
 The history of these counts:
 - **0.6.0** did the same arithmetic in fewer instructions, output
@@ -1967,9 +2050,9 @@ The history of these counts:
   than the Table 1 search saved there (0.47 M).
 
 - **One V.92 call on the calling side is some 49 to 53 % of that box**
-  (60.17 M a second at 0 ppm clock offset, 64.59 M at 100 ppm, data
-  mode); V.90 calling 38 to 42 % (46.87 / 50.81 M). One call fits with
-  room; two V.92 calls at once (2 x 60.17 = 120.34 M, 129.18 M at
+  (59.76 M a second at 0 ppm clock offset, 64.13 M at 100 ppm, data
+  mode, 0.9.8); V.90 calling 38 to 42 % (46.80 / 51.07 M). One call fits
+  with room; two V.92 calls at once (2 x 59.76 = 119.52 M, 128.26 M at
   100 ppm) do not. (`docs/history/PROGRESS.md`, cpu.)
 - The heaviest single tick of a calling V.90 / V.92 call was some 98 k
   instructions at 0.5.0 (8 % of a 10 ms block of the box), after the
@@ -1980,34 +2063,36 @@ The history of these counts:
   (21 of the 26 recorded calls that reach B1u, working ones among them)
   that is one tick of some 175 k instructions (14 % of a 10 ms block);
   14 k otherwise. Not yet spread over ticks.
-- **x2 data mode: one x2 call per box.** 55.25 M instructions a second
-  at 32000 (0.5.0: 82.57), about 1.8 times V.90 answering's 30.74 M
-  measured the same way (`make cost-x2`, second 15 to 16 of the call).
-  With V.42 running at both ends (`make cost-x2-v42`, our endpoint
-  counted), at 32000 / 56000:
-  57.99 / 60.82 M with no compression, 68.35 / 76.51 M with V.42bis,
-  88.35 / 108.10 M with V.44, on text that compresses far beyond real
-  traffic (a ceiling). Two x2 calls with V.42bis would need 2 x 76.51 =
-  153.02 M of about 122 M, and even without compression 2 x 60.82 =
-  121.64 M, the whole box: one x2 call per box.
+- **x2 data mode: one x2 call per box.** 51.13 M instructions a second
+  at 32000 in 0.9.8 (audit 2: 55.25; 0.5.0: 82.57), about 1.6 times V.90
+  answering's 31.31 M measured the same way (`make cost-x2`, second 15 to
+  16 of the call). With V.42 running at both ends (`make cost-x2-v42`,
+  our endpoint counted), at 32000 / 56000:
+  53.98 / 56.76 M with no compression, 64.40 / 72.52 M with V.42bis,
+  84.44 / 104.11 M with V.44, on text that compresses far beyond real
+  traffic (a ceiling). Two x2 calls with V.42bis would need 2 x 72.52 =
+  145.04 M of about 122 M, and even without compression 2 x 56.76 =
+  113.52 M, 93 % of the box, too close to count on: one x2 call per box.
   The cause of the difference from V.90 is the upstream the client
   dictates: V.34 with the 64-state trellis, non-linear encoding and
   expanded shaping, which x2 gives the server no way to refuse.
   (`docs/history/PROGRESS.md`, x2 6 and x2 8; `docs/history/audit-0.6.md`.)
-- **K56flex data mode costs about what V.90's does.** 31.52 M
-  instructions a second at 56000 (0.5.0: 39.27), against V.90 answering's
-  30.74 M (`make cost-k56`, ARMv5, second 20 to 21 of the call,
+- **K56flex data mode costs about what V.90's does.** 31.81 M
+  instructions a second at 56000 in 0.9.8 (0.5.0: 39.27), against V.90
+  answering's 31.31 M (`make cost-k56`, ARMv5, second 20 to 21 of the call,
   after V.8bis). It asks the client in its MP for the upstream V.90 has
   (16 states, linear encoding, minimum shaping), and SM56 honours that. A
   client that ignores the request and sends x2's upstream is decoded (see
-  "K56flex (answering)" above) and costs what x2 does: 57.22 M (0.5.0:
-  84.43).
-- **V.42:** an endpoint at 56 kbit/s both ways costs 6.02 / 9.89 / 10.29 M
-  a second with no compression / V.42bis / V.44 (`make cost-v42`; 0.6.0:
+  "K56flex (answering)" above) and costs about what x2 does: 52.90 M in
+  0.9.8 (audit 2: 57.22; 0.5.0: 84.43).
+- **V.42:** an endpoint at 56 kbit/s both ways costs 6.07 / 9.95 / 10.36 M
+  a second with no compression / V.42bis / V.44 in 0.9.8 (`make cost-v42`;
+  audit 2: 6.02 / 9.89 / 10.29; 0.6.0:
   5.21 / 9.08 / 9.48, 0.7.0 to 0.7.5: 7.26 / 11.13 / 11.53; before 0.6.0's
-  V.42 work: 7.96 / 11.81 / 12.19). The 0.81 M a second still above
+  V.42 work: 7.96 / 11.81 / 12.19). The 0.86 M a second still above
   0.6.0 was not split further; the fast paths still test the protocol
-  and the link on every bit.
+  and the link on every bit. 0.05 M of it is 0.9.8's: what keeps
+  acknowledged data readable after the link's end.
 - **HST, as 0.7.0's work measured it.** The HST items below are the
   counts of 0.7.0's tasks, kept for their targets, profiles and levers;
   the table above has audit 2's (holding forward 13.48 M, back 28.32 M).
@@ -2072,7 +2157,7 @@ The history of these counts:
   (`link_poll`, `mnp_hst_poll`), G.711 1.65 M, the answerer's and the
   API's per-sample work and MNP the rest. Two cuts, both with the same
   output to the bit (every golden, bench hash and replay identical):
-  the trellis decoder as `hst_vit_step` (each subset's nearest point by
+  the trellis decoder as `v32_vit_step` (each subset's nearest point by
   rounding on its grid, `hst_vgrid_*`; the add-compare-select written
   out): 9.35 -> 3.32 M; the forward transmitter stopped and rung out keeps
   its count alone: 2.87 -> 0.15 M. The forward receiver alone in 14400

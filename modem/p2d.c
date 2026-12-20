@@ -497,7 +497,7 @@ int16_t p2d_tick(p2d_t *p, int16_t x)
             /* 9.2.1.2.6: no INFO1a; Tone A (more than 50 ms, 9.5.1.2) or
              * INFOMARKSa (binary ones, 8.2.3.3: a frame hunter's last 60 bits,
              * 100 ms, all ones) is a retrain, INFO1a is still taken; neither
-             * within 2 s more, the error */
+             * within P2D_INFO1A_LISTEN_MS more, the error */
             if (p->rx.steady > MS(50) || dpskrx_ones(&p->rx, 60)) retrain_p2(p, P2D_ERR_INFO1A);
             else if (p->t > MS(700) + p->rtd + MS(300) + MS(P2D_INFO1A_LISTEN_MS) + p->rtd) fail(p, P2D_ERR_INFO1A);
         }

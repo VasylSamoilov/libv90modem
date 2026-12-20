@@ -338,6 +338,41 @@ static void reneg_step(const char *what, int who, int ask_a, int ask_c, int want
     data("then", V32_BITRATE(want));
 }
 
+/* Lines whose group delay turns 600 and 3000 Hz of the answerer's AC over 2
+ * symbols or more apart (ac_detect's second rule, v32_rx.c): without it
+ * neither reversal is counted and there is no start-up. CC is later than
+ * 6.1's 64 +- 2 T there, by up to 6 T more */
+static void mild(void)
+{
+    static const double gd[] = { 0.9, 1.2, 2, 3 };
+    unsigned i;
+    int d;
+    printf("group delay at the band's edges, both ways\n");
+    for (i = 0; i < sizeof gd / sizeof gd[0]; i++) for (d = 160; d < 163; d += 2) {
+#ifdef TEST_SHORT
+        if (i != 1 || d != 160) continue;
+#endif
+        v32line_cfg lc;
+        double c_turn, trip;
+        int ok;
+        line_cfg(&lc, d, 0);
+        lc.noise_a_dbm0 = lc.noise_c_dbm0 = -65;
+        lc.edge_hp_hz = 300; lc.edge_hp_order = 2; lc.edge_gd_ms = gd[i]; lc.edge_both = 1;
+        start(&lc, V32_RALL, V32_RALL);
+        ok = to_data(30000);
+        c_turn = ((double)C.t_cc - ((double)A.t_ca + L.peer_lag + L.oneway_back)) / T;
+        trip = (L.oneway + L.oneway_back) / T;
+        printf("  %.1f ms, one-way %d samples: %s at %.2f s, %d bit/s; caller's turn-round %.1f T, NT %.1f T, MT %.1f T over the trip\n", gd[i], L.oneway,
+               ok ? "data" : "NO CONNECTION", now / 8000.0, ok ? C.bitrate : 0, c_turn, C.nt / T - trip, A.mt / T - trip);
+        CHECK(ok);
+        if (!ok) continue;
+        CHECK(c_turn > 62 && c_turn < 72);
+        CHECK_NEAR((double)C.ec.bulk, L.oneway + L.oneway_back - 28.0, 32.0);     /* the far echo inside the 96 taps */
+        run(8000L * 6);          /* the policy's first step down, where the line needs it */
+        data("data", 4800);
+    }
+}
+
 #ifndef TEST_SHORT
 /* Data straight through on lines that are not flat (0.9.0 review): the cut
  * where the preamble began (V32_RX_DLY) was measured on flat lines; a loop
@@ -754,6 +789,7 @@ int main(int argc, char **argv)
             reneg_step("the caller's, up from 4800 to 9600", 1, 0, 2, 2);
         }
     }
+    mild();
 #ifndef TEST_SHORT
     reneg_shaped();
 #endif

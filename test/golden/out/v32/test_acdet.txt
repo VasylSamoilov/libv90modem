@@ -16,4 +16,16 @@ not AC (with our own AA echo at -15 dBm0)
   14400 bit/s data: 6 (pure 0)
   noise at -20 dBm0: 14
   S alone: pure for 0
-test_acdet: 75 checks, 0 failures
+600 and 3000 Hz turning over apart (group delay at the band's edges)
+   0 samples apart: counted once in 10 of 10, 21 to 24 samples after the first
+   4 samples apart: counted once in 10 of 10, 22 to 29 samples after the first
+   8 samples apart: counted once in 10 of 10, 26 to 29 samples after the first
+  12 samples apart: counted once in 10 of 10, 29 to 33 samples after the first
+  16 samples apart: counted once in 10 of 10, 32 to 38 samples after the first
+  20 samples apart: counted once in 10 of 10, 37 to 42 samples after the first
+  24 samples apart: counted once in 10 of 10, 41 to 46 samples after the first
+  2400 Bd A B A B on 1700 Hz, 30 s: 0 reversals; with noise at -35 dBm0 0
+  AC, 16 T of silence, S, noise at -75 dBm0: 0 reversals in 10 sampling phases
+  AC, 16 T of silence, S, noise at -60 dBm0: 0 reversals in 10 sampling phases
+  AC, 16 T of silence, S, noise at -50 dBm0: 0 reversals in 10 sampling phases
+test_acdet: 94 checks, 0 failures

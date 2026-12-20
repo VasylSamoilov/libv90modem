@@ -42,4 +42,30 @@ static inline unsigned vfc_coset_of(int x, int y)
     return r | s << 1 | p << 2;
 }
 
+/* Data mode of either end (vfc_ans.c, vfc_call.c). Once the host has cleared
+ * down (vfc.h VFC_CD_*), one symbol of the rest of its data, our cleardown,
+ * then silence; the far's heard (VFC_HOLD_MS), our R on past its end until
+ * the engine ends the hold. sym, ext: its clr_sym and clr_ext (vfc_trn.c) */
+void vfc_cd_push(vfc_mod_t *mod, vfc_trn_t *trn, vfc_enc_t *enc, const vfc_rate_t *rate,
+                 uint16_t *sym, uint8_t *ext, int far_cd, int answering);
+
+/* The far end's carrier gone in data mode: 20 ms blocks under -43 dBm0 (our
+ * echo cancelled) for VFC_LOST_MS. A Courier that hangs up sends a rate
+ * renegotiation with no rate first, for about 350 ms (vfc/README.md, "The
+ * Courier's own cleardown"): read as data out of step, then this. One sample;
+ * 1: gone. quiet: the last block under the floor (the hold's end, vfc.h
+ * VFC_HOLD_MS) */
+#define VFC_LOST_BLOCK  160
+#define VFC_LOST_FLOOR  (12400LL * VFC_LOST_BLOCK)
+#define VFC_LOST_MS     1000
+static inline int vfc_lost(int64_t *acc, uint16_t *n, uint16_t *blocks, uint8_t *quiet, int16_t rx)
+{
+    *acc += (int32_t)rx * rx;
+    if (++*n < VFC_LOST_BLOCK) return 0;
+    *quiet = *acc < VFC_LOST_FLOOR;
+    *blocks = *quiet ? (uint16_t)(*blocks + 1) : 0;
+    *acc = 0; *n = 0;
+    return *blocks >= VFC_LOST_MS / 20;
+}
+
 #endif

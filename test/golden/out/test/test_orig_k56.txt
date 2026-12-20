@@ -56,4 +56,8 @@ lost_56000:
     ended 0.264 s after the silence began
 mp_type1:
   Type 1 MP: taken (rate_ca 12, rate_ac 13, h 1000 -500), MP' and E
-test_orig_k56: 150 checks, 0 failures
+mpa_lost:
+  the server's MP' never whole: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 598/0 bad, answerer 324/0 bad; pad 0 rbs 00 rate 11; 19.88 s
+    in 3000 ms of data: caller got 549 good / 0 bad, answerer 304 good / 0 bad
+    frames damaged 61
+test_orig_k56: 159 checks, 0 failures

@@ -3,7 +3,8 @@
  * (LAPM, V.42bis, V.44, MNP and optional MNP5). Both roles: answering (for V.90 / V.92 the digital,
  * server side) and calling (for V.90 / V.92 the analogue, client side). The
  * calling role has been tried in simulation and against this library's own
- * answerer only, never against a real modem.
+ * answerer; only its V.FC and HST have also called a real modem (README.md,
+ * "Tried on real modems").
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * The API is NOT stable before version 1.0: any 0.x release may change it.
@@ -30,7 +31,8 @@
  * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
  * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
  * (and anything on another object: every v90m_ec_*, v90m_async_* and v90m_spec_* function).
- * v90m_reset returns V90M_ESTATE and changes nothing. v90m_destroy takes effect at the end of
+ * v90m_reset and v90m_process_* return V90M_ESTATE and change nothing: the
+ * sample under way is not done yet. v90m_destroy takes effect at the end of
  * the sample under way: no event after it, the rest of the block is
  * silence (linear 0, mu-law 0xFF, A-law 0xD5), the modem is freed (when it
  * came from v90m_create) and v90m_process_* returns V90M_OK. After a
@@ -88,7 +90,8 @@ typedef struct v90m v90m_t;
 /* The calling role (V90M_ROLE_ORIGINATE) starts when the far end has
  * answered; dialling and call progress are the owner's. Every modulation of
  * the calling role has been tried in simulation and against this library's
- * own answerer only.
+ * own answerer only, but for V.FC (a USR Courier and D-Modem answered it)
+ * and HST (one call to a Courier).
  *  - V.21, V.22, V.22bis, V.32bis, V.34: after V.8, or without it after a
  *    pre-V.8 answer tone (V.22bis, V.21; V.32bis Annex A).
  *  - V.90 (V90M_MOD_V90) as the analogue modem. It needs the received samples
@@ -144,8 +147,10 @@ typedef enum {
  * has a cleardown signal. */
 #define V90M_MOD_BELL103  0x0040u
 #define V90M_MOD_BELL212A 0x0080u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults: x2, U.S. Robotics' 56k of 1997, as
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults: x2, U.S. Robotics' 56k of 1997. Calling (from 0.8.0): as its
+ * client, a test peer tried against this library's own answerer only
+ * (docs/calling.md, "x2 and K56flex"). Answering, what follows: as
  * its server. Offered on a mu-law line to a caller whose V.8 CM offers V.34
  * and no PCM: the JM and INFO0a of an x2 server. A caller that does not
  * take it up still gets V.34, but sees that JM (carrier inverted after
@@ -167,9 +172,10 @@ typedef enum {
  * more, or one that fails, ends it with V90M_END_RETRAIN_FAILED
  * (v90m_get_x2, v90m_get_restarts). */
 #define V90M_MOD_X2       0x0100u
-/* Answering only (calling: V90M_ENOTSUP), with V90M_MOD_V34 (without:
- * V90M_ENOTSUP), not in the defaults; experimental: K56flex (Rockwell and
- * Lucent, 1997) as its server. Offered on a mu-law line, in V.8bis before
+/* Either role, with V90M_MOD_V34 (without: V90M_ENOTSUP), not in the
+ * defaults; experimental: K56flex (Rockwell and Lucent, 1997). Calling
+ * (from 0.8.0): as its client, a test peer as x2's above. Answering, what
+ * follows: as its server. Offered on a mu-law line, in V.8bis before
  * V.8: at least 400 ms of silence after answering, CRe, and to a caller
  * that answers with CRd, a CL with the K56flex block; a caller whose MS
  * carries the block gets ACK(1), and K56flex is agreed (x2, offered too, is
@@ -793,7 +799,7 @@ typedef enum {
     V90M_CONN_V23,              /* (appended) V.23: by default tx_bps 1200 answering, rx_bps 1200
                                    calling, 75 bit/s the other way (the modulation flag above) */
     V90M_CONN_VFC,              /* (appended) V.FC (V90M_MOD_VFC): one rate both ways, 14400 to 28800 bit/s */
-    /* (appended, Unreleased) the V.32 family named exactly, only by
+    /* (appended, 0.8.14) the V.32 family named exactly, only by
      * v90m_get_conn and v90m_decision.conn: v90m_state.modulation,
      * v90m_diag.selected and v90m_decision.modulation stay V90M_CONN_V32BIS
      * for all three, as before */
@@ -953,7 +959,8 @@ void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: se
  *             v90m_g711_decode gives), codewords out; V.90 / V.92 work too
  *   _linear   linear both ways (a PCM modulation then sends the linear value
  *             of its codewords)
- * Return V90M_OK, or V90M_EINVAL (m NULL, or rx or tx NULL with n > 0).
+ * Return V90M_OK, V90M_EINVAL (m NULL, or rx or tx NULL with n > 0), or
+ * V90M_ESTATE from a callback of m's own: nothing taken, tx not written.
  * A v90m_destroy from a callback ends the block early (see the top). */
 int      v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n);
 int      v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n);
@@ -1051,9 +1058,8 @@ typedef enum {
     V90M_END_RETRAIN_FAILED,    /* (appended) V.90 / V.92, V.34 (either role):
                                    a retrain failed (in its Phase 2, 3 or 4), or one
                                    more was due past the limit
-                                   (see v90m_retrain; answering V.90 / V.92
-                                   / V.34: after data mode only, a start-up
-                                   that never reached it ends
+                                   (see v90m_retrain; after data mode only,
+                                   a start-up that never reached it ends
                                    V90M_END_FAILED); answering x2 (0.8.0): a retrain,
                                    the client's or ours, failed, or a third was due
                                    (before 0.8.0: the client's Tone A, which x2 did
@@ -1215,7 +1221,7 @@ const char *v90m_err_name(int code);
  * "V.32terbo". */
 const char *v90m_phase_name(v90m_phase p);
 const char *v90m_conn_name(v90m_conn c);
-/* (Unreleased) The connection in force (during a retrain the one before,
+/* (0.8.14) The connection in force (during a retrain the one before,
  * after the end the last), named as exactly as the modem knows it: as
  * v90m_state.modulation, except V90M_CONN_V32 where the far end's rate
  * signal (R2 answering, R1 calling) had B4 or B8 clear (V.32bis Table 5
@@ -1257,7 +1263,8 @@ void     v90m_get_v34_cap(const v90m_t *m, v90m_v34_cap *c);
  * v90m_v34_cap: v90m_stats keeps its size within 0.7, and so does
  * v90m_restarts from 0.7.1 on. Cheap; fine to read after every sample.
  * reneg_ours + reneg_far is renegotiations and retrain_ours + retrain_far
- * is retrains (calling, after a V.22bis or V.32bis call has ended, when
+ * is retrains (calling, after a V.22bis or V.32bis call has ended or a
+ * V.90 or V.92 start-up has failed, when
  * v90m_stats.retrains reads 0, these still read the call's). A
  * renegotiation is the far end's when its signal stopped the data (its S,
  * its Rd or Ru, V.32bis's preamble; x2's and K56flex's clients: always),
@@ -1623,7 +1630,8 @@ typedef struct {
 int      v90m_get_step(const v90m_t *m, v90m_step *s, size_t size);
 
 /* V.32 family, either role. At V32_ERR_TRAIN the last wait and receiver
- * remain available until reset. No received data bits are reported.
+ * remain available until reset (a retrain whose far end has gone ends at
+ * V32_ERR_NO_TONE, waiting NONE). No received data bits are reported.
  * Safe in callbacks. Supply sizeof(v90m_v32_start). Returns the library's
  * struct size and fills up to size bytes, or V90M_EINVAL for NULL or
  * size below sizeof(size_t). Check present before reading other fields. */
@@ -1882,7 +1890,7 @@ typedef struct {
                                    lost (more than four waiting, the oldest dropped). The
                                    shadow records (shadow 1) are counted on their own */
     uint32_t    ms;             /* data mode this call, ms, at the end of the block it came in.
-                                   (Unreleased) A record made in a start-up, before the
+                                   (0.8.14) A record made in a start-up, before the
                                    call's first data mode (V90M_RULE_V92_NO_RATE): the
                                    call's time, ms from its first sample */
     v90m_conn   modulation;
@@ -1912,7 +1920,7 @@ typedef struct {
     int         echo_move;      /* (0.9.0, #26) the echo search's last move of a canceller,
                                    samples later (V90M_EVID_ECHO_MOVED); 0 none */
     v90m_link_counts link;      /* the host's last v90m_link_report; link.size 0: none yet */
-    v90m_conn   conn;           /* (appended, Unreleased) modulation named exactly, as
+    v90m_conn   conn;           /* (appended, 0.8.14) modulation named exactly, as
                                    v90m_get_conn names it, by the rates above:
                                    V90M_CONN_V32 or V90M_CONN_V32TERBO where modulation
                                    is V90M_CONN_V32BIS; else modulation itself */
@@ -2485,7 +2493,8 @@ v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
 
 /* Permit bidirectional MNP5 only on an ordinary answering MNP link.
- * Opt in after each create/init/reset and before the first bits. Requires
+ * Opt in after each create/init/reset and before the first bits, before or
+ * after v90m_ec_link_hst (which keeps it). Requires
  * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
  * bad enable or wrong role/configuration,
  * ESTATE after negotiation begins. No effect on LAPM or HST. */
@@ -2512,7 +2521,10 @@ int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
-void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0) */
+void        v90m_ec_line_stopped(v90m_ec_t *e);         /* on V90M_EV_DATA_STOPPED (moving 1 -> 0);
+                                                           every timer but a release's is held until
+                                                           restored, so if the modem ends instead
+                                                           (V90M_EV_ENDED): v90m_ec_abort */
 void        v90m_ec_line_restored(v90m_ec_t *e);        /* on V90M_EV_DATA_MOVING (moving 0 -> 1) */
 /* the line's rates, ours and the far end's (v90m_state.tx_bps, rx_bps), each
  * > 0: after v90m_ec_reset at V90M_EV_CONNECTED (a reset forgets them), and
@@ -2569,8 +2581,16 @@ int         v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info);
 
 size_t      v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len);
 size_t      v90m_ec_write_space(const v90m_ec_t *e);
+/* What the far end was told had arrived stays readable after
+ * V90M_EC_DISCONNECTED: there can be more than read_avail says, so read
+ * until that is 0 before v90m_ec_reset, v90m_ec_link_hst or
+ * v90m_ec_destroy. Not after
+ * v90m_ec_release (only what read_avail gave then), nor what follows a
+ * decompression error (V90M_EC_R_COMPRESSION; met only then, the reason
+ * becomes that). */
 size_t      v90m_ec_read(v90m_ec_t *e, uint8_t *data, size_t max);
-size_t      v90m_ec_read_avail(const v90m_ec_t *e);
+size_t      v90m_ec_read_avail(const v90m_ec_t *e);     /* above 0 as long as there is any, or 0 with a
+                                                           break due first (v90m_ec_get_break) */
 int         v90m_ec_tx_idle(const v90m_ec_t *e);        /* everything written was acknowledged */
 int         v90m_ec_tx_busy(const v90m_ec_t *e);        /* a frame is still leaving the transmitter
                                                            (MNP: an LD owed too, either framing) */

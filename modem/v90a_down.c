@@ -62,49 +62,65 @@ void v90a__set_cons(v90a_t *a, const v90_cp_t *cp, int32_t m)
 
 /* ---- downstream ---- */
 
-/* Jd, Jd': the sign of UINFO, differentially, through the GPC descrambler
- * that has run since TRN1d began (8.4.2, 8.4.3) */
-static void jd_bit(v90a_t *a, const v90arx_dec_t *d)
+/* Jd, Jd' (V.92: Jd, Jp, Jp'): the sign of UINFO, differentially, through the
+ * GPC descrambler that has run since TRN1d began (8.4.2, 8.4.3) */
+int v90a__jd_sign(v90a_t *a, const v90arx_dec_t *d)
 {
-    int c = d->sign ^ a->jprev, bit;
+    int c = d->sign ^ a->jprev;
     a->jprev = d->sign;
-    bit = v90_descramble_gpc(&a->jscr, c);
-    if (!a->jd_ok) {
-        if (a->jbn > 0) {
-            a->jb[a->jbn++] = (uint8_t)bit;
-            if (a->jbn == V90_JD_BITS) {
-                if (v90_jd_parse(a->jb, V90_JD_BITS, &a->jd) == V90_JD_BITS) {
-                    a->jd_ok = 1; a->t_jd = a->now; a->jdp_zeros = 0; a->jbn = 0;
-                    if (a->us == U_QUIET) ugo(a, U_SJ);         /* 9.3.2.7: S */
-                } else a->jbn = 0;
-                a->jsh.ones = 0;
-            }
-            return;
-        }
+    return v90_descramble_gpc(&a->jscr, c);
+}
+
+/* the hunt for the first sequence: its sync, then the rest of its n bits */
+int v90a__jd_collect(v90a_t *a, int bit, int n)
+{
+    if (a->jbn == 0) {
         if (seqhunt_bit(&a->jsh, bit)) { memset(a->jb, 1, 17); a->jb[17] = 0; a->jbn = 18; }
-        return;
+        return 0;
     }
-    /* after a good Jd: another Jd (it begins with ones), or Jd' (12 zeros) */
-    if (a->jbn == 0 && !bit) {
+    a->jb[a->jbn++] = (uint8_t)bit;
+    if (a->jbn < n) return 0;
+    a->jbn = 0; a->jsh.ones = 0;
+    return 1;
+}
+
+/* in step with the sequences, which begin with ones: 12 zeros where one
+ * would begin (may: where they can come) are the end of them */
+int v90a__jdp_bit(v90a_t *a, const v90arx_dec_t *d, int bit, int may)
+{
+    int s;
+    if (a->jbn == 0 && !bit && may) {
         a->jdp_m = d->m; a->jdp_zeros = 1;
         /* the DIL begins 12 symbols on, at a data frame boundary: known from
          * here, nothing learnt while it runs */
         a->dil_m0 = d->m + 12; a->dil_mnext = a->dil_m0; a->dil_end = -1;
         v90dil_cur_init(&a->dcur);
         v90arx_hold(&a->rx, 1);
-    } else if (a->jdp_zeros > 0) {
-        if (bit) { a->jdp_zeros = 0; a->dil_m0 = -1; v90arx_hold(&a->rx, 0); }     /* a Jd after all */
-        else if (++a->jdp_zeros == 12) {
-            int s;
-            v90a__jdp_check(a);
-            a->t_jdp = a->now;
-            for (s = 0; s < 6; s++) a->sig_jd[s] = (uint32_t)v90arx_mse_slot(&a->rx, s);
-            v90dil_acc_init(&a->acc);
-            a->acc_on = 1;
-            a->ds = D_DIL;
-            return;
-        }
+        return 0;
     }
+    if (a->jdp_zeros == 0) return 0;
+    if (bit) { a->jdp_zeros = 0; a->dil_m0 = -1; v90arx_hold(&a->rx, 0); return 0; }    /* a sequence after all */
+    if (++a->jdp_zeros < 12) return 0;
+    v90a__jdp_check(a);
+    a->t_jdp = a->now;
+    for (s = 0; s < 6; s++) a->sig_jd[s] = (uint32_t)v90arx_mse_slot(&a->rx, s);
+    v90dil_acc_init(&a->acc);
+    a->acc_on = 1;
+    a->ds = D_DIL;
+    return 1;
+}
+
+static void jd_bit(v90a_t *a, const v90arx_dec_t *d)
+{
+    int bit = v90a__jd_sign(a, d);
+    if (!a->jd_ok) {
+        if (v90a__jd_collect(a, bit, V90_JD_BITS) && v90_jd_parse(a->jb, V90_JD_BITS, &a->jd) == V90_JD_BITS) {
+            a->jd_ok = 1; a->t_jd = a->now; a->jdp_zeros = 0;
+            if (a->us == U_QUIET) ugo(a, U_SJ);                 /* 9.3.2.7: S */
+        }
+        return;
+    }
+    if (v90a__jdp_bit(a, d, bit, 1)) return;
     if (++a->jbn >= V90_JD_BITS) a->jbn = 0;
 }
 
@@ -151,8 +167,9 @@ void v90a__job_step(v90a_t *a)
         if (v90dil_design_step(&a->jw.cp, &a->res, &a->cp, &a->cp_ch)) {
             a->job = JOB_NONE;
             if (a->jw.cp.k == 0 || v90_map_from_cp(&a->dmap, &a->cp) != 0) {
+                if (rate_again(a)) { v90a__end(a, V90A_ERR_RATE); return; }
                 /* nothing fits: CP with drn = 0 is the cleardown (8.5.2; V.92: CPu, 9.11) */
-                a->clearing = 1; a->error = V90A_ERR_RATE; a->cpus_left = CLEAR_CPS;
+                a->clearing = 1; a->clear_err = V90A_ERR_RATE; a->cpus_left = CLEAR_CPS;
             }
             a->cp_ready = 1;
         }
@@ -323,7 +340,7 @@ static void ri_dec(v90a_t *a, const v90arx_dec_t *d)
         a->trn2d_syms = 0;
         if (a->pcm) {
             /* a Phase 4: its first CPd must carry all three parts */
-            v92aseq_phase4(&a->aseq); a->got_suvd = a->got_cpd = a->got_ack = 0;
+            v92aseq_init(&a->aseq); a->got_suvd = a->got_cpd = a->got_ack = 0;
         }
         a->ds = D_TRAIN;
     }

@@ -77,6 +77,11 @@ static inline void ugo(v90a_t *a, int s) { a->us = s; a->un = 0; }
 /* S (a renegotiation, a cleardown): in data mode once the mapping frame
  * under way is out, so that every bit taken from getbit is sent whole */
 static inline void go_s(v90a_t *a) { if (a->us != U_DATA_END) ugo(a, a->us == U_DATA ? U_DATA_END : U_RS); }
+/* No downstream rate fits what was measured. In the start-up that may be a
+ * gap in Jd or the DIL, not the line: measured again in one retrain (9.3.2,
+ * 9.4.2), when it has had none yet. After that, and after data mode, it is
+ * the line */
+static inline int rate_again(const v90a_t *a) { return a->t_data == CLK_NONE && a->rt_recent == 0; }
 static inline unsigned fr_bit(const v90a_t *a, int i) { return (unsigned)(a->fr[i >> 3] >> (i & 7)) & 1u; }
 
 /* modem/v90a.c */
@@ -95,6 +100,10 @@ void    v90a__jd92_bit(v90a_t *a, const v90arx_dec_t *d);
 void    v90a__train92(v90a_t *a, const uint8_t *bits, int D, int32_t m0);
 int16_t v90a__up92_symbol(v90a_t *a);
 /* modem/v90a_down.c */
+/* Jd and what follows it (D_JD), the parts V.90 and V.92 share: */
+int     v90a__jd_sign(v90a_t *a, const v90arx_dec_t *d);        /* the symbol's bit */
+int     v90a__jd_collect(v90a_t *a, int bit, int n);            /* 1: a sequence of n bits is in jb */
+int     v90a__jdp_bit(v90a_t *a, const v90arx_dec_t *d, int bit, int may);  /* 1: Jd' (Jp') is complete, the DIL next */
 int     v90a__dil_known(void *ctx, int32_t m, int *u, int *pos, int32_t *lev);   /* v90arx_cfg_t.known_lv */
 void    v90a__set_cons(v90a_t *a, const v90_cp_t *cp, int32_t m);
 void    v90a__cp_to_cpu(const v90_cp_t *cp, int type, v92_cpu_t *u);

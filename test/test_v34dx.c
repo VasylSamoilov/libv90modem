@@ -851,7 +851,26 @@ int main(void)
         lc = CLEAN; lc.mute_ac = 1;
         pair_init(&a, &c, &lc);
         pair_run(8000L * 7);
-        CHECK_EQ_I(P.c.state, DX_FAILED); CHECK_EQ_I(P.c.error, DX_ERR_NO_S);
+        CHECK_EQ_I(P.c.state, DX_RETRAIN); CHECK_EQ_I(P.c.error, 0); CHECK_EQ_I(P.c.retrain_ours, 1);
+        /* ... and the answer modem's Tone A there, with its guard tone (a
+         * V.90 caller that chose V.34 and gives its Phase 3 up) */
+        {
+            int n;
+            pair_init(&a, &c, &lc);
+            for (n = 0; n < 8000 && P.c.state != DX_RETRAIN; n++)
+                (void)v34dx_tick(&P.c, (int16_t)(2000 * sin(6.283185307179586 * 1800 * n / 8000.0)
+                                                 + 1780 * sin(6.283185307179586 * 2400 * n / 8000.0)));
+            printf("  the call modem, Tone A in place of the first S: state %d after %d ms\n", (int)P.c.state, n / 8);
+            CHECK_EQ_I(P.c.state, DX_RETRAIN); CHECK_EQ_I(P.c.retrain_ours, 0); CHECK(n < 100 * 8);
+        }
+        /* #133: the far end's wish for precoding holds through a retrain
+         * of the call, and not into another call */
+        mkcfg(&a, &c, 5, 1, 0, &CLEAN);
+        CHECK_EQ_I(v34dx_init(&P.a, &a), 0); CHECK_EQ_I(P.a.far_precoded, 0);
+        P.a.far_precoded = 1; P.a.state = DX_RETRAIN;
+        CHECK_EQ_I(v34dx_init(&P.a, &a), 0); CHECK_EQ_I(P.a.far_precoded, 1);
+        P.a.state = DX_DATA;
+        CHECK_EQ_I(v34dx_init(&P.a, &a), 0); CHECK_EQ_I(P.a.far_precoded, 0);
         /* a configuration that does not exist */
         mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.sym_rate = 2743;
         CHECK_EQ_I(v34dx_init(&P.a, &a), -1); CHECK_EQ_I(P.a.error, DX_ERR_CFG);

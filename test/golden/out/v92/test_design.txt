@@ -24,4 +24,4 @@
   C2 Ja 48000 only: design failed -2
   C2 Ja 44000 only, LC's ceiling: design failed -2
   C2 every rate, LC's ceiling mu-law amp 4000 noise 1 echo 0: 42666 bit/s, M 48 of 51, 4G 72, delay 117, power 0.12 (limit 1), ISI -120.0 dB, rho 1.02, x rms max 3903, peak 2.31, 0 cuts, 3987 steps, 189888 bits, 0 errors
-design: 260 checks, 0 failures
+design: 280 checks, 0 failures

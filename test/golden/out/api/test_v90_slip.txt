@@ -1,15 +1,15 @@
 v90_slip: V.90's downstream slip watch (V90M_OPT_V90_SLIP_REPAIR) off and on, both ends
   V.90  drift+20     down off LOST  266 per mille; checked 192409, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift+20     down on  up    999 per mille; checked 4668340, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 10
-  V.90  drift+60     down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift+60     down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift+60     down on  up    997 per mille; checked 4661951, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 29
-  V.90  drift-60     down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift-60     down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift-60     down on  up    997 per mille; checked 4582021, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 29
-  V.90  drift+100    down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift+100    down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift+100    down on  up    996 per mille; checked 4017231, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 48
-  V.90  drift-100    down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift-100    down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift-100    down on  up    996 per mille; checked 4894427, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 48
-  V.90  drift+60     both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift+60     both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift+60     both on  up    992 per mille; checked 3381144, wrong 0; renegotiations 12, retrains 0; slip repairs 0 / 29
   V.90  clean        both on  up    999 per mille; checked 4671832, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
   V.90  loss         both on  up    876 per mille; checked 4096650, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0

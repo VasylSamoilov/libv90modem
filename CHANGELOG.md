@@ -16,6 +16,157 @@ this library's own answering modem, never against a real modem or server.
   (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
   (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
   retrain then connects is not shown. V.92's answerer listened already.
+- V.90 answering: the same request is heard from the start of Phase 3 (in
+  place of the caller's first S, and with its Ja, where V.90 9.3.2.4 has a
+  caller ask 1.5 s in), and by the V.34 modem a V.90 caller may choose.
+  Until now those calls ended some 6 s in. Simulation only.
+- V.90 answering: when the caller's first S, its Ja, its S after Jd or the
+  DIL's end does not come in time we ask for a retrain, as V.90 9.3.1.5
+  orders for the third and 9.3.1 allows for the others (at most 3 in a row),
+  where we ended the call; so does that V.34 modem. A caller that has hung
+  up unnoticed holds the line some 10 s longer, and `v90m_get_diag` then
+  names the retrain's Phase 2 (`P2D_ERR_`), not `P34_ERR_NO_S`, `JA`,
+  `NO_S2`, `DIL_END` or `DX_ERR_NO_S`. Simulation only.
+- V.90 and V.92 answering: the caller's retrain after a lost INFO1a is
+  waited for 1 s longer. This library's own caller asks 3.3 s after it, just
+  after the answerer had given the call up. Simulation only.
+- V.32bis and V.32terbo, either role: a retrain that the far modem asks for
+  again is heard in the middle of it, and a step of a retrain that fails
+  starts another, three in a row at most and 60 s in all, each counted in
+  `retrains`; one failed step used to end a connected call. A far modem gone
+  in a retrain is given up after 12 to 20 s (was 10) with
+  `V32_ERR_NO_TONE`. S is recognised on lines that weaken 600 and 3000 Hz,
+  where start-ups and retrains used to fail. Simulation only.
+- V.32bis and V.32terbo calling: a retrain asked for again at a long round
+  trip seldom waits out 10 s any more because the caller's S was too short:
+  S now lasts at least the longest round trip that led to data in the call.
+  Simulation only.
+- V.32bis and V.32terbo calling: start-up on lines whose band edges have 0.8
+  to 3 ms of group delay, about half of which failed before. The caller's CC
+  is then up to 6 T later than V.32bis 6.1's 64 +- 2 T (docs/limits.md).
+  Simulation only.
+- x2 answering: the client's Tone A in a retrain's training is answered,
+  within the two retrains a call. Simulation only.
+- K56flex calling: the server's E stands for an MP' of its that was lost.
+  Simulation only.
+- V.32bis costs less at 7200 to 14400: the trellis decoder takes 9 to 30 %
+  fewer instructions a symbol on ARMv5, with the same decisions.
+- V.34 answering: the cap for a caller that asks us to precode at 3429 baud
+  holds through a retrain, as it was meant to.
+- V.42: no timer but a release's runs between `v90m_ec_line_stopped` and
+  `v90m_ec_line_restored`. Until now only a connected link's were held: a
+  retrain in the first seconds of data mode ran out T400, and the call went
+  on in start-stop mode, or, a long one, ended the link being established.
+  The HST call's wait for the caller's LR is held too; the window of a
+  switch to HST through the XID is not.
+- V.42: what the far end was told had arrived stays readable after the
+  link's end (`v90m_ec_read` after `V90M_EC_DISCONNECTED`), for LAPM and
+  MNP. With a slow reader the last frame, and what the decoder still gave of
+  it, was lost. Read until `v90m_ec_read_avail` is 0 before a reset or
+  destroy.
+- `v90m_process_g711`, `_lin_rx` and `_linear` return `V90M_ESTATE` from a
+  callback of the same modem; they ran the modem inside its own sample.
+- MNP5: `v90m_ec_link_hst` keeps what `v90m_ec_set_mnp5` said.
+- The ABI check reads the header's unnamed enums (38 values more in each
+  manifest).
+- Docs: the sketches pass the line's stops to the endpoint and tick it with
+  the modem at hand; api.md has `v90m_ec_get_link_status`,
+  `v90m_link_status`, `v90m_ec_set_mnp5` and `V90M_EC_COMP_MNP5`.
+- V.90 and V.92 calling: a lost INFO1d no longer ends the call. With none
+  within 2000 ms and two round trips the caller retrains within Phase 2
+  (V.90 9.2.2.2.4, 9.5.2.1: 70 ms of silence, Tone A); it ended the start-up
+  there (`P2L_ERR_INFO1A`). Phase 2's limit of four restarts holds, and an
+  answerer gone from INFO1d on now ends the call some 8 s later than before.
+  Simulation and own answerer only.
+- V.90 and V.92 calling: the same retrain within Phase 2 when the answerer's
+  Tone B reversal before its L1 is lost (none within 3 s). It ended the
+  start-up (`P2L_ERR_REV`). Simulation and own answerer only.
+- V.90 and V.92 calling: a Phase 3 or 4 that fails before data mode is a
+  retrain (V.90 9.3.2, 9.4.2; V.92 9.5.2.2, 9.6.2.2), as it was after it, at
+  most three and within the start-up's 60 s. One gap of 100 ms in what the
+  answerer sent there could end the call. A start-up that cannot succeed
+  takes longer to say so: with the answerer gone as Phase 3 begins, 13 s
+  after V.8 in place of 5 s, and `v90m_diag.error` is then the unanswered
+  retrain's (`P2L_ERR_REV`, not `V90A_ERR_SD`; `phase` is still phase3).
+  Simulation and own answerer only.
+- Calling: a V.90 or V.92 start-up that never reached data mode and met the
+  limit of three retrains ends `V90M_END_FAILED`, as the header says of the
+  other modulations; it was `V90M_END_RETRAIN_FAILED`.
+- V.90 and V.92 calling: no downstream rate that fits gets one retrain in
+  the start-up before the call is given up; a 100 ms gap in Jd or the DIL
+  could look like such a line. On a line that has none the call ends some 6 s
+  later than before. Its end code was wrong: `V90M_END_NO_COMMON` (V.8's) or
+  `V90M_END_CLEARDOWN_OURS` (the host's `v90m_cleardown`). It is now
+  `V90M_END_FAILED` in the start-up, `V90M_END_RETRAIN_FAILED` in a retrain
+  and `V90M_END_LOST` in a renegotiation, with `V90A_ERR_RATE` in
+  `v90m_diag.error`. Simulation and own answerer only.
+- V.92 calling with PCM upstream: our cleardown (`v90m_cleardown`) sends the
+  whole TRN2u of its renegotiation (V.92 9.8.2.1.2: 2400 symbols, or until
+  the answerer's SUVd). It took the SUVd heard in Phase 4 for this one's and
+  sent 12 symbols, too few for a receiver to train on. The call ends 0.6 s
+  after the request in place of 0.3 s. Simulation and own answerer only.
+- V.92 answering with PCM upstream: a silence of 20 to 490 ms on the
+  caller's way to us (packets lost with no fill) no longer costs the call
+  its rate or its PCM upstream, nor do such silences again and again. The
+  receiver ran after the silence and took its own error for a worse line,
+  and the supervisor counted the silence's bad frames, twice where it lay
+  over the end of one of its seconds: a rate step of 4000 bit/s, or V.92
+  for the rest of the call. Now the rate stays: no step and no V.90 for 11
+  lengths, each at 96 places over the supervisor's second, on 8 lines at
+  24000 to 40000 bit/s up, both laws; nor for 20 to 60 ms lost every 150 to
+  1000 ms. Half a second is still the caller gone, and a line that did get
+  worse still gets its step down: mostly not while it also loses 20 ms
+  every 40 to 80 ms, and with losses 120 ms or more apart within 1.5 s of
+  when it comes without them, in the median (docs/limits.md). Simulation
+  only.
+- V.92 answering with PCM upstream: a rate renegotiation that fails (its
+  design, the caller's CPu, B1u) no longer costs the call its PCM upstream
+  at once. 20 ms lost in it were enough. The retrain offers PCM upstream
+  once more; a second failure within a minute of V.92 data still ends in
+  V.90. So does, at once, a renegotiation the modem began itself because
+  the upstream had gone bad. Simulation only.
+- V.92 answering with PCM upstream: the same one more try, shared with the
+  entry above, for the start-up after a retrain in a call that has had V.92
+  data, when it fails before data mode or the caller retrains in it. Until
+  now one such failure (40 ms lost were enough) meant V.90 for the rest of
+  the call. At once still: a start-up whose design finds no rate, a line
+  that does not hold the lowest rate, and a call without V.92 data yet. A
+  line that carries PCM upstream no more takes one start-up longer to get
+  to V.90 (21.3 s for 13.3 s in simulation). Simulation only.
+- V.92 answering with PCM upstream: a caller that asks for a retrain (Tone A
+  with its guard tone) where its first training signal, Ru, was due gets it
+  in 0.1 s. It went unheard for some 6 s, and the caller could be gone by
+  then. Simulation only.
+- V.92 answering with PCM upstream: a caller's rate renegotiation with CPus,
+  the short CPu that leaves our modulation parameters as they are (V.92
+  8.7.3), is followed: the last CPu's parameters at the rate it names, or
+  its cleardown. It was refused, so the renegotiation ran into its limit of
+  8 s and a retrain (data again after 16.5 s, now 1.6 s). A rate those
+  parameters do not carry, and a CPus in a start-up, are still refused.
+  Simulation only: no real caller has been seen to send it.
+- V.92 answering with PCM upstream: data mode takes 9.2 % fewer ARMv5
+  instructions (26.49 M a second where it took 29.16 M, 34666 bit/s up).
+  The same bits sent and received.
+- Fewer instructions on ARMv5, with the same output (against 0.9.7,
+  `tools/cost-check.sh since`, M/s; 0 and 100 ppm for V.90 and V.92
+  calling): x2 answering 56.17 ->
+  51.13 (-9.0 %), with V.42 4.7 to 8.4 % less (32000 and 56000, each with
+  no compression, V.42bis and V.44); V.90 calling 48.49 -> 46.80 and
+  52.80 -> 51.07 (-3.5, -3.3 %); V.92 calling 61.55 -> 59.76 and 65.97 ->
+  64.13 (-2.9, -2.8 %).
+- Of x2's saving, 2.3 M/s is the 64-state trellis decoder's, which compares
+  its paths in packed words. At 3200 baud that decoder alone takes 9 to 11 %
+  fewer instructions a symbol at 9600, 14400 and 28800 bit/s, and the same
+  as before at 4800, whose constellation of 4 points it decodes the old
+  way. The whole modem at an upstream of 4800 or 9600 is not measured.
+  Its own stack frame is 0.8 KB larger, the most a call takes is not: 2.2 KB
+  in an x2 call and in a V.34 call, as before (ARMv5, the library's own
+  frames, error control apart).
+- pkg-config's description names every modulation and protocol.
+- Docs: the header, README and api.md say that x2 and K56flex take the
+  calling role, as they have since 0.8.0; which modulations have called or
+  answered a real modem; how x2 and K56flex end or retrain on a deaf
+  upstream; the modem's size; "(Unreleased)" is 0.8.14.
 
 ## 0.9.7 (2026-12-19)
 

@@ -18,7 +18,8 @@
  * Exit status 0 when both lines of text arrived, 1 otherwise.
  *
  * The calling role has been tried in simulation and against this library's
- * own answerer only (as here), never against a real modem. */
+ * own answerer (as here); of what this program offers, nothing has called a
+ * real modem. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

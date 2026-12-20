@@ -106,10 +106,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34orig_t *o, int16_t rx, v34slip_t *sl)
         } else if (o->dx.state == DX_RETRAIN) {
             retrain(o, o->dx.retrain_ours);
         } else if (o->dx.state == DX_FAILED) {
-            /* the first S never came: "the call modem may initiate a
-             * retrain during Phase 3" (11.3.2.1) */
-            if (o->dx.error == DX_ERR_NO_S) retrain(o, 1);
-            else if (o->dx.error == DX_ERR_CLEARDOWN) end(o, V34O_ERR_CLEARDOWN);
+            if (o->dx.error == DX_ERR_CLEARDOWN) end(o, V34O_ERR_CLEARDOWN);
             else if (o->dx.error == DX_ERR_HANGUP) end(o, V34O_ERR_HANGUP);
             /* a retrain's Phases 3 / 4 (the call has carried data): a
              * failed retrain, as the answering side's (spec D3) */

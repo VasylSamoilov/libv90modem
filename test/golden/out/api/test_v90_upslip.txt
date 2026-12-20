@@ -15,7 +15,7 @@ v90_upslip: the V.90 upstream's slip watch (V90M_OPT_UP_SLIP_REPAIR) off and on,
   V.90  drift+60     both on  up    992 per mille; checked 4954870, wrong 0; renegotiations 0, retrains 0; slip repairs 29 / 0
   V.90  drift-60     both off up    572 per mille; checked 2776460, wrong 0; renegotiations 24, retrains 2; slip repairs 0 / 0
   V.90  drift-60     both on  up    992 per mille; checked 4795817, wrong 0; renegotiations 0, retrains 0; slip repairs 29 / 0
-  V.90  drift+100    both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.90  drift+100    both off LOST  452 per mille; checked 452008, wrong 0; renegotiations 7, retrains 4; slip repairs 0 / 0
   V.90  drift+100    both on  LOST  839 per mille; checked 3394108, wrong 0; renegotiations 0, retrains 2; slip repairs 34 / 0
   V.90  drift-100    both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 4; slip repairs 0 / 0
   V.90  drift-100    both on  up    987 per mille; checked 4930217, wrong 0; renegotiations 0, retrains 0; slip repairs 48 / 0

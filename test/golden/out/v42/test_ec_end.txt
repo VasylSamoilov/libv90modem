@@ -1,0 +1,38 @@
+  LAPM comp 0, answering receiving, far release: 4200 acknowledged, 4096 in the ring, 4200 read
+  LAPM comp 0, calling receiving, far release: 4200 acknowledged, 4096 in the ring, 4200 read
+  LAPM comp 0, answering receiving, abort: 4200 acknowledged, 4096 in the ring, 4200 read
+  LAPM comp 0, calling receiving, abort: 4200 acknowledged, 4096 in the ring, 4200 read
+  LAPM comp 0, answering receiving, own release: 4200 acknowledged, 4096 in the ring, 4096 read
+  LAPM comp 0, calling receiving, own release: 4200 acknowledged, 4096 in the ring, 4096 read
+  LAPM comp 0, answering receiving, reset: 4200 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 0, calling receiving, reset: 4200 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 0, answering receiving, init: 4200 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 0, calling receiving, init: 4200 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 1, answering receiving, far release: 4100 acknowledged, 4082 in the ring, 4100 read
+  LAPM comp 1, calling receiving, far release: 4100 acknowledged, 4082 in the ring, 4100 read
+  LAPM comp 1, answering receiving, abort: 4100 acknowledged, 4082 in the ring, 4100 read
+  LAPM comp 1, calling receiving, abort: 4100 acknowledged, 4082 in the ring, 4100 read
+  LAPM comp 1, answering receiving, own release: 4100 acknowledged, 4082 in the ring, 4082 read
+  LAPM comp 1, calling receiving, own release: 4100 acknowledged, 4082 in the ring, 4082 read
+  LAPM comp 1, answering receiving, reset: 4100 acknowledged, 4082 in the ring, 0 read
+  LAPM comp 1, calling receiving, reset: 4100 acknowledged, 4082 in the ring, 0 read
+  LAPM comp 1, answering receiving, init: 4100 acknowledged, 4082 in the ring, 0 read
+  LAPM comp 1, calling receiving, init: 4100 acknowledged, 4082 in the ring, 0 read
+  LAPM comp 2, answering receiving, far release: 4100 acknowledged, 4096 in the ring, 4100 read
+  LAPM comp 2, calling receiving, far release: 4100 acknowledged, 4096 in the ring, 4100 read
+  LAPM comp 2, answering receiving, abort: 4100 acknowledged, 4096 in the ring, 4100 read
+  LAPM comp 2, calling receiving, abort: 4100 acknowledged, 4096 in the ring, 4100 read
+  LAPM comp 2, answering receiving, own release: 4100 acknowledged, 4096 in the ring, 4096 read
+  LAPM comp 2, calling receiving, own release: 4100 acknowledged, 4096 in the ring, 4096 read
+  LAPM comp 2, answering receiving, reset: 4100 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 2, calling receiving, reset: 4100 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 2, answering receiving, init: 4100 acknowledged, 4096 in the ring, 0 read
+  LAPM comp 2, calling receiving, init: 4100 acknowledged, 4096 in the ring, 0 read
+  MNP5, far release: 5060 acknowledged, 4096 in the ring, 5060 read, reason 2
+  MNP5, abort: 5060 acknowledged, 4096 in the ring, 5060 read, reason 1
+  MNP5, own release: 5060 acknowledged, 4096 in the ring, 4096 read, reason 1
+  MNP5, far release, a break behind it: 5060 acknowledged, 4096 in the ring, 5060 read, reason 2
+  MNP5, far release, an error behind it: 5060 acknowledged, 4096 in the ring, 5063 read, reason 17
+  MNP5, far release, an error in it met before the end: 5060 acknowledged, 4096 in the ring, 5063 read, reason 17
+  MNP5, abort, an error in it met before the end: 5060 acknowledged, 4096 in the ring, 5063 read, reason 1
+test_ec_end: 616 checks, 0 failures

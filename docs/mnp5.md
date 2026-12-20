@@ -6,7 +6,8 @@ The answering EC endpoint can accept class 5 on an ordinary MNP link.
 The default is off. Detect the feature with `V90M_HAS_MNP5`. Set
 `cfg.mnp.enable = 1` on an answering EC configuration and leave
 `comp_policy` at AUTO or ALWAYS. Call `v90m_ec_set_mnp5(ec, 1)` after
-each create, init or reset and before sending or receiving link bits.
+each create, init or reset and before sending or receiving link bits,
+before or after `v90m_ec_link_hst`, which keeps it.
 Check its return. A calling endpoint, MNP disabled, or enabling with
 NEVER gives `V90M_EINVAL`. A call already transmitting or committed to
 MNP gives `V90M_ESTATE`. A zero argument disables the offer during setup.

@@ -7,10 +7,13 @@
 # v90m__* accessors too (v90m__ec becomes v90m__i_v90m__ec). They stay global, which every target's
 # relocations allow (making them local does not: i686's PC thunks, MIPS's
 # GOT16), and cannot clash with a program's names. Where C names carry a
-# leading underscore (32-bit Windows) it stays in front.
+# leading underscore (32-bit Windows) it stays in front. An NM that fails or
+# finds nothing fails the build: an empty map would leave every name as it is.
 set -e
 nm=$1; obj=$2
-syms=$($nm -g --defined-only "$obj" | awk 'NF >= 3 { print $3 }' | sort -u)
+syms=$($nm -g --defined-only "$obj")        # its own line: set -e sees nm's status
+syms=$(echo "$syms" | awk 'NF >= 3 { print $3 }' | sort -u)
+[ -n "$syms" ] || { echo "symmap: $nm names no symbol defined in $obj" >&2; exit 1; }
 u=""; echo "$syms" | grep -qx '_v90m_init' && u="_"
 echo "$syms" | awk -v u="$u" '
     { n = $0 }

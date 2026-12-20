@@ -28,12 +28,13 @@ User documentation is in `docs/`.
 | | what |
 |---|---|
 | `api/` | the public API over everything below: configuration, the block calls, events found by reading the modem's state after each sample, stats, the start-up diagnostics (`v90modem_diag.c`); start-stop (V.14) and V.42 objects |
-| `modem/` | answering modem: V.8, V.21 and Bell 103, V.22bis/V.22 and Bell 212A, V.14, V.90 Phase 2 (`p2d`), Phases 3/4 and data (`p34d`); V.34 answering (`p2ans`, `v34mp`, `v34mod`, `v34dx`, `v34ans`); x2 (`x2d`) and K56flex (`k56d`). One V.34 upstream receiver, `v34up` (on `qamrx`, `ec`, `v34train`), serves `p34d`, `v34dx`, `x2d` and `k56d`. The sequencer `answer` keeps V.8, the dispatch, the end codes and the backstop; each group of phases is a scheme behind `ans_scheme_t` (`ans_scheme.h`): `ans_legacy.c` (V.21, Bell, V.22bis / V.22 / Bell 212A, V.32bis), `ans_v90.c` (Phase 2, V.90, V.92), `ans_v34.c`, `ans_x2.c`, `ans_k56.c` (V.8bis, K56flex), entered by a phase table. Calling modem: V.8 (`v8orig`), V.34 (`p2call`, `v34orig`), the V.90 / V.92 analogue modem (`v90a` with `v90arx`, `v90dil`, `v90adec`; for V.92 `pcmtx`, `v92aseq` and `v92/v92_enc`); `v90a.c` keeps init, the tick, the public calls and the end, `v90a_up90.c` V.90's V.34 upstream, `v90a_up92.c` V.92's Phase 3 and PCM upstream, `v90a_down.c` the downstream sequences and the designs, `v90a_watch.c` the time limits, the receiver's watch, renegotiation and retrain (shared declarations in `v90a_priv.h`); Bell 212A and 103 (`belltone`, the 2225 Hz answer tone); the sequencer `orig`, whose engines after V.8 share one union. Shared helpers: `p2common` (what the three Phase 2 exchanges share), `seqhunt` (the frame-sync hunter), `clock.h` (clocks past 2^31 samples), `fixdiv.h`, `divrcp.h`, `fixmath.h`, `interp2.h` (exact cheaper arithmetic), `compiler.h` (the only compiler extensions, each with a C99 fallback) |
+| `modem/` | answering modem: V.8, V.21 and Bell 103, V.22bis/V.22 and Bell 212A, V.14, V.90 Phase 2 (`p2d`), Phases 3/4 and data (`p34d`); V.34 answering (`p2ans`, `v34mp`, `v34mod`, `v34dx`, `v34ans`); x2 (`x2d`) and K56flex (`k56d`). One V.34 upstream receiver, `v34up` (on `qamrx`, `ec`, `v34train`), serves `p34d`, `v34dx`, `x2d` and `k56d`. The sequencer `answer` keeps V.8, the dispatch, the end codes and the backstop; each group of phases is a scheme behind `ans_scheme_t` (`ans_scheme.h`): `ans_legacy.c` (V.21, Bell, V.22bis / V.22 / Bell 212A, V.32bis), `ans_v90.c` (Phase 2, V.90, V.92), `ans_v34.c`, `ans_x2.c`, `ans_k56.c` (V.8bis, K56flex), entered by a phase table. Calling modem: V.8 (`v8orig`), V.34 (`p2call`, `v34orig`), the V.90 / V.92 analogue modem (`v90a` with `v90arx`, `v90dil`, `v90adec`; for V.92 `pcmtx`, `v92aseq` and `v92/v92_enc`); `v90a.c` keeps init, the tick, the public calls and the end, `v90a_up90.c` V.90's V.34 upstream, `v90a_up92.c` V.92's Phase 3 and PCM upstream, `v90a_down.c` the downstream sequences and the designs, `v90a_watch.c` the time limits, the receiver's watch, renegotiation and retrain (shared declarations in `v90a_priv.h`); Bell 212A and 103 (`belltone`, the 2225 Hz answer tone); the sequencer `orig`, whose engines after V.8 share one union. Further answering schemes: V.92 Quick Connect's short Phase 1 (`ans_qc.c`, on `qc`, `qcd`), HST (`ans_hst.c`, on `hst_fwd`, `hst_back`, `hst.c`; calling in `orig_hst.c`), V.FC (`ans_vfc.c`, over `vfc/`) and V.23 (`v23`). The calling side of x2 and K56flex, test peers, is `x2c` and `k56c`. The link supervisor's rules, when to renegotiate, retrain or give up, are one file per engine (`sup32`, `sup34`, `sup90a`, `sup90d`, `sup92d`, `suphst`) over the shared measurements of `sup`; the resync rules that `sup34` and `sup90d` have in common are `resync`. Shared helpers: `p2common` (what the three Phase 2 exchanges share), `seqhunt` (the frame-sync hunter), `clock.h` (clocks past 2^31 samples), `fixdiv.h`, `divrcp.h`, `fixmath.h`, `interp2.h` (exact cheaper arithmetic), `compiler.h` (the only compiler extensions, each with a C99 fallback) |
 | `v32/` | V.32bis / V.32 (4800 to 14400 bit/s), answering (`v32.c`) and calling (`v32_call.c`); rate renegotiation either way and data mode's decisions behind one policy call (`v32_rn.c`) |
+| `vfc/` | V.FC (Rockwell V.Fast Class, 14400 to 28800 bit/s), answering (`vfc_ans`) and calling (`vfc_call`), over the cores of `modem/` |
 | `v34/` | V.34 coding: training point sequences, data encoder and decoder (trellis, shell mapping, non-linear encoder) |
 | `v90/` | V.90 digital transmitter from Phase 3 on (PCM signals, Jd, DIL, MP, data encoder), CP codec |
 | `v92/` | V.92 PCM upstream, digital side: start-up sequences, the receiver for the caller's training signals, the CPd design, the data decoder, Phases 3/4 and data (`v92_p34d`) |
-| `v42/` | V.42 LAPM, V.42bis, V.44, detection phase, start-stop fallback |
+| `v42/` | V.42 LAPM, V.42bis, V.44, detection phase, start-stop fallback; MNP (V.42, 1996 Annex A; also the link HST runs on) and its class 5 compression (`mnp*.c`, `v42_mnp.c`) |
 | `sim/`, `test/` | channel simulator and calling peers; the test suite (never installed) |
 | `tools/`, `rig/` | the replay tool and its trace printers, recorders and benches, table generators |
 
@@ -113,8 +114,8 @@ Moved here from v90d's DESIGN.md (section 4 there) with the code.
   call as 212A and nothing else has been on the line.
 
 ### 4.2 V.90, digital side
-Downstream (us to caller) is PCM at 8000 symbols/s; upstream is V.34 at 3200 or
-3000 symbols/s.
+Downstream (us to caller) is PCM at 8000 symbols/s; upstream is V.34 at 3000,
+3200 or (from 0.9.0, unless `V90M_OPT_V34_NO_3429`) 3429 symbols/s.
 
 Phase 2 (`info`, `dpsk`, `probe`, `p2d`): INFO sequences as 600 bit/s DPSK and
 tones A/B from one shaped transmitter; phase reversals timed to the sample for
@@ -235,7 +236,10 @@ decode. `v92/README.md` has the detail and every reading of the text.
   mode, the V.92 engine failed, or it retrains because the upstream did not
   hold even the lowest PCM rate (`v92d_t.up_floor`), the retrain's INFO1d
   withdraws PCM upstream and the call goes on as V.90; `dce` follows the
-  modulation and the rates.
+  modulation and the rates. A call that has had V.92 data gets one more try
+  before that, but not after `up_floor`, a start-up's design without a
+  rate, or a rate drop's renegotiation that failed (`v92_again`,
+  `modem/ans_v90.c`).
 - Two V.92 modems that both named LAPM in V.8 skip the ODP / ADP of V.42
   (V.92 9.3.1); `dce` then gives the detection phase 5 s for the caller's
   first frame. The server offers V.92 only with V.42 on.
@@ -278,7 +282,8 @@ client dictates it (3200 baud, 64-state trellis, non-linear encoding,
 shaping). The client's rate changes in data mode are answered with a
 marker, records and the new levels for the rate and pad its MP names.
 There is no way back to V.34 after the marker: any failure ends the call
-(`V90M_END_X2_FAILED`). Neither A-law nor robbed bits are handled.
+(`V90M_END_X2_FAILED`). Robbed
+bits are not handled, and A-law only with `V90M_OPT_X2_ALAW` (0.8.0).
 
 This is the stated exception to "written from the recommendations": the
 facts come from third parties' reverse engineering (D-Modem, courier-emu)
@@ -298,7 +303,8 @@ mapper (as an oracle, `test/test_x2map.c`) and the I-modem's line octets,
 but the published emulator decodes no server there. A real U.S. Robotics
 56K FAX EXT then held x2 at 56000 / 28800 with PPP for 3 min 50 s through
 two rate changes (0.5.0, `docs/history/PROGRESS.md` "k56 13, fix round 1");
-a client's retrain is still not served (the call ends).
+a client's retrain is answered since 0.8.0 (spec X1, two a call), not yet
+seen on a live call.
 
 **K56flex (Rockwell / Lucent), done on the answering side (0.5.0,
 experimental, off by default).** It is agreed in V.8bis, before V.8, and
@@ -400,7 +406,9 @@ which the digital modem waited out). Phase 2 also measures our clock
 against the network's from the digital modem's L2: each tone turns from
 20 ms block to block by its frequency times the offset, and a weighted
 least squares over the tones with 20 dB SNR gives the offset within 0.1
-ppm on the test lines. Recovery 9.2.2.2.1 to .3; no INFO1d ends the call.
+ppm on the test lines. Recovery 9.2.2.2.1 to .4: without INFO1d, and
+without the reversal before the digital modem's L1, a retrain within Phase 2
+(70 ms of silence, Tone A), one of its four restarts.
 
 **The echo canceller** learns on MD (V.90): MD is manufacturer defined
 and the digital modem is silent through it, so it is white noise at the
@@ -561,8 +569,8 @@ and nothing follows the loop.
 - Then Phases 3 and 4 with everything fresh, `v90a` re-initialised in
   place (receiver, DIL, canceller, V.92's `pcmtx`) but the call's counts,
   the clock and the first INFO0d. A rate renegotiation without Ed (9.6.2)
-  and a Phase 3 or 4 that fails once the call has carried data are retrains
-  too; a retrain's Phase 2 that fails ends the call.
+  and a Phase 3 or 4 that fails, the start-up's or a retrain's, are
+  retrains too; a retrain's Phase 2 that fails ends the call.
 - The limit is the answering side's: 3 retrains without a minute of data
   mode between them, one forgotten per minute. Past it a retrain the far end
   asks for, or one that fails, ends the call, and one our receiver needs is
@@ -714,7 +722,8 @@ answerer only; a V.21-only answerer with Bell 103 on is not reached (its
   frequency, convergence across alignments), not just error counts.
 - Real modems: recordings of real calls replayed with `tools/v90m_replay.c`;
   a fault found that way comes with its recording as a fixture. The
-  calling side has no real modem to call yet; what it sends is checked
+  calling side has had a real modem to call in V.FC and HST only (a USR
+  Courier); what it sends in the others is checked
   field by field against what real callers sent in those recordings
   (`tools/v90m_fields.c`, `test/test_realcheck.c`).
 - `make check-ubsan`: the host suite with undefined behaviour trapped.

@@ -227,7 +227,8 @@ handled.
   `v90m_cleardown` ends the call at once (`V90M_END_CLEARDOWN_OURS`), also
   in a retrain.
 - **Retrains (0.8.0, spec X1).** The client's Tone A (with its 1800 Hz
-  guard tone, more than 50 ms) in data mode or in its rate change is
+  guard tone, more than 50 ms) in data mode, in its rate change or
+  (from 0.9.8) in a retrain's training is
   answered: 70 ms of silence, Tone B at our Phase 2 level, our reversal 40
   ms after the client's (as heard), 10 ms more, silence, our L1 14 ms after
   its second reversal, and its marker on 2400 Hz (body 0x69; anything else,
@@ -252,10 +253,10 @@ handled.
   28800 with PPP, held 3 min 50 s until we hung up, two rate changes up, no
   retrain, the modem's SNR 59.7 dB; its counters 293 blocks sent, 4 resent,
   2 link NAKs, block error rate 0; pings across PPP 90 of 90 (average 148
-  ms, worst 590 ms). Not shown on a live call: a client's retrain (it ends
-  the call), pads, robbed bits, another x2 modem ([limits.md](limits.md)).
-- **CPU.** x2 data mode costs about 1.8 times V.90's (55.25 M ARM
-  instructions a second against 30.74 M; the upstream the client
+  ms, worst 590 ms). Not shown on a live call: a client's retrain
+  (answered since 0.8.0, above), pads, robbed bits, another x2 modem ([limits.md](limits.md)).
+- **CPU.** x2 data mode costs about 1.6 times V.90's (51.13 M ARM
+  instructions a second against 31.31 M in 0.9.8; the upstream the client
   dictates): one x2 call per ARM926 box, with V.42bis too; two do not fit
   ([limits.md](limits.md)).
 
@@ -357,7 +358,7 @@ whose J24 asks for a 3 or 6 dB pad ends the call
   data mode, with `V90M_END_LOST`.
 - **CPU.** K56flex data mode costs about the same as V.90's (it asks the
   client for V.90's upstream options); with a client that ignores our MP,
-  about x2's (57.22 M ARM instructions a second against 31.52 M; 84 M and
+  about x2's (52.90 M ARM instructions a second against 31.81 M in 0.9.8; 84 M and
   39 M before 0.6.0's CPU work), and, as measured before that work, up
   to 128 M a second
   for the 110 ms of catching up after its B1, about the box's whole CPU:
@@ -549,7 +550,12 @@ exactly as in 0.7.3.
   otherwise, or while one is under way). In V.90 the far end's Tone A is
   listened for through Phase 4 and data mode, with its 1800 Hz guard tone
   as V.34 10.1.2.1 sends it (1 dB above Tone A; from 0.7.5), and in Phase 3
-  during the DIL (from 0.8.1) and from the start of Jd (from 0.9.8); our own retrain
+  during the DIL (from 0.8.1) and from its start on, the caller's MD left
+  out (from 0.9.8). Phase 3's own limits (no S, no Ja, no S after Jd, a DIL
+  never ended) are retrains of ours from 0.9.8 (9.3.1, 9.3.1.5), where they
+  ended the call before, also when the caller chose V.34 after V.90's Phase
+  2; a caller that has hung up unnoticed there holds the line some 10 s
+  longer, until the retrain's Phase 2 fails (`P2D_ERR_`). Our own retrain
   is 70 ms of silence and Phase 2 again from Tone B. Ours also comes when
   V.90 has not reached B1 15 s plus five round trips after INFO1a
   (9.4.1; from 0.7.5, and from 0.8.0 before Ri too, where 0.7.4 counted 15 s in each state and then
@@ -577,9 +583,17 @@ exactly as in 0.7.3.
 - **V.92 after a retrain.** A retrain runs V.92's Phase 2 again and the
   caller selects again: PCM upstream stays on offer after any retrain of a
   call that reached V.92 data mode, whoever began it. It is withdrawn (the
-  call goes on as V.90) when the V.92 start-up never reached data mode,
-  when the V.92 engine failed, or when it retrains because the upstream did
-  not hold even the lowest PCM rate.
+  call goes on as V.90 to its end) at once when a call without V.92 data so
+  far fails its V.92 start-up, when a start-up's design finds no rate, or
+  when the upstream did not hold even the lowest PCM rate. A call that has
+  had V.92 data gets one more try first: a start-up that fails before data,
+  the caller's own retrain in it included, or a rate renegotiation that
+  fails, keeps PCM upstream on offer in the next retrain; a second such
+  failure withdraws it. A minute of V.92 data in one stretch gives the try
+  back. It is not given when it would take the last of the 3 retrains in a
+  row that V.90 then needs, nor for a renegotiation the modem began itself
+  because the upstream had gone bad (a slip in the caller's path): that one
+  failing too withdraws PCM upstream at once.
 - **B1u gate.** A start-up's B1u whose symbols sit on none of the
   constellation's scales (under 100 of its first 144 within a quarter
   spacing of their point: `V92D_B1U_MIN`, v92/v92_p34d.h) fails the V.92
@@ -656,8 +670,9 @@ carries the data, including USR's link-request parameters and attention
 frames; see [error-control.md](error-control.md), [api.md](api.md)'s HST
 configuration and [limits.md](limits.md), "HST (answering)" for the
 watchdogs, evidence and remaining limits. It is experimental: tested in
-simulation and against the library's own HST peer, not yet against the
-owner's real Courier.
+simulation, against the library's own HST peer and in bench calls from a
+USR Courier V.Everything, which found several of the faults `CHANGELOG.md`
+lists under HST.
 
 **HST through the V.42 XID** (`V90M_OPT_HST_XID`, from 0.8.0, off by
 default) is the start-up a real Courier uses calling a Courier: V.8 with

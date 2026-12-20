@@ -167,6 +167,18 @@ rule: no recording past error control up). Not yet run.
   retrain that fails, or one more due past that limit (the far end's, or
   one the receiver needs), ends the call with `V90M_END_RETRAIN_FAILED`;
   the receiver's is sent as a cleardown first (V.90 9.7 / V.92 9.11).
+- **In the start-up** a Phase 3 or 4 that fails is a retrain too, up to the
+  same three, within the start-up's 60 s: a gap in what the answerer sends
+  there costs some seconds, not the call. A start-up that fails for good
+  ends `V90M_END_FAILED`, `v90m_diag.error` saying what failed last, or
+  `ORIG_ERR_TIMEOUT` when the 60 s ended it. Retrains of the start-up count
+  among the three in a row: data mode begins with those left, and has all
+  three again after a minute.
+- **No rate that fits** the line: in the start-up one retrain, then
+  `V90M_END_FAILED`; once connected, `V90M_END_RETRAIN_FAILED` in a retrain
+  and `V90M_END_LOST` in a renegotiation. `v90m_diag.error` is
+  `V90A_ERR_RATE` in all three; the answerer is told with a cleardown when
+  it is found in Phase 4 or a renegotiation.
 - **Cleardown** either way (`v90m_cleardown`; `V90M_END_CLEARDOWN_FAR`
   when the answerer clears down).
 - **Not done on the calling side:** V.92 quick connect, short Phase 2,
@@ -236,7 +248,7 @@ never starts with HST's back channel.
    260 ms (`ORIG_USB1_MS` past the tone watch's 60 ms) while V.8 still
    listens for its answer tone starts V.22bis's caller. Bell's 2225 Hz,
    which the watch also hears, is told by the Bell watch first. Without HST
-   such a call ends `V90M_END_NO_TONE`, as before.
+   such a call ends `V90M_END_NO_ANSWER_TONE`, as before.
 2. V.22bis at 2400 bit/s, `CONNECTED`; V.42's ODP and ADP; our XID carries
    the USR "HST" set after the compression sets (flags 0x07, our rates
    under `max_down_bps`, 0xF1 6); no set when 9600 is not among them.
@@ -369,8 +381,8 @@ start-up failed if, and only if, the call ended and `data_reached` is 0
 
 ## Limits
 
-Everything on this page was tried in simulation and against this
-library's own answerer only. What a real digital modem sends in a retrain's
+Everything on this page but V.FC and HST (above) was tried in simulation
+and against this library's own answerer only. What a real digital modem sends in a retrain's
 Phase 2 is not known: this library's answerer sends no INFO0 there, V.92
 9.7 asks for "the full Phase 2", and the caller takes either form, tried
 only against its own answerer made to send INFO0d. One V.92 call takes
