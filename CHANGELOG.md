@@ -41,8 +41,8 @@ this library's own answering modem, never against a real modem or server.
   with its guard tone) where its first training signal, Ru, was due gets it
   in 0.1 s. It went unheard for some 6 s, and the caller could be gone by
   then. Simulation only.
-- V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
-  instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
+- V.92 answering with PCM upstream: data mode takes 3.4 % fewer ARMv5
+  instructions (28.46 M a second where it took 29.47 M, 34666 bit/s up).
   The same bits sent and received.
 
 ## 0.9.7 (2026-12-19)
