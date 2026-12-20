@@ -70,8 +70,6 @@
  * bit further down (a 107-sample window of full-scale products fits 32
  * bits, the sum of the four squares 64) ---- */
 static uint32_t phase_inc(int f) { return (uint32_t)(((uint64_t)(uint32_t)f << 32) / V23_FS); }
-static int32_t tab_sin(uint32_t ph) { return sintab[(ph >> 22) & SIN_MASK]; }
-static int32_t tab_cos(uint32_t ph) { return sintab[((ph >> 22) + SIN_N / 4) & SIN_MASK]; }
 
 void v23dem_init(v23dem_t *d, int f_mark, int f_space, int baud)
 {
