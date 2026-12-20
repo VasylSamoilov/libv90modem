@@ -268,6 +268,17 @@ alone cannot identify its cause.
   40 ms loss, 200 ms apart; 4 without the try). A caller that has the
   start-up fail on its side and hangs up is not helped.
 
+- **A lost packet can leave the V.92 upstream garbled at 24000 bit/s.** With
+  hardly any echo on the caller's line, 20 ms lost with no fill (or a slip
+  of 4 samples) puts the upstream's frames out of step, and on a link of
+  flags and few frames no watch of the modem sees it: the points still fit,
+  and what looks like flags passes for life. With V.42 and
+  `v90m_ec_tick_modem` the error control's watch (`V90M_CAUSE_EC_SILENT`)
+  retrains 4 to 5 s after we have something to send; when only the caller
+  sends, after an idle time, its modem gives the link up after some 11 s.
+  `lapm.t403_ms` at 3000 (5000 at most) polls an idle link and closes that:
+  one simulated run, no real caller. A stricter bits watch was tried and
+  left out: it also retrained a noisy line that it should leave alone.
 - **The V.92 answering side's bits watch can retrain good data on a link
   that leaves HDLC.** The watch (rule `v92_garbled`) is armed by the first
   second with HDLC's flag fill and stays armed until the next data mode. A
