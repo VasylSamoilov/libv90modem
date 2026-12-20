@@ -51,6 +51,35 @@ want fail "fixtures, an empty list" env V90M_FIXTURE_LIST="$d/empty.txt" test/fi
 
 # tools/cost-check.sh: no target (A5: any program, none is run)
 want fail "cost-check, no target" env A5=/bin/sh COUNTER=qprof TARGETS=" " tools/cost-check.sh check
+# and since: a make that only prints counts stands for both halves, REF's
+# (a tree elsewhere) and this tree's. Not outside a git checkout (a release's
+# tarball): since has no REF there
+if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
+    cat > "$d/make" <<'EOF'
+#!/bin/sh
+p=; for a; do [ "$p" = -C ] && dir=$a; p=$a; done
+[ "$dir" = "$(pwd -P)" ] && half=now || half=ref
+eval "v=\$$half"
+case " $broken " in *" $half "*) [ $a = cost-v92a ] && exit 1 ;; esac
+case $a in
+cost-spec) echo "Spectrogram: $v ARM instructions" ;;
+cost-v92a) echo "V.92 answering, PCM upstream: data mode $v ARM instructions" ;;
+*) exit 1 ;;
+esac
+EOF
+    chmod +x "$d/make"
+    since() { env A5=/bin/sh COUNTER=qprof COST_MAKE="$d/make" COST_DIR="$d/cost" ref=1000 now=1000 broken= "$@" tools/cost-check.sh since HEAD; }
+    want pass "cost-check since, equal" since TARGETS="spec v92a"
+    want fail "cost-check since, 2 % more" since TARGETS="spec v92a" now=1020
+    want pass "cost-check since, REF has not what a bench uses" since TARGETS="spec v92a" broken=ref
+    want fail "cost-check since, a bench broken in both" since TARGETS="spec v92a" broken="ref now"
+    want fail "cost-check since, a bench broken here" since TARGETS="spec v92a" broken=now
+    want fail "cost-check since, no such target" since TARGETS="spec nosuch"
+    want fail "cost-check since, counts of 0" since TARGETS="spec v92a" ref=0 now=0
+    want fail "cost-check since, no number" since TARGETS="spec v92a" ref= now=
+    want fail "cost-check since, 0 here" since TARGETS="spec v92a" now=0
+    want fail "cost-check since, its directory is left" sh -c 'ls -d "$1"/cost/since.*/' sh "$d"
+fi
 
 [ $fail -eq 0 ] && echo "check-tools: $n cases, each passes or fails as it must"
 exit $fail
