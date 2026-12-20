@@ -1312,7 +1312,6 @@ static void quiet_begin(v92d_t *p)
     if (!p->bad_hold) {                         /* (else the last silence's count still stands) */
         int32_t kept = (int32_t)(p->dec.bad_frames - (uint8_t)(p->dec.bad_frames - p->bad_at[1]) - p->bad_seen);
         p->bad_kept = (uint8_t)(kept < 0 ? 0 : kept > 255 ? 255 : kept);
-        p->bad_seen = p->dec.bad_frames - p->bad_kept;
     }
 }
 
@@ -1324,7 +1323,6 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
     uint64_t q = p->sig_ms >> CD_SHIFT, line;
     p->cd_acc += (int32_t)x * x;
     p->cd_line += (uint32_t)((int32_t)rxs * rxs) >> CD_LINE_SHIFT;
-    if (p->bad_hold) p->bad_seen = p->dec.bad_frames - p->bad_kept;
     if (++p->cd_n < CD_BLOCK) return 0;
     line = (uint64_t)p->cd_line << CD_LINE_SHIFT;
     if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) {
@@ -1332,7 +1330,7 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
         p->bad_hold = QUIET_HOLD;
     } else {
         p->cd_quiet = 0;
-        if (p->bad_hold) p->bad_hold--;
+        if (p->bad_hold && !--p->bad_hold) p->bad_seen = p->dec.bad_frames - p->bad_kept;
     }
     p->bad_at[1] = p->bad_at[0]; p->bad_at[0] = (uint8_t)p->dec.bad_frames;
     p->cd_acc = 0; p->cd_line = 0; p->cd_n = 0;
