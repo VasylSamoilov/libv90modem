@@ -298,7 +298,8 @@ mapper (as an oracle, `test/test_x2map.c`) and the I-modem's line octets,
 but the published emulator decodes no server there. A real U.S. Robotics
 56K FAX EXT then held x2 at 56000 / 28800 with PPP for 3 min 50 s through
 two rate changes (0.5.0, `docs/history/PROGRESS.md` "k56 13, fix round 1");
-a client's retrain is still not served (the call ends).
+a client's retrain is answered since 0.8.0 (spec X1, two a call), not yet
+seen on a live call.
 
 **K56flex (Rockwell / Lucent), done on the answering side (0.5.0,
 experimental, off by default).** It is agreed in V.8bis, before V.8, and
