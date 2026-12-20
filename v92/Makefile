@@ -20,7 +20,7 @@ LIB_HDR := v92.h v92_mod.h v92_enc.h v92_dec.h v92_seq.h v92_info.h v92_sig.h v9
 EXT_SRC := ../v90/v90_scr.c ../v90/v90_seq.c ../v34/v34_core.c ../v34/v34_constel.c \
            ../v90/v90_tx.c ../v90/v90_enc.c ../modem/ec.c ../modem/ecdly.c ../modem/tonedet.c ../modem/sintab.c \
            ../modem/sup92d.c
-EXT_HDR := ../modem/sup92.h ../modem/supnote.h ../v90/v90_scr.h ../v90/v90_seq.h ../v34/v34.h ../v34/v34_priv.h \
+EXT_HDR := ../modem/sup92.h ../modem/supnote.h ../v90/v90_scr.h ../v90/v90_seq.h ../v90/v90_frame.h ../v34/v34.h ../v34/v34_priv.h \
            ../v90/v90_tx.h ../v90/v90_enc.h ../modem/ec.h ../modem/ecdly.h ../modem/tonedet.h ../modem/sintab.h
 # test-only support: Table 1/V.90 for realistic constellations
 SUP_SRC := ../v90/v90_pcm.c ../v90/v90_pcm_tab.c ../modem/pcmenc.c
