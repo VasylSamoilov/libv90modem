@@ -177,7 +177,7 @@ SIM_OBJ  := $(patsubst %.c,$(BUILD)/obj/%.o,$(SIM_SRC))
 MODEM_SRC := $(wildcard modem/*.c) \
              $(wildcard v90/*.c) $(wildcard v34/*.c) $(wildcard v32/*.c) $(wildcard vfc/*.c) $(wildcard v92/*.c)
 T_SRC    := $(SIM_SRC) $(MODEM_SRC)
-HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v92/*.h v90/test/v90_dec.h)
+HDRS     := $(wildcard modem/*.h sim/*.h test/*.h v90/*.h v34/*.h v32/*.h vfc/*.h v42/*.h v92/*.h v90/test/v90_dec.h)
 # where the tests read their data files (test/test.h), unless EXTRA_CPPFLAGS names it
 TEST_DATA := $(if $(findstring TEST_DATA_DIR,$(EXTRA_CPPFLAGS)),,-DTEST_DATA_DIR="\"$(CURDIR)/test/data\"")
 T_CFLAGS := $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) $(TEST_DATA) -Iv90 -Imodem -Isim -Iv92 -Iv34

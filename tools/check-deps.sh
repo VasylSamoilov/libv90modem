@@ -38,6 +38,15 @@ deps sim/callpeer.h obj/sim/callpeer.o
 deps v90/test/v90_dec.h obj/v90/test/v90_dec.o
 deps test/test.h $API_T
 deps sim/mnppeer.h api_test_mnp_call api_test_ec_hstlink
+# the cost benches for ARM, each compiled from the sources in one command and
+# kept between runs of tools/cost-check.sh: no cross compiler is needed to
+# see what make would rebuild, an empty file stands for each
+ARM_T="bench_v90.arm bench_v34.arm bench_v90a.arm bench_v90c.arm bench_bell.arm"
+B0=$B; B=$B/deps-arm
+mkdir -p "$B" || exit 1
+for x in $ARM_T; do touch "$B/$x"; done
+for h in modem/answer.h v34/v34.h v32/v32.h vfc/vfc.h v42/hst_link.h; do deps $h $ARM_T; done
+B=$B0
 [ $fail -eq 0 ] && echo "deps: $n rebuilds named, each where its header changed"
 # With PAR, test-all already runs the API tests. A second runner can
 # replace entries.txt while the first runner is reading it. Check the

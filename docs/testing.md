@@ -49,7 +49,7 @@ The host suite:
   header rebuilds the tools `make check` runs (`rec_orig`, `rec_hst`,
   `bench_hst`), and a changed `sim/` or `test/` header the development
   archive's simulator objects and the API tests (`tools/check-deps.sh`,
-  `make -n -W` on them once built; `deps: 31 rebuilds named, ...`);
+  `make -n -W` on them once built; `deps: 56 rebuilds named, ...`);
 - the tests of the subdirectories `v34`, `v90`, `v92`, `v42` and `v32`.
 
 It ends with `ALL HOST CHECKS PASS`. The simulated peers and channels are
