@@ -295,6 +295,8 @@ typedef struct {
     int        ac_run;            /* half symbols AC has been there */
     int        ac_pure;           /* ... and has been all there is on the line */
     int        ac_rev; uint32_t ac_rev_t; int ac_hold;   /* AC <-> CA reversals seen, time of the last */
+    int32_t    ac_dr[32], ac_di[32]; unsigned ac_dp;     /* the alternating part, the last 32 half symbols */
+    int        ac_co, ac_neg, ac_since;   /* its product with itself AC_LAG back: positive, negative for so long; half symbols since a reversal */
 } v32rx_t;
 
 /* samples from the pulse centre of the first reversed AC / CA symbol arriving

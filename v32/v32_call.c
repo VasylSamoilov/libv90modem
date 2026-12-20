@@ -31,7 +31,7 @@ void v32c_start(v32_t *m)
     m->state = V32S_C_AA; m->seg = 0; m->t_state = 0;
     v32tx_set_mode(&m->tx, V32_TX_AA);
     v32rx_set_mode(r, V32_RX_TONE);
-    r->ac_run = 0; r->ac_pure = 0; r->ac_rev = 0; r->ac_hold = 0; r->s_run = 0;
+    r->ac_run = 0; r->ac_pure = 0; r->ac_rev = 0; r->ac_hold = 0; r->ac_co = r->ac_neg = r->ac_since = 0; r->s_run = 0;
     m->ec_mu = -1;
     m->r1_word = m->r2_word = m->r3_word = 0;
     m->rx_e_seen = 0; m->tx_ready = m->rx_ready = 0;
