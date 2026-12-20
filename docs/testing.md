@@ -575,8 +575,8 @@ empty redundant block, and RFC 4733 telephone-events beside the G.711);
 `make check`'s fixtures run it where python3 is
 found, and say they skipped it where not.
 
-**The calling side and the recordings.** There is no real modem for the
-calling side to call yet. `tools/v90m_fields.c` (`make build/v90m-fields`,
+**The calling side and the recordings.** Outside V.FC and HST the
+calling side has had no real modem to call yet. `tools/v90m_fields.c` (`make build/v90m-fields`,
 not installed) reads what the caller of a recorded call sent, field by
 field, and `test/test_realcheck.c` compares the library's calling side
 with what real callers sent in 106 recorded calls: the formats of the

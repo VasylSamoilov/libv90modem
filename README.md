@@ -203,9 +203,11 @@ built and why; `docs/history/` keeps the development logs.
     detector found in his recordings is found, 135 ms sooner), and the
     start-up's upstream rate, E and B1 timing and silence 2 changed
     (`CHANGELOG.md`).
-- **Calling, in simulation only:** every modulation of the calling side has
-  run against simulated lines and this library's own answerer, never
-  against a real modem or a real server. What it sends has been compared,
+- **Calling, in simulation only but for V.FC and HST:** every modulation of
+  the calling side has run against simulated lines and this library's own
+  answerer. V.FC has also connected to a USR Courier and to D-Modem, and
+  HST to a Courier in one bench call; nothing else has called a real modem
+  or a real server. What it sends has been compared,
   field by field, with what real callers sent in 106 recorded calls
   (`test/test_realcheck.c`); that checks the sequences' formats, not how a
   real answerer responds to them.
@@ -223,7 +225,8 @@ built and why; `docs/history/` keeps the development logs.
 - V.8 never falls back to Bell: a caller that has heard ANSam with a V.8
   modulation on offer goes V.8, and a V.8 exchange with nothing in common
   ends the call (`V90M_END_NO_COMMON`).
-- Calling against real modems and real servers: untested (above).
+- Calling real modems and real servers with anything but V.FC and HST:
+  untested (above).
 - A rate renegotiation of the calling side's own is not in the public API
   (the analogue V.90 / V.92 modem does one by itself when its receiver
   needs it).
@@ -406,8 +409,10 @@ calling; the figures are downstream / upstream bit/s.
 | U.S. Robotics 56K FAX EXT of 1998 (x2, V.90 upgrade) | flash 5.1.4 | 2026-11-16 | V.90 54666 to 56000 / 28800; V.34 28800 when its V.90 start-up failed |
 | the same | flash 5.1.4 | 2026-11-21 | x2 56000 / 28800 with PPP, 3 min 50 s, two rate changes up, 4 of 293 blocks resent (0.5.0's V.42 and x2 fixes) |
 
-Not tried: any other modem, and the calling side against any real modem or
-server. Seven of these calls are kept as fixtures (`test/fixtures/`), which
+Not in this table: the bench calls with a USR Courier V.Everything in V.FC
+(both roles; [vfc/README.md](vfc/README.md)) and HST (`CHANGELOG.md`). Not
+tried: the calling side against a real modem or server in any other
+modulation. Seven of these calls are kept as fixtures (`test/fixtures/`), which
 `make check` replays.
 
 ## Reporting a bug

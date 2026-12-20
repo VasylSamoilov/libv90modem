@@ -1118,8 +1118,9 @@ From 0.7.4.
 ## HST (answering)
 
 The answering branch, channel reversals, rate changes and the watchdogs
-shipped in 0.7.0. Measured against `sim/hstcall` only; no real HST modem
-has called it yet.
+shipped in 0.7.0. The figures below were measured against `sim/hstcall`
+only. A USR Courier V.Everything has since called it on the bench and
+reached data mode (`CHANGELOG.md`); no other real HST modem has.
 
 - **W, the wait after ANSam, is 650 ms, and up to 2000 ms while the back
   channel's band holds energy** (`HST_W_MS`, `HST_W_MAX_MS` in

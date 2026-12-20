@@ -89,7 +89,8 @@ typedef struct v90m v90m_t;
 /* The calling role (V90M_ROLE_ORIGINATE) starts when the far end has
  * answered; dialling and call progress are the owner's. Every modulation of
  * the calling role has been tried in simulation and against this library's
- * own answerer only.
+ * own answerer only, but for V.FC (a USR Courier and D-Modem answered it)
+ * and HST (one call to a Courier).
  *  - V.21, V.22, V.22bis, V.32bis, V.34: after V.8, or without it after a
  *    pre-V.8 answer tone (V.22bis, V.21; V.32bis Annex A).
  *  - V.90 (V90M_MOD_V90) as the analogue modem. It needs the received samples

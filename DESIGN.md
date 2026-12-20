@@ -715,7 +715,8 @@ answerer only; a V.21-only answerer with Bell 103 on is not reached (its
   frequency, convergence across alignments), not just error counts.
 - Real modems: recordings of real calls replayed with `tools/v90m_replay.c`;
   a fault found that way comes with its recording as a fixture. The
-  calling side has no real modem to call yet; what it sends is checked
+  calling side has had a real modem to call in V.FC and HST only (a USR
+  Courier); what it sends in the others is checked
   field by field against what real callers sent in those recordings
   (`tools/v90m_fields.c`, `test/test_realcheck.c`).
 - `make check-ubsan`: the host suite with undefined behaviour trapped.

@@ -662,8 +662,9 @@ carries the data, including USR's link-request parameters and attention
 frames; see [error-control.md](error-control.md), [api.md](api.md)'s HST
 configuration and [limits.md](limits.md), "HST (answering)" for the
 watchdogs, evidence and remaining limits. It is experimental: tested in
-simulation and against the library's own HST peer, not yet against the
-owner's real Courier.
+simulation, against the library's own HST peer and in bench calls from a
+USR Courier V.Everything, which found several of the faults `CHANGELOG.md`
+lists under HST.
 
 **HST through the V.42 XID** (`V90M_OPT_HST_XID`, from 0.8.0, off by
 default) is the start-up a real Courier uses calling a Courier: V.8 with
