@@ -1,60 +1,60 @@
 the retrain asked for again in the middle of it
-  round trip    0 ms, AA again, the other in state  2: data  4.51 s later; 14400 bit/s, retrains C 2 A 2
+  round trip    0 ms, AA again, the other in state  2: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
   round trip    0 ms, AA again, the other in state  6: data  4.55 s later; 14400 bit/s, retrains C 2 A 2
   round trip    0 ms, AA again, the other in state  7: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
-  round trip    0 ms, AA again, the other in state  8: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
-  round trip    0 ms, AA again, the other in state  9: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
-  round trip    0 ms, AA again, the other in state 10: data  5.05 s later; 14400 bit/s, retrains C 3 A 2
+  round trip    0 ms, AA again, the other in state  8: data  3.58 s later; 14400 bit/s, retrains C 2 A 2
+  round trip    0 ms, AA again, the other in state  9: data  3.60 s later; 14400 bit/s, retrains C 2 A 2
+  round trip    0 ms, AA again, the other in state 10: data  7.73 s later; 14400 bit/s, retrains C 3 A 3
   round trip    0 ms, AA again, the other in state 12: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
   round trip    0 ms, AA again, the other in state 13: data  3.55 s later; 14400 bit/s, retrains C 2 A 2
-  round trip    0 ms, AC again, the other in state 22: data  6.10 s later; 14400 bit/s, retrains C 2 A 2
-  round trip    0 ms, AC again, the other in state 23: data  6.59 s later; 14400 bit/s, retrains C 2 A 3
-  round trip    0 ms, AC again, the other in state 24: data  5.05 s later; 14400 bit/s, retrains C 2 A 3
+  round trip    0 ms, AC again, the other in state 22: data  9.10 s later; 14400 bit/s, retrains C 2 A 2
+  round trip    0 ms, AC again, the other in state 23: data  9.15 s later; 14400 bit/s, retrains C 2 A 3
+  round trip    0 ms, AC again, the other in state 24: data  9.12 s later; 14400 bit/s, retrains C 2 A 3
   round trip    0 ms, AC again, the other in state 26: data  4.86 s later; 14400 bit/s, retrains C 2 A 2
   round trip    0 ms, AC again, the other in state 27: data  3.54 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  200 ms, AA again, the other in state  2: data  8.47 s later; 14400 bit/s, retrains C 3 A 2
-  round trip  200 ms, AA again, the other in state  6: data  8.34 s later; 14400 bit/s, retrains C 3 A 2
+  round trip  200 ms, AA again, the other in state  2: data  9.44 s later; 14400 bit/s, retrains C 3 A 3
+  round trip  200 ms, AA again, the other in state  6: data 11.34 s later; 14400 bit/s, retrains C 3 A 3
   round trip  200 ms, AA again, the other in state  7: data  4.85 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  200 ms, AA again, the other in state  8: data  4.44 s later; 9600 bit/s, retrains C 2 A 2
+  round trip  200 ms, AA again, the other in state  8: data 15.63 s later; 14400 bit/s, retrains C 4 A 3
   round trip  200 ms, AA again, the other in state  9: data  4.85 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  200 ms, AA again, the other in state 10: data  4.22 s later; 9600 bit/s, retrains C 2 A 2
-  round trip  200 ms, AA again, the other in state 12: data  6.45 s later; 14400 bit/s, retrains C 3 A 2
+  round trip  200 ms, AA again, the other in state 10: data 15.41 s later; 14400 bit/s, retrains C 4 A 3
+  round trip  200 ms, AA again, the other in state 12: data  9.45 s later; 14400 bit/s, retrains C 3 A 3
   round trip  200 ms, AA again, the other in state 13: data  4.85 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  200 ms, AC again, the other in state 22: data  6.18 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  200 ms, AC again, the other in state 23: data  8.07 s later; 14400 bit/s, retrains C 2 A 3
-  round trip  200 ms, AC again, the other in state 24: data  7.84 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  200 ms, AC again, the other in state 22: data  9.05 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  200 ms, AC again, the other in state 23: data 10.60 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  200 ms, AC again, the other in state 24: data 10.36 s later; 14400 bit/s, retrains C 2 A 3
   round trip  200 ms, AC again, the other in state 26: data  6.18 s later; 14400 bit/s, retrains C 2 A 2
   round trip  200 ms, AC again, the other in state 27: data  4.93 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  400 ms, AA again, the other in state  2: data 10.16 s later; 14400 bit/s, retrains C 3 A 2
+  round trip  400 ms, AA again, the other in state  2: data 17.16 s later; 14400 bit/s, retrains C 4 A 3
   round trip  400 ms, AA again, the other in state  6: data 16.25 s later; 14400 bit/s, retrains C 3 A 2
   round trip  400 ms, AA again, the other in state  7: data  6.03 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  400 ms, AA again, the other in state  8: data 18.62 s later; 14400 bit/s, retrains C 3 A 3
+  round trip  400 ms, AA again, the other in state  8: data 17.05 s later; 14400 bit/s, retrains C 4 A 3
   round trip  400 ms, AA again, the other in state  9: data  6.03 s later; 14400 bit/s, retrains C 2 A 2
   round trip  400 ms, AA again, the other in state 10: data 16.90 s later; 14400 bit/s, retrains C 4 A 3
   round trip  400 ms, AA again, the other in state 12: data 16.78 s later; 14400 bit/s, retrains C 4 A 3
   round trip  400 ms, AA again, the other in state 13: data  6.03 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  400 ms, AC again, the other in state 22: data  7.43 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  400 ms, AC again, the other in state 23: data  7.99 s later; 14400 bit/s, retrains C 2 A 3
-  round trip  400 ms, AC again, the other in state 24: data  7.38 s later; 14400 bit/s, retrains C 2 A 3
-  round trip  400 ms, AC again, the other in state 26: data  7.26 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  400 ms, AC again, the other in state 22: data 10.43 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  400 ms, AC again, the other in state 23: data 11.98 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  400 ms, AC again, the other in state 24: data 11.55 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  400 ms, AC again, the other in state 26: data 11.44 s later; 14400 bit/s, retrains C 2 A 3
   round trip  400 ms, AC again, the other in state 27: data  6.22 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  800 ms, AA again, the other in state  2: data 13.88 s later; 14400 bit/s, retrains C 3 A 3
+  round trip  800 ms, AA again, the other in state  2: data 20.93 s later; 14400 bit/s, retrains C 4 A 3
   round trip  800 ms, AA again, the other in state  6: data 19.52 s later; 14400 bit/s, retrains C 3 A 2
   round trip  800 ms, AA again, the other in state  7: data  9.00 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  800 ms, AA again, the other in state  8: data 22.97 s later; 14400 bit/s, retrains C 3 A 3
+  round trip  800 ms, AA again, the other in state  8: data 20.81 s later; 14400 bit/s, retrains C 4 A 3
   round trip  800 ms, AA again, the other in state  9: data  9.00 s later; 14400 bit/s, retrains C 2 A 2
   round trip  800 ms, AA again, the other in state 10: data 20.46 s later; 14400 bit/s, retrains C 4 A 3
   round trip  800 ms, AA again, the other in state 12: data 20.35 s later; 14400 bit/s, retrains C 4 A 3
   round trip  800 ms, AA again, the other in state 13: data  9.00 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  800 ms, AC again, the other in state 22: data 10.80 s later; 14400 bit/s, retrains C 2 A 2
-  round trip  800 ms, AC again, the other in state 23: data 11.75 s later; 14400 bit/s, retrains C 2 A 3
-  round trip  800 ms, AC again, the other in state 24: data 12.29 s later; 14400 bit/s, retrains C 2 A 3
-  round trip  800 ms, AC again, the other in state 26: data 12.18 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  800 ms, AC again, the other in state 22: data 13.80 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  800 ms, AC again, the other in state 23: data 15.35 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  800 ms, AC again, the other in state 24: data 14.52 s later; 14400 bit/s, retrains C 2 A 3
+  round trip  800 ms, AC again, the other in state 26: data 14.40 s later; 14400 bit/s, retrains C 2 A 3
   round trip  800 ms, AC again, the other in state 27: data  9.38 s later; 14400 bit/s, retrains C 2 A 2
 V.32terbo
   round trip   40 ms, AA again, the other in state  7: data  3.41 s later; 19200 bit/s, retrains C 2 A 2
-  round trip   40 ms, AA again, the other in state  9: data  3.41 s later; 19200 bit/s, retrains C 2 A 2
-  round trip   40 ms, AC again, the other in state 22: data  4.44 s later; 19200 bit/s, retrains C 2 A 2
+  round trip   40 ms, AA again, the other in state  9: data  3.45 s later; 19200 bit/s, retrains C 2 A 2
+  round trip   40 ms, AC again, the other in state 22: data  3.52 s later; 19200 bit/s, retrains C 2 A 2
   round trip   40 ms, AC again, the other in state 27: data  3.41 s later; 19200 bit/s, retrains C 2 A 2
 a step that fails
   the caller's signal off   400 ms,  0 ms into the answerer's state  7: data after 15.71 s; retrains C 2 A 2, errors C 0 A 0
@@ -68,16 +68,43 @@ a step that fails
 the E
   E f991: data after 7.49 s, error 0
 giving up
-  the far modem gone in the answerer's retrain: given up after 30.00 s, retrains 2, error 1
-  the far modem gone in the caller's retrain: given up after 30.00 s, retrains 2, error 1
+  the far modem gone in the answerer's retrain: given up after 18.00 s, retrains 2, error 1
+  the far modem gone in the caller's retrain: given up after 18.00 s, retrains 2, error 1
   the far modem gone in the answerer's first start-up: given up after 10.00 s, retrains 0, error 2
   the far modem gone in the caller's first start-up: given up after 10.00 s, retrains 0, error 2
   the caller's S never heard: given up after 50.24 s, retrains 4, error 2
+  round trip   0 ms, the caller never trains and asks every 9 s: given up after 60.00 s, retrains 6, error 2
+  round trip 200 ms, the caller never trains and asks every 9 s: given up after 60.00 s, retrains 6, error 2
+  round trip 400 ms, the caller never trains and asks every 9 s: given up after 60.00 s, retrains 5, error 2
+  round trip 800 ms, the caller never trains and asks every 9 s: given up after 60.00 s, retrains 5, error 2
+the far modem's last tone ends late
+  round trip   0 ms, the caller's last tone 1100 ms too long: data after  4.64 s; retrains C 1 A 1
+  round trip   0 ms, the answerer's last tone 1100 ms too long: data after  4.65 s; retrains C 1 A 1
+  round trip   0 ms, the caller's last tone 1200 ms too long: data after  4.74 s; retrains C 1 A 1
+  round trip   0 ms, the answerer's last tone 1200 ms too long: data after  4.75 s; retrains C 1 A 1
+  round trip   0 ms, the caller's last tone 2500 ms too long: data after  6.04 s; retrains C 1 A 1
+  round trip   0 ms, the answerer's last tone 2500 ms too long: data after  6.05 s; retrains C 1 A 1
+  round trip 400 ms, the caller's last tone 1100 ms too long: data after  7.32 s; retrains C 1 A 1
+  round trip 400 ms, the answerer's last tone 1100 ms too long: data after  7.13 s; retrains C 1 A 1
+  round trip 400 ms, the caller's last tone 1200 ms too long: data after  7.42 s; retrains C 1 A 1
+  round trip 400 ms, the answerer's last tone 1200 ms too long: data after  7.23 s; retrains C 1 A 1
+  round trip 400 ms, the caller's last tone 2500 ms too long: data after  8.72 s; retrains C 1 A 1
+  round trip 400 ms, the answerer's last tone 2500 ms too long: data after  8.53 s; retrains C 1 A 1
 nothing wrong: one retrain; the longest far tone in it (a request is over 272 half symbols)
-  round trip   0 ms, edge   0 Hz: data  3.55 s later; retrains C 1 A 1; far tone: answerer 19, caller 4
-  round trip 200 ms, edge   0 Hz: data  4.85 s later; retrains C 1 A 1; far tone: answerer 17, caller 2
-  round trip 400 ms, edge   0 Hz: data  6.03 s later; retrains C 1 A 1; far tone: answerer 17, caller 4
-  round trip 800 ms, edge   0 Hz: data  9.00 s later; retrains C 1 A 1; far tone: answerer 19, caller 7
-  round trip  40 ms, edge 800 Hz: data  7.13 s later; retrains C 1 A 1; far tone: answerer 36, caller 0
-  round trip 400 ms, edge 800 Hz: data  8.67 s later; retrains C 1 A 1; far tone: answerer 37, caller 0
-test_again: 493 checks, 0 failures
+  round trip   0 ms,   0 to 4000 Hz, by the caller: data  3.55 s later; retrains C 1 A 1; far tone: answerer 9, caller 4
+  round trip 200 ms,   0 to 4000 Hz, by the caller: data  4.85 s later; retrains C 1 A 1; far tone: answerer 9, caller 2
+  round trip 400 ms,   0 to 4000 Hz, by the caller: data  6.03 s later; retrains C 1 A 1; far tone: answerer 9, caller 4
+  round trip 800 ms,   0 to 4000 Hz, by the caller: data  9.00 s later; retrains C 1 A 1; far tone: answerer 10, caller 7
+  round trip  40 ms, 800 to 4000 Hz, by the caller: data  7.13 s later; retrains C 1 A 1; far tone: answerer 22, caller 0
+  round trip 400 ms, 800 to 4000 Hz, by the caller: data  8.67 s later; retrains C 1 A 1; far tone: answerer 24, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the caller: data  6.05 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the caller: data  5.94 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip  40 ms, 600 to 2750 Hz, by the caller: data  3.85 s later; retrains C 1 A 1; far tone: answerer 39, caller 0
+  round trip 800 ms, 600 to 2750 Hz, by the caller: data  9.01 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 800 ms, 850 to 3100 Hz, strong echoes, by the caller: data  9.01 s later; retrains C 1 A 1; far tone: answerer 91, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the answerer: data  6.24 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the answerer: data  6.13 s later; retrains C 1 A 1; far tone: answerer 34, caller 0
+  round trip  40 ms, 600 to 2750 Hz, by the answerer: data  3.86 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 800 ms, 600 to 2750 Hz, by the answerer: data  9.41 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 800 ms, 850 to 3100 Hz, strong echoes, by the answerer: data  9.40 s later; retrains C 1 A 1; far tone: answerer 90, caller 0
+test_again: 642 checks, 0 failures

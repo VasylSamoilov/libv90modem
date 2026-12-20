@@ -75,7 +75,7 @@ void v32rx_init(v32rx_t *r, int answer, v32_putbit_fn putbit, void *user)
     r->ypos = 0;
     r->pw_raw = 0; r->tone_p = r->tone_q = 0; r->tone_run = 0; r->pure_run = 0;
     r->rev_count = 0; r->rev_t = 0; r->rev_hold = 0;
-    r->c4 = 0; r->sq = 0; r->s_run = 0;
+    r->c4 = 0; r->sq = 0; r->s_run = 0; r->ln_run = 0;
     r->zr = r->zi = 0;
     r->putbit = putbit; r->user = user;
     r->uncoded = 0; r->e_rates = V32_RALL;
@@ -444,7 +444,7 @@ static void ac_detect(v32rx_t *r)
 /* ---------------- one T/2 sample (raw, 4 fractional bits) ---------------- */
 static void half_symbol(v32rx_t *r, int32_t yr, int32_t yi, int p)
 {
-    int64_t pw, inst, q4, cc;
+    int64_t pw, inst, q4, cc, ln;
     int32_t vr = 0, vi = 0, wr = 0, wi = 0, gr, gi, o4r, o4i;
     int k, lax;
 
@@ -481,10 +481,17 @@ static void half_symbol(v32rx_t *r, int32_t yr, int32_t yi, int p)
     r->c4 += (cc - r->c4) >> 4;
     r->sq += (q4 - r->sq) >> 4;
     /* (through both shaping filters the 600 and 3000 Hz lines of S are 6 dB
-     * down: 1800 Hz is 0.8 of what arrives, less with noise) */
-    if (r->pw_raw > CD_MIN && r->c4 * 5 > r->pw_raw * 3 && r->sq * 4 > r->pw_raw && r->sq * 10 < r->pw_raw * 9) {
-        if (r->s_run < 1000000) r->s_run++;
-    } else r->s_run = 0;
+     * down: 1800 Hz is 0.8 of what arrives, less with noise; 0.9 and more on
+     * a line that takes a few dB off both. The band-edge resonators, about
+     * 10 Hz wide, tell the two apart there: their power over pw_raw is 12 to
+     * 48 in S on a flat line, 2.7 and more on such a line, 7 Hz off and in
+     * noise too, and under 0.3 in AA, once 200 half symbols old (over 1 from
+     * the 100th in S, under 0.6 in AA). 64 over 1 in a row and it is S too) */
+    ln = (int64_t)r->lr * r->lr + (int64_t)r->li * r->li + (int64_t)r->ur * r->ur + (int64_t)r->ui * r->ui;
+    if (r->pw_raw > CD_MIN && r->c4 * 5 > r->pw_raw * 3 && r->sq * 4 > r->pw_raw) {
+        if (ln <= r->pw_raw) r->ln_run = 0; else if (r->ln_run < 1000000) r->ln_run++;
+        if (r->sq * 10 >= r->pw_raw * 9 && r->ln_run < 64) r->s_run = 0; else if (r->s_run < 1000000) r->s_run++;
+    } else r->s_run = r->ln_run = 0;
     if (!r->answer) ac_detect(r);
 
     if (r->mode == V32_RX_TONE) { r->half ^= 1; return; }

@@ -403,7 +403,7 @@ void v32rn_tail(v32_t *m)
             m->pol_ev_far = m->rn ? !m->rn_init : !m->rn_failed && m->rt_why == V32_WHY_FAR;
         }
         m->connected = 1; m->retraining = 0; m->rn = 0; m->rn_failed = 0;
-        m->rt_again = m->rt_asked = 0;
+        m->rt_again = m->rt_asked = m->rt_late = 0;
         m->bitrate = V32_BITRATE(m->rate);
         m->pw_data = r->pw_raw;
         m->mse_avg = 0;
