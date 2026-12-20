@@ -43,8 +43,6 @@
 #define SUVD_HOLD_MS   2500     /* SUVd at the latest so long into Phase 4, the design done or not */
 #define T_PACE_MS      2500     /* more for each sample the design waits between steps */
 
-#define RENEG_DROP     2        /* reneg_ours: ours, to drop the upstream rate */
-#define RENEG_UP       3        /* ... ours, to raise it again (0.9.0, #31: modem/sup92d.c) */
 
 #define UP_UNITY       16384    /* up_scale of a caller at the level designed for */
 
@@ -62,7 +60,8 @@ typedef char on_win_fits[ON_WIN < 1024 && ON_HIST <= 16 && ON_HIST < 32 && (CLK_
 #define CD_BLOCKS      50       /* about half a second without signal in data mode */
 #define CD_SHIFT       6        /* "without": 18 dB under the power of B1u */
 #define QUIET_BACK     (3 * CD_BLOCK)   /* the baseline of before a silence: samples back (under 256) */
-#define CD_LINE_SHIFT  5       /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
+#define QUIET_FRAMES   (V92_DEC_DELAY / V92_DFRAME + 2)     /* data frames that V92_DEC_DELAY symbols reach into */
+#define CD_LINE_SHIFT  5      /* the line's squares are summed >> 5: 80 of 2^30 fit 32 bits */
 #define LINE_IDLE      8        /* |line| up to this is the idle code (A-law 0xD5, 0x55: +-8; mu-law: 0) */
 #define LINE_IDLE_RUN  24       /* ... for 4 periods of Ru: nobody sends Ru, whatever the detector reads */
 
@@ -1122,7 +1121,7 @@ static void design_start(v92d_t *p)
     c.ltot = (uint16_t)p->cfg.ltot; c.lmax = (uint16_t)p->cfg.lmax;
     c.rates = p->ja.rates;
     c.max_rate = p->cfg.max_up_rate;
-    if (p->reneg_ours == RENEG_DROP && p->up_rate) {
+    if (p->reneg_ours == V92D_OURS_DROP && p->up_rate) {
         /* our rate drop: one step below the rate in use (which carries the
          * earlier drops already); other renegotiations have no such ceiling.
          * Its design takes the noise data mode measured when that is more
@@ -1140,7 +1139,7 @@ static void design_start(v92d_t *p)
      * caller's renegotiations (data mode's measure carries the residual
      * interference the design adds again by itself: on it, RMS 80's 32000
      * came back as 30666) */
-    if (p->reneg_ours == RENEG_UP && (!c.max_rate || p->up_from < c.max_rate)) c.max_rate = p->up_from;
+    if (p->reneg_ours == V92D_OURS_UP &&(!c.max_rate || p->up_from < c.max_rate)) c.max_rate = p->up_from;
     c.kappa_q4 = p->cfg.kappa_q4;
     c.lc_cap = p->cfg.up_lc_cap;
     v92_dsn_start(&p->dsn, &c);
@@ -1220,11 +1219,11 @@ static void reneg_begin(v92d_t *p, int ours)
 
 /* what the supervisor's rules (modem/sup92d.c) have the engine do, and
  * the measure they take */
-void v92d__rate_down(v92d_t *p) { reneg_begin(p, RENEG_DROP); }
+void v92d__rate_down(v92d_t *p) { reneg_begin(p, V92D_OURS_DROP); }
 void v92d__retrain(v92d_t *p, int ours) { retrain(p, ours); }
 void v92d__fail(v92d_t *p, int err) { fail(p, err); }
 uint32_t v92d__dn_noise(const v92d_t *p) { return dn_noise(p); }
-void v92d__raise(v92d_t *p) { reneg_begin(p, RENEG_UP); }
+void v92d__raise(v92d_t *p) { reneg_begin(p, V92D_OURS_UP); }
 
 /* the caller's Ru has just turned into Ru-bar: TRN2u is 24 symbols away */
 static void reneg_resume(v92d_t *p)
@@ -1265,8 +1264,17 @@ static int line_idle(v92d_t *p, int16_t rxs)
  * until the signal is back (v92d_tick); the watches' windows under way are
  * dropped. The baseline used to run after the silence, some 170 units
  * off the points on mu-law, and the symbols after it were decided against
- * that: a rate step lost, or V.92's data. The windows already counted stay,
- * so a bad line full of holes still gets its drop. */
+ * that: a rate step lost, or V.92's data. The windows already counted stay.
+ *
+ * The decoder's bad frames: none of the second so far, of the silence, or
+ * of the QUIET_FRAMES data frames the decoder still holds when the signal
+ * is back (carrier_lost) count for the frames watch (sup92d_second). A
+ * silence over the end of its second was two bad seconds to it. Up to
+ * QUIET_FRAMES frames that are bad for another reason go uncounted with
+ * them; a line that did get worse is caught in the next second, or by the
+ * decisions' watch before that. But one that loses 20 ms every 40 to 80 ms
+ * gets no drop until that stops, worse in itself or not (docs/limits.md):
+ * a lower rate does not mend lost packets. */
 static void quiet_begin(v92d_t *p)
 {
     p->base_q4 = p->trn.sb[(p->data_k - QUIET_BACK) & 255] * 16;
@@ -1284,8 +1292,10 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
     p->cd_line += (uint32_t)((int32_t)rxs * rxs) >> CD_LINE_SHIFT;
     if (++p->cd_n < CD_BLOCK) return 0;
     line = (uint64_t)p->cd_line << CD_LINE_SHIFT;
-    if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) { if (!p->cd_quiet++) quiet_begin(p); }
-    else p->cd_quiet = 0;
+    if ((uint64_t)p->cd_acc / CD_BLOCK < q || line / CD_BLOCK < q) {
+        if (!p->cd_quiet++) quiet_begin(p);
+        p->bad_seen = p->dec.bad_frames + QUIET_FRAMES;         /* none of them the frames watch's */
+    } else p->cd_quiet = 0;
     p->cd_acc = 0; p->cd_line = 0; p->cd_n = 0;
     return p->cd_quiet >= CD_BLOCKS;
 }

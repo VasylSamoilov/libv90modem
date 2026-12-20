@@ -93,7 +93,7 @@ static void run(long samples)
         if (far_d) { far_up[now & (FARN - 1)] = from_c; from_c = far_up[(now - far_d) & (FARN - 1)]; }
         { uint8_t o = from_c; if (up_late) from_c = up_was; up_was = o; }
         if (hole_n && now >= hole_at && now < hole_at + hole_n) from_c = v90_pcm_octet(A.p2cfg.alaw, 0, 1);
-        atx =answer_tick_pcm(&A, from_c);
+        atx = answer_tick_pcm(&A, from_c);
         now++;
     }
 }
@@ -274,6 +274,64 @@ static void quiet(double nz, int alaw, int ms, double rise_db, int secs, quiet_t
     printf("  %s, noise RMS %.0f, %d ms of silence, then +%.0f dB: %d bit/s up, then %d; %d drop(s), %d retrain(s), PCM upstream %d;"
            " %ld bits (%ld bad) soon after, %ld (%ld bad) in the last 4 s of %d\n",
            alaw ? "A-law" : "mu-law", nz, ms, rise_db, o->up0, o->up1, o->drops, o->retrains, o->pcm_up, o->n, o->bad, o->n4, o->bad4, secs);
+}
+
+/* ms of silence at 8 places over the supervisor's 1.024 s (p->t mod 8192),
+ * each from the same call, 2 s into its data: how many of them cost the rate
+ * (*drops), and how many V.92 (*lost) */
+static void quiet_grid(double nz, int alaw, int max_up, int ms, int up, int *drops, int *lost)
+{
+    static answer_t a0; static v92call_t c0;
+    prbs_t ua0, uc0; uint8_t atx0; long now0;
+    scen_t s;
+    int i, up0;
+    *drops = *lost = 0;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz; s.max_up = max_up;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return; }
+    run(8000L * 2);
+    while (A.phase == ANS_V92 && (A.u.v92.t & 8191) != 1) run(1);
+    up0 = A.rx_bitrate;
+    CHECK_EQ_I(up0, up);
+    for (i = 0; i < 8; i++) {
+        a0 = A; c0 = C; ua0 = UA; uc0 = UC; atx0 = atx; now0 = now;
+        hole_at = now; hole_n = 8L * ms;
+        run(8L * ms);
+        hole_n = 0;
+        run(8192 + 2400);
+        if (A.phase != ANS_V92 || !A.pcm_up) ++*lost;
+        else if (A.u.v92.rate_drops || A.u.v92.state != V92D_DATA || A.rx_bitrate != up0) ++*drops;
+        A = a0; C = c0; UA = ua0; UC = uc0; atx = atx0; now = now0;
+        run(1024);
+    }
+    printf("  %s, noise RMS %.0f, %d bit/s up, %d ms of silence at 8 places over the supervisor's second: %d cost the rate, %d V.92\n",
+           alaw ? "A-law" : "mu-law", nz, up0, ms, *drops, *lost);
+}
+
+/* ms of silence every `every` ms for 10 s of V.92 data, the line otherwise as
+ * it was: 1 = still V.92 at its rate, with no move of ours */
+static int quiet_holes(double nz, int alaw, int max_up, int ms, int every)
+{
+    scen_t s;
+    int k, up0, kept;
+    scen(&s, V92, alaw, 1, 1);
+    s.noise = nz; s.max_up = max_up;
+    start(&s);
+    if (!to_data(30000)) { failed_why(); CHECK(0); return 0; }
+    run(8000L * 2);
+    up0 = A.rx_bitrate;
+    for (k = 0; k < 10000; k += every) {
+        hole_at = now; hole_n = 8L * ms;
+        run(8L * every);
+    }
+    hole_n = 0;
+    run(8000);
+    kept = A.phase == ANS_V92 && A.pcm_up && !A.retrains && A.u.v92.state == V92D_DATA && !A.u.v92.rate_drops
+           && !A.u.v92.renegs && A.rx_bitrate == up0;
+    printf("  %s, noise RMS %.0f, %d ms of silence every %d ms for 10 s: %d bit/s up, then %d; %d retrain(s), PCM upstream %d\n",
+           alaw ? "A-law" : "mu-law", nz, ms, every, up0, A.rx_bitrate, A.retrains, A.pcm_up);
+    return kept;
 }
 
 /* a V.92 call on a line of noise 40, 1 s into its data */
@@ -738,6 +796,31 @@ int main(void)
             CHECK_EQ_I(o.drops, 0); CHECK_EQ_I(o.up1, o.up0); CHECK_EQ_I(o.floor, 0);
             CHECK(o.n > o.up0 / 4); CHECK(o.bad <= 7); CHECK(o.n4 > 3L * o.up0); CHECK(o.bad4 <= 7);
         }
+        /* wherever it falls: the decoder's bad frames of a silence over the
+         * end of a supervisor's second counted as two bad seconds (the frames
+         * watch), a rate step, or under 28000 bit/s V.92 for good */
+        {
+            static const struct { double nz; int alaw, max_up, ms, up; } g[] = {
+                { 120, 0, 24000, 490, 24000 }, { 3, 1, 25333, 490, 25333 },
+#ifndef TEST_SHORT
+                { 120, 0, 24000, 200, 24000 }, { 3, 1, 25333, 200, 25333 },
+                { 3, 0, 0, 490, 38666 }, { 3, 1, 0, 490, 40000 },
+#endif
+            };
+            for (k = 0; k < sizeof g / sizeof g[0]; k++) {
+                int drops, lost;
+                quiet_grid(g[k].nz, g[k].alaw, g[k].max_up, g[k].ms, g[k].up, &drops, &lost);
+                CHECK_EQ_I(drops, 0); CHECK_EQ_I(lost, 0);
+            }
+        }
+        /* again and again: each pair of bad seconds was a drop, and the next
+         * hole in its renegotiation V.90 for good */
+        CHECK(quiet_holes(3, 1, 0, 20, 150));
+#ifndef TEST_SHORT
+        CHECK(quiet_holes(3, 1, 0, 60, 700));
+        CHECK(quiet_holes(3, 0, 32000, 20, 400));
+        CHECK(quiet_holes(120, 0, 24000, 40, 400));
+#endif
         /* a line that did get worse with it still gets its step down (a
          * caller gone is noticed as ever: 10 above) */
         quiet(60, 0, 200, 5, 12, &o);
@@ -780,6 +863,7 @@ int main(void)
         printf("  our retrain after the caller's begins: in place of Ru %d and %d ms, in data mode %d and %d ms\n",
                t_ru[0], t_ru[1], t_data[0], t_data[1]);
     }
+
     /* ---- a call that has had V.92 data gets one more start-up with PCM
      * upstream after a failure: 20 ms of silence in a rate renegotiation (the
      * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */

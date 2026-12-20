@@ -131,6 +131,11 @@ enum {
  * Ed and Ucode 0 while it sends TRN2u (up to 8004 T), its SUVu with the bit
  * clear, our Rt, Rt-bar and SUVd; then 9.6.1.1.2 as without it. Once in a
  * renegotiation, and not in our cleardown. The design runs on meanwhile. */
+/* v92d_t.reneg_ours, a renegotiation of ours that the supervisor's rules
+ * (../modem/sup92d.c) began */
+#define V92D_OURS_DROP 2        /* to drop the upstream rate (its design one step, 4000 bit/s, below up_rate) */
+#define V92D_OURS_UP   3        /* to raise it again (0.9.0, #31) */
+
 #define V92D_SIL_NONE  0
 #define V92D_SIL_ASKED 1        /* SUVu with bit 32: SUVd' */
 #define V92D_SIL_ACKED 2        /* ... and SUVu' or E2u: Ed after the SUVd' */
@@ -368,8 +373,7 @@ typedef struct {
     uint8_t    rd_unanswered;       /* V92D_RD_*: our Rd that no Ru answered (0.8.0; with clearing
                                        and on_mild_n, the int that was clearing: no growth) */
     uint8_t    on_mild_n;           /* windows under 13/16 among the last 16 (on_mild; 0.8.0, T21.10) */
-    int        reneg_ours;          /* 0 the caller's, 1 ours, 2 ours to drop the upstream rate
-                                       (its design one step, 4000 bit/s, below up_rate) */
+    int        reneg_ours;          /* 0 the caller's, 1 ours, V92D_OURS_DROP, V92D_OURS_UP */
     int        renegs;              /* renegotiations completed */
     int        retrain_ours;        /* V92D_RETRAIN: ours, why (WHY_* of callev.h; 0 the caller's) */
     int        up_floor;            /* the retrain is ours because the upstream did not hold

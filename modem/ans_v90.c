@@ -329,7 +329,7 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
             && a->retrains == 0 && !(a->v92_data & ANS_V92_NOW))
             a->v8.qc.aux |= V8A_QCX_SPENT;
         else if (m->up_floor || (m->state == V92D_FAILED
-                                 && ((a->v92_data & ANS_V92_NOW) ? m->reneg_ours == 2 : m->dsn_state == 3))) a->pcm_up = 0;
+                                 && ((a->v92_data & ANS_V92_NOW) ? m->reneg_ours == V92D_OURS_DROP : m->dsn_state == 3))) a->pcm_up = 0;
         else if (!(a->v92_data & ANS_V92_NOW) || m->state == V92D_FAILED) again = a->pcm_up = v92_again(a);
         /* (0.8.12, #88) a design that carries no rate the caller's Ja allows
          * (V.92 Table 30: CPd names an enabled rate or none, so there is no
@@ -387,6 +387,7 @@ static int v92_renegotiate(answer_t *a) { return a->phase == ANS_V92 ? v92d_rene
 static int v92_reneg_cev(const answer_t *a)
 {
     if (a->phase != ANS_V92) return CEV_OF(WHY_OURS);
-    return a->u.v92.reneg_ours == 0 ? CEV_FAR : a->u.v92.reneg_ours == 2 ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
+    return a->u.v92.reneg_ours == 0 ? CEV_FAR
+           : a->u.v92.reneg_ours == V92D_OURS_DROP ? CEV_OF(WHY_RX_ERRORS) : CEV_OF(WHY_OURS);
 }
 const ans_scheme_t ans_v92 = { tick_v92, v92_cleardown, v92_retrain, v92_moving, v92_snr_den, p2_rtd, v92_echo_delay, v92_renegotiate, v92_reneg_cev, 1 };

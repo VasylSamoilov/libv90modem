@@ -39,10 +39,11 @@
  *     the bits watch, back to no garble, asks for nothing more.
  * Neither of the first two while the line is quiet (cd_quiet: a dead line
  * leaves the canceller's own estimate of our echo, off the points too,
- * and the carrier watch ends that call as it is). A drop from the lowest
- * rate, 24000 bit/s, is a retrain (SUPA_RETRAIN), after which the caller is
- * left with V.34 upstream (v92d_t.up_floor, ans_v90.c); any other is
- * SUPA_RATE_DOWN, to the rate a step lower. The signal gone (the carrier
+ * and the carrier watch ends that call as it is), and the frames rule does
+ * not count the bad frames of a silence (v92_p34d.c quiet_begin). A drop
+ * from the lowest rate, 24000 bit/s, is a retrain (SUPA_RETRAIN), after
+ * which the caller is left with V.34 upstream (v92d_t.up_floor,
+ * ans_v90.c); any other is SUPA_RATE_DOWN, to the rate a step lower. The signal gone (the carrier
  * watch, in data mode or before the caller's Ru-bar in a renegotiation):
  * the call ends (SUPR_LOST, SUPA_GIVE_UP).
  *
@@ -77,7 +78,7 @@
  * 1.024 s) for SUP92_GRACE_S since our last move of the rate (doubled per
  * drop cause, below), a renegotiation of ours whose design has the rate
  * before our drops as its ceiling and the start-up's noise, as the
- * caller's renegotiations have (v92_p34d.c design_start, RENEG_UP;
+ * caller's renegotiations have (v92_p34d.c design_start, V92D_OURS_UP;
  * dn_noise carries the residual interference the design adds again by
  * itself, and designed on it RMS 80's 32000 came back as 30666). A line
  * that has really got worse reads over the start-up's noise and is not
@@ -137,9 +138,9 @@ enum { SUP92_C_OFF = 0, SUP92_C_MILD, SUP92_C_FRAMES };
 #define SUP92_F_JUDGE   2u          /* a raise in data mode whose SUP92_JUDGE_S has not run */
 
 /* (the engine's, for these rules: v92_p34d.c) a renegotiation of ours a
- * step lower (RENEG_DROP), a retrain, the end of the call, data mode's
+ * step lower (V92D_OURS_DROP), a retrain, the end of the call, data mode's
  * noise on the line's scale (0 before a window of it), and (#31) a
- * renegotiation of ours to raise the rate (RENEG_UP) */
+ * renegotiation of ours to raise the rate (V92D_OURS_UP) */
 void     v92d__rate_down(v92d_t *p);
 void     v92d__retrain(v92d_t *p, int ours);
 void     v92d__fail(v92d_t *p, int err);

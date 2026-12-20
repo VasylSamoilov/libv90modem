@@ -16,13 +16,18 @@ this library's own answering modem, never against a real modem or server.
   (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
   (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
   retrain then connects is not shown. V.92's answerer listened already.
-- V.92 answering with PCM upstream: a silence of 60 to 480 ms on the
+- V.92 answering with PCM upstream: a silence of 20 to 490 ms on the
   caller's way to us (packets lost with no fill) no longer costs the call
-  its rate or its PCM upstream. The receiver ran after the silence and took
-  its own error for a worse line: 100 ms cost a rate step of 4000 bit/s,
-  380 ms V.92 for the rest of the call. Now the rate stays and the data is
-  right again at once. Half a second is still the caller gone, and a line
-  that did get worse still gets its step down. Simulation only.
+  its rate or its PCM upstream, nor do such silences again and again. The
+  receiver ran after the silence and took its own error for a worse line,
+  and the supervisor counted the silence's bad frames, twice where it lay
+  over the end of one of its seconds: a rate step of 4000 bit/s, or V.92
+  for the rest of the call. Now the rate stays: no step and no V.90 for 11
+  lengths, each at 96 places over the supervisor's second, on 8 lines at
+  24000 to 40000 bit/s up, both laws; nor for 20 to 60 ms lost every 150 to
+  1000 ms. Half a second is still the caller gone, and a line that did get
+  worse still gets its step down, but mostly not while it also loses 20 ms
+  every 40 to 80 ms (docs/limits.md). Simulation only.
 - V.92 answering with PCM upstream: a rate renegotiation that fails (its
   design, the caller's CPu, B1u) no longer costs the call its PCM upstream
   at once. 20 ms lost in it were enough. The retrain offers PCM upstream
