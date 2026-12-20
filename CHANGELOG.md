@@ -136,21 +136,21 @@ this library's own answering modem, never against a real modem or server.
   8 s and a retrain (data again after 16.5 s, now 1.6 s). A rate those
   parameters do not carry, and a CPus in a start-up, are still refused.
   Simulation only: no real caller has been seen to send it.
-- V.92 answering with PCM upstream: data mode takes 3.9 % fewer ARMv5
-  instructions (28.32 M a second where it took 29.47 M, 34666 bit/s up).
+- V.92 answering with PCM upstream: data mode takes 9.2 % fewer ARMv5
+  instructions (26.49 M a second where it took 29.16 M, 34666 bit/s up).
   The same bits sent and received.
 - Fewer instructions on ARMv5, with the same output (against 0.9.7,
   `tools/cost-check.sh since`, M/s; 0 and 100 ppm for V.90 and V.92
   calling): x2 answering 56.17 ->
-  51.23 (-8.8 %), with V.42 4.5 to 8.3 % less (32000 and 56000, each with
-  no compression, V.42bis and V.44); V.90 calling 48.49 -> 46.99 and
-  52.80 -> 51.27 (-3.1, -2.9 %); V.92 calling 61.55 -> 60.08 and 65.97 ->
-  64.45 (-2.4, -2.3 %).
+  51.13 (-9.0 %), with V.42 4.7 to 8.4 % less (32000 and 56000, each with
+  no compression, V.42bis and V.44); V.90 calling 48.49 -> 46.80 and
+  52.80 -> 51.07 (-3.5, -3.3 %); V.92 calling 61.55 -> 59.76 and 65.97 ->
+  64.13 (-2.9, -2.8 %).
 - Of x2's saving, 2.3 M/s is the 64-state trellis decoder's, which compares
-  its paths in packed words. At 3200 baud that decoder alone takes 7 to 9 %
-  fewer instructions a symbol at 9600, 14400 and 28800 bit/s, but 6 % more
-  at 4800: there part of the steps go the old way after the new one was
-  tried. The whole modem at an upstream of 4800 or 9600 is not measured.
+  its paths in packed words. At 3200 baud that decoder alone takes 9 to 11 %
+  fewer instructions a symbol at 9600, 14400 and 28800 bit/s, and the same
+  as before at 4800, whose constellation of 4 points it decodes the old
+  way. The whole modem at an upstream of 4800 or 9600 is not measured.
   Its own stack frame is 0.8 KB larger, the most a call takes is not: 2.2 KB
   in an x2 call and in a V.34 call, as before (ARMv5, the library's own
   frames, error control apart).
