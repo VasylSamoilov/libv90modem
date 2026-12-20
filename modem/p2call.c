@@ -258,12 +258,22 @@ static void reply_at(p2call_t *p, int32_t line, p2call_state s)
     go(p, s);
 }
 
+/* what goes out, whatever the state: the DPSK transmitter and the probe; the clock */
+static int16_t send_tick(p2call_t *p)
+{
+    int32_t out = dpsktx_tick(&p->tx);
+    if (p->probing) out += probetx_tick(&p->ptx, p->probing == 1);
+    if (out > 32767) out = 32767;
+    if (out < -32768) out = -32768;
+    p->now++; p->t++;
+    return (int16_t)out;
+}
+
 static int16_t p2call_tick_v90(p2call_t *p, int16_t x);
 
 int16_t p2call_tick(p2call_t *p, int16_t x)
 {
     int ev;
-    int32_t out;
     if (p->v90) return p2call_tick_v90(p, x);
     ev = dpskrx_tick(&p->rx, x);
 
@@ -432,12 +442,7 @@ int16_t p2call_tick(p2call_t *p, int16_t x)
         break;
     }
 
-    out = dpsktx_tick(&p->tx);
-    if (p->probing) out += probetx_tick(&p->ptx, p->probing == 1);
-    if (out > 32767) out = 32767;
-    if (out < -32768) out = -32768;
-    p->now++; p->t++;
-    return (int16_t)out;
+    return send_tick(p);
 }
 
 /* ---- V.90 Phase 2, analogue modem (9.2.2) ---- */
@@ -584,7 +589,6 @@ static void retrain_v90(p2call_t *p, int why)
 static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
 {
     int ev = dpskrx_tick(&p->rx, x);
-    int32_t out;
 
     switch (p->state) {
     case P2L_A_INFO0:
@@ -735,10 +739,5 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
         break;
     }
 
-    out = dpsktx_tick(&p->tx);
-    if (p->probing) out += probetx_tick(&p->ptx, p->probing == 1);
-    if (out > 32767) out = 32767;
-    if (out < -32768) out = -32768;
-    p->now++; p->t++;
-    return (int16_t)out;
+    return send_tick(p);
 }
