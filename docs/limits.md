@@ -243,6 +243,20 @@ alone cannot identify its cause.
   A rate renegotiation the caller starts is otherwise not affected.
   (`docs/history/audit-0.6.md`, T21.10; `test_answer_v92` case 12.)
 
+- **The V.92 answering side's bits watch can retrain good data on a link
+  that leaves HDLC.** The watch (rule `v92_garbled`) is armed by the first
+  second with HDLC's flag fill and stays armed until the next data mode. A
+  link that sent that fill and then carries something else at full load,
+  with every bit right, can pass for garbled: runs of 7 to 14 ones, no fill
+  and no marking idle. In simulation, 10 s of flags and then random octets
+  in 8N1, characters of 0x7F or random synchronous bits: a retrain within
+  4 s, PCM upstream offered again; with `V90M_OPT_UP_SLIP_REPAIR` the first
+  three of those seconds each also move the decoder 4 symbols on, on good
+  data. One retrain, then: the next data mode arms only on new fill. HDLC
+  frames at full load, flags, marking, text, zeros and 8N1 that no fill
+  came before bring nothing. V.42's LAPM is HDLC from its start to its end,
+  so this takes a link that ends LAPM and goes on with raw data.
+
 - **Clicks on the line in data mode** (the upstream QAM receiver: V.34,
   V.90 answering, x2, K56flex). The receiver's AGC gain is set once, when
   the far end's S is detected, and is not changed in data mode. A data-mode
