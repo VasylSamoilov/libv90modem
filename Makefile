@@ -577,7 +577,7 @@ test-times:
 # With PAR, test-all owns the API tests and the shared log/entries.txt.
 # Keep the ordinary and sanitizer suites on the same list of targets.
 HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
-check: check-short-api $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
+check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -676,6 +676,10 @@ test-fixtures: $(BUILD)/v90m-replay $(BUILD)/rec_orig $(BUILD)/rec_hst $(BUILD)/
 	 else echo "  python3 not found: rtp2rec's self-test skipped"; fi
 	@echo "== tools/g711_path.py --self-test =="; if command -v python3 >/dev/null 2>&1; then python3 tools/g711_path.py --self-test; \
 	 else echo "  python3 not found: g711_path's self-test skipped"; fi
+# the check scripts fail when they have checked nothing (a broken nm, an empty share)
+.PHONY: check-tools
+check-tools:
+	@tools/test-check-tools.sh
 .PHONY: check-short-api
 check-short-api:
 	@sh tools/test-short-api.sh

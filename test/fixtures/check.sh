@@ -22,6 +22,7 @@ tmp=${TMPDIR:-/tmp}/v90m-fixtures.$$
 rm -rf "$tmp"; mkdir -p "$tmp" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 list=$(grep -v '^#' "$FL" | grep .)
+[ -n "$list" ] || { echo "fixtures: no recording named in $FL"; echo "FIXTURES FAILED"; exit 1; }
 
 # replay each present fixture in the background: TMP/<name>.txt, .rc
 while IFS= read -r line; do

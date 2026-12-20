@@ -30,7 +30,8 @@
 #
 # Afterwards, for each ENTRY in the given order: "PREFIX <key>" (when PREFIX
 # is not empty; arm_ taken off the name) and its log. Exit status 1 when any
-# ENTRY failed.
+# ENTRY failed, and when there was none to run: no ENTRY given, all of them
+# skipped, or a share without work.
 #
 #   tools/par-run.sh --merge FROM INTO
 #
@@ -65,6 +66,7 @@ map=$logdir/entries.txt
 skipf=${PAR_SKIP:-/dev/null}
 [ -r "$skipf" ] || { echo "par-run: cannot read PAR_SKIP $skipf" >&2; exit 1; }
 nall=$#
+[ "$nall" -gt 0 ] || { echo "par-run: no program to run" >&2; exit 1; }
 printf '%s\n' "$@" | awk -v subs="$subs" -v skipf="$skipf" -v apik="${PAR_API_KEYS:-}" '
 BEGIN { n = split(subs, s, " "); for (i = 1; i <= n; i++) sub_[s[i]] = 1
         while ((getline l < skipf) > 0) if (l != "" && l !~ /^#/) skip[l] = 1 }
@@ -106,6 +108,7 @@ if [ -n "${PAR_SHARD:-}" ]; then
 	echo "par-run: share $sk of $sn, $(wc -l < "$map" | tr -d ' ') of $nrun runs"
 	nrun=$(wc -l < "$map" | tr -d ' ')
 fi
+[ "$nrun" -gt 0 ] || { echo "par-run: none of the $nall programs left to run" >&2; exit 1; }
 
 while read -r e k; do
 	mkdir -p "$(dirname "$logdir/$k")"

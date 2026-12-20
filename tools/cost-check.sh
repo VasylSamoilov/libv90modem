@@ -57,6 +57,7 @@ A5=${A5:-$(ls -d "$ROOT"/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc 2
 [ -n "$A5" ] && [ -x "$A5" ] || { echo "cost-check: no armv5 compiler (A5=$A5)"; exit 1; }
 ALL="x2 k56 v34 v90a v90c v92c v92a bell hst hst-fwd hst-back v42 x2-v42 spec"
 TARGETS=${TARGETS:-$ALL}
+[ -n "$(echo $TARGETS)" ] || { echo "cost-check: no target in TARGETS"; exit 1; }
 JOBS=${JOBS:-4}
 GOLD=$ROOT/test/golden/costs.txt
 W=$ROOT/build/cost-check
