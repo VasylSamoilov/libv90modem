@@ -132,6 +132,23 @@ V.32bis calling modem against the answering modem
   the caller's, up from 4800 to 9600: R4 0fd1, R5 0ff1; E for 9600 bit/s both ways; data again after 223 ms, 9600 / 9600 bit/s
     across it: caller -> answerer 9795 bits 0 errors, answerer -> caller 10459 bits 0 errors; in flight +270 / +274 bits on before
     then: caller -> answerer 28287 bits 0 errors, answerer -> caller 28283 bits 0 errors
+group delay at the band's edges, both ways
+  0.9 ms, one-way 184 samples: data at 6.16 s, 4800 bit/s; caller's turn-round 66.3 T, NT 66.3 T, MT 66.3 T over the trip
+    data: caller -> answerer 14185 bits 0 errors, answerer -> caller 14185 bits 0 errors
+  0.9 ms, one-way 186 samples: data at 5.73 s, 4800 bit/s; caller's turn-round 65.7 T, NT 65.7 T, MT 65.7 T over the trip
+    data: caller -> answerer 14183 bits 0 errors, answerer -> caller 14181 bits 0 errors
+  1.2 ms, one-way 184 samples: data at 6.53 s, 4800 bit/s; caller's turn-round 66.3 T, NT 66.3 T, MT 66.3 T over the trip
+    data: caller -> answerer 14163 bits 0 errors, answerer -> caller 14175 bits 0 errors
+  1.2 ms, one-way 186 samples: data at 5.97 s, 4800 bit/s; caller's turn-round 65.7 T, NT 65.7 T, MT 65.7 T over the trip
+    data: caller -> answerer 14185 bits 0 errors, answerer -> caller 14173 bits 0 errors
+  2.0 ms, one-way 184 samples: data at 6.81 s, 4800 bit/s; caller's turn-round 67.5 T, NT 69.3 T, MT 67.5 T over the trip
+    data: caller -> answerer 14163 bits 0 errors, answerer -> caller 14165 bits 0 errors
+  2.0 ms, one-way 186 samples: data at 6.35 s, 4800 bit/s; caller's turn-round 67.8 T, NT 67.5 T, MT 67.5 T over the trip
+    data: caller -> answerer 14161 bits 0 errors, answerer -> caller 14163 bits 0 errors
+  3.0 ms, one-way 184 samples: data at 6.40 s, 4800 bit/s; caller's turn-round 69.3 T, NT 69.0 T, MT 69.3 T over the trip
+    data: caller -> answerer 14161 bits 0 errors, answerer -> caller 14167 bits 0 errors
+  3.0 ms, one-way 186 samples: data at 6.24 s, 4800 bit/s; caller's turn-round 69.6 T, NT 69.3 T, MT 69.6 T over the trip
+    data: caller -> answerer 14161 bits 0 errors, answerer -> caller 14185 bits 0 errors
   loop filter 0.3 1 -0.5 0.3: data at 14400 bit/s
   the caller's at the same rate: R4 0ff9, R5 0ff9; E for 14400 bit/s both ways; data again after 213 ms, 14400 / 14400 bit/s
     across it: caller -> answerer 22213 bits 0 errors, answerer -> caller 23689 bits 0 errors; in flight -6 / +6 bits on before
@@ -197,8 +214,20 @@ V.32bis calling modem against the answering modem
     across it: caller -> answerer 9769 bits 2413 errors, answerer -> caller 10331 bits 2544 errors; in flight +234 / +236 bits on before
       0.5 s on: OUT OF STEP / OUT OF STEP
     then: caller -> answerer 28339 bits 0 errors, answerer -> caller 28335 bits 0 errors
-  band edge group delay 1 ms toward the answerer: no start-up (caller error 0, answerer error 1)
-  lines not flat: 9 of 30 directions out of step after a renegotiation
+  band edge group delay 1 ms toward the answerer: data at 4800 bit/s
+  the caller's at the same rate: R4 0d91, R5 0ff9; E for 4800 bit/s both ways; data again after 200 ms, 4800 / 4800 bit/s
+    across it: caller -> answerer 7357 bits 0 errors, answerer -> caller 7863 bits 1286 errors; in flight +0 / -16 bits on before
+      0.5 s on: in step / OUT OF STEP
+    then: caller -> answerer 14175 bits 0 errors, answerer -> caller 14183 bits 0 errors
+  the answerer's, down to 4800: R4 0d91, R5 0ff9; E for 4800 bit/s both ways; data again after 198 ms, 4800 / 4800 bit/s
+    across it: caller -> answerer 7827 bits 0 errors, answerer -> caller 7375 bits 1205 errors; in flight +2 / -18 bits on before
+      0.5 s on: in step / OUT OF STEP
+    then: caller -> answerer 14173 bits 0 errors, answerer -> caller 14185 bits 0 errors
+  the caller's, up from 4800 to 9600: R4 0fd1, R5 0ff9; E for 9600 bit/s both ways; data again after 210 ms, 9600 / 9600 bit/s
+    across it: caller -> answerer 9759 bits 0 errors, answerer -> caller 10383 bits 2527 errors; in flight +252 / +228 bits on before
+      0.5 s on: in step / OUT OF STEP
+    then: caller -> answerer 28323 bits 0 errors, answerer -> caller 28339 bits 0 errors
+  lines not flat: 12 of 36 directions out of step after a renegotiation
   V.32terbo both ends, clean line: data at 19200 bit/s
   the answerer's, down to 16800: R4 0ffd, R5 0fff; E for 16800 bit/s both ways; data again after 213 ms, 16800 / 16800 bit/s
     across it: caller -> answerer 30351 bits 0 errors, answerer -> caller 28423 bits 0 errors; in flight -111 / -104 bits on before
@@ -263,4 +292,4 @@ V.32bis calling modem against the answering modem
   nothing in common: R2 0991; caller state 18 error 3, answerer error 3
   R3 calling for a cleardown: caller state 18 error 3
   no answerer: caller state 18 error 1
-test_caller: 2548 checks, 0 failures
+test_caller: 2718 checks, 0 failures

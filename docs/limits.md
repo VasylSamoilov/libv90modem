@@ -736,8 +736,8 @@ delivered).
     group delay of 0.5 ms (the start-up takes 4800 there) left 9 of 30
     directions out of step, each some 12 bits added (about 6 preamble
     symbols at 4800 let through: the hold begun late or the cut late; not
-    told apart); 1 ms has no start-up at all (the answerer's
-    `V32_ERR_NO_TONE`: the start-up's limit, not the renegotiation's).
+    told apart); so did 1 ms toward one end, in the 3 toward the caller
+    (data after it clean): 12 of 36.
   - At 4800 the hold starts with under 2 symbols of margin: there is no
     Viterbi delay to hide the detector's own, and holding from 2 symbols
     into its run already lets preamble symbols through on flat lines.
@@ -745,6 +745,17 @@ delivered).
     after the detector's run ends (a run of 96 symbols delivers the oldest
     one by one).
   Not fixed in 0.9.0; with error control the frame is sent again.
+- **V.32bis calling, a line with group delay at the band's edges (0.8 to
+  3 ms at 600 Hz more than at 1800): CC outside 6.1's 64 +- 2 T.** The
+  answerer's two lines, 600 and 3000 Hz, turn over 2 symbols or more apart
+  there, and the caller counts the reversal up to 20 samples (6 T) later
+  than on a flat line, by how far apart they turn, which it does not know:
+  its CC leaves 66 to 70 T after the reversal (`test_caller`). NT and MT
+  come out longer by as much; the far echo stays well inside its 12 ms
+  window (at 3 ms the last 0.75 ms of the window holds some 25 dB less than
+  the whole). Data at 4800 on most of these lines. An answerer that insists
+  on 64 +- 2 T could refuse; none is known to. Before 0.9.0 there was no
+  start-up on them.
 - **V.92 upstream: a caller off the designed level.** The answering modem
   measures the caller's gain on B1u and scales what it decodes (within 1 %
   from 0.4 to 3.0 of the design on the simulator), but the constellation
