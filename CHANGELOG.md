@@ -60,6 +60,14 @@ this library's own answering modem, never against a real modem or server.
 - Docs: the sketches pass the line's stops to the endpoint and tick it with
   the modem at hand; api.md has `v90m_ec_get_link_status`,
   `v90m_link_status`, `v90m_ec_set_mnp5` and `V90M_EC_COMP_MNP5`.
+- x2 answering costs 4.8 % fewer instructions on ARMv5 (2.5 to 4.5 % with
+  V.42 running), V.90 and V.92 calling 2.3 to 3.1 % fewer, with the same
+  output.
+- pkg-config's description names every modulation and protocol.
+- Docs: the header, README and api.md say that x2 and K56flex take the
+  calling role, as they have since 0.8.0; which modulations have called or
+  answered a real modem; how x2 and K56flex end or retrain on a deaf
+  upstream; the modem's size; "(Unreleased)" is 0.8.14.
 
 ## 0.9.7 (2026-12-19)
 
