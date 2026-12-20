@@ -522,8 +522,13 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
      * MP, and went unheard until T_PHASE4_MS). During DIL, require the
      * guard as well (Tone A is sent with it: V.34 10.1.2.1, by way of V.90
      * 8.2.1) to reject 2400 Hz energy alone; the retrain itself is 9.3.1,
-     * 9.5.1.2 */
-    if (p->state == P34_DIL && sig == V90TX_DIL && p->s_events == 1 && p->rxmode == RX_SRES) {
+     * 9.5.1.2. One watch from the start of Jd: a caller that does not
+     * answer our Jd with S may send Tone A instead (2026-12), and went
+     * unheard until T_S_AFTER_JD ended the call. Its guard tone, 1800 Hz,
+     * can pass for S where the carrier is near it (1829 Hz), which takes us
+     * on to P34_DIL with no S-bar to come: hence the watch before S-bar too.
+     * S itself has nothing at 2400 Hz */
+    if (p->state == P34_JD || (p->state == P34_DIL && p->s_events <= 1 && p->rxmode == RX_SRES)) {
         if (tonedet_tick_guarded(&p->tone_a, x)) { retrain(p, 0); return octet; }
     } else if (p->state >= P34_RI && p->state <= P34_RT) {
         if (tonedet_tick(&p->tone_a, x)) { retrain(p, 0); return octet; }

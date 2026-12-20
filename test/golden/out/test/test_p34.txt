@@ -97,7 +97,7 @@
     call ended 6.12 s after the caller went
   guarded Tone A during DIL: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 9, down state 3; sdbar 1 jd 9 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
-    digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 276
+    digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 379
   unguarded 2400 Hz during DIL: state 17 err 5, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 12, down state 3; sdbar 1 jd 9 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
     digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 0, mse 0
@@ -111,4 +111,36 @@
     peer: up state 16, down state 8; sdbar 1 jd 11 jd' 1 ri 1 ribar 1 mp 1 mp' 1 ed 1
     digital: rxmode 5, s_events 2, cpt 1 cp 1 cp' 0 e 1, tx signal 18, mse 7
      its B1: 544 of 1248 bits wrong, P 16, passed at 0 frames
-p34: 546 checks, 0 failures
+  3200 symbols a second, carrier 4/7:
+  guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 9, down state 3; sdbar 1 jd 13 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 82424
+  3200 symbols a second, carrier 3/5:
+  guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 14 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 4, mse 308
+  3000 symbols a second, carrier 3/5:
+  guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 9, down state 3; sdbar 1 jd 12 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 78056
+  3000 symbols a second, carrier 2/3:
+  guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 14 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 4, mse 0
+  3200 symbols a second, carrier 4/7:
+  unguarded 2400 Hz in place of S after Jd: state 17 err 4, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 500 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 0, mse 0
+  3200 symbols a second, carrier 3/5:
+  unguarded 2400 Hz in place of S after Jd: state 17 err 4, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 500 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 0, mse 0
+  3000 symbols a second, carrier 3/5:
+  unguarded 2400 Hz in place of S after Jd: state 17 err 4, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 500 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 0, mse 0
+  3000 symbols a second, carrier 2/3:
+  unguarded 2400 Hz in place of S after Jd: state 17 err 4, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
+    peer: up state 7, down state 2; sdbar 1 jd 500 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 0, mse 0
+p34: 586 checks, 0 failures

@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.90 answering: a caller that asks for a retrain (Tone A with its guard
+  tone) while we wait for the S that answers our Jd gets it. Until now that
+  wait listened for S alone and ended the call some 5 s in
+  (`P34_ERR_NO_S2`), or took the guard tone for S and ended it 7 s later
+  (`P34_ERR_DIL_END`). Found in recordings of three real calls; that the
+  retrain then connects is not shown. V.92's answerer listened already.
+
 ## 0.9.7 (2026-12-19)
 
 - V.42: a far end that leaves 3 LAPM polls in a row unanswered while data

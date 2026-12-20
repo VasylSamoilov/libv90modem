@@ -42,6 +42,7 @@ typedef struct {
     int a_tone_ms;                              /* the caller gives the start-up up this long after we began MP:
                                                    70 ms of silence, then Tone A with its guard tone (0 = never) */
     int a_tone_dil;                             /* use the same test stimulus after first S-bar in DIL */
+    int a_tone_jd;                              /* ... as our Jd begins, the S that answers it never sent */
     int a_guard;                                /* that guard tone: 0 at the nominal power and Tone A 1 dB under
                                                    it (V.34 10.1.2.1), 1 at 7 dB under the nominal power (the
                                                    INFO sequences' ratio), 2 none */
@@ -178,7 +179,7 @@ static void run(const scen_t *s, out_t *o)
             static int mp_at, trn_at; int since;
             if (i == 0) mp_at = trn_at = -1;
             if (trn_at < 0 && d.state == P34_TRN2D) trn_at = i;
-            if (mp_at < 0 && (s->a_tone_dil ? d.state == P34_DIL && d.s_events == 1 : d.state == P34_MP))
+            if (mp_at < 0 && (s->a_tone_jd ? d.state == P34_JD : s->a_tone_dil ? d.state == P34_DIL && d.s_events == 1 : d.state == P34_MP))
                 mp_at = i;
             since = mp_at < 0 ? -1 : i - mp_at - s->a_tone_ms * 8;
             if (s->a_trn2d_ms && (mp_at < 0 || mp_at - trn_at >= s->a_trn2d_ms * 8)) since = -1;
@@ -272,7 +273,7 @@ static void check_good(const scen_t *s, const out_t *o)
 
 /* each run and its checks is a case (test/test.h, t_case_arg); the scenario
  * is set up as the whole program sets it up, whichever case runs */
-#define NCASES 52
+#define NCASES 54
 
 /* spec 4.3: sd_phase48, (our first Sd at our port - the start of the
  * caller's Ja at our port) mod 48, against what the test knows: the
@@ -861,6 +862,33 @@ int main(int argc, char **argv)
             CHECK_EQ_I(o.state, P34_DATA); CHECK_EQ_I(o.up_bad, 0); CHECK(o.up_bits > 10000);
             CHECK(o.d->up.vrx.b1_errors * 8 > o.d->up.vrx.b1_bits);     /* the whole frame's rule failed it */
             CHECK(o.d->up.vrx.b1_ok >= 8);
+        }
+    }
+    /* 53, 54. a caller that never answers our Jd with S and asks for a
+     * retrain instead (two callers behind FXS gateways, 2026-12): we
+     * retrain, where 0.9.7 heard nothing but S there and ended the call,
+     * P34_ERR_NO_S2 (or, the guard tone taken for S beside a carrier of
+     * 1829 Hz, P34_ERR_DIL_END). 2400 Hz without the guard tone is not that
+     * request */
+    for (int k = 0; k < 2; k++) {
+        static const int up[4][3] = { { 3200, 4, 7 }, { 3200, 3, 5 }, { 3000, 3, 5 }, { 3000, 2, 3 } };
+        if (!T_CASE(only, 53 + k)) continue;
+        for (int c = 0; c < 4; c++) {
+            memset(&s, 0, sizeof s);
+            s.rate = up[c][0]; s.cn = up[c][1]; s.cd = up[c][2];
+            s.gain = 4000; s.snr_db = 40; s.d_down = s.d_up = 100;
+            s.alaw = 1; s.scr_syms = 100; s.ld_d = 0; s.seconds = 16; s.dil_n = 2;
+            s.a_tone_jd = 1; s.a_tone_ms = 1; s.a_guard = k ? 2 : 0;
+            run(&s, &o);
+            printf("  %d symbols a second, carrier %d/%d:\n", s.rate, s.cn, s.cd);
+            report(k ? "unguarded 2400 Hz in place of S after Jd" : "guarded Tone A in place of S after Jd", &s, &o);
+            CHECK(o.tone_at > 0);
+            if (k) {
+                CHECK_EQ_I(o.state, P34_FAILED); CHECK_EQ_I(o.error, P34_ERR_NO_S2);
+            } else {
+                CHECK_EQ_I(o.state, P34_RETRAIN); CHECK_EQ_I(o.error, 0); CHECK(!o.retrain_ours);
+                CHECK(o.d_end_at > o.tone_at + 50 * 8 && o.d_end_at < o.tone_at + 200 * 8);
+            }
         }
     }
     T_REPORT("p34");
