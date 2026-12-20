@@ -22,6 +22,9 @@ this library's own answering modem, never against a real modem or server.
   there (`P2L_ERR_INFO1A`). Phase 2's limit of four restarts holds, and an
   answerer gone from INFO1d on now ends the call some 8 s later than before.
   Simulation and own answerer only.
+- V.90 and V.92 calling: the same retrain within Phase 2 when the answerer's
+  Tone B reversal before its L1 is lost (none within 3 s). It ended the
+  start-up (`P2L_ERR_REV`). Simulation and own answerer only.
 
 ## 0.9.7 (2026-12-19)
 

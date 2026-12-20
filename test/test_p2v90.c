@@ -38,6 +38,8 @@ typedef struct {
                                    this state before its first retrain within Phase 2 */
     int quiet_info1d;           /* the digital modem's first INFO1d lost (2: every one); the caller
                                    does not start over (9.2.2.2.4) */
+    int lost_rev3;              /* digital -> analogue dead over the digital modem's reversal before
+                                   its L1 (9.2.1.1.6), the first time (2: every time) */
     int dead_info1d;            /* the digital modem gone from its INFO1d on */
     int a_rt_ms;                /* the caller, done with Phase 2 while the digital modem waits
                                    for INFO1a, retrains (Tone A, 9.5.2.1) this many ms later */
@@ -53,7 +55,7 @@ typedef struct {
 } scen_t;
 
 typedef struct { p2d_t d; p2call_t a; int a_done, d_done; int l12_samples; int d_inits; int tone_at; int a_inits;
-                 int a_rt, marks_ms, rt_sil; } run_t;
+                 int a_rt, marks_ms, rt_sil, rev3s; } run_t;
 
 /* noise without the C library's maths (its log and sqrt differ in the last
  * bit between libraries, and so would this test's output): the sum of four
@@ -114,6 +116,10 @@ static void run(const scen_t *s, run_t *r)
         if (r->d.state == P2D_INFO1D) sent1d = 1;
         if (s->quiet_info1d && (!r->d.n_recover || s->quiet_info1d == 2) && r->d.state == P2D_INFO1D) td = 0;
         if (s->dead_info1d && sent1d) td = 0;
+        if (r->d.state == P2D_REPLY3) {
+            if (prev_d != P2D_REPLY3) r->rev3s++;
+            if (s->lost_rev3 == 2 || (s->lost_rev3 && r->rev3s == 1)) td = 0;
+        }
         if (r->d.state == P2D_RT_SIL && prev_d != P2D_RT_SIL) r->rt_sil++;
         if ((s->answer_rt && prev_d == P2D_RT_SIL && r->d.state == P2D_WAIT_REV1)
             || (s->a_rt_ms && !r->a_rt && r->a.state == P2L_DONE && r->d.state == P2D_WAIT_INFO1A
@@ -417,10 +423,27 @@ int main(void)
         CHECK_NEAR(r.a.rtd, s.d_ad + s.d_da, 3);
         CHECK(r.a_done < 8 * 8000);
     }
+    /* the digital modem's reversal before its L1 lost: 9.2.2.2 has no
+     * procedure for it, so the same retrain */
+    for (i = 0; i < 2; i++) {
+        s = base(); s.lost_rev3 = 1; s.v92 = i; s.seconds = 20;
+        run(&s, &r);
+        report(i ? "V.92: the reversal before L1 lost" : "the reversal before L1 lost (9.2.2.1.7)", &s, &r);
+        printf("    the caller's restarts %d\n", r.a.restarts);
+        CHECK_EQ_I(r.a.state, P2L_DONE); CHECK_EQ_I(r.d.state, P2D_DONE);
+        CHECK_EQ_I(r.a.restarts, 1);
+        CHECK_NEAR(r.a.rtd, s.d_ad + s.d_da, 3);
+        CHECK(r.a_done < 8 * 10000);
+    }
     /* bounded: every one lost, and a digital modem that is gone */
     s = base(); s.quiet_info1d = 2; s.seconds = 60;
     run(&s, &r);
     printf("  every INFO1d lost: the caller %d, error %d at %d ms, restarts %d\n", r.a.state, r.a.error, r.a_done / 8, r.a.restarts);
+    CHECK_EQ_I(r.a.state, P2L_FAILED);
+    CHECK(r.a.restarts <= 4 && r.a_done > 0 && r.a_done < 8 * 40000);
+    s = base(); s.lost_rev3 = 2; s.seconds = 60;
+    run(&s, &r);
+    printf("  every reversal before L1 lost: the caller %d, error %d at %d ms, restarts %d\n", r.a.state, r.a.error, r.a_done / 8, r.a.restarts);
     CHECK_EQ_I(r.a.state, P2L_FAILED);
     CHECK(r.a.restarts <= 4 && r.a_done > 0 && r.a_done < 8 * 40000);
     s = base(); s.dead_info1d = 1; s.seconds = 60;

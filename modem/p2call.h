@@ -26,8 +26,9 @@
  * modem's L1 and L2 (analysed as for INFO1c) ... Tone A ... INFO1d ...
  * INFO1a of Table 10 (V.90: UINFO, the MD we will send, the upstream symbol
  * rate: of 3000 and 3200, the one INFO1d projects most for) ... silence.
- * Recovery: 9.2.2.2.1 to .4; without INFO1d (9.2.2.2.4) a retrain within
- * Phase 2 (9.5.2.1: 70 ms of silence, Tone A, then from our
+ * Recovery: 9.2.2.2.1 to .4; without INFO1d (9.2.2.2.4), and without the
+ * Tone B reversal before the digital modem's L1 (9.2.2.2 does not say), a
+ * retrain within Phase 2 (9.5.2.1: 70 ms of silence, Tone A, then from our
  * reversal on). At most four returns in all, then P2L_FAILED.
  *
  * Sample-driven: one received sample in, one transmit sample out, 8 kHz.

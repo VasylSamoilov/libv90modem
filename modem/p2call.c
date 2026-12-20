@@ -684,7 +684,7 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
             proberx_init(&p->prx);
             go(p, P2L_A_PROBE_RX);
         } else if (p->t > MS(T_A_REV2_MS)) {
-            fail(p, P2L_ERR_REV);
+            retrain_v90(p, P2L_ERR_REV);                /* (9.2.2.2 has no procedure of its own here) */
         }
         break;
 

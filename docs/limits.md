@@ -1866,7 +1866,8 @@ Every wait of a call is bounded, and every end of a call has an end code
   Phase 2 takes 3 to 5 s.
 - **Phase 2, calling** (V.90, V.92): with no INFO1d within 2000 ms and two
   round trips the caller sends Tone A again after 70 ms of silence
-  (9.2.2.2.4, 9.5.2.1) and goes on from its reversal. That, the other
+  (9.2.2.2.4, 9.5.2.1) and goes on from its reversal; the same when the
+  answerer's reversal before its L1 has not come within 3 s. Those, the other
   time-outs (9.2.2.2.2, 9.2.2.2.3) and a repeated INFO0d are tried at most 4
   times together. A far end gone from its INFO1d on ends the call some 10 s
   later, 8 s more than up to 0.9.7.
