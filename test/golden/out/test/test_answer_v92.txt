@@ -54,6 +54,9 @@ silence in data mode
   mu-law, noise RMS 3, 20 ms of silence every 400 ms for 10 s: 32000 bit/s up, then 32000; 0 retrain(s), PCM upstream 1
   mu-law, noise RMS 120, 40 ms of silence every 400 ms for 10 s: 24000 bit/s up, then 24000; 0 retrain(s), PCM upstream 1
   mu-law, noise RMS 60, 200 ms of silence, then +5 dB: 32000 bit/s up, then 28000; 1 drop(s), 0 retrain(s), PCM upstream 1; 12816 bits (0 bad) soon after, 111972 (0 bad) in the last 4 s of 12
+  A-law, 24000 bit/s up, then +8 dB and 20 ms of silence every 1000 ms: our move within 2.8 s from 4 starts
+  mu-law, 24000 bit/s up, then +8 dB and 20 ms of silence every 1000 ms: our move within 4.1 s from 4 starts
+  mu-law, 24000 bit/s up, then +8 dB and 20 ms of silence every 2000 ms: our move within 4.1 s from 4 starts
 CPus in the caller's rate renegotiation
   the same rate: data again after 1.59 s, 50666 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
   CPus                                         V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.2 dB, rtd 3
@@ -77,4 +80,4 @@ one more V.92 start-up after one that failed
   no PCM upstream any more: V.90 data 21.3 s after our retrain, 3 retrains
   no PCM upstream any more: V.90               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
   the third retrain in a row: V.90             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
-answer_v92: 721 checks, 0 failures
+answer_v92: 727 checks, 0 failures
