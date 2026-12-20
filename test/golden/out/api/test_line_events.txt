@@ -434,7 +434,7 @@
     slip    -1 60 ms late: 14102 of 218708 bits wrong (bound 9866), restarts 1, stops 1, up
     slip   +40: 14626 of 209352 bits wrong (bound 267), restarts 1, stops 1, up
     slip   -40 60 ms late: 37825 of 428 bits wrong (bound 9866), restarts 0, stops 1, ENDED
-    4 slips, ENDED; the far end: 7490 of 567858 bits wrong
+    4 slips, ENDED; the far end: 7487 of 567861 bits wrong
   V.92, clean bearer, b (53333 bit/s received):
     slip    +1: 0 of 800000 bits wrong (bound 7), restarts 0, stops 0, up
     slip    -1: 19 of 800000 bits wrong (bound 6666), restarts 0, stops 0, up
