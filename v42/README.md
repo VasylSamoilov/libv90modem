@@ -42,12 +42,12 @@ caller-owned struct with arrays sized by compile-time maxima.
 Last run (x86-64 and ARM, identical check counts; the V.44 and LAPM tests
 also under clang with the address and undefined-behaviour sanitizers):
 
-    test_hdlc: 989 checks, 0 failures
-    test_detect: 1103 checks, 0 failures
+    test_hdlc: 4398 checks, 0 failures
+    test_detect: 1135 checks, 0 failures
     test_comp: 761 checks, 0 failures
-    test_v44: 149078 checks, 0 failures
-    test_lapm: 13964 checks, 0 failures
-    test_v42: 5203 checks, 0 failures
+    test_v44: 149267 checks, 0 failures
+    test_lapm: 13837 checks, 0 failures
+    test_v42: 6240 checks, 0 failures
 
 ## V.44
 

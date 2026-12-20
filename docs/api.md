@@ -279,7 +279,7 @@ in `v90m_state.modulation`, `v90m_diag.selected` and
 `V90M_CONN_VFC` name the family exactly, and only `v90m_get_conn` and
 `v90m_decision.conn` give them:
 
-`v90m_conn v90m_get_conn(const v90m_t *m)` (Unreleased): the connection in
+`v90m_conn v90m_get_conn(const v90m_t *m)` (0.8.14): the connection in
 force (during a retrain the one before, after the end the last), as
 `v90m_state.modulation` but for `V90M_CONN_V32` where the far end's rate
 signal (R2 answering, R1 calling) had B4 or B8 clear (V.32bis
@@ -398,7 +398,7 @@ if (st.end != V90M_END_NONE && !d.data_reached)
 *v90m_conn_name(v90m_conn c)`: short names for a log line, never NULL,
 `"?"` outside the enum, the same within 0.7.x. Modulations: `none`,
 `V.21`, `V.22`, `V.22bis`, `V.90`, `V.34`, `V.32bis`, `V.92`, `Bell 103`,
-`Bell 212A`, `x2`, `K56flex`, `HST`, `V.23`, `V.FC`, and (Unreleased) `V.32`,
+`Bell 212A`, `x2`, `K56flex`, `HST`, `V.23`, `V.FC`, and (0.8.14) `V.32`,
 `V.32terbo`.
 
 `const char *v90m_err_name(int code)`: the name of an `error`, `"none"`
@@ -1121,7 +1121,7 @@ their own) shows the gap.
 | member | |
 |---|---|
 | `seq` | the decision's number this call, from 1 (the shadow records numbered on their own, from 1) |
-| `ms` | data mode this call, ms, at the end of the block it came in (it stands still in a renegotiation or retrain). (Unreleased) A record made in a start-up, before the call's first data mode (`v92_no_rate`): the call's time, ms from its first sample |
+| `ms` | data mode this call, ms, at the end of the block it came in (it stands still in a renegotiation or retrain). (0.8.14) A record made in a start-up, before the call's first data mode (`v92_no_rate`): the call's time, ms from its first sample |
 | `modulation` | the connection's |
 | `rule` | `v90m_rule`, the branch taken (`V90M_RULE_*`, only ever appended to): `v90m_rule_name` (below) |
 | `action` | `v90m_action`: `V90M_ACT_NONE` (nothing: a request refused, an up-step our own measure turned down), `_RENEG_SAME`, `_RATE_DOWN`, `_RETRAIN`, `_RATE_UP`, `_GIVE_UP`; `_COAST` (an alarm waits for the echo search) and `_REPAIR` (the canceller moved, the receiver put back) with the echo search (on unless `V90M_OPT_NO_ECHO_SEARCH`); `_REPAIR` also with `V90M_OPT_V32_SLIP_REPAIR` (the V.32 receiver moved back in step after a slip), `V90M_OPT_V90_SLIP_REPAIR` (the V.90 downstream's symbols numbered again) and `V90M_OPT_UP_SLIP_REPAIR` (the V.90 upstream's or V.34's receiver, or the V.92 PCM upstream's decoder, moved back in step) |
@@ -1140,7 +1140,7 @@ their own) shows the gap.
 | `evid` | `V90M_EVID_*`: `STEP`, `LEVEL` (3 dB from the data mode's own), `COLLAPSE` (the error 12 dB over the limit), `DEAD`, `LOST`, `HOLE` (within a second), `HOST_GAP`, `HOST_SLIP` (the host's reports within a second), `FRAMES` (the frame watch's suspicion), `B1_BAD`; with the echo search (within a second): `ECHO_MOVED` (it moved a canceller), `TX_SLIP` (it read a slip on the path to the far end) |
 | `echo_move` | with `V90M_EVID_ECHO_MOVED`, what the echo search last moved a canceller by, samples; 0 none |
 | `link` | the host's last `v90m_link_report`; `link.size` 0: none yet (`v90m_link_counts` ends with a `reserved0`, as `v90m_echo` does) |
-| `conn` | (appended, Unreleased) `modulation` named exactly, as `v90m_get_conn` names it, by the record's rates: `V90M_CONN_V32` or `V90M_CONN_V32TERBO` where `modulation` is `V90M_CONN_V32BIS`; else `modulation` itself |
+| `conn` | (appended, 0.8.14) `modulation` named exactly, as `v90m_get_conn` names it, by the record's rates: `V90M_CONN_V32` or `V90M_CONN_V32TERBO` where `modulation` is `V90M_CONN_V32BIS`; else `modulation` itself |
 
 A figure the modulation in force does not measure reads `V90M_NA`
 (-32768): the V.90 / V.92 caller has its watch's margin and the SNR only,

@@ -31,7 +31,7 @@ The host suite:
 - `check-abi`: the public header's layout as this compiler builds it
   (each struct's size, alignment and member offsets, each enumerator and
   `V90M_*` constant, each `v90m_*` function) against
-  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 766 lines as
+  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 824 lines as
   recorded (x86_64, .so.0.9)`). Within one soname a member that moves, a
   struct that grows without a leading `size` member, or a value or
   function that goes fails; additions ask for `make abi-record`.
@@ -124,7 +124,7 @@ FAILED` and the end of each failed stage's log (`build/verify/log/`):
 under `../toolchains`), `RECS` the recordings.
 
 **Golden files.** `test/golden/out/<dir>/<program>.txt` holds what each
-test program printed (181 programs), filtered by `tools/out-filter.sh` (no
+test program printed (251 programs, `make -s print-golden`), filtered by `tools/out-filter.sh` (no
 CPU or wall time, no structure sizes). `make golden` runs `make check` and
 compares; `make golden-record` writes them. The rule: a golden file is
 re-recorded only when a change explains it, and the commit lists each
@@ -157,8 +157,8 @@ would be declined and answered as with `-H`).
 `V90M_NO_RECS=1` skips it (the CI has no recordings).
 
 **Split programs.** On ARM the slowest programs (`SPLIT_TESTS` in the
-Makefile: `test_p34`, `test_orig_v92`, `test_orig_seeds`,
-`test_orig_bell`) run case by case in parallel (`prog --cases` says how
+Makefile: `test_p34`, the long calling, HST and 3429-baud ones, eight in
+all) run case by case in parallel (`prog --cases` says how
 many, `prog N` runs one). `tools/split-check.sh` proves that the cases,
 one after another, print what the whole program prints.
 
@@ -539,9 +539,10 @@ its transmit differs from the recording's; 0 until data mode means it was
 set up right. The recording format (companded, or linear receive with the
 `V90DLIN1` header) is in `tools/README.md`.
 
-**Fixtures.** `test/fixtures/` holds seven recordings of real calls to the
-answering modem, each ending 10 to 20 ms after the modem connected (the
-handshake, no user data). `test/fixtures/fixtures.txt` lists for each the
+**Fixtures.** `test/fixtures/` holds ten recordings of real calls to the
+answering modem (and four of HST and V.92 upstream faults, with checks of
+their own), each ending 10 to 20 ms after the modem connected (the
+handshake, no user data) or where the start-up failed. `test/fixtures/fixtures.txt` lists for each the
 replay options it was recorded with, the expected connection, the modem
 and the date; `test/fixtures/check.sh` replays them and `make check` runs
 it:
@@ -555,6 +556,9 @@ it:
 | `usr6.raw.xz` | U.S. Robotics 5686, firmware 5.4.62 | V.92 54666 / 32000 |
 | `x2r2.raw.xz` | U.S. Robotics 56K of 1998, flash 5.1.4 | V.90 54666 / 28800 |
 | `x2b.raw.xz` | U.S. Robotics 56K of 1998, flash 5.1.4 | V.34 28800 / 28800 |
+| `ht802-move.raw.xz` | U.S. Robotics 56K FAX EXT (Sportster), behind an HT802V2 | V.34 31200 / 28800 |
+| `usrc1.raw.xz` | U.S. Robotics Courier V.Everything, FXS gateway | did not connect |
+| `usrb1.raw.xz` | U.S. Robotics Courier V.Everything, Supervisor 2.2.09 | did not connect |
 
 A fault found on a call with a real modem comes with its recording as a
 fixture and a test that fails without the fix (`CONTRIBUTING.md`).
