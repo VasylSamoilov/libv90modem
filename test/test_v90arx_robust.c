@@ -40,6 +40,16 @@ static void on_alarm(int s)
 }
 #endif
 
+/* an hour for each part and for each call of parts 4 to 6, not for the
+ * program: under ARMv5's soft float (CI's nightly) the whole takes over an
+ * hour with no hang (runs 50459621198 and 50597019632) */
+static void alive(void)
+{
+#ifdef SIGALRM
+    alarm(3600);
+#endif
+}
+
 typedef struct {
     v90tx_t tx; rng_t rng;
     int32_t n, n_trn, n_data; int sel; int silence_after;
@@ -216,6 +226,7 @@ static void fill_tick(vl_t *l, int fill, double cn_rms)
 
 static int fill_to_data(vl_t *l)
 {
+    alive();
     while (l->k < MS(40000) && l->va.state != V90A_DATA && l->va.state != V90A_ENDED) vl_tick(l);
     return l->va.state == V90A_DATA;
 }
@@ -329,16 +340,12 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
 #ifdef SIGALRM
     signal(SIGALRM, on_alarm);
-    /* 20 s on the host, 400 s under qemu armv7; under ARMv5's soft float
-     * (CI's nightly) past 600 s with no hang (run 48914036000), so an
-     * hour: a hang still ends long before the job's limit */
-    alarm(3600);
 #endif
-    if (!only || only == 1) zeros();
-    if (!only || only == 2) tones();
-    if (!only || only == 3) fast_clock();
-    if (!only || only == 4) fill_never_on_data();
-    if (!only || only == 5) fill_short();
-    if (!only || only == 6) fill_long();
+    if (!only || only == 1) { alive(); zeros(); }
+    if (!only || only == 2) { alive(); tones(); }
+    if (!only || only == 3) { alive(); fast_clock(); }
+    if (!only || only == 4) { alive(); fill_never_on_data(); }
+    if (!only || only == 5) { alive(); fill_short(); }
+    if (!only || only == 6) { alive(); fill_long(); }
     T_REPORT("v90arx_robust");
 }
