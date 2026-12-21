@@ -6,7 +6,7 @@
   INFO1a 24000, MP more, no cap: 28800 bit/s to it, 28800 bit/s from it; 86400 / 86400 bits, 0 / 0 bad; SNR 37.0 dB, rtd 45
   INFO1a 24000, MP more: 24000 bit/s to it, 28800 bit/s from it; 72000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 45
   the same after our retrain: 24000 bit/s to it, 28800 bit/s from it; 72000 / 86400 bits, 0 / 0 bad; SNR 36.1 dB, rtd 47
-  caller's signal lost in data mode: over after 530 ms, 0 retrain(s)
+  caller's signal lost in data mode: over after 2530 ms, 0 retrain(s)
   a V.34 choice of 3429: 31200 bit/s to it, 31200 bit/s from it; 93548 / 93621 bits, 0 / 0 bad; SNR 35.8 dB, rtd 45
   the same with ANS_MODE_V34_NO_3429: over after 5160 ms, end 1, 0 retrain(s), caller 0
   with the slip watch: 28800 bit/s to it, 28800 bit/s from it; 86400 / 86400 bits, 0 / 0 bad; SNR 37.0 dB, rtd 45

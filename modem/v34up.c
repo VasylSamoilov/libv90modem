@@ -190,19 +190,27 @@ int v34up_data_coast(v34up_t *u, int watch_dead, int watch_slow) { return data_s
 int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
 {
     const qamrx_t *r = &u->rx;
-    if (u->rx_ready && watch_dead) {
+    /* No signal: a hole, or the far end gone. The error of deciding silence
+     * says nothing of the line, so the watches stand still (0.9.9: they asked
+     * for a renegotiation or a retrain into a stall that was about to end).
+     * Not the run: resync_slip knows a slip by its run beginning where the
+     * hole does, so it counts the hole's symbols too */
+    int silent = u->zpw < (int64_t)QRX_REF * QRX_REF / 8;
+    if (u->rx_ready && watch_dead && !silent) {
         if (r->mse > V34UP_DEAD_MSE) { if (++u->q_dead > V34UP_BAD_SYMS) return V34UP_DEAD; }
         else u->q_dead = 0;
     }
     if (u->rx_ready && watch_slow) {
+        /* (the run: V34UP_RUN_GOOD under the limit in a row end it) */
+        if (r->mse > u->mse_limit) { u->run++; u->run_good = 0; }
+        else if (u->run && ++u->run_good >= V34UP_RUN_GOOD) u->run = u->run_good = 0;
+    }
+    if (u->rx_ready && watch_slow && !silent) {
         /* the error's mean (v34up_mse_mean), and the watch: up on a symbol
          * over the limit, down on one under it (q_bad, symbols over it in
          * a row, is QRX_SURE's gate; never more than q_slow) */
         if (u->mse_m <= 0) u->mse_m = (int64_t)r->mse << 8;
         else u->mse_m += (((int64_t)r->mse << 8) - u->mse_m) / V34UP_MEAN_SYMS;
-        /* (the run: V34UP_RUN_GOOD under the limit in a row end it) */
-        if (r->mse > u->mse_limit) { u->run++; u->run_good = 0; }
-        else if (u->run && ++u->run_good >= V34UP_RUN_GOOD) u->run = u->run_good = 0;
         if (r->mse > u->mse_limit) {
             u->q_bad++;
             if (++u->q_slow > V34UP_BAD_SYMS) { u->q_slow = u->q_bad = 0; return V34UP_SLOW; }
@@ -212,13 +220,13 @@ int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
         }
     }
     /* loss of the upstream signal */
-    if (u->zpw < (int64_t)QRX_REF * QRX_REF / 8) {
+    if (silent) {
         if (u->since_hole) u->hole_len = 0;     /* (a new hole) */
         u->hole_len++; u->since_hole = 0;
     }
     else if (u->since_hole < V34UP_NO_HOLE) u->since_hole++;
-    if (u->zpw < (int64_t)QRX_REF * QRX_REF / 8) {
-        if (++u->quiet > V34UP_LOSS_SYMS) return V34UP_LOST;
+    if (silent) {
+        if (++u->quiet > (int32_t)(V34UP_LOSS_MS / 100 * (int32_t)u->par.cfg.symbol_rate / 10)) return V34UP_LOST;
     } else {
         u->quiet = 0;
     }

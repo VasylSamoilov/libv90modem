@@ -1630,6 +1630,31 @@ static void test_xid_alternate(void)
     printf("xid alternate: 3 then 4 to a peer that ignores 3; one 3-octet XID when answered; %d unanswered by turns\n", nf);
 }
 
+/* (0.9.9) A repeat of a frame we have is acknowledged, not rejected (a REJ
+ * made the peer send all it had under way again, for ever); a frame missing
+ * still gets its one REJ, and a repeat in between changes nothing */
+static void test_repeat_acked(void)
+{
+    uint8_t i[8][4], s[V42HDLC_MAX_PAYLOAD + 8];
+    int k, n, fcs = 0;
+    const uint8_t *p;
+    setup(); CHECK(connect_pair());
+    for (k = 0; k < 8; k++) { i[k][0] = 0x03; i[k][1] = (uint8_t)(k << 1); i[k][2] = 0; i[k][3] = (uint8_t)('a' + k); }
+#define GIVE(k) (v42lapm_rx_frame(&B, i[k], 4, 0), v42lapm_rx_consume(&B, v42lapm_rx_avail(&B, &p)))
+#define SAYS(c, nr) do { n = v42lapm_tx_frame(&B, s, &fcs); CHECK_EQ_I(n, 3); CHECK_EQ_I(s[1], c); CHECK_EQ_I(s[2] >> 1, nr); } while (0)
+    for (k = 0; k < 3; k++) { GIVE(k); SAYS(0x01, k + 1); }
+    for (k = 0; k < 3; k++) { GIVE(k); SAYS(0x01, 3); }         /* all three again */
+    CHECK_EQ_I(B.tx_rej, 0); CHECK_EQ_I(B.rx_i, 3); CHECK_EQ_I(B.rx_i_dropped, 3);
+    i[1][2] = 1; GIVE(1); SAYS(0x01, 3); CHECK_EQ_I(s[2] & 1, 1); i[1][2] = 0;   /* a repeat that polls: RR F=1 */
+    GIVE(4); SAYS(0x09, 3);                                     /* 3 missing: REJ */
+    GIVE(5); CHECK_EQ_I(v42lapm_tx_frame(&B, s, &fcs), 0);      /* one a gap */
+    GIVE(2); SAYS(0x01, 3);
+    for (k = 3; k < 6; k++) { GIVE(k); SAYS(0x01, k + 1); }
+    CHECK_EQ_I(B.tx_rej, 1); CHECK_EQ_I(B.rx_i, 6);
+#undef GIVE
+#undef SAYS
+}
+
 int main(void)
 {
     test_establish_encodings();
@@ -1643,6 +1668,7 @@ int main(void)
     test_data();
     test_window();
     test_rej_recovery();
+    test_repeat_acked();
     test_t401_recovery();
     test_line_restored();
     test_n400();

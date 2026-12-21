@@ -618,7 +618,7 @@ exactly as in 0.7.3.
 - **When the caller hangs up** in V.90 or V.92 data mode, the line brings
   silence, or noise or a tone (a reorder tone, a trunk's noise). Silence:
   our receiver's signal watch (V.92: the carrier watch) ends the call in
-  half a second (`V90M_END_LOST`). Noise or a tone as loud as the caller
+  2.5 s (`V90M_END_LOST`; half a second until 0.9.9). Noise or a tone as loud as the caller
   was:
   - V.90: the receiver's error starts a renegotiation of ours within
     about a second; no S answers its Rd, and when V.90 9.6.1's time for it

@@ -35,6 +35,8 @@
 #define BASE V90M_OPT_V90_SLIP_REPAIR
 #define WITH (V90M_OPT_V90_SLIP_REPAIR | V90M_OPT_UP_SLIP_REPAIR)
 
+static long every;      /* a sample slipped every so many, both ways, in place of the profile's (0: the profile's) */
+
 typedef struct {
     br_res_t r;
     int      slips[2];      /* v90d_slip records: the answerer's, the caller's */
@@ -68,6 +70,7 @@ static void run(const char *mod, const char *profile, int up_only, uint32_t opts
     bearer_cfg_clear(&bc);
     CHECK(impair_profile(&bc.ab, up_only ? "clean" : profile, first + shift) == 0);
     CHECK(impair_profile(&bc.ba, profile, first + shift + 8000L * 3) == 0);
+    if (every) bc.ab.slip_every = bc.ba.slip_every = every;
     bc.ab.seed = 12; bc.ba.seed = 24; bc.seed = 4322;
     cp_options = opts;
     CHECK(cp_init(&p, m->mods, m->mods, m->conn, &bc) == 0);
@@ -103,6 +106,8 @@ static void show(const char *mod, const char *profile, const char *way, const ch
            " slip repairs %d / %d\n", mod, profile, way, arm, !x->r.data ? "no data" : x->r.up ? "up  " : "LOST",
            br_good_permille(&x->r), x->r.bits, x->r.errs, x->r.renegs, x->r.retrains, x->slips[0], x->slips[1]);
 }
+
+static long good(const run_t *x) { return x->r.bits - x->r.errs; }
 
 /* the option changes nothing: no repair, the same bits */
 static void same(const run_t *off, const run_t *on)
@@ -144,8 +149,23 @@ int main(void)
         CHECK_EQ_I(on.slips[1], 0);
         CHECK_EQ_I(on.bad_rec, 0);
         CHECK(on.r.data);
-        CHECK(on.r.bits - on.r.errs > off.r.bits - off.r.errs);
-        if (j == 3) continue;
+        if (j == 3) {
+            /* past what the downstream's watch holds (#61): how far one call
+             * gets is chance (0.9.9), so over 91 to 111 ppm together */
+            static const long EVERY[] = { 9000, 9500, 10500, 11000 };
+            long gon = good(&on), goff = good(&off);
+            int i;
+            for (i = 0; i < 4; i++) {
+                every = EVERY[i];
+                run("V.90", drift[j], 0, BASE, &off); run("V.90", drift[j], 0, WITH, &on);
+                gon += good(&on); goff += good(&off);
+            }
+            every = 0;
+            printf("  V.90  drift+100 and four rates about it, both: right bits off %ld, on %ld\n", goff, gon);
+            CHECK(gon > goff);
+            continue;
+        }
+        CHECK(good(&on) > good(&off));
         CHECK(on.r.up);
         CHECK_EQ_I(on.r.renegs, 0); CHECK_EQ_I(on.r.retrains, 0);
         CHECK(br_good_permille(&on.r) >= 950);

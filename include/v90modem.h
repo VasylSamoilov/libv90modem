@@ -1488,8 +1488,8 @@ void     v90m_get_qc(const v90m_t *m, v90m_qc *q);
 typedef enum {
     V90M_STOP_NONE = 0,         /* no report (above) */
     V90M_STOP_SIGNAL,           /* our receiver's signal watch: the far signal out of its
-                                   equaliser 12 dB or more under its nominal for half a
-                                   second (P34_ERR_CARRIER, DX_ERR_CARRIER); answering V.90
+                                   equaliser 12 dB or more under its nominal for 2.5 s,
+                                   half a second until 0.9.9 (P34_ERR_CARRIER, DX_ERR_CARRIER); answering V.90
                                    from 0.8.0 also: our renegotiation's Rd answered by no S,
                                    and the one retrain that follows failing in its Phase 2
                                    (stage V90M_STAGE_RENEG_MP: the caller gone, noise or a

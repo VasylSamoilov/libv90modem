@@ -89,7 +89,7 @@ the modem starts at sample 2400 of the recording (0.300 s); times are the record
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 18154, timing 0/0, freq 24128, got_cpt 0, tx signal 4
       p34   6.00 s state  4  line     544 rms -> after the canceller      12 rms (-33.5 dB), delay 1205, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 18794, timing 0/0, freq 24128, got_cpt 0, tx signal 4
- 12.141 s    Phase 3/4 state 5 (error 0)
+ 12.140 s    Phase 3/4 state 5 (error 0)
       p34   6.20 s state  5  line    1680 rms -> after the canceller    1586 rms (-0.5 dB), delay 1205, mu -1, sres_in_s 1
           receiver: mode 4, mse -37.4 dB, gain 339, symbols 19433, timing 0/1, freq 24128, got_cpt 0, tx signal 6
       p34   6.40 s state  5  line    2060 rms -> after the canceller    1923 rms (-0.6 dB), delay 1205, mu -1, sres_in_s 0
@@ -109,20 +109,20 @@ the modem starts at sample 2400 of the recording (0.300 s); times are the record
       p34   7.80 s state  5  line    1959 rms -> after the canceller    1958 rms (-0.0 dB), delay 1205, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 24553, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   8.00 s state  5  line    2097 rms -> after the canceller    1973 rms (-0.5 dB), delay 1205, mu -1, sres_in_s 0
-          receiver: mode 4, mse -90.0 dB, gain 339, symbols 25193, timing 0/0, freq 24128, got_cpt 0, tx signal 6
+          receiver: mode 4, mse -41.2 dB, gain 339, symbols 25193, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   8.20 s state  5  line    1991 rms -> after the canceller    1966 rms (-0.1 dB), delay 1205, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 25833, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   8.40 s state  5  line    1989 rms -> after the canceller    1979 rms (-0.0 dB), delay 1205, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 26473, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   8.60 s state  5  line    1957 rms -> after the canceller    1957 rms (0.0 dB), delay 1205, mu -1, sres_in_s 0
-          receiver: mode 4, mse -90.0 dB, gain 339, symbols 27113, timing 0/0, freq 24128, got_cpt 0, tx signal 6
+          receiver: mode 4, mse -40.4 dB, gain 339, symbols 27113, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   8.80 s state  5  line    1960 rms -> after the canceller    1959 rms (-0.0 dB), delay 1205, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 339, symbols 27753, timing 0/0, freq 24128, got_cpt 0, tx signal 6
       p34   9.00 s state  5  line    1941 rms -> after the canceller    1942 rms (0.0 dB), delay 1205, mu -1, sres_in_s 0
-          receiver: mode 4, mse -90.0 dB, gain 339, symbols 28393, timing 0/0, freq 24128, got_cpt 0, tx signal 6
+          receiver: mode 4, mse -30.7 dB, gain 339, symbols 28393, timing 0/0, freq 24128, got_cpt 0, tx signal 6
  15.246 s    Phase 3/4 state 6 (error 0)
       p34   9.20 s state  6  line    1918 rms -> after the canceller    1918 rms (-0.0 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -27.5 dB, gain 339, symbols 29033, timing 0/0, freq 118976, got_cpt 0, tx signal 7
+          receiver: mode 2, mse -26.7 dB, gain 339, symbols 29033, timing 0/0, freq 166592, got_cpt 0, tx signal 7
  15.472 s    Phase 3/4 state 7 (error 0)
       CPt: is_cp 0 drn 16 silence 0 Sr 1 ack 0 alaw 1 rates 0x07ff ld 3 rms_ratio 11622 a1 64 a2 0 b1 0 b2 0 idx 0 0 0 0 0 1 codec_differs 1; upstream SNR 37.7 dB
           constellation 0: 9 points: 21 48 59 67 73 79 82 85 88
@@ -130,29 +130,29 @@ the modem starts at sample 2400 of the recording (0.300 s); times are the record
           constellation 1: 9 points: 20 48 59 67 73 79 82 85 88
           codec constellation 1: 15 39 51 59 66 70 74 78 81
       p34   9.40 s state  7  line    1974 rms -> after the canceller    1954 rms (-0.1 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.4 dB, gain 339, symbols 29673, timing 0/0, freq -20416, got_cpt 1, tx signal 13
+          receiver: mode 2, mse -37.4 dB, gain 339, symbols 29673, timing 0/0, freq -13248, got_cpt 1, tx signal 13
       p34   9.60 s state  7  line    2045 rms -> after the canceller    1974 rms (-0.3 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -38.6 dB, gain 339, symbols 30313, timing 0/0, freq 6080, got_cpt 1, tx signal 13
+          receiver: mode 2, mse -38.2 dB, gain 339, symbols 30313, timing 0/0, freq 6336, got_cpt 1, tx signal 13
       p34   9.80 s state  7  line    2024 rms -> after the canceller    1961 rms (-0.3 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -36.1 dB, gain 339, symbols 30953, timing 0/0, freq -74048, got_cpt 1, tx signal 13
+          receiver: mode 2, mse -36.1 dB, gain 339, symbols 30953, timing 0/0, freq -71744, got_cpt 1, tx signal 13
       p34  10.00 s state  7  line    2056 rms -> after the canceller    1959 rms (-0.4 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.4 dB, gain 339, symbols 31593, timing 0/0, freq -10304, got_cpt 1, tx signal 13
+          receiver: mode 2, mse -37.4 dB, gain 339, symbols 31593, timing 0/0, freq -5056, got_cpt 1, tx signal 13
       p34  10.20 s state  7  line    2023 rms -> after the canceller    1965 rms (-0.3 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.4 dB, gain 339, symbols 32233, timing 0/0, freq -18240, got_cpt 1, tx signal 13
+          receiver: mode 2, mse -37.4 dB, gain 339, symbols 32233, timing 0/0, freq -18112, got_cpt 1, tx signal 13
  16.376 s    Phase 3/4 state 8 (error 0)
       p34  10.40 s state  8  line    2036 rms -> after the canceller    1942 rms (-0.4 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -36.7 dB, gain 339, symbols 32873, timing 0/0, freq 13120, got_cpt 1, tx signal 14
+          receiver: mode 2, mse -37.0 dB, gain 339, symbols 32873, timing 0/0, freq 16320, got_cpt 1, tx signal 14
       p34  10.60 s state  8  line    2059 rms -> after the canceller    1971 rms (-0.4 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.8 dB, gain 339, symbols 33513, timing 0/0, freq 30528, got_cpt 1, tx signal 14
+          receiver: mode 2, mse -37.4 dB, gain 339, symbols 33513, timing 0/0, freq 32576, got_cpt 1, tx signal 14
       p34  10.80 s state  8  line    2022 rms -> after the canceller    1952 rms (-0.3 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.4 dB, gain 339, symbols 34153, timing 0/0, freq -49856, got_cpt 1, tx signal 14
+          receiver: mode 2, mse -37.4 dB, gain 339, symbols 34153, timing 0/0, freq -47808, got_cpt 1, tx signal 14
  17.022 s    Phase 3/4 state 9 (error 0)
       CP at 10.943 s: drn 19 (52000 bit/s) ack 0 Sr 1 ld 3, constellation 0 has 55 points; engine's down rate 52000, state 9
       p34  11.00 s state  9  line    2048 rms -> after the canceller    1949 rms (-0.4 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 2, mse -37.0 dB, gain 339, symbols 34793, timing 0/0, freq 960, got_cpt 1, tx signal 15
+          receiver: mode 2, mse -37.0 dB, gain 339, symbols 34793, timing 0/0, freq -5824, got_cpt 1, tx signal 15
  17.259 s    Phase 3/4 state 10 (error 0)
       p34  11.20 s state 10  line    2014 rms -> after the canceller    1937 rms (-0.3 dB), delay 1205, mu -1, sres_in_s 1
-          receiver: mode 5, mse -37.4 dB, gain 339, symbols 35433, timing 0/0, freq -10432, got_cpt 1, tx signal 17
+          receiver: mode 5, mse -37.0 dB, gain 339, symbols 35433, timing 0/0, freq -13424, got_cpt 1, tx signal 17
  17.313 s  modem phase RETRAIN (V.34 engine state 0 error 0)
  17.313 s    V.42 state -1, retrains 1, p34 state 16
  17.313 s    modem connected 0 moving 0 retraining 1

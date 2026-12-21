@@ -605,7 +605,7 @@ int main(int argc, char **argv)
         s.mute_ms = 5500;
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         /* next to nothing was delivered from the silence: the tail in the
          * decoder and at most the 10 ms the carrier watch needs to see it */
         CHECK(o.up_bad < 400);
@@ -617,7 +617,7 @@ int main(int argc, char **argv)
         s.dead_ms = 5500;
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         CHECK_EQ_I(o.reneg_at, -1); CHECK_EQ_I(o.renegs, 0);
         CHECK(o.up_bad < 400);
         base(&s, "24c the line goes dead as we renegotiate", 0, 0, 3, 0);
@@ -625,7 +625,7 @@ int main(int argc, char **argv)
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.req_rc, 0);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         CHECK_EQ_I(d.revs, 0); CHECK_EQ_I(o.renegs, 0);
         CHECK(o.up_bad < 400);
         /* and the caller's Ru as weak as the detector takes it (20: 18 is

@@ -8,6 +8,34 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not
+  about half a second (467 ms at 3429 baud). A packet network's stall is
+  longer than that now and then, and calls ended with the caller still there.
+  In simulation the answerer now comes through silences of 0.5 to 2.4 s: at
+  once, by a renegotiation, or (V.92 when the audio comes back shifted) by a
+  retrain. A caller who hangs up without the host being told is noticed 2 s
+  later than before. V.32bis, V.22bis, V.22 and the FSK modes keep their
+  400 ms. x2 and K56flex share the V.34 upstream's limit and have it too.
+- V.34 and V.90: the receiver's error watches stand still while there is no
+  signal. They asked for a renegotiation or a retrain into the silence.
+- Answering V.90: a renegotiation of ours that nobody answers ends the call
+  at its time limit only after half a second of silence. One silent symbol
+  was enough before, so a tone's pause could end a call that should have
+  had its retrain.
+- V.34, V.90, x2 and K56flex: an S that fades in or reaches us short is
+  still taken for S. Some callers come through a gateway that fades them in
+  after each silence, over some 30 ms: little was left of the 40 ms of S
+  with which a V.90 caller ends the DIL, we took its S-bar for random
+  symbols, and the start-up never went on. Replayed recordings of three
+  such calls: all six V.90 attempts in them go on to Phase 4, where none
+  did. That they then connect is not shown.
+- V.42 (LAPM): an I frame received twice is acknowledged, not answered with
+  REJ. The REJ made the far modem go back over all it had sent since, which
+  brought more repeats and more REJs: after one repeated frame a busy link
+  carried everything twice from then on.
+
 ## 0.9.8 (2026-12-20)
 
 - V.90 answering: a caller that asks for a retrain (Tone A with its guard

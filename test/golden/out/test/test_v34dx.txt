@@ -66,7 +66,7 @@
   peer B1 retry                      3429 sym/s  A->C 28800 bit/s   86419 bits 0 errors   C->A 33600 bit/s  100744 bits 0 errors
   Tone B in data mode: retrain after 61 ms
   Tone A 1 dB under its guard tone in data mode: retrain after 70 ms
-  caller's signal lost in data mode: carrier lost after 522 ms
+  caller's signal lost in data mode: carrier lost after 2522 ms
   the call modem, Tone A in place of the first S: state 10 after 60 ms
   as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 28800 bit/s   86400 bits 0 errors
 v34dx: 1155 checks, 0 failures

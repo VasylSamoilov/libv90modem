@@ -40,8 +40,8 @@
     the caller's renegotiation after them: ceiling 0, 38666 bit/s
   22 echo 60 samples late, not told  mu-law shape 0 noise 3  : state 9 err 0, data after 3266 ms, up 32000 bit/s (LC 23, K 48, 4G 71, 192 taps, delay 116), down 50666, up 183456 bits 0 bad, down 293170 bits 0 bad, tx power 0.85, peak at -0.05 T
   23 A-law, echo 400 late, not told  A-law  shape 1 noise 3  : state 9 err 0, data after 3761 ms, up 38666 bit/s (LC 38, K 58, 4G 79, 192 taps, delay 114), down 50666, up 202536 bits 0 bad, down 268128 bits 0 bad, tx power 0.45, peak at -0.05 T
-  24 the caller falls silent         mu-law shape 0 noise 3  : state 12 err 11, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 0 bad, down 146034 bits 0 bad, tx power 0.42, peak at -0.05 T
-  24b the line goes dead             mu-law shape 0 noise 3  : state 12 err 11, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 58 bad, down 146034 bits 0 bad, tx power 0.42, peak at -0.05 T
+  24 the caller falls silent         mu-law shape 0 noise 3  : state 12 err 11, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 0 bad, down 247380 bits 0 bad, tx power 0.42, peak at -0.05 T
+  24b the line goes dead             mu-law shape 0 noise 3  : state 12 err 11, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 58 bad, down 247380 bits 0 bad, tx power 0.42, peak at -0.05 T
   24c the line goes dead as we renegotiate mu-law shape 0 noise 3  : state 12 err 11, data after 3173 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 116), down 50666, up 93600 bits 61 bad, down 120840 bits 0 bad, tx power 0.42, peak at -0.05 T
   24d the caller's weakest Ru        Ru of amplitude 20 taken after 1075 samples
   25 echo at the caller's level, slow tail mu-law shape 0 noise 5  : state 9 err 0, data after 3258 ms, up 25333 bit/s (LC 27, K 38, 4G 202, 192 taps, delay 116), down 50666, up 196080 bits 0 bad, down 394858 bits 0 bad, tx power 0.91, peak at -0.05 T

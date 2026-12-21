@@ -658,12 +658,12 @@ int main(void)
     for (t = 0; t < 60000 && A.phase != ANS_FAILED; t += 10) run(80);
     printf("  V.92 caller gone in data mode: over after %ld ms, %d retrain(s)\n", t, A.retrains);
     CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(A.connected, 0); CHECK(answer_end(&A) != ANS_END_CLEARDOWN_FAR && answer_end(&A) != ANS_END_CLEARDOWN_OURS);
-    CHECK(t < 2000);
+    CHECK(t < 4000);
 
     /* ---- 10. the line goes dead in V.92 data (the caller hung up, the
      * network sends the idle code): what the canceller gives out is its own
-     * estimate of our echo; the call ends as a carrier loss, in the half
-     * second the carrier watch allows, with no rate renegotiation ---- */
+     * estimate of our echo; the call ends as a carrier loss, in the 2.5
+     * seconds the carrier watch allows, with no rate renegotiation ---- */
     scen(&s, V92, 0, 1, 1);
     start(&s);
     CHECK_EQ_I(to_data(30000), 1); failed_why();
@@ -678,7 +678,7 @@ int main(void)
                t / 8, answer_end(&A), A.retrains, reneg);
         CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_LOST);
         CHECK_EQ_I(reneg, 0); CHECK_EQ_I(A.retrains, 0);
-        CHECK(t > 8L * 400 && t < 8L * 750);
+        CHECK(t > 8L * 2400 && t < 8L * 2750);
     }
 
     /* ---- 11. the caller behind an ATA or a VoIP gateway (ISP calls of

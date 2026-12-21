@@ -75,10 +75,10 @@
     back in data mode 382 ms after the request; up after: 88656 bits, 0 bad
   we renegotiate, 300 ms round trip: state 11 err 0, data at 4.04 s, down 50666 bit/s (265278 bits, 0 bad), up 31200 bit/s (170508 bits, 5013 bad), up SNR 45.1 dB
     back in data mode 906 ms after the request; the caller's own renegotiations seen 0
-  the caller gone, noise RMS 600: state 16 err 0, data at 2.95 s, down 50666 bit/s (103246 bits, 0 bad), up 31200 bit/s (63024 bits, 15679 bad), up SNR 45.1 dB
+  the caller gone, noise RMS 600: state 16 err 0, data at 2.95 s, down 50666 bit/s (119244 bits, 0 bad), up 31200 bit/s (72930 bits, 20533 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
-    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 65
-    retrain 6.12 s after the caller went (why 3), rate lowered 0 time(s)
+    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 59
+    retrain 6.44 s after the caller went (why 3), rate lowered 0 time(s)
   the caller gone, noise RMS 2000: state 16 err 0, data at 2.95 s, down 50666 bit/s (103094 bits, 0 bad), up 31200 bit/s (62946 bits, 15350 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
     digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 72
@@ -87,17 +87,17 @@
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
     digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 55
     retrain 6.11 s after the caller went (why 3), rate lowered 0 time(s)
-  the caller gone, a reorder tone: state 16 err 0, data at 2.95 s, down 50666 bit/s (103208 bits, 0 bad), up 31200 bit/s (63024 bits, 15610 bad), up SNR 45.1 dB
+  the caller gone, a reorder tone: state 16 err 0, data at 2.95 s, down 50666 bit/s (139726 bits, 0 bad), up 31200 bit/s (85488 bits, 26750 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
-    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 61
-    retrain 6.12 s after the caller went (why 3), rate lowered 0 time(s)
+    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 152
+    retrain 6.84 s after the caller went (why 3), rate lowered 0 time(s)
   the caller gone, noise RMS 2000, the call's retrain for an unanswered Rd spent: state 17 err 11, data at 2.95 s, down 50666 bit/s (103094 bits, 0 bad), up 31200 bit/s (62946 bits, 15350 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
     digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 0, mse 72
     call ended 6.12 s after the caller went
   guarded Tone A during DIL: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 9, down state 3; sdbar 1 jd 9 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
-    digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 345
+    digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 0
   unguarded 2400 Hz during DIL: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 12, down state 3; sdbar 1 jd 9 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
     digital: rxmode 4, s_events 1, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 0
@@ -113,12 +113,12 @@
      its B1: 544 of 1248 bits wrong, P 16, passed at 0 frames
   3200 symbols a second, carrier 4/7:
   guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
-    peer: up state 9, down state 3; sdbar 1 jd 13 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0
-    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 82235
+    peer: up state 7, down state 2; sdbar 1 jd 13 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 6, mse 71360
   3200 symbols a second, carrier 3/5:
   guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 7, down state 2; sdbar 1 jd 13 jd' 0 ri 0 ribar 0 mp 0 mp' 0 ed 0
-    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 4, mse 328
+    digital: rxmode 4, s_events 0, cpt 0 cp 0 cp' 0 e 0, tx signal 4, mse 0
   3000 symbols a second, carrier 3/5:
   guarded Tone A in place of S after Jd: state 16 err 0, data at -0.00 s, down 0 bit/s (0 bits, 0 bad), up 0 bit/s (0 bits, 0 bad), up SNR 0.0 dB
     peer: up state 9, down state 3; sdbar 1 jd 12 jd' 1 ri 0 ribar 0 mp 0 mp' 0 ed 0

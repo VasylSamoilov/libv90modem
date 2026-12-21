@@ -57,7 +57,7 @@
 typedef char on_win_fits[ON_WIN < 1024 && ON_HIST <= 16 && ON_HIST < 32 && (CLK_REBASE & (ON_WIN - 1)) == 0 ? 1 : -1];
 
 #define CD_BLOCK       80       /* carrier watch: 10 ms */
-#define CD_BLOCKS      50       /* about half a second without signal in data mode */
+#define CD_BLOCKS      250      /* 2.5 s without signal in data mode, as V34UP_LOSS_MS (half a second until 0.9.9) */
 #define CD_SHIFT       6        /* "without": 18 dB under the power of B1u */
 #define QUIET_BACK     (3 * CD_BLOCK)   /* the baseline of before a silence: samples back (under 256) */
 #define QUIET_HOLD     3        /* blocks, the one the signal is back in included: over V92_DEC_DELAY symbols after it */
@@ -1316,7 +1316,7 @@ static void quiet_begin(v92d_t *p)
 }
 
 /* Loss of the upstream signal in data mode: far below what B1u brought, in
- * the line or after the canceller, for about half a second. One sample in:
+ * the line or after the canceller, for 2.5 s (CD_BLOCKS). One sample in:
  * the line, what the canceller left; 1 = lost. */
 static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
 {

@@ -775,7 +775,12 @@ static void rx_i(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
     if (ns != l->vr) {
         /* 8.5.1: N(S) sequence error; one REJ per exception condition */
         l->rx_i_dropped++;
-        if (!l->rej_exc) { l->rej_exc = 1; l->pend |= P_REJ; }
+        /* One of the last k is a repeat of a frame we have: nothing is
+         * missing, so it is acknowledged. A REJ made the peer go back over
+         * what it had sent since, more repeats, a REJ for those, and so on:
+         * one repeat, and everything came twice from then on (0.9.9) */
+        if (MOD(l->vr - ns) <= l->k_rx) l->pend |= P_ACK;
+        else if (!l->rej_exc) { l->rej_exc = 1; l->pend |= P_REJ; }
         if (p) l->pend |= P_RESP_F1;
         return;
     }

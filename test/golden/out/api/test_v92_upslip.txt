@@ -3,21 +3,21 @@ v92_upslip: the V.92 PCM upstream's slip watch (V90M_OPT_UP_SLIP_REPAIR) off and
   drift+20     up   on  up    997 per mille; checked 5425947, wrong 0; renegotiations 0, retrains 0; upstream 37333; slip repairs 9 / 0
   drift+60     up   off up    613 per mille; checked 3387108, wrong 0; renegotiations 0, retrains 0; upstream 38666; slip repairs 0 / 0
   drift+60     up   on  up    991 per mille; checked 5472258, wrong 0; renegotiations 0, retrains 0; upstream 38666; slip repairs 29 / 0
-  drift-60     up   off up    772 per mille; checked 2411417, wrong 0; renegotiations 24, retrains 2; upstream 12000; slip repairs 0 / 0
+  drift-60     up   off up    757 per mille; checked 2253122, wrong 0; renegotiations 30, retrains 2; upstream 9600; slip repairs 0 / 0
   drift-60     up   on  up    993 per mille; checked 5640880, wrong 0; renegotiations 0, retrains 0; upstream 38666; slip repairs 29 / 0
-  drift+100    up   off no data    0 per mille; checked 0, wrong 0; renegotiations 16, retrains 6; upstream 26400; slip repairs 0 / 0
+  drift+100    up   off no data    0 per mille; checked 0, wrong 0; renegotiations 7, retrains 6; upstream 14400; slip repairs 0 / 0
   drift+100    up   on  no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; upstream 31200; slip repairs 0 / 0
-  drift-100    up   off LOST  287 per mille; checked 621540, wrong 0; renegotiations 6, retrains 6; upstream 16800; slip repairs 0 / 0
+  drift-100    up   off up    597 per mille; checked 2055294, wrong 0; renegotiations 23, retrains 4; upstream 12000; slip repairs 0 / 0
   drift-100    up   on  up    989 per mille; checked 5223238, wrong 0; renegotiations 0, retrains 0; upstream 32000; slip repairs 48 / 0
   drift+20     both off up    743 per mille; checked 3473825, wrong 0; renegotiations 18, retrains 2; upstream 31200; slip repairs 0 / 0
   drift+20     both on  up    834 per mille; checked 4339833, wrong 0; renegotiations 0, retrains 2; upstream 41333; slip repairs 8 / 0
-  drift+60     both off up    884 per mille; checked 2731764, wrong 0; renegotiations 2, retrains 2; upstream 4800; slip repairs 0 / 0
+  drift+60     both off up    884 per mille; checked 2732272, wrong 38; renegotiations 2, retrains 2; upstream 4800; slip repairs 0 / 0
   drift+60     both on  up    981 per mille; checked 5731381, wrong 2; renegotiations 0, retrains 0; upstream 41333; slip repairs 29 / 0
-  drift-60     both off up    762 per mille; checked 2379992, wrong 0; renegotiations 24, retrains 2; upstream 12000; slip repairs 0 / 0
+  drift-60     both off up    600 per mille; checked 2393091, wrong 0; renegotiations 24, retrains 2; upstream 26400; slip repairs 0 / 0
   drift-60     both on  up    989 per mille; checked 5618453, wrong 0; renegotiations 0, retrains 0; upstream 38666; slip repairs 29 / 0
   drift+100    both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 4; upstream 0; slip repairs 0 / 0
   drift+100    both on  no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 4; upstream 31200; slip repairs 0 / 0
-  drift-100    both off up    553 per mille; checked 1726114, wrong 0; renegotiations 18, retrains 4; upstream 12000; slip repairs 0 / 0
+  drift-100    both off up    612 per mille; checked 1694918, wrong 0; renegotiations 17, retrains 6; upstream 4800; slip repairs 0 / 0
   drift-100    both on  up    873 per mille; checked 3632779, wrong 0; renegotiations 0, retrains 2; upstream 24000; slip repairs 41 / 0
   clean        both on  up    999 per mille; checked 5439921, wrong 0; renegotiations 0, retrains 0; upstream 37333; slip repairs 0 / 0
   loss         both on  up    998 per mille; checked 5430818, wrong 0; renegotiations 0, retrains 0; upstream 37333; slip repairs 0 / 0
