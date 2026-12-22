@@ -56,10 +56,15 @@ and the page is reported with that count.
 Each part alone; then two terminals over the simulated line (noise, group
 delay, clock offset, echo, G.711, packet loss and late packets); every
 start-up failure and lost command in T.30's flow; hostile input to every
-decoder. ECM must deliver the exact octets. Then the owner's U.S. Robotics
-56K as a fax modem, both directions, before any pull request. Super G3 and
-colour have no real machine to meet here yet: "simulation only" is said
-wherever that holds.
+decoder. ECM must deliver the exact octets. Then, before any pull request,
+real calls both ways with two peers that share no code with us:
+- **BinModem**, run as a black box over a call (its fax source stays unread).
+  Its manual names V.17, V.29, V.27ter, Super G3, ECM and JPEG colour, and
+  says its V.17 and Super G3 have worked with real fax machines; its colour
+  has met only itself. It is the peer for all three first stages.
+- the owner's **U.S. Robotics 56K** as a fax modem, for stage 1.
+There is no real fax machine here: what only BinModem has confirmed is
+said to be so, colour above all.
 
 ## Settled by us
 - V.17's short train is used only after a good long one, as T.30 5.3.6 has it.
