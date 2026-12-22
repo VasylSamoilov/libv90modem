@@ -124,17 +124,48 @@ static int64_t dot(const int32_t *a, const int32_t *b, int n)
     return acc;
 }
 
+/* sum over n of a[k] b[k], and of a[k] b[-k] */
+static int64_t mac_up(const int32_t *a, const int32_t *b, int n)
+{
+    int64_t acc = 0;
+    for (; n >= 4; n -= 4, a += 4, b += 4) {
+        acc += (int64_t)a[0] * b[0]; acc += (int64_t)a[1] * b[1];
+        acc += (int64_t)a[2] * b[2]; acc += (int64_t)a[3] * b[3];
+    }
+    for (; n > 0; n--) acc += (int64_t)*a++ * *b++;
+    return acc;
+}
+static int64_t mac_down(const int32_t *a, const int32_t *b, int n)
+{
+    int64_t acc = 0;
+    for (; n >= 4; n -= 4, a += 4, b -= 4) {
+        acc += (int64_t)a[0] * b[0]; acc += (int64_t)a[1] * b[-1];
+        acc += (int64_t)a[2] * b[-2]; acc += (int64_t)a[3] * b[-3];
+    }
+    for (; n > 0; n--) acc += (int64_t)*a++ * *b--;
+    return acc;
+}
+
 /* What the taps of g outside the cursor and the feedback make of the x(n)
  * so far (x: linear * 2^V92_XQ; n: its number). Linear. */
+static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
+{
+    int64_t acc = 0;
+    while (j < end) {
+        /* the x(n - j) down to the ring's first, then from its last */
+        int at = (n - j) & 255, m = end - j <= at ? end - j : at + 1;
+        acc += mac_down(d->g + j, d->xh + at, m);
+        j += m;
+    }
+    return acc;
+}
 static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
 {
-    int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1, j;
-    int64_t acc = 0;
+    int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1;
+    int64_t acc;
     d->xh[n & 255] = x;
-    for (j = 0; j < ng; j++) {
-        if (j == D && (j += d->lp1 + 1) >= ng) break;    /* the feedback taps reach the end of g */
-        acc += (int64_t)d->g[j] * d->xh[(n - j) & 255];
-    }
+    if (D < 0 || D >= ng) acc = isi_run(d, n, 0, ng);
+    else acc = isi_run(d, n, 0, D) + isi_run(d, n, D + d->lp1 + 1, ng);     /* (the feedback taps may reach the end of g) */
     return acc / ((int64_t)d->g0 << V92_XQ);
 }
 
@@ -202,7 +233,7 @@ int v92_dsn_step(v92_dsn_t *d)
             if (d->i > D && d->i <= D + d->lp1) { d->g[d->i] = 0; n--; continue; }
             if (j0 < 0) j0 = 0;
             if (j1 > V92_CH_NTAP - 1) j1 = V92_CH_NTAP - 1;
-            for (j = j0; j <= j1; j++) acc += (int64_t)d->hn[j] * d->cp[d->i - j];
+            if (j1 >= j0) acc = mac_down(d->hn + j0, d->cp + (d->i - j0), j1 - j0 + 1);
             if (!fits32(acc / 16384)) DIVERGED(d);
             d->g[d->i] = (int32_t)(acc / 16384);
         }
@@ -212,8 +243,7 @@ int v92_dsn_step(v92_dsn_t *d)
     case ST_CORR:
         /* q = A' t + lambda p */
         for (n = 0; n < 16 && d->i < d->lz2; n++, d->i++) {
-            int64_t acc = 0, q;
-            for (j = 0; j < V92_CH_NTAP; j++) acc += (int64_t)d->hn[j] * d->g[d->i + j];
+            int64_t acc = mac_up(d->hn, d->g + d->i, V92_CH_NTAP), q;
             q = acc / 16384 + (((int64_t)d->lambda * d->cp[d->i]) >> 30);
             if (!fits32(acc / 16384) || !fits32(q)) DIVERGED(d);
             d->cq[d->i] = (int32_t)q;
