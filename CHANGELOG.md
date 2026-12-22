@@ -26,12 +26,12 @@ this library's own answering modem, never against a real modem or server.
   bench call), V.34 and V.90 took 16 s with a strong echo (simulation). The
   line's power before the canceller is now watched as well, as V.92 does,
   and acts after 100 ms, so shorter gaps are as before. The library's state
-  is 32 octets larger (`v90m_mem_size`; `V90M_MEM_SIZE` unchanged).
+  is 56 octets larger (`v90m_mem_size`; `V90M_MEM_SIZE` unchanged).
   K56flex and x2 have the same change, not tried with such a silence.
-- V.22, V.22bis and, calling, V.32bis: the SNR kept after a call that ended
-  with the carrier lost is the line's. It was taken from the signal's fading
-  end: some 8 dB (V.22bis), 1 dB (V.22) or 19 dB (V.32bis), whatever the
-  line.
+- The SNR kept after a call that ended with `V90M_END_LOST` is that of about
+  3 s before the end, so of the line and not of the silence that ended the
+  call. That read some 8 dB in V.22bis, 1 dB in V.22, 19 dB in V.32bis
+  (calling) and 21 to 26 dB in V.34 and V.90 on a bench line of 34 to 52.
 
 ## 0.9.9 (2026-12-22)
 

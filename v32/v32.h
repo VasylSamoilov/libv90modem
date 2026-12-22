@@ -530,8 +530,6 @@ typedef struct {
     v32pol_t  pol;
     int       pol_div;         /* samples to the next 10 ms */
     uint32_t  data_ms;         /* data mode this call, ms (v32_meas.ms) */
-    int32_t   mse_was[2];      /* mse_avg 0 to 0.1 s ago and 0.1 s before that (0: not yet): the SNR
-                                  once the signal is gone, whose end spoils mse_avg */
     int32_t   mse_avg;         /* v32_meas.mse_avg (0: taken afresh at the next 10 ms) */
     int       pol_ev, pol_ev_from, pol_ev_far, pol_ev_why;   /* v32_meas.ev and the rest, still to be told */
     int       hold_quiet;      /* data mode: samples since the far preamble's tone (or AC) was last

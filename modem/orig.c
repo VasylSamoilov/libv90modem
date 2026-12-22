@@ -991,8 +991,7 @@ int orig_snr_db10(const orig_t *o)
     }
     if (o->phase == ORIG_V32) {
         if (o->e.leg.v32.rate < 0 || o->e.leg.v32.retraining) return -1;
-        /* (no signal: the mean of before it went) */
-        return v32_snr_db10(&o->e.leg.v32, o->e.leg.v32.lost_run > 0 && o->e.leg.v32.mse_was[1] > 0 ? o->e.leg.v32.mse_was[1] : o->e.leg.v32.rx.mse);
+        return v32_snr_db10(&o->e.leg.v32, o->e.leg.v32.rx.mse);
     }
     if (o->phase == ORIG_HST) {
         /* the pump's receiver: holding back the forward one, holding
@@ -1005,7 +1004,7 @@ int orig_snr_db10(const orig_t *o)
     if (o->phase != ORIG_V22) return -1;
     /* as answer_snr_db10: 4096 = one unit squared, the points have a mean
      * power of 10 */
-    v = probe_db10(10 * 4096, v22rx_err(&o->e.leg.v22.rx));
+    v = probe_db10(10 * 4096, o->e.leg.v22.rx.mse > 0 ? o->e.leg.v22.rx.mse : 1);
     return v < 0 ? 0 : v > 600 ? 600 : v;
 }
 

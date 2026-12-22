@@ -132,9 +132,6 @@ void v22rx_clamp(v22rx_t *r, int on);
  * otherwise. `lost` != 0 also forgets the carrier and clock frequency
  * estimates, for a receiver that has lost equalisation. */
 void v22rx_retrain(v22rx_t *r, int lost);
-/* |error|^2 as mse, for the SNR: with the carrier gone, what the line gave
- * before (mse then holds the signal's last, fading symbols) */
-int32_t v22rx_err(const v22rx_t *r);
 /* received line level, RMS in 16-bit sample units (0 when no carrier) */
 int  v22rx_level(const v22rx_t *r);
 

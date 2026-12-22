@@ -155,8 +155,8 @@ static void gone(int mi, int who)
      * calls at 29 dB read 1 and 8 dB until 0.9.10) */
     v90m_get_stats(e->m, &s1);
     printf("          SNR %.1f dB before, %.1f dB after the end\n", s0.snr_db10 / 10.0, s1.snr_db10 / 10.0);
-    if (mi == 1 || mi == 5 || (mi == 0 && who)) CHECK(s1.snr_db10 >= s0.snr_db10 - 30 && s1.snr_db10 <= s0.snr_db10 + 30);
-    else CHECK(s1.snr_db10 < 0 || s1.snr_db10 >= 200);
+    /* (one reading: V.22bis on this clean line goes between 30 and 46 dB) */
+    CHECK(s0.snr_db10 < 0 ? s1.snr_db10 < 0 : s1.snr_db10 >= 300 || s1.snr_db10 >= s0.snr_db10 - 30);
     cp_free(&p);
 }
 

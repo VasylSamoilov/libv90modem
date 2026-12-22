@@ -404,7 +404,7 @@ static int snr_den(const answer_t *a, int64_t *num, int64_t *den)
     if (a->modulation != ANS_MOD_V22 && a->modulation != ANS_MOD_V22BIS) return -1;
     /* 4096 = one unit squared; the points (1 and 3 units on each axis)
      * have a mean power of 10, and the four of 1200 bit/s have just that */
-    *num = 10 * 4096; *den = v22rx_err(&a->v22.rx);
+    *num = 10 * 4096; *den = a->v22.rx.mse;
     return 0;
 }
 
