@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## 0.9.9 (2026-12-21)
+## 0.9.9 (2026-12-22)
 
 - V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not
   about half a second (467 ms at 3429 baud). A packet network's stall is
@@ -42,8 +42,11 @@ this library's own answering modem, never against a real modem or server.
   TRN1u, the receiver started 27 symbols late and the channel it measured
   was wrong: no PCM upstream rate fitted and the call went down to V.90
   (#163). The reporter's recording, replayed, now designs 41333 bit/s up.
-  Training heard where it was expected is received as before. Not yet tried
-  on a live call with such a modem.
+  Training heard where it was expected is received as before. An Intel
+  537EP driver calling us in simulation, its PCM upstream switched on
+  (AT+PIG=0), still does not connect in V.92: it acknowledges our CPd,
+  never sends its CPu, and retrains to V.90 some 9 s later. Why is not
+  known. At its default setting (+PIG=1) it connects in V.90 as before.
 - Calling, V.42: an answerer's ADP with no mark between its E and C is
   recognised. A U.S. Robotics 56K FAX EXT sends it so; we went on with the
   ODP, and the modem hung up some 1.4 s into data. Any program that places
