@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.10 (2026-12-22)
 
 - V.22, V.22bis and V.32bis, either role: a silence in data mode ends the
   call after 2.5 s, not 0.4 s, as V.34 and up since 0.9.9. In simulation all
@@ -16,6 +16,8 @@ this library's own answering modem, never against a real modem or server.
   end) ended the call before; all are ridden out now, without a retrain. A
   far end that hangs up without the host being told is noticed 2 s later
   than before. V.21, V.23 and Bell 103 keep their 400 ms.
+  On bench calls from a U.S. Robotics 56K modem, V.22, V.22bis, V.32bis
+  (both roles), V.34 and V.90 all came through silences of 1 and 2 s.
 - V.32bis: while there is no signal the receiver's error starts no
   renegotiation or retrain, and after 60 ms of it nothing more is handed on
   as data until the signal is back.
@@ -32,6 +34,7 @@ this library's own answering modem, never against a real modem or server.
   3 s before the end, so of the line and not of the silence that ended the
   call. That read some 8 dB in V.22bis, 1 dB in V.22, 19 dB in V.32bis
   (calling) and 21 to 26 dB in V.34 and V.90 on a bench line of 34 to 52.
+  Simulation only.
 
 ## 0.9.9 (2026-12-22)
 
