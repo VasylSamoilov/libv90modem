@@ -1738,6 +1738,26 @@ static void test_partial_odp(void)
     odp_at_timeout(14400, 900, 900, 8); CHECK_EQ_I(B.state, V42EC_ASYNC);
 }
 
+/* Originator: an ADP with no mark between E and C (test_detect,
+ * test_detect_adp_usr56k) ends the detection phase, and flags follow */
+static void test_adp_no_gap(void)
+{
+    static v42ec_t E;
+    v42ec_cfg_t c;
+    int i, flags = 0;
+    unsigned sr = 0;
+    v42ec_cfg_default(&c, 1);
+    v42ec_init(&E, &c);
+    v42ec_set_rates(&E, 14400, 14400);
+    for (i = 0; i < 20; i++) det_char(&E, (i & 1) ? 'C' : 'E', 0);
+    for (i = 0; i < 200; i++) {
+        sr = (sr << 1 | (unsigned)v42ec_tx_bit(&E)) & 0xff;
+        flags += sr == 0x7e;
+    }
+    CHECK_EQ_I(v42ec_state(&E), V42EC_ESTABLISH);
+    CHECK(flags >= 8);
+}
+
 /* v42ec_tick with any ms: past INT_MAX it expires the timers, not
  * extends them */
 static void test_tick_huge(void)
@@ -1794,6 +1814,7 @@ int main(void)
     test_coarse_timing();
     test_tick_huge();
     test_partial_odp();
+    test_adp_no_gap();
 
     /* V.44: its own cases, then the data tests above once more with V.44
      * doing the compression */

@@ -22,7 +22,7 @@
  * In data mode: rate renegotiation (9.8) started by either side, with the
  * silence the caller may ask for (V92D_SIL_*; we never ask), and cleardown
  * (9.11) by either side. An upstream signal
- * that stays away for half a second ends the module (V92D_ERR_CARRIER), as
+ * that stays away for 2.5 s ends the module (V92D_ERR_CARRIER), as
  * in ../modem/p34d: the Recommendation has no procedure for a caller that
  * is gone. The signal is looked for in the line as well as after the echo
  * canceller, and a line that brings only the idle code has no Ru in it,

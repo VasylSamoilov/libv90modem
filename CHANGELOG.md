@@ -8,6 +8,66 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.9.9 (2026-12-22)
+
+- V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not
+  about half a second (467 ms at 3429 baud). A packet network's stall is
+  longer than that now and then, and calls ended with the caller still there.
+  In simulation the answerer now comes through silences of 0.5 to 2.4 s: at
+  once, by a renegotiation, or (V.92 when the audio comes back shifted) by a
+  retrain. A caller who hangs up without the host being told is noticed 2 s
+  later than before. V.32bis, V.22bis, V.22 and the FSK modes keep their
+  400 ms. x2 and K56flex share the V.34 upstream's limit and have it too.
+- V.34 and V.90: the receiver's error watches stand still while there is no
+  signal. They asked for a renegotiation or a retrain into the silence.
+- Answering V.90: a renegotiation of ours that nobody answers ends the call
+  at its time limit only after half a second of silence. One silent symbol
+  was enough before, so a tone's pause could end a call that should have
+  had its retrain.
+- V.34, V.90, x2 and K56flex: an S that fades in or reaches us short is
+  still taken for S. Some callers come through a gateway that fades them in
+  after each silence, over some 30 ms: little was left of the 40 ms of S
+  with which a V.90 caller ends the DIL, we took its S-bar for random
+  symbols, and the start-up never went on. Replayed recordings of three
+  such calls: all six V.90 attempts in them go on to Phase 4, where none
+  did. That they then connect is not shown.
+- V.42 (LAPM): an I frame received twice is acknowledged, not answered with
+  REJ. The REJ made the far modem go back over all it had sent since, which
+  brought more repeats and more REJs: after one repeated frame a busy link
+  carried everything twice from then on.
+- Answering V.92: the receiver of the caller's training finds where TRN1u
+  began itself when the reversal before it was heard far off. An Intel
+  softmodem's Su to Su-bar reached us through some 20 samples of ringing
+  (from the SIP bridge in between, we think), the reversal was heard inside
+  TRN1u, the receiver started 27 symbols late and the channel it measured
+  was wrong: no PCM upstream rate fitted and the call went down to V.90
+  (#163). The reporter's recording, replayed, now designs 41333 bit/s up.
+  Training heard where it was expected is received as before. An Intel
+  537EP driver calling us in simulation, its PCM upstream switched on
+  (AT+PIG=0), still does not connect in V.92: it acknowledges our CPd,
+  never sends its CPu, and retrains to V.90 some 9 s later. Why is not
+  known. At its default setting (+PIG=1) it connects in V.90 as before.
+- Calling, V.42: an answerer's ADP with no mark between its E and C is
+  recognised. A U.S. Robotics 56K FAX EXT sends it so; we went on with the
+  ODP, and the modem hung up some 1.4 s into data. Any program that places
+  calls with the detection phase on could meet it. Found on the bench
+  (V.32bis at 14400): 4 of 4 calls failed before; all 60 since have LAPM
+  and carry data. V.42 asks for 8 to 16 marks; 22 were taken already.
+- Answering V.92: a CPd sent again because the caller did not answer the
+  first goes out without the acknowledge bit, as the first did. On the bench
+  a U.S. Robotics 56K FAX EXT now and then misses the first CPd; every
+  start-up with that bit in the repeat failed (6 of 6), and most without it
+  went on to data. Why the modem misses the first is not known.
+- Answering V.92: where the final trial of a CPd design is refused, the next
+  one takes the smallest modulus that carries the same rate, not one a
+  twelfth smaller each time. Of 1000 simulated lines capped at 33600 bit/s,
+  28 needed two or more further trials before and 7 do now; the rates stay
+  the same but for the odd line. Simulation only.
+- Answering V.92: the CPd design takes about a quarter fewer instructions on
+  ARMv5 and gives the same designs, bit for bit. It is still the
+  heaviest part of a start-up: a host that cannot keep up while it runs
+  sends gaps, and on the bench calls with such gaps often failed.
+
 ## 0.9.8 (2026-12-20)
 
 - V.90 answering: a caller that asks for a retrain (Tone A with its guard

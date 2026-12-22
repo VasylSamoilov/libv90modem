@@ -81,6 +81,21 @@ static int set_rate(v92_dsn_t *d, int lc) { return set_rate_of(d, lc, d->cfg.rat
  * when Ja allows no rate that LC carries (ST_TRIAL), never a design's */
 static int set_rate_any(v92_dsn_t *d, int lc) { return set_rate_of(d, lc, (1u << V92_UP_NUM_RATES) - 1, 0); }
 
+/* the smallest modulus that carries the rate lc carries (its moduli are
+ * left set): lowered from a larger one, the moduli come out uneven
+ * (M0 over 2 M3), which costs power and makes x(n) peak */
+static int least_lc(v92_dsn_t *d, int lc)
+{
+    int lo = d->base, hi = lc, drn;     /* lo: too small, hi: enough */
+    if (set_rate(d, lc) == 0) return 0;
+    drn = d->cpd.drn;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        if (set_rate(d, mid) != 0 && d->cpd.drn == drn) hi = mid; else lo = mid;
+    }
+    return set_rate(d, hi) ? hi : 0;
+}
+
 /* num / den * 2^q for 0 <= num, 0 < den, without losing the top bits */
 static int64_t ratio(int64_t num, int64_t den, int q)
 {
@@ -109,17 +124,48 @@ static int64_t dot(const int32_t *a, const int32_t *b, int n)
     return acc;
 }
 
+/* sum over n of a[k] b[k], and of a[k] b[-k] */
+static int64_t mac_up(const int32_t *a, const int32_t *b, int n)
+{
+    int64_t acc = 0;
+    for (; n >= 4; n -= 4, a += 4, b += 4) {
+        acc += (int64_t)a[0] * b[0]; acc += (int64_t)a[1] * b[1];
+        acc += (int64_t)a[2] * b[2]; acc += (int64_t)a[3] * b[3];
+    }
+    for (; n > 0; n--) acc += (int64_t)*a++ * *b++;
+    return acc;
+}
+static int64_t mac_down(const int32_t *a, const int32_t *b, int n)
+{
+    int64_t acc = 0;
+    for (; n >= 4; n -= 4, a += 4, b -= 4) {
+        acc += (int64_t)a[0] * b[0]; acc += (int64_t)a[1] * b[-1];
+        acc += (int64_t)a[2] * b[-2]; acc += (int64_t)a[3] * b[-3];
+    }
+    for (; n > 0; n--) acc += (int64_t)*a++ * *b--;
+    return acc;
+}
+
 /* What the taps of g outside the cursor and the feedback make of the x(n)
  * so far (x: linear * 2^V92_XQ; n: its number). Linear. */
+static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
+{
+    int64_t acc = 0;
+    while (j < end) {
+        /* the x(n - j) down to the ring's first, then from its last */
+        int at = (n - j) & 255, m = end - j <= at ? end - j : at + 1;
+        acc += mac_down(d->g + j, d->xh + at, m);
+        j += m;
+    }
+    return acc;
+}
 static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
 {
-    int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1, j;
-    int64_t acc = 0;
+    int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1;
+    int64_t acc;
     d->xh[n & 255] = x;
-    for (j = 0; j < ng; j++) {
-        if (j == D && (j += d->lp1 + 1) >= ng) break;    /* the feedback taps reach the end of g */
-        acc += (int64_t)d->g[j] * d->xh[(n - j) & 255];
-    }
+    if (D < 0 || D >= ng) acc = isi_run(d, n, 0, ng);
+    else acc = isi_run(d, n, 0, D) + isi_run(d, n, D + d->lp1 + 1, ng);     /* (the feedback taps may reach the end of g) */
     return acc / ((int64_t)d->g0 << V92_XQ);
 }
 
@@ -187,7 +233,7 @@ int v92_dsn_step(v92_dsn_t *d)
             if (d->i > D && d->i <= D + d->lp1) { d->g[d->i] = 0; n--; continue; }
             if (j0 < 0) j0 = 0;
             if (j1 > V92_CH_NTAP - 1) j1 = V92_CH_NTAP - 1;
-            for (j = j0; j <= j1; j++) acc += (int64_t)d->hn[j] * d->cp[d->i - j];
+            if (j1 >= j0) acc = mac_down(d->hn + j0, d->cp + (d->i - j0), j1 - j0 + 1);
             if (!fits32(acc / 16384)) DIVERGED(d);
             d->g[d->i] = (int32_t)(acc / 16384);
         }
@@ -197,8 +243,7 @@ int v92_dsn_step(v92_dsn_t *d)
     case ST_CORR:
         /* q = A' t + lambda p */
         for (n = 0; n < 16 && d->i < d->lz2; n++, d->i++) {
-            int64_t acc = 0, q;
-            for (j = 0; j < V92_CH_NTAP; j++) acc += (int64_t)d->hn[j] * d->g[d->i + j];
+            int64_t acc = mac_up(d->hn, d->g + d->i, V92_CH_NTAP), q;
             q = acc / 16384 + (((int64_t)d->lambda * d->cp[d->i]) >> 30);
             if (!fits32(acc / 16384) || !fits32(q)) DIVERGED(d);
             d->cq[d->i] = (int32_t)q;
@@ -511,7 +556,12 @@ int v92_dsn_step(v92_dsn_t *d)
                     return 0;
                 }
             }
-            d->lc -= d->lc / 12 + 1;
+            {
+                /* the least modulus of the same rate, if that is lower
+                 * than a cut: those between would be refused as well */
+                int m = least_lc(d, d->lc), l = d->lc - d->lc / 12 - 1;
+                d->lc = (int16_t)(m > 0 && m < l ? m : l);
+            }
             d->lo = d->hi = d->lc;
             d->cut++;
             if (d->lc <= d->base) { d->st = ST_FAIL; return V92_DSN_ERR_RATE; }

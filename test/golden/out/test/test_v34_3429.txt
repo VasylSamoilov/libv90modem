@@ -78,9 +78,9 @@
   noise bursts 1 s every 5.00 s, 15 dB down, 88 s: 2 drops, 17 renegotiations, at most 7 between two; retrained, 14400 bit/s
   noise bursts 1 s every 6.00 s, 15 dB down, 88 s: 0 drops, 15 renegotiations, at most 15 between two; in data, 31200 bit/s
   noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 60 ms of silence before each, 88 s: 1 drops, 16 renegotiations, at most 15 between two; in data, 12000 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 60 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
   noise bursts 1 s every 3 s, 15 dB down, 20 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 60 ms of comfort noise before each, 88 s: 1 drops, 16 renegotiations, at most 15 between two; in data, 12000 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 60 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 15 between two; in data, 31200 bit/s
   noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence 0.5 s into each, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 9600 bit/s
   x2 offered, our V.34 caller, mu-law, MPs at 33600: x2's JM and INFO0a, 3429 sym/s, 33600 / 33600 bit/s (MPs past the rule)
   x2 offered, our V.34 caller, mu-law, TRN's rule: x2's JM and INFO0a, 3429 sym/s, 28800 / 31200 bit/s

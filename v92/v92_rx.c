@@ -68,7 +68,7 @@ static int find_cursor(v92_trn_t *t)
 {
     int j, c = 8;
     int64_t best = -1, hp;
-    for (j = 8; j <= 56; j++) {
+    for (j = V92_TRN_CUR_LO; j <= V92_TRN_CUR_HI; j++) {
         int64_t a = t->h[j] < 0 ? -t->h[j] : t->h[j];
         if (a > best) { best = a; c = j; }
     }
@@ -103,6 +103,53 @@ static void estimate(v92_trn_t *t, int32_t ke)
     t->nest++;
 }
 
+/* Where TRN1u really began. The owner starts the receiver from the caller's
+ * reversal into Su-bar or Ru-bar (v92_p6_t), which a transient on the line
+ * can hide: something on the way (a SIP bridge's filter, we think) rang for
+ * some 20 samples across an Intel softmodem's Su to Su-bar, the reversal
+ * was heard 7 samples into TRN1u and the receiver started 27 symbols late:
+ * the channel's peak at tap 1, outside the cursor's reach. So, before the estimator's first step, the
+ * samples taken so far are lined up with the known start of TRN1u at every
+ * delay that puts the peak from tap V92_CH_LEAD - V92_TRN_ALIGN_LATE (the
+ * receiver started that late) to the estimate's last; if the best is
+ * outside the cursor's range (V92_TRN_CUR_LO..HI), the symbols are numbered
+ * afresh so it falls on V92_TRN_ALIGN_TAP. Within the range nothing changes. */
+static void align(v92_trn_t *t)
+{
+    static const int lo = V92_CH_LEAD - (V92_CH_NTAP - 1), hi = V92_TRN_ALIGN_LATE;
+    int8_t s[V92_TRN_ALIGN_K1 + V92_TRN_ALIGN_LATE];
+    int16_t nb[256];
+    v92_sgn_t g;
+    int64_t best = -1, sum = 0;
+    int32_t m, sh;
+    int i, k, lag, c, bl = 0;
+    v92_sgn_init(&g, 0);
+    for (i = 0; i < (int)sizeof s; i++) s[i] = (int8_t)V92_UP_SIGN(v92_sgn_tx_trn(&g));
+    for (k = V92_TRN_ALIGN_K0; k < V92_TRN_ALIGN_K1; k++) sum += t->rb[k & 255] < 0 ? -t->rb[k & 255] : t->rb[k & 255];
+    for (lag = lo; lag <= hi; lag++) {
+        int64_t a = 0;
+        for (k = V92_TRN_ALIGN_K0; k < V92_TRN_ALIGN_K1; k++)
+            if (k + lag >= 0) a += (int64_t)t->rb[k & 255] * s[k + lag];
+        if (a < 0) a = -a;
+        if (a > best) { best = a; bl = lag; }
+    }
+    /* TRN1u found only where it stands out: the fit is at least half of all
+     * that came. Real trainings measured 0.8 to 1 (the simulated channels
+     * and the recorded calls; 1 through a channel of one tap), a hole in the
+     * line filled with noise 0.26 to 0.28, the best of 136 delays on noise.
+     * Else the receiver goes on as before and fails, if it does, as before */
+    if (best * 2 < sum) return;
+    c = V92_CH_LEAD - bl;                       /* the peak's tap */
+    if (c >= V92_TRN_CUR_LO && c <= V92_TRN_CUR_HI) return;
+    sh = c - V92_TRN_ALIGN_TAP;                 /* symbol m is numbered m + sh from now on */
+    for (m = t->mref + sh - 255; m <= t->mref + sh; m++) {
+        int32_t o = m - sh;
+        nb[m & 255] = (int16_t)(o >= 0 && o < t->mref && o > t->mref - 256 ? t->sb[o & 255] : 0);
+    }
+    memcpy(t->sb, nb, sizeof nb);
+    t->mref += sh;
+}
+
 int v92_trn_tick(v92_trn_t *t, int16_t r)
 {
     int32_t k = t->k++, ke = k - V92_TRN_DL, m, y, d, e;
@@ -115,6 +162,7 @@ int v92_trn_tick(v92_trn_t *t, int16_t r)
         t->mref++;
     }
     if (t->eq_on == 2) return -1;
+    if (k == V92_TRN_ALIGN_K1 && t->nest == 0 && !t->eq_on && !t->est_off) align(t);
     /* every symbol in the estimator's span must be one of TRN1u: wait 80 */
     if (ke >= 80 && !t->est_off) {
         estimate(t, ke);

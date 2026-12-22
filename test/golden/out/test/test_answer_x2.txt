@@ -22,7 +22,7 @@
   x2 client silent after its marker: the call ended 5.93 s later, error 2, x2_failed 1
   x2 client silent after its J: the call ended 3.02 s later, error 3, x2_failed 1
   x2 client silent after its MP: the call ended 6.61 s later, error 8, x2_failed 1
-  x2 client silent in data mode: the call ended 0.53 s later, error 10, x2_failed 0
+  x2 client silent in data mode: the call ended 2.53 s later, error 10, x2_failed 0
   x2 rate changes to 8 and 14, no pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.020 s after it began, data again 0.92 s after it
      client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36150 (0 lost)
      down 1084273 bits 0 bad (76442 after the last change); up 748056 bits 0 bad (50040 after), the client's S: 264 bits lost, 0 extra; upstream SNR 36.1 dB
@@ -75,10 +75,10 @@
      retrain 2 at 23.89 s: data again 8.11 s later
      words down 13644 (lost 0, breaks 0), up 11204 (lost 628, breaks 2); down 32000 / up 24000 bit/s
   x2 server_rt_off (its upstream muted): NO DATA, end 2 (error 10); retrains 0 (client 0, ours 0; counted 0, far 0), last cause 0
-     words down 7051 (lost 0, breaks 0), up 5235 (lost 0, breaks 0); down 32000 / up 24000 bit/s
+     words down 11052 (lost 0, breaks 0), up 5235 (lost 0, breaks 0); down 32000 / up 24000 bit/s
   x2 server_rt_on (its upstream muted, the option): data, end 0 (error 0); retrains 1 (client 0, ours 1; counted 1, far 0), last cause 4
-     retrain 1 at 14.41 s: data again 8.11 s later
-     words down 22007 (lost 2, breaks 1), up 17140 (lost 1013, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 16.41 s: data again 8.11 s later
+     words down 22007 (lost 2, breaks 1), up 14140 (lost 4013, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its Phase 3): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 13.82 s: data again 8.33 s later

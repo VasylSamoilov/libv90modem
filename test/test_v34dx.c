@@ -846,7 +846,7 @@ int main(void)
         while (P.n < t + 8000L * 6 && P.a.state == DX_DATA) pair_run(8);
         CHECK(P.a.state == DX_RETRAIN || (P.a.state == DX_FAILED && P.a.error == DX_ERR_CARRIER));
         printf("  caller's signal lost in data mode: %s after %ld ms\n", P.a.state == DX_RETRAIN ? "retrain" : "carrier lost", (P.n - t) / 8);
-        CHECK(P.n - t < 8 * 2000);
+        CHECK(P.n - t < 8 * 2700);
         /* the call modem alone: no S at all */
         lc = CLEAN; lc.mute_ac = 1;
         pair_init(&a, &c, &lc);

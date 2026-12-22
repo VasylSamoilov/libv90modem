@@ -1,4 +1,7 @@
   3200 clean, 6 gaps / phases / +-90 ppm: resumed 6 of 6, worst mse after 300 symbols -30.0 dB
   3000, 32 dB, 6 gaps / phases / +-60 ppm: worst mse after 300 symbols -29.1 dB
   tilted line (high-pass 500 Hz), -50 ppm, 16 timing phases: resumed 16 of 16
-sres: 107 checks, 0 failures
+  S of 54 symbols, gap 9795, SCR before it: found 1, 800 symbols, 2 errors, mse -16.5 dB
+  a short S, 48 to 96 symbols: resumed 47 of 48
+  S faded in over 30 ms: resumed 57 of 60
+sres: 337 checks, 0 failures

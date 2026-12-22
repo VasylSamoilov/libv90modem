@@ -89,9 +89,9 @@ the modem starts at sample 0 of the recording (0.000 s); times are the recording
           receiver: mode 4, mse -90.0 dB, gain 298, symbols 18157, timing 0/0, freq 22032, got_cpt 0, tx signal 4
       p34   6.00 s state  4  line       6 rms -> after the canceller      10 rms (3.9 dB), delay 1452, mu -1, sres_in_s 0
           receiver: mode 4, mse -90.0 dB, gain 298, symbols 18797, timing 0/0, freq 22032, got_cpt 0, tx signal 4
- 11.867 s    Phase 3/4 state 5 (error 0)
+ 11.866 s    Phase 3/4 state 5 (error 0)
       p34   6.20 s state  5  line    1397 rms -> after the canceller    1397 rms (0.0 dB), delay 1452, mu -1, sres_in_s 1
-          receiver: mode 4, mse -24.6 dB, gain 298, symbols 19437, timing 0/1, freq 22032, got_cpt 0, tx signal 6
+          receiver: mode 4, mse -24.7 dB, gain 298, symbols 19437, timing 0/1, freq 22032, got_cpt 0, tx signal 6
       p34   6.40 s state  5  line    1997 rms -> after the canceller    1997 rms (-0.0 dB), delay 1452, mu -1, sres_in_s 1
           receiver: mode 4, mse -34.2 dB, gain 298, symbols 20077, timing 0/1, freq 22032, got_cpt 0, tx signal 6
       p34   6.60 s state  5  line    1997 rms -> after the canceller    1997 rms (0.0 dB), delay 1452, mu -1, sres_in_s 1

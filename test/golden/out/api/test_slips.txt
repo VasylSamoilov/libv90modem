@@ -2,19 +2,23 @@ slips: the V.92 answerer's rate-up through the API (#31)
   V.92 noise RMS 100 for 800 ms: 37333 bit/s up, dropped to 26666, at the end 26666; records: 1 drop(s), 0 up_step, 0 other; call up
   V.92 noise RMS 100 for 800 ms, the rate-up on: 37333 bit/s up, dropped to 26666, at the end 37333, back 12.5 s after the burst; records: 1 drop(s), 1 up_step, 0 other; call up
 slips: repeated late packets heard by the answerer, and its rate
-  V.34 one: checked 331018, wrong 0; answerer reneg 1/0 retrain 0/0, caller reneg 0/1 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
+  V.34 one: checked 330730, wrong 0; answerer reneg 1/0 retrain 0/0, caller reneg 0/1 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
       last: answerer reneg rx_errors, caller reneg far
   V.34 far: dropped to yes, back 1.3 s after the caller's burst began; checked 647510, wrong 0; answerer reneg 1/3 retrain 0/0, caller reneg 2/2 retrain 0/0; below 31200: 5.5 s (longest 5.5 s), at the end 31200; delivered while stopped 738
       last: answerer reneg far, caller reneg ours
-  V.34 burst, slips 15 s: dropped yes, back 12.9 s after falling; restores for the frames 0 (more than a step 0); checked 1829764, wrong 0; answerer reneg 7/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 15.1 s (longest 15.1 s), at the end 31200; delivered while stopped 2312
+  V.34 burst, slips 15.000 s: dropped yes, back 12.9 s after falling; restores for the frames 0 (more than a step 0); checked 1828642, wrong 0; answerer reneg 7/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 15.1 s (longest 15.1 s), at the end 31200; delivered while stopped 2345
       last: answerer reneg rx_errors, caller reneg far
-  V.34 burst, slips 7 s: dropped yes, back 15.9 s after falling; restores for the frames 0 (more than a step 0); checked 3580518, wrong 0; answerer reneg 23/0 retrain 0/0, caller reneg 0/24 retrain 0/0; below 31200: 18.1 s (longest 18.1 s), at the end 31200; delivered while stopped 3333
+  V.34 burst, slips 7.000 s: dropped yes, back 15.8 s after falling; restores for the frames 1 (more than a step 0); checked 3532135, wrong 0; answerer reneg 23/0 retrain 0/0, caller reneg 0/24 retrain 0/0; below 31200: 17.9 s (longest 17.9 s), at the end 31200; delivered while stopped 3333
       last: answerer reneg rx_errors, caller reneg far
-  V.34 burst, slips 6 s: dropped yes, back 39.4 s after falling; restores for the frames 0 (more than a step 0); checked 3356452, wrong 0; answerer reneg 26/0 retrain 0/0, caller reneg 0/27 retrain 0/0; below 31200: 41.6 s (longest 41.6 s), at the end 31200; delivered while stopped 325
+  V.34 burst, slips 6.000 s: dropped yes, back 39.4 s after falling; restores for the frames 0 (more than a step 0); checked 3350687, wrong 0; answerer reneg 26/0 retrain 0/0, caller reneg 0/27 retrain 0/0; below 31200: 41.6 s (longest 41.6 s), at the end 31200; delivered while stopped 471
       last: answerer reneg rx_errors, caller reneg far
-  V.34 burst, slips 5 s: dropped yes, back 33.4 s after falling; restores for the frames 2 (more than a step 0); checked 3102791, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 35.6 s (longest 35.6 s), at the end 31200; delivered while stopped 679
+  V.34 burst, slips 5.000 s: dropped yes, back 33.4 s after falling; restores for the frames 1 (more than a step 0); checked 3139375, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 35.6 s (longest 35.6 s), at the end 31200; delivered while stopped 39
       last: answerer reneg rx_errors, caller reneg far
-  V.34 irregular seed 5: dropped no, back 45.3 s after falling; restores for the frames 0 (more than a step 0); checked 7006075, wrong 0; answerer reneg 36/0 retrain 1/0, caller reneg 0/37 retrain 0/1; below 31200: 45.3 s (longest 45.3 s), at the end 31200; delivered while stopped 6551
+  V.34 burst, slips 5.035 s: dropped yes, back 33.6 s after falling; restores for the frames 0 (more than a step 0); checked 3178657, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 35.8 s (longest 35.8 s), at the end 31200; delivered while stopped 146
+      last: answerer reneg rx_errors, caller reneg far
+  V.34 burst, slips 5.070 s: dropped yes, back 33.8 s after falling; restores for the frames 2 (more than a step 0); checked 3085731, wrong 0; answerer reneg 30/0 retrain 0/0, caller reneg 0/31 retrain 0/0; below 31200: 36.0 s (longest 36.0 s), at the end 31200; delivered while stopped 506
+      last: answerer reneg rx_errors, caller reneg far
+  V.34 irregular seed 5: dropped no, back 14.2 s after falling; restores for the frames 0 (more than a step 0); checked 6951228, wrong 0; answerer reneg 34/0 retrain 1/0, caller reneg 0/36 retrain 0/1; below 31200: 45.6 s (longest 31.3 s), at the end 31200; delivered while stopped 4215
       last: answerer reneg rx_errors, caller reneg far
   V.34 noise 1500 ms every 7000 ms: checked 3191820, wrong 0; answerer reneg 9/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 190.7 s (longest 68.1 s), at the end 16800; delivered while stopped 7918
       last: answerer reneg rx_errors, caller reneg far
@@ -31,43 +35,47 @@ slips: repeated late packets heard by the answerer, and its rate
       last: answerer retrain ours, caller retrain far
   V.34 retrain in a burst, the training watch on, the burst staying: data again at 12000 bit/s, at the end 12000; noisy_training records 0; checked 1227840, wrong 0; answerer reneg 1/0 retrain 1/0, caller reneg 0/1 retrain 0/1; below 31200: 102.2 s (longest 102.2 s), at the end 12000; delivered while stopped 0
       last: answerer retrain host, caller retrain far
-  V.34 slips  6 s / 20 ms: checked 2863408, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
+  V.34 slips  6 s / 20 ms: checked 2858636, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  6 s / 40 ms: checked 2795092, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 292
+  V.34 slips  6 s / 40 ms: checked 2777460, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 364
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  7 s / 20 ms: checked 2995054, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
+  V.34 slips  7 s / 20 ms: checked 2991026, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  7 s / 40 ms: checked 2994874, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
+  V.34 slips  7 s / 40 ms: checked 2980003, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  8 s / 20 ms: checked 3083435, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 72
+  V.34 slips  8 s / 20 ms: checked 3079854, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 363
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  8 s / 40 ms: checked 3083845, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
+  V.34 slips  8 s / 40 ms: checked 2994165, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  9 s / 20 ms: checked 3128829, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 218
+  V.34 slips  9 s / 20 ms: checked 3125366, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips  9 s / 40 ms: checked 3128889, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 72
+  V.34 slips  9 s / 40 ms: checked 3071400, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 145
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips 12 s / 20 ms: checked 3303587, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
+  V.34 slips 12 s / 20 ms: checked 3301160, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 217
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips 12 s / 40 ms: checked 3303652, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
+  V.34 slips 12 s / 40 ms: checked 3294737, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 145
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips 15 s / 20 ms: checked 3392770, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
+  V.34 slips 15 s / 20 ms: checked 3390925, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
       last: answerer reneg rx_errors, caller reneg far
-  V.34 slips 15 s / 40 ms: checked 3391283, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
+  V.34 slips 15 s / 40 ms: checked 3384492, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
       last: answerer reneg rx_errors, caller reneg far
-  V.90 one: checked 331155, wrong 0; answerer reneg 1/0 retrain 0/0, caller reneg 0/1 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
+  V.90 one: checked 330860, wrong 0; answerer reneg 1/0 retrain 0/0, caller reneg 0/1 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 0
       last: answerer reneg rx_errors, caller reneg far
-  V.90 far: dropped to yes, back 7.4 s after the caller's burst began; checked 468943, wrong 0; answerer reneg 1/0 retrain 0/1, caller reneg 0/2 retrain 1/0; below 31200: 11.5 s (longest 11.5 s), at the end 31200; delivered while stopped 0
+  V.90 far: dropped to yes, back 7.4 s after the caller's burst began; checked 468938, wrong 0; answerer reneg 1/0 retrain 0/1, caller reneg 0/2 retrain 1/0; below 31200: 11.5 s (longest 11.5 s), at the end 31200; delivered while stopped 0
       last: answerer retrain far, caller retrain rx_errors
-  V.90 burst, slips 15 s: dropped yes, back 12.8 s after falling; restores for the frames 0 (more than a step 0); checked 1832070, wrong 0; answerer reneg 7/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 14.9 s (longest 14.9 s), at the end 31200; delivered while stopped 1681
+  V.90 burst, slips 15.000 s: dropped yes, back 12.8 s after falling; restores for the frames 0 (more than a step 0); checked 1786052, wrong 0; answerer reneg 7/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 14.9 s (longest 14.9 s), at the end 31200; delivered while stopped 1719
       last: answerer reneg rx_errors, caller reneg far
-  V.90 burst, slips 7 s: dropped yes, back 28.2 s after falling; restores for the frames 1 (more than a step 0); checked 3246556, wrong 0; answerer reneg 21/0 retrain 1/0, caller reneg 0/22 retrain 0/1; below 31200: 30.4 s (longest 30.4 s), at the end 31200; delivered while stopped 2479
+  V.90 burst, slips 7.000 s: dropped yes, back 15.9 s after falling; restores for the frames 0 (more than a step 0); checked 3538312, wrong 0; answerer reneg 23/0 retrain 0/0, caller reneg 0/24 retrain 0/0; below 31200: 18.0 s (longest 18.0 s), at the end 31200; delivered while stopped 2335
       last: answerer reneg rx_errors, caller reneg far
-  V.90 burst, slips 6 s: dropped yes, back 39.4 s after falling; restores for the frames 3 (more than a step 0); checked 3209118, wrong 0; answerer reneg 26/0 retrain 0/0, caller reneg 0/27 retrain 0/0; below 31200: 41.5 s (longest 41.5 s), at the end 31200; delivered while stopped 555
+  V.90 burst, slips 6.000 s: dropped yes, back 39.4 s after falling; restores for the frames 0 (more than a step 0); checked 3313944, wrong 0; answerer reneg 26/0 retrain 0/0, caller reneg 0/27 retrain 0/0; below 31200: 41.5 s (longest 41.5 s), at the end 31200; delivered while stopped 258
       last: answerer reneg rx_errors, caller reneg far
-  V.90 burst, slips 5 s: dropped yes, back 33.4 s after falling; restores for the frames 2 (more than a step 0); checked 3107365, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 35.5 s (longest 35.5 s), at the end 31200; delivered while stopped 308
+  V.90 burst, slips 5.000 s: dropped yes, back 83.4 s after falling; restores for the frames 5 (more than a step 0); checked 2363731, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 85.5 s (longest 85.5 s), at the end 31200; delivered while stopped 3097
       last: answerer reneg rx_errors, caller reneg far
-  V.90 irregular seed 5: dropped no, back 24.2 s after falling; restores for the frames 0 (more than a step 0); checked 7482727, wrong 0; answerer reneg 37/0 retrain 0/0, caller reneg 0/37 retrain 0/0; below 31200: 24.2 s (longest 24.2 s), at the end 31200; delivered while stopped 5747
+  V.90 burst, slips 5.035 s: dropped yes, back 33.6 s after falling; restores for the frames 0 (more than a step 0); checked 3144612, wrong 0; answerer reneg 31/0 retrain 0/0, caller reneg 0/32 retrain 0/0; below 31200: 35.7 s (longest 35.7 s), at the end 31200; delivered while stopped 112
+      last: answerer reneg rx_errors, caller reneg far
+  V.90 burst, slips 5.070 s: dropped yes, back 33.8 s after falling; restores for the frames 1 (more than a step 0); checked 3110391, wrong 0; answerer reneg 30/0 retrain 0/0, caller reneg 0/31 retrain 0/0; below 31200: 36.0 s (longest 36.0 s), at the end 31200; delivered while stopped 213
+      last: answerer reneg rx_errors, caller reneg far
+  V.90 irregular seed 5: dropped no, back 24.3 s after falling; restores for the frames 0 (more than a step 0); checked 7418261, wrong 0; answerer reneg 38/0 retrain 0/0, caller reneg 0/38 retrain 0/0; below 31200: 24.3 s (longest 24.3 s), at the end 31200; delivered while stopped 5925
       last: answerer reneg rx_errors, caller reneg far
   V.90 noise 1500 ms every 7000 ms: checked 3185898, wrong 0; answerer reneg 9/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 190.6 s (longest 68.1 s), at the end 16800; delivered while stopped 5085
       last: answerer reneg rx_errors, caller reneg far
@@ -84,28 +92,28 @@ slips: repeated late packets heard by the answerer, and its rate
       last: answerer retrain ours, caller retrain far
   V.90 retrain in a burst, the training watch on, the burst staying: data again at 14400 bit/s, at the end 14400; noisy_training records 0; checked 1436963, wrong 0; answerer reneg 1/0 retrain 1/0, caller reneg 0/1 retrain 0/1; below 31200: 99.7 s (longest 99.7 s), at the end 14400; delivered while stopped 0
       last: answerer retrain host, caller retrain far
-  V.90 slips  6 s / 20 ms: checked 2871710, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 438
+  V.90 slips  6 s / 20 ms: checked 2866875, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 290
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  6 s / 40 ms: checked 2802499, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 290
+  V.90 slips  6 s / 40 ms: checked 2854628, wrong 0; answerer reneg 20/0 retrain 0/0, caller reneg 0/20 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  7 s / 20 ms: checked 3002480, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 291
+  V.90 slips  7 s / 20 ms: checked 2998397, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  7 s / 40 ms: checked 2929313, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
+  V.90 slips  7 s / 40 ms: checked 2841036, wrong 0; answerer reneg 17/0 retrain 0/0, caller reneg 0/17 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  8 s / 20 ms: checked 3089697, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
+  V.90 slips  8 s / 20 ms: checked 3086058, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  8 s / 40 ms: checked 3010026, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
+  V.90 slips  8 s / 40 ms: checked 2923275, wrong 0; answerer reneg 15/0 retrain 0/0, caller reneg 0/15 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 364
+      last: answerer reneg rx_frames, caller reneg far
+  V.90 slips  9 s / 20 ms: checked 3130371, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  9 s / 20 ms: checked 3133721, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
+  V.90 slips  9 s / 40 ms: checked 3076244, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 364
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips  9 s / 40 ms: checked 3134274, wrong 0; answerer reneg 14/0 retrain 0/0, caller reneg 0/14 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
+  V.90 slips 12 s / 20 ms: checked 3305373, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips 12 s / 20 ms: checked 3307829, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
+  V.90 slips 12 s / 40 ms: checked 3242074, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 292
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips 12 s / 40 ms: checked 3307807, wrong 0; answerer reneg 10/0 retrain 0/0, caller reneg 0/10 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
+  V.90 slips 15 s / 20 ms: checked 3393653, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 219
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips 15 s / 20 ms: checked 3395650, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
+  V.90 slips 15 s / 40 ms: checked 3388139, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 146
       last: answerer reneg rx_errors, caller reneg far
-  V.90 slips 15 s / 40 ms: checked 3394925, wrong 0; answerer reneg 8/0 retrain 0/0, caller reneg 0/8 retrain 0/0; below 31200: 0.0 s (longest 0.0 s), at the end 31200; delivered while stopped 73
-      last: answerer reneg rx_errors, caller reneg far
-slips: 224 checks, 0 failures
+slips: 238 checks, 0 failures

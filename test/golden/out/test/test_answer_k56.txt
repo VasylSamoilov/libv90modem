@@ -33,7 +33,7 @@
   K56flex client silent before its J24: the call ended 1.87 s later, error 3, k56_failed 1, lost 0
   K56flex client silent before its MP: the call ended 6.04 s later, error 5, k56_failed 1, lost 0
   K56flex client silent before its E: the call ended 1.99 s later, error 7, k56_failed 1, lost 0
-  K56flex client silent in data mode: the call ended 0.53 s later, error 9, k56_failed 0, lost 1
+  K56flex client silent in data mode: the call ended 2.53 s later, error 9, k56_failed 0, lost 1
   K56flex client, J24 octet C0 (pad code 3): the call ended 5.69 s after ANS_K56, error 4, k56_failed 1
   K56flex client, MP rate_ac 0: the call ended 6.30 s after ANS_K56, error 6, k56_failed 1
   K56flex client, MP mask 0: the call ended 6.30 s after ANS_K56, error 6, k56_failed 1

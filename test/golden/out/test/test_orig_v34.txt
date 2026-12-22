@@ -10,7 +10,7 @@
   good line, the answerer clears     3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
   the answerer's cleardown: over in 250 ms
   good line, the answerer goes away  3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
-  answerer gone: over after 520 ms, 0 retrain(s)
+  answerer gone: over after 2550 ms, 0 retrain(s)
   good line, a retrain's Phase 2 bounded 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
   a retrain's Phase 2 for 30 s: v34orig 5 (error 3), orig end 8
   good line, a retrain's Phase 2 fails 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371

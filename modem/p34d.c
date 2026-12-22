@@ -635,7 +635,8 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
              * the line bringing noise or a tone after its hang-up; or it is
              * there and noise hid our Rd or its S. The retrain tells them
              * apart: its Phase 2 fails with nobody there (the answerer:
-             * lost, P34_RD_RETRAIN). Silence now, or a second Rd unanswered
+             * lost, P34_RD_RETRAIN). Silence for half a second now (0.9.9; one
+             * symbol of it before, as a tone's pause is), or a second Rd unanswered
              * in the call, is the caller gone: a lost call, as the calling
              * side's renegotiation that runs out */
             if (p->rxmode != RX_DATA) retrain(p, 1);
@@ -644,7 +645,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
              * the caller-gone rule, which a caller ignoring our Rd would
              * otherwise meet at its second slip (line E review I1) */
             else if (p->up_flags & P34_RN_FRAMES) retrain(p, WHY_RX_FRAMES);
-            else if (p->up.quiet > 0 || p->rd_unanswered == P34_RD_SPENT) fail(p, P34_ERR_CARRIER);
+            else if (p->up.quiet > p->cfg.sym_rate / 2 || p->rd_unanswered == P34_RD_SPENT) fail(p, P34_ERR_CARRIER);
             else { p->rd_unanswered = P34_RD_RETRAIN; retrain(p, WHY_RX_LOST); }
         }
         break;

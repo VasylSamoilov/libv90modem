@@ -33,7 +33,9 @@
 #define V34UP_MEAN_SYMS  1024   /* the error's mean for rate_down (mse_m): a first-order average
                                    of this many symbols, about 0.6 s of them weighed (0.8.0 F20) */
 #define V34UP_DEAD_MSE   (65536 / 8)    /* -9 dB: nothing is being received */
-#define V34UP_LOSS_SYMS  1600   /* about half a second without signal */
+#define V34UP_LOSS_MS    2500   /* so long without signal ends it. 1600 symbols (467 ms at
+                                   3429) until 0.9.9: a bearer's stall is longer now and then,
+                                   and calls ended on audio that came back */
 #define V34UP_SURE_QBAD  64    /* QRX_SURE off after this many symbols in a row over the limit */
 #define V34UP_NO_HOLE    0x3fffffff     /* since_hole: none seen */
 #define V34UP_RUN_GOOD   16     /* symbols in a row under the limit that end a run (v34up_t.run):
@@ -94,7 +96,7 @@ enum {
     V34UP_DEAD,     /* nothing received for V34UP_BAD_SYMS (watch_dead) */
     V34UP_SLOW,     /* the error above mse_limit for V34UP_BAD_SYMS more symbols than under
                        it (watch_slow) */
-    V34UP_LOST,     /* no signal for V34UP_LOSS_SYMS */
+    V34UP_LOST,     /* no signal for V34UP_LOSS_MS */
     V34UP_FRAMES    /* the decoder out of step with the far encoder's frames
                        (v34_rx_frames_lost: the stream moved by whole symbols);
                        with watch_dead, once B1 has passed, after the others */

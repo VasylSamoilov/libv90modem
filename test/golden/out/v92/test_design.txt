@@ -14,14 +14,39 @@
   line 0, echo as loud mu-law amp 1400 noise 3 echo 1400: 26666 bit/s, M 12 of 28, 4G 225, delay 115, power 1.00 (limit 1), ISI -57.0 dB, rho 1.04, x rms max 1274, peak 2.19, 0 cuts, 8060 steps, 118680 bits, 0 errors
   the same, linear A/D mu-law amp 1400 noise 3 echo 1400: 41333 bit/s, M 43 of 128, 4G 226, delay 115, power 0.95 (limit 1), ISI -65.8 dB, rho 1.00, x rms max 1266, peak 1.75, 0 cuts, 8963 steps, 183954 bits, 0 errors
   the same, A-law tables A-law amp 1400 noise 3 echo 1400: 41333 bit/s, M 43 of 128, 4G 226, delay 115, power 0.97 (limit 1), ISI -65.8 dB, rho 1.00, x rms max 1266, peak 1.75, 0 cuts, 8963 steps, 183954 bits, 0 errors
+  capped mu-law amp 1600 noise 3 echo 0: 33333 bit/s, M 30 of 56, 4G 171, delay 116, power 0.04 (limit 1), ISI -53.9 dB, rho 1.00, x rms max 1664, peak 2.56, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 2100 noise 9 echo 100: 33333 bit/s, M 28 of 47, 4G 131, delay 116, power 0.10 (limit 1), ISI -59.6 dB, rho 1.04, x rms max 2184, peak 2.44, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 2600 noise 15 echo 200: 33333 bit/s, M 25 of 39, 4G 106, delay 116, power 0.18 (limit 1), ISI -120.0 dB, rho 1.07, x rms max 2704, peak 2.31, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 3100 noise 21 echo 300: 33333 bit/s, M 24 of 36, 4G 89, delay 116, power 0.21 (limit 1), ISI -66.3 dB, rho 1.11, x rms max 3225, peak 2.25, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 3600 noise 27 echo 400: 33333 bit/s, M 24 of 34, 4G 76, delay 116, power 0.24 (limit 1), ISI -60.1 dB, rho 1.00, x rms max 3744, peak 2.25, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 4100 noise 33 echo 500: 33333 bit/s, M 24 of 33, 4G 67, delay 116, power 0.25 (limit 1), ISI -72.8 dB, rho 1.00, x rms max 4265, peak 2.31, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 1600 noise 3 echo 0: 33333 bit/s, M 30 of 56, 4G 180, delay 116, power 0.04 (limit 1), ISI -120.0 dB, rho 1.00, x rms max 1561, peak 2.38, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped A-law amp 2100 noise 9 echo 100: 33333 bit/s, M 27 of 46, 4G 137, delay 116, power 0.11 (limit 1), ISI -120.0 dB, rho 1.04, x rms max 2049, peak 2.38, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped mu-law amp 2600 noise 15 echo 200: 33333 bit/s, M 25 of 40, 4G 111, delay 116, power 0.20 (limit 1), ISI -120.0 dB, rho 1.04, x rms max 2537, peak 2.25, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped A-law amp 3100 noise 21 echo 300: 33333 bit/s, M 25 of 37, 4G 93, delay 116, power 0.22 (limit 1), ISI -120.0 dB, rho 1.00, x rms max 3025, peak 2.25, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped mu-law amp 3600 noise 27 echo 400: 33333 bit/s, M 24 of 34, 4G 80, delay 116, power 0.27 (limit 1), ISI -120.0 dB, rho 1.01, x rms max 3513, peak 2.25, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped A-law amp 4100 noise 33 echo 500: 33333 bit/s, M 23 of 32, 4G 71, delay 116, power 0.27 (limit 1), ISI -120.0 dB, rho 1.04, x rms max 4001, peak 2.19, 0 cuts, 3987 steps, 148350 bits, 0 errors
+  capped mu-law amp 1600 noise 3 echo 0: 33333 bit/s, M 30 of 55, 4G 198, delay 115, power 0.05 (limit 1), ISI -67.4 dB, rho 1.05, x rms max 1446, peak 2.62, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 2100 noise 9 echo 100: 33333 bit/s, M 28 of 47, 4G 151, delay 115, power 0.14 (limit 1), ISI -65.5 dB, rho 1.00, x rms max 1900, peak 2.69, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 2600 noise 15 echo 200: 33333 bit/s, M 25 of 39, 4G 122, delay 115, power 0.25 (limit 1), ISI -63.5 dB, rho 1.09, x rms max 2356, peak 2.44, 0 cuts, 5222 steps, 148350 bits, 0 errors
+  capped A-law amp 3100 noise 21 echo 300: 33333 bit/s, M 25 of 37, 4G 102, delay 115, power 0.26 (limit 1), ISI -63.4 dB, rho 1.04, x rms max 2807, peak 2.38, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 3600 noise 27 echo 400: 33333 bit/s, M 24 of 33, 4G 88, delay 115, power 0.34 (limit 1), ISI -61.6 dB, rho 1.04, x rms max 3264, peak 2.31, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 4100 noise 33 echo 500: 33333 bit/s, M 23 of 32, 4G 77, delay 115, power 0.33 (limit 1), ISI -59.7 dB, rho 1.06, x rms max 3720, peak 2.25, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 1600 noise 3 echo 0: 33333 bit/s, M 21 of 52, 4G 233, delay 115, power 0.05 (limit 1), ISI -54.0 dB, rho 1.17, x rms max 1179, peak 3.00, 1 cuts, 9857 steps, 148350 bits, 0 errors
+  capped A-law amp 2100 noise 9 echo 100: 33333 bit/s, M 28 of 47, 4G 177, delay 115, power 0.26 (limit 1), ISI -53.5 dB, rho 1.02, x rms max 1551, peak 3.44, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 2600 noise 15 echo 200: 33333 bit/s, M 25 of 40, 4G 143, delay 115, power 0.45 (limit 1), ISI -52.9 dB, rho 1.01, x rms max 1924, peak 3.00, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 3100 noise 21 echo 300: 33333 bit/s, M 24 of 36, 4G 120, delay 115, power 0.49 (limit 1), ISI -52.5 dB, rho 1.06, x rms max 2297, peak 3.31, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped mu-law amp 3600 noise 27 echo 400: 33333 bit/s, M 24 of 33, 4G 103, delay 115, power 0.63 (limit 1), ISI -51.9 dB, rho 1.05, x rms max 2672, peak 3.00, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped A-law amp 4100 noise 33 echo 500: 33333 bit/s, M 23 of 31, 4G 91, delay 115, power 0.66 (limit 1), ISI -51.6 dB, rho 1.07, x rms max 3046, peak 3.06, 0 cuts, 6856 steps, 148350 bits, 0 errors
+  capped at 33600: 1 final trials refused in 24 designs, at most 9857 steps
   ramp from tap 30, 40 taps: end -1 after 17 steps
   ramp from tap 40, 56 taps: end -1 after 15 steps
   peak in the last tap: end -2 after 5829 steps
-  C2 every rate mu-law amp 4000 noise 1 echo 0: 42666 bit/s, M 48 of 51, 4G 72, delay 117, power 0.12 (limit 1), ISI -120.0 dB, rho 1.01, x rms max 3903, peak 2.31, 0 cuts, 3987 steps, 189888 bits, 0 errors
-  C2 Ja 44000 only mu-law amp 4000 noise 1 echo 0: 44000 bit/s, M 64 of 49, 4G 72, delay 117, power 0.53 (limit 1), ISI -120.0 dB, rho 1.02, x rms max 3903, peak 3.00, 0 cuts, 3987 steps, 195822 bits, 0 errors
+  C2 every rate mu-law amp 4000 noise 1 echo 0: 42666 bit/s, M 48 of 51, 4G 72, delay 117, power 0.12 (limit 1), ISI -120.0 dB, rho 1.02, x rms max 3903, peak 2.31, 0 cuts, 3987 steps, 189888 bits, 0 errors
+  C2 Ja 44000 only mu-law amp 4000 noise 1 echo 0: 44000 bit/s, M 64 of 49, 4G 72, delay 117, power 0.52 (limit 1), ISI -120.0 dB, rho 1.01, x rms max 3903, peak 3.00, 0 cuts, 3987 steps, 195822 bits, 0 errors
     (moduli 64 over LC 49)
-  C2 Ja 46666 only mu-law amp 4000 noise 1 echo 0: 46666 bit/s, M 71 of 49, 4G 72, delay 117, power 1.00 (limit 1), ISI -120.0 dB, rho 1.01, x rms max 3903, peak 2.81, 1 cuts, 8493 steps, 207690 bits, 0 errors
+  C2 Ja 46666 only mu-law amp 4000 noise 1 echo 0: 46666 bit/s, M 67 of 49, 4G 72, delay 117, power 0.91 (limit 1), ISI -120.0 dB, rho 1.02, x rms max 3903, peak 2.56, 1 cuts, 8493 steps, 207690 bits, 0 errors
   C2 Ja 48000 only: design failed -2
   C2 Ja 44000 only, LC's ceiling: design failed -2
-  C2 every rate, LC's ceiling mu-law amp 4000 noise 1 echo 0: 42666 bit/s, M 48 of 51, 4G 72, delay 117, power 0.12 (limit 1), ISI -120.0 dB, rho 1.02, x rms max 3903, peak 2.31, 0 cuts, 3987 steps, 189888 bits, 0 errors
-design: 280 checks, 0 failures
+  C2 every rate, LC's ceiling mu-law amp 4000 noise 1 echo 0: 42666 bit/s, M 48 of 51, 4G 72, delay 117, power 0.12 (limit 1), ISI -120.0 dB, rho 1.01, x rms max 3903, peak 2.31, 0 cuts, 3987 steps, 189888 bits, 0 errors
+design: 594 checks, 0 failures

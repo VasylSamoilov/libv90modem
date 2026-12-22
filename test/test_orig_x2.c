@@ -297,7 +297,7 @@ static void our_retrain(void)
 
 static void server_retrain(void)
 {
-    lc_reset(); LC.max_rx = 32000; LC.amodes = ANS_MODE_X2_SERVER_RT; LC.mute_up = 1500;
+    lc_reset(); LC.max_rx = 32000; LC.amodes = ANS_MODE_X2_SERVER_RT; LC.mute_up = 3000;     /* past the loss limit, 2.5 s */
     start(X2A, X2O, 0, 0);
     CHECK(to_data(40000));
     run(4000);

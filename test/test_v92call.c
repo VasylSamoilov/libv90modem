@@ -605,7 +605,7 @@ int main(int argc, char **argv)
         s.mute_ms = 5500;
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         /* next to nothing was delivered from the silence: the tail in the
          * decoder and at most the 10 ms the carrier watch needs to see it */
         CHECK(o.up_bad < 400);
@@ -617,7 +617,7 @@ int main(int argc, char **argv)
         s.dead_ms = 5500;
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         CHECK_EQ_I(o.reneg_at, -1); CHECK_EQ_I(o.renegs, 0);
         CHECK(o.up_bad < 400);
         base(&s, "24c the line goes dead as we renegotiate", 0, 0, 3, 0);
@@ -625,7 +625,7 @@ int main(int argc, char **argv)
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.req_rc, 0);
         CHECK_EQ_I(o.state, V92D_FAILED); CHECK_EQ_I(o.error, V92D_ERR_CARRIER);
-        CHECK(o.d_end_at > 5500 * 8 + 3000 && o.d_end_at < 5500 * 8 + 6000);
+        CHECK(o.d_end_at > 5500 * 8 + 19000 && o.d_end_at < 5500 * 8 + 22000);     /* 2.5 s (0.9.9) */
         CHECK_EQ_I(d.revs, 0); CHECK_EQ_I(o.renegs, 0);
         CHECK(o.up_bad < 400);
         /* and the caller's Ru as weak as the detector takes it (20: 18 is
@@ -684,6 +684,23 @@ int main(int argc, char **argv)
                 printf("    CPds sent %d, at most %d in a row\n", o.cpd_copies, o.cpd_run);
                 CHECK_EQ_I(a.cpd_dropped, drop[n]);
                 CHECK(o.cpd_copies >= drop[n] + 1);
+                CHECK_EQ_I(o.cpd_run, 1);
+            }
+        }
+
+        /* both at once, as a U.S. Robotics 56K did it on the line: it misses
+         * our first CPd, its CPu is in by then, and the repeat is the first
+         * CPd it takes: with the acknowledge bit set, no B1u follows */
+        {
+            static char name[64];
+            int n;
+            for (n = 1; n <= 3; n += 2) {
+                snprintf(name, sizeof name, "25f misses %d, wants its first without the bit", n);
+                base(&s, name, 0, 0, 5, 40);
+                s.drop_cpd = n; s.first_cpd_plain = 1; s.seconds = 11;
+                run(&s, &o); report(&s, &o); check_good(&s, &o);
+                CHECK_EQ_I(a.cpd_dropped, n);
+                CHECK(o.cpd_copies >= n + 1);
                 CHECK_EQ_I(o.cpd_run, 1);
             }
         }

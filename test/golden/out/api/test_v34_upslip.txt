@@ -17,18 +17,18 @@ v34_upslip: V.34's slip watch (V90M_OPT_UP_SLIP_REPAIR) off and on, both ends
   drift-60     call on  up    993 per mille; checked 3719031, wrong 0; renegotiations 0, retrains 0; rates 31200 / 31200; slip repairs 0 / 28
   drift-60     both off up    966 per mille; checked 556521, wrong 0; renegotiations 0, retrains 0; rates 4800 / 4800; slip repairs 0 / 0
   drift-60     both on  up    986 per mille; checked 3694577, wrong 0; renegotiations 0, retrains 0; rates 31200 / 31200; slip repairs 28 / 28
-  drift+100    ans  off up    210 per mille; checked 758473, wrong 0; renegotiations 12, retrains 12; rates 28800 / 31200; slip repairs 0 / 0
+  drift+100    ans  off up    210 per mille; checked 758480, wrong 0; renegotiations 12, retrains 12; rates 28800 / 31200; slip repairs 0 / 0
   drift+100    ans  on  up    987 per mille; checked 3555931, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 48 / 0
-  drift+100    call off up    799 per mille; checked 1841520, wrong 0; renegotiations 22, retrains 2; rates 31200 / 7200; slip repairs 0 / 0
-  drift+100    call on  up    988 per mille; checked 3559303, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 0 / 48
-  drift+100    both off up    227 per mille; checked 359647, wrong 0; renegotiations 20, retrains 8; rates 14400 / 12000; slip repairs 0 / 0
-  drift+100    both on  up    976 per mille; checked 3515586, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 48 / 48
-  drift-100    ans  off up    324 per mille; checked 1215565, wrong 0; renegotiations 17, retrains 8; rates 31200 / 31200; slip repairs 0 / 0
+  drift+100    call off up    719 per mille; checked 1553636, wrong 0; renegotiations 23, retrains 4; rates 31200 / 4800; slip repairs 0 / 0
+  drift+100    call on  up    988 per mille; checked 3559250, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 0 / 48
+  drift+100    both off up    201 per mille; checked 347988, wrong 0; renegotiations 23, retrains 8; rates 14400 / 14400; slip repairs 0 / 0
+  drift+100    both on  up    976 per mille; checked 3515644, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 48 / 48
+  drift-100    ans  off up    324 per mille; checked 1215564, wrong 0; renegotiations 17, retrains 8; rates 31200 / 31200; slip repairs 0 / 0
   drift-100    ans  on  up    988 per mille; checked 3701021, wrong 0; renegotiations 0, retrains 0; rates 31200 / 31200; slip repairs 48 / 0
-  drift-100    call off up    754 per mille; checked 1738319, wrong 23; renegotiations 30, retrains 2; rates 31200 / 7200; slip repairs 0 / 0
-  drift-100    call on  up    988 per mille; checked 3702066, wrong 0; renegotiations 0, retrains 0; rates 31200 / 31200; slip repairs 0 / 48
-  drift-100    both off up    795 per mille; checked 458412, wrong 44; renegotiations 12, retrains 2; rates 4800 / 4800; slip repairs 0 / 0
-  drift-100    both on  up    977 per mille; checked 3517232, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 48 / 48
+  drift-100    call off up    692 per mille; checked 1793744, wrong 0; renegotiations 31, retrains 2; rates 31200 / 12000; slip repairs 0 / 0
+  drift-100    call on  up    988 per mille; checked 3702155, wrong 0; renegotiations 0, retrains 0; rates 31200 / 31200; slip repairs 0 / 48
+  drift-100    both off up    785 per mille; checked 452505, wrong 78; renegotiations 4, retrains 2; rates 4800 / 4800; slip repairs 0 / 0
+  drift-100    both on  up    977 per mille; checked 3517286, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 48 / 48
   clean        both on  up    999 per mille; checked 3599948, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 0 / 0
   loss         both on  up    998 per mille; checked 3593047, wrong 0; renegotiations 0, retrains 0; rates 31200 / 28800; slip repairs 0 / 0
   dup          both on  up    877 per mille; checked 3159179, wrong 0; renegotiations 16, retrains 0; rates 31200 / 28800; slip repairs 0 / 0

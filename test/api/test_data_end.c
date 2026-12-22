@@ -3,7 +3,7 @@
  * (V.34, V.90):
  *  - nothing while the call goes on, nor after a start-up that failed;
  *  - the far end's signal gone in data mode: our receiver's signal watch,
- *    in data mode, the level under -12 dB for half a second;
+ *    in data mode, the level under -12 dB for 2.5 s;
  *  - a cleardown (a renegotiation whose MP carries no rate): ours at one
  *    end, the far end's at the other, in the renegotiation's MP exchange,
  *    begun by the end that cleared down;
@@ -174,13 +174,13 @@ int main(void)
     call("V.34", v34, V90M_CONN_V34, EV_SILENCE, &c, &a);
     CHECK_EQ_I(a.check, V90M_STOP_SIGNAL); CHECK_EQ_I(a.stage, V90M_STAGE_DATA);
     CHECK_EQ_I(a.retrain_phase, V90M_PHASE_NONE); CHECK_EQ_I(a.reneg_far, -1); CHECK_EQ_I(a.reneg_ms, -1);
-    /* the loss watch: 1600 symbols, 500 ms at 3200, 467 at 3429 (0.8.0 F19) */
-    CHECK(a.level_db10 < -120); CHECK(a.quiet_ms >= 460 && a.quiet_ms < 600);
+    /* the loss watch: 2.5 s at every symbol rate (0.9.9) */
+    CHECK(a.level_db10 < -120); CHECK(a.quiet_ms >= 2460 && a.quiet_ms < 2600);
     CHECK(a.snr_db10 >= 0 && a.snr_db10 <= 600);
     call("V.90", v90, V90M_CONN_V90, EV_SILENCE, &c, &a);
     CHECK_EQ_I(a.check, V90M_STOP_SIGNAL); CHECK_EQ_I(a.stage, V90M_STAGE_DATA);
-    /* (the same watch on V.90's upstream, at 3429 since 0.9.0: 467 ms) */
-    CHECK(a.level_db10 < -120); CHECK(a.quiet_ms >= 460 && a.quiet_ms < 600);
+    /* (the same watch on V.90's upstream, at 3429 since 0.9.0) */
+    CHECK(a.level_db10 < -120); CHECK(a.quiet_ms >= 2460 && a.quiet_ms < 2600);
 
     /* a cleardown: the renegotiation's MP exchange, the one that cleared
      * down began it; ours at that end, the far end's at the other */
@@ -232,10 +232,10 @@ int main(void)
             CHECK(an_st.rtd > 0); CHECK(an_mp_snr > 200);
         }
         /* the caller gone, its noise gone silent 5 s later (before 9.6.1's
-         * time): our receiver's signal watch ends the call at once, with no
+         * time): a second of silence as that time runs out ends the call, with no
          * retrain and no wait for one */
         call("V.90", v90, V90M_CONN_V90, EV_GONE_SILENT_AFTER_RD, &c, &a);
-        CHECK_EQ_I(an_end, V90M_END_LOST); CHECK(gone_ms > 5000 && gone_ms < 6000);
+        CHECK_EQ_I(an_end, V90M_END_LOST); CHECK(gone_ms > 5000 && gone_ms < 6500);
         CHECK_EQ_I(a.check, V90M_STOP_SIGNAL); CHECK_EQ_I(an_rs.retrain_ours, 0);
         /* V.92: the decoder's decisions no longer on the points start our
          * renegotiation, nothing answers its Rd with Ru: the same rule, one

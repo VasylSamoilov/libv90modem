@@ -19,6 +19,8 @@ static int txn, gap, fill;
 static double rot;
 static v34trn_t txtrn, txdat, txscr;
 
+static int s2_len = V34_S_LEN;     /* the second S, as it reaches us */
+static int fade;                   /* it fades in: 1/8, 1/4, 1/2 of its level, 32 symbols each */
 static void sym(void *u, double *re, double *im)
 {
     int32_t r = 0, i = 0;
@@ -38,9 +40,10 @@ static void sym(void *u, double *re, double *im)
     n -= first + gap;
     if (n < 0 && !(fill && n >= -gap + 400)) return;
     if (n < 0) v34trn_next(&txscr, &r, &i);        /* SCR while the DIL runs */
-    else if (n < V34_S_LEN) v34_s(n, V34_S_LEN, &r, &i);
-    else if (n < V34_S_LEN + V34_SBAR_LEN) v34_sbar(n - V34_S_LEN, &r, &i);
+    else if (n < s2_len) v34_s(n, s2_len, &r, &i);
+    else if (n < s2_len + V34_SBAR_LEN) v34_sbar(n - s2_len, &r, &i);
     else v34trn_next(&txdat, &r, &i);
+    if (fade && n >= 0 && n < 96) { r /= 8 >> (n / 32); i /= 8 >> (n / 32); }
     /* a carrier that did not keep its phase through the silence */
     *re = (r * cos(rot) - i * sin(rot)) / QRX_REF;
     *im = (i * cos(rot) + r * sin(rot)) / QRX_REF;
@@ -200,6 +203,49 @@ int main(void)
         }
         printf("  tilted line (high-pass 500 Hz), -50 ppm, 16 timing phases: resumed %d of 16\n", nok);
         tilt_hz = 0;
+    }
+
+    /* The S that ends the DIL reaching us short (0.9.9: the answerer of three
+     * calls took the S-bar 11 to 23 symbols into the timing recovery for
+     * random symbols, and the start-ups never went on): found whatever is
+     * left of it from 48 symbols up, and what follows received but for a few
+     * timings (57 of 60 at 48 symbols, 60 of 60 at 56, by a longer sweep) */
+    {
+        static const int lens[] = { 48, 50, 52, 54, 56, 64, 80, 96 };
+        int nok = 0;
+        for (k = 0; k < 48; k++) {
+            s2_len = lens[k % 8];
+            run(k & 8 ? 3000 : 3200, k & 8 ? 2 : 3, k & 8 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 137, phases[k % 6], k & 16 ? 30.0 : 38.0, k & 32 ? 1 : 0, &o);
+            if (o.found != 1 || o.errors || o.n != NDATA)
+                printf("  S of %d symbols, gap %d%s: found %d, %d symbols, %d errors, mse %.1f dB\n", s2_len, 5000 + k * 137, k & 32 ? ", SCR before it" : "", o.found, o.n, o.errors, o.mse_db);
+            else nok++;
+            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
+        }
+        s2_len = V34_S_LEN;
+        printf("  a short S, 48 to 96 symbols: resumed %d of 48\n", nok);
+        CHECK(nok >= 46);
+    }
+    /* The S that ends the DIL faded in by the caller's gateway, as those
+     * calls had it (0.9.9; 0.9.8 found 2 of 720): found every time, and what
+     * follows received but for a few timings */
+    {
+        int nok = 0;
+        fade = 1;
+        for (k = 0; k < 60; k++) {
+            run(k & 1 ? 3000 : 3200, k & 1 ? 2 : 3, k & 1 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 97, k * 0.37, k & 2 ? 30.0 : 38.0, 0, &o);
+            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
+            nok += o.found == 1 && !o.errors;
+        }
+        fade = 0;
+        printf("  S faded in over 30 ms: resumed %d of 60\n", nok);
+        CHECK(nok >= 55);
+    }
+    /* ... and a minute of random symbols before S, none of them taken for it */
+    for (k = 0; k < 4; k++) {
+        run(3200, 3, 5, k & 1 ? 20.0 : -20.0, 192000, phases[k], 34.0, 1, &o);
+        if (o.found != 1 || o.errors || o.n != NDATA)
+            printf("  a minute of SCR, then S: found %d, %d symbols, %d errors, mse %.1f dB\n", o.found, o.n, o.errors, o.mse_db);
+        CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
     }
 
     hostile();

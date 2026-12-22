@@ -40,6 +40,7 @@ static const mod_t MODS[] = {
     { "V.22bis", V90M_MOD_V22, V90M_CONN_V22BIS },
     { "V.34", V90M_MOD_V34 | V90M_MOD_V22, V90M_CONN_V34 },
     { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90 },
+    { "V.92", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V92 },     /* the long gaps alone */
 };
 enum { LOST, LATE };
 enum { HELD, RECOVERED, GARBLED, ENDED };
@@ -59,7 +60,7 @@ static int is_xfail(const char *key)
     return 0;
 }
 
-static int tally[4][4];
+static int tally[5][4];
 
 static void one(int mi, int hears, int form, int ms, int fill)
 {
@@ -85,7 +86,7 @@ static void one(int mi, int hears, int form, int ms, int fill)
     if (form == LOST) { st->c.loss_at = st->n; st->c.loss_n = ms / 10; }
     else { st->c.late_at = st->n; st->c.late_len = ms * 8; }
     t0 = cp_ber(e);
-    k_end = p.k + 8000L * 12;
+    k_end = p.k + 8000L * (ms > 60 ? 20 : 12);     /* (V.92 after a long gap: a retrain, up to 13 s from its start) */
     while (p.k < k_end && cp_step(&p)) ;
     mid = cp_ber_since(e, t0);
     t0 = cp_ber(e);
@@ -104,7 +105,7 @@ static void one(int mi, int hears, int form, int ms, int fill)
     /* a lost packet (no shift) is held by every modulation, with no
      * restart: zero fill or comfort noise alike (0.8.0 line E2: V.90's
      * calling receiver took comfort noise for a lost line and retrained) */
-    pass = form == LOST ? verdict == HELD : verdict == HELD || verdict == RECOVERED;
+    pass = form == LOST && ms <= 60 ? verdict == HELD : verdict == HELD || verdict == RECOVERED;
     tally[mi][verdict]++;
 
     printf("  %-7s %-8s hears %2d ms %s, %-4s: data stopped %ldx (longest %ld ms), retrains %u, renegotiations %u;"
@@ -118,9 +119,30 @@ static void one(int mi, int hears, int form, int ms, int fill)
     cp_free(&p);
 }
 
+/* the caller silent for good: the answerer's end, in time */
+static void gone(int mi)
+{
+    static cpair_t p;
+    const mod_t *m = &MODS[mi];
+    bearer_cfg bc;
+    long k0, ms;
+    bearer_cfg_clear(&bc);
+    if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
+    if (cp_to_data(&p, 8000L * 40)) { CHECK(0); cp_free(&p); return; }
+    for (k0 = p.k + 16000; p.k < k0; ) cp_step(&p);
+    p.line.ba.c.loss_at = p.line.ba.n; p.line.ba.c.loss_n = 3000;
+    while (p.k < k0 + 8000L * 20 && p.a.s.end == V90M_END_NONE) cp_step(&p);
+    ms = (p.k - k0) / 8;
+    printf("  %-7s the caller gone: end %d after %ld ms\n", m->name, (int)p.a.s.end, ms);
+    CHECK_EQ_I(p.a.s.end, V90M_END_LOST);
+    CHECK(ms >= 2400 && ms <= 2700);
+    cp_free(&p);
+}
+
 int main(void)
 {
     static const int GAPS[] = { 10, 20, 40, 60 };
+    static const int LONG[] = { 500, 1200, 2400 };
     int mi, hears, form, g, fill, v;
     printf("ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm0)\n");
     for (mi = 0; mi < 4; mi++)
@@ -137,7 +159,14 @@ int main(void)
                         one(mi, hears, form, GAPS[g], fill);
                     }
                 }
-    for (mi = 0; mi < 4; mi++) {
+    /* a stall of the bearer, heard by the answerer (0.9.9: over 467 ms ended
+     * the call), and a caller who is gone: the end in 2.5 s, not much more */
+    for (mi = 2; mi < 5; mi++) {
+        for (form = LOST; form <= LATE; form++)
+            for (g = 0; g < 3; g++) one(mi, 0, form, LONG[g], g & 1);
+        gone(mi);
+    }
+    for (mi = 0; mi < 5; mi++) {
         printf("  %-7s:", MODS[mi].name);
         for (v = 0; v < 4; v++) printf(" %s %d%s", VERDICT[v], tally[mi][v], v < 3 ? "," : "\n");
     }

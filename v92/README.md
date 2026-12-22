@@ -998,7 +998,10 @@ PCM upstream without being told to. What it needed, as readings:
     been received already (which reading 61 makes possible). A first CPd
     with the bit set was acknowledged and then answered with silence, 7
     calls of 7; without it the modem went on to B1u, 9 of 9. The bit
-    follows in SUVd' as before.
+    follows in SUVd' as before. The repeats of 9.6.1.1.3 are sent without
+    it too: the first CPd the modem takes may be a repeat (a U.S. Robotics
+    56K FAX EXT, two calls of two: it missed the first CPd, took the repeat
+    with the bit, and sent data frames of Ki = 0 where B1u was due).
 63. In data mode the receiver follows the baseline under the symbols: each
     decision's error moves it by an eighth. Without that, what the echo
     canceller and its tail estimate leave of our own low frequencies moved
