@@ -277,7 +277,7 @@ static void via_v8(void)
 
     /* the answerer goes away */
     peer_mute = 1;
-    run(MS(1500));
+    run(MS(3000));
     printf("    the answerer silent: phase %d, end %d\n", O.phase, O.end);
     CHECK_EQ_I(O.phase, ORIG_FAILED); CHECK_EQ_I(O.end, ORIG_END_LOST); CHECK_EQ_I(O.connected, 0);
 

@@ -41,7 +41,9 @@ static const mod_t MODS[] = {
     { "V.34", V90M_MOD_V34 | V90M_MOD_V22, V90M_CONN_V34 },
     { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90 },
     { "V.92", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V92 },     /* the long gaps alone */
+    { "V.22", V90M_MOD_V22, V90M_CONN_V22 },                                   /* ... too */
 };
+#define NMODS ((int)(sizeof MODS / sizeof MODS[0]))
 enum { LOST, LATE };
 enum { HELD, RECOVERED, GARBLED, ENDED };
 static const char *const VERDICT[] = { "held", "recovered", "GARBLED", "LOST" };
@@ -60,7 +62,7 @@ static int is_xfail(const char *key)
     return 0;
 }
 
-static int tally[5][4];
+static int tally[NMODS][4];
 
 static void one(int mi, int hears, int form, int ms, int fill)
 {
@@ -77,6 +79,7 @@ static void one(int mi, int hears, int form, int ms, int fill)
 
     bearer_cfg_clear(&bc);
     if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
+    if (m->conn == V90M_CONN_V22) CHECK_EQ_I(v90m_set_legacy(p.b.m, V90M_CONN_V22), V90M_OK);
     if (cp_to_data(&p, 8000L * 40)) { printf("  %s: no data mode\n", m->name); CHECK(0); cp_free(&p); return; }
     k_end = p.k + 8000L * 2;
     while (p.k < k_end) cp_step(&p);
@@ -119,23 +122,34 @@ static void one(int mi, int hears, int form, int ms, int fill)
     cp_free(&p);
 }
 
-/* the caller silent for good: the answerer's end, in time */
-static void gone(int mi)
+/* one end silent for good (gone 0: the caller): the other's end, in time */
+static void gone(int mi, int who)
 {
     static cpair_t p;
     const mod_t *m = &MODS[mi];
+    cp_end_t *e = who ? &p.b : &p.a;
+    impair_t *st = who ? &p.line.ab : &p.line.ba;
     bearer_cfg bc;
+    v90m_stats s0, s1;
     long k0, ms;
     bearer_cfg_clear(&bc);
     if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
+    if (m->conn == V90M_CONN_V22) CHECK_EQ_I(v90m_set_legacy(p.b.m, V90M_CONN_V22), V90M_OK);
     if (cp_to_data(&p, 8000L * 40)) { CHECK(0); cp_free(&p); return; }
     for (k0 = p.k + 16000; p.k < k0; ) cp_step(&p);
-    p.line.ba.c.loss_at = p.line.ba.n; p.line.ba.c.loss_n = 3000;
-    while (p.k < k0 + 8000L * 20 && p.a.s.end == V90M_END_NONE) cp_step(&p);
+    v90m_get_stats(e->m, &s0);
+    st->c.loss_at = st->n; st->c.loss_n = 3000;
+    while (p.k < k0 + 8000L * 20 && e->s.end == V90M_END_NONE) cp_step(&p);
     ms = (p.k - k0) / 8;
-    printf("  %-7s the caller gone: end %d after %ld ms\n", m->name, (int)p.a.s.end, ms);
-    CHECK_EQ_I(p.a.s.end, V90M_END_LOST);
+    printf("  %-7s the %s gone: end %d after %ld ms\n", m->name, who ? "answerer" : "caller", (int)e->s.end, ms);
+    CHECK_EQ_I(e->s.end, V90M_END_LOST);
     CHECK(ms >= 2400 && ms <= 2700);
+    /* the SNR kept is the line's, not that of the signal's fading end (V.22:
+     * calls at 29 dB read 1 and 8 dB until 0.9.10) */
+    v90m_get_stats(e->m, &s1);
+    printf("          SNR %.1f dB before, %.1f dB after the end\n", s0.snr_db10 / 10.0, s1.snr_db10 / 10.0);
+    if (mi == 1 || mi == 5) CHECK(s1.snr_db10 >= s0.snr_db10 - 30 && s1.snr_db10 <= s0.snr_db10 + 30);
+    else CHECK(s1.snr_db10 < 0 || s1.snr_db10 >= 200);
     cp_free(&p);
 }
 
@@ -164,9 +178,19 @@ int main(void)
     for (mi = 2; mi < 5; mi++) {
         for (form = LOST; form <= LATE; form++)
             for (g = 0; g < 3; g++) one(mi, 0, form, LONG[g], g & 1);
-        gone(mi);
+        gone(mi, 0);
     }
-    for (mi = 0; mi < 5; mi++) {
+    /* V.32bis, V.22bis and V.22, at either end (0.9.10: 400 ms ended the call) */
+    for (g = 0; g < 3; g++) {
+        static const int SLOW[] = { 0, 1, 5 };
+        mi = SLOW[g];
+        for (hears = 0; hears < 2; hears++) {
+            for (form = LOST; form <= LATE; form++)
+                for (v = 0; v < 6; v++) one(mi, hears, form, LONG[v / 2], v & 1);
+            gone(mi, hears);
+        }
+    }
+    for (mi = 0; mi < NMODS; mi++) {
         printf("  %-7s:", MODS[mi].name);
         for (v = 0; v < 4; v++) printf(" %s %d%s", VERDICT[v], tally[mi][v], v < 3 ? "," : "\n");
     }

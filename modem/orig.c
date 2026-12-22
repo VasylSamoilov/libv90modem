@@ -22,7 +22,8 @@ typedef char orig_modes_distinct[ORIG_MODES_SUM == ORIG_MODES_OR && !(ORIG_MODES
 #define V21_WAIT_MS    20000
 #define V21_CD_ON_MS     100   /* as in modem/answer.c */
 #define V21_MARK_MS      300   /* after ANS: a steady channel 2 mark this long is a V.21 answerer */
-#define CD_LOSS_MS       400
+#define CD_LOSS_MS       400       /* V.21 and Bell 103 */
+#define V22_LOSS_MS      2500      /* V.22, V.22bis: as answering (ans_legacy.c) */
 #define V21_CD_AMP       110   /* carrier detect, peak amplitude (about -43 dBm0) */
 #define V32_TOTAL_MS   60000   /* give up on a V.32bis start-up (its every wait has its own time-out too) */
 #define V34_TOTAL_MS   60000   /* the same for V.34, retrains in Phase 2 included */
@@ -723,7 +724,7 @@ static int16_t tick_v22(orig_t *o, int16_t rx)
     } else {
         if (o->e.leg.v22.state == V22S_FAILED) fail(o, ORIG_END_LOST);     /* a retrain (6.4) that never completed */
         else if (o->e.leg.v22.rx.carrier) o->cd_run = 0;
-        else if (++o->cd_run > MS(CD_LOSS_MS)) fail(o, ORIG_END_LOST);
+        else if (++o->cd_run > MS(V22_LOSS_MS)) fail(o, ORIG_END_LOST);
         /* the endpoint's commit (our DM handed out): HST */
         if (o->hst_xid && o->phase == ORIG_V22 && o->e.hst.h.link.xid_commit) orig_start_hst_xid(o);
     }
@@ -990,7 +991,8 @@ int orig_snr_db10(const orig_t *o)
     }
     if (o->phase == ORIG_V32) {
         if (o->e.leg.v32.rate < 0 || o->e.leg.v32.retraining) return -1;
-        return v32_snr_db10(&o->e.leg.v32, o->e.leg.v32.rx.mse);
+        /* (no signal: the mean of before it went) */
+        return v32_snr_db10(&o->e.leg.v32, o->e.leg.v32.lost_run > 0 && o->e.leg.v32.mse_avg > 0 ? o->e.leg.v32.mse_avg : o->e.leg.v32.rx.mse);
     }
     if (o->phase == ORIG_HST) {
         /* the pump's receiver: holding back the forward one, holding
@@ -1003,7 +1005,7 @@ int orig_snr_db10(const orig_t *o)
     if (o->phase != ORIG_V22) return -1;
     /* as answer_snr_db10: 4096 = one unit squared, the points have a mean
      * power of 10 */
-    v = probe_db10(10 * 4096, o->e.leg.v22.rx.mse > 0 ? o->e.leg.v22.rx.mse : 1);
+    v = probe_db10(10 * 4096, v22rx_err(&o->e.leg.v22.rx));
     return v < 0 ? 0 : v > 600 ? 600 : v;
 }
 

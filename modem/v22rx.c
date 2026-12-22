@@ -91,6 +91,12 @@ void v22rx_clamp(v22rx_t *r, int on)
     r->rep = r->brk = r->susp = 0;
 }
 
+int32_t v22rx_err(const v22rx_t *r)
+{
+    int32_t e = r->carrier ? r->mse : r->mse_slow;
+    return e > 0 ? e : 1;
+}
+
 void v22rx_retrain(v22rx_t *r, int lost)
 {
     r->mode16 = 0;

@@ -8,6 +8,21 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.22, V.22bis and V.32bis, either role: a silence in data mode ends the
+  call after 2.5 s, not 0.4 s, as V.34 and up since 0.9.9. In simulation all
+  72 silences of 0.5 to 2.4 s (audio lost or late, zero or noise, at either
+  end) ended the call before; all are ridden out now, without a retrain. A
+  far end that hangs up without the host being told is noticed 2 s later
+  than before. V.21, V.23 and Bell 103 keep their 400 ms.
+- V.32bis: while there is no signal the receiver's error starts no
+  renegotiation or retrain, and after 60 ms of it nothing more is handed on
+  as data until the signal is back.
+- V.22 and V.22bis: the SNR kept after a call that ended with the carrier
+  lost is the line's. It was taken from the signal's fading end: some 8 dB
+  (V.22bis) or 1 dB (V.22), whatever the line.
+
 ## 0.9.9 (2026-12-22)
 
 - V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not

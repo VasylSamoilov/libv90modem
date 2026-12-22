@@ -3,7 +3,7 @@ back_on_ab: CONNECTED at 33305 (link 3); commit at 42532 by 1; V.22bis off 27 la
 back300: CONNECTED at 33305 (link 3); commit at 42532 by 1; V.22bis off 27 later; first AB 7480 after; data 910 after (symbols 273); the caller's back at 50723, our lane locked 351 ms on; moving at 53533; HST 9600 / 300; 2048 octets to it, 128 from it; retrains 0
 no_back: our first AB at 50039; the end 9 at 74040 (3000 ms after the AB); trained at 50949, NO_EC at 90951 (5000 ms on)
 dm_lost: the DM's end (its carrier off - 113 ms) at 42044; commit by 2 at 44312 (283 ms on); our first AB 848 ms after its carrier off; data 2048 / 128
-dm_late_carrier: NONE at 63791; the end 2 at 72071; ANS_HST never
+dm_late_carrier: NONE at 63791; the end 2 at 88871; ANS_HST never
 v22_1200: CONNECTED 2 at 34490, link 1; the caller read a set 0, its phase 3; endpoint 2 protocol 1 comp 1
 mode_off: CONNECTED 3 at 33305, link 1; the caller read a set 0, its phase 3; endpoint 2 protocol 1 comp 1
 mode_off (no HST bit): CONNECTED 3 at 33305, link 1; the caller read a set 0, its phase 3; endpoint 2 protocol 1 comp 1

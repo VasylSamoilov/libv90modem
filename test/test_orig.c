@@ -203,7 +203,7 @@ int main(void)
     exchange("after the retrain", 2000);
     /* the answerer goes away: the carrier is lost */
     peer_mute = 1;
-    run(MS(1500));
+    run(MS(3000));
     printf("    the answerer silent: phase %d, end %d\n", O.phase, O.end);
     CHECK_EQ_I(O.phase, ORIG_FAILED); CHECK_EQ_I(O.end, ORIG_END_LOST);
 

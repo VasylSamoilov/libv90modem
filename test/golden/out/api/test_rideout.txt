@@ -134,6 +134,7 @@ ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm
   V.34    answerer hears 1200 ms noise, late: data stopped 2x (longest 514 ms), retrains 0, renegotiations 2; 66057 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.34    answerer hears 2400 ms zero, late: data stopped 2x (longest 510 ms), retrains 0, renegotiations 2; 103477 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
   V.34    the caller gone: end 2 after 2520 ms
+          SNR 38.1 dB before, 23.6 dB after the end
   V.90    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 22588 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
   V.90    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 46918 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
   V.90    answerer hears 2400 ms zero, lost: data stopped 2x (longest 439 ms), retrains 0, renegotiations 2; 103488 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
@@ -141,6 +142,7 @@ ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm
   V.90    answerer hears 1200 ms noise, late: data stopped 2x (longest 486 ms), retrains 0, renegotiations 2; 66069 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
   V.90    answerer hears 2400 ms zero, late: data stopped 2x (longest 482 ms), retrains 0, renegotiations 2; 103488 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.90    the caller gone: end 2 after 2520 ms
+          SNR 38.1 dB before, 23.6 dB after the end
   V.92    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 322 bits unchecked, 0 wrong; last 2 s 74704 bits, 0 wrong -> held
   V.92    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 320 bits unchecked, 0 wrong; last 2 s 74704 bits, 0 wrong -> held
   V.92    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 248 bits unchecked, 0 wrong; last 2 s 74704 bits, 0 wrong -> held
@@ -148,9 +150,95 @@ ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm
   V.92    answerer hears 1200 ms noise, late: data stopped 2x (longest 8827 ms), retrains 2, renegotiations 2; 77403 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.92    answerer hears 2400 ms zero, late: data stopped 2x (longest 8786 ms), retrains 2, renegotiations 2; 70747 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
   V.92    the caller gone: end 2 after 2500 ms
-  V.32bis: held 32, recovered 0, GARBLED 0, LOST 0
-  V.22bis: held 30, recovered 2, GARBLED 0, LOST 0
+          SNR 58.5 dB before, 53.2 dB after the end
+  V.32bis answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 1501 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 12359 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 4021 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 5387 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 12451 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 5207 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 3373 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 4869 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 7338 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 8718 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 4129 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis answerer hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 11033 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis the caller gone: end 2 after 2527 ms
+          SNR -0.1 dB before, -0.1 dB after the end
+  V.32bis caller   hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 1312 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 2075 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 2650 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 9442 bits unchecked, 12 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 5416 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 8831 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 13618 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 7791 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 8206 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 21028 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 2989 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis caller   hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 9635 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
+  V.32bis the answerer gone: end 2 after 2511 ms
+          SNR 52.2 dB before, 34.6 dB after the end
+  V.22bis answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 433 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 430 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 431 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 428 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 432 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 429 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 474 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 471 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 510 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 507 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 502 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis answerer hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 499 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis the caller gone: end 2 after 2601 ms
+          SNR 46.1 dB before, 46.1 dB after the end
+  V.22bis caller   hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 503 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 497 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 692 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 686 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 471 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 465 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 452 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 446 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 433 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 427 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 592 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis caller   hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 581 bits unchecked, 0 wrong; last 2 s 4800 bits, 0 wrong -> held
+  V.22bis the answerer gone: end 2 after 2601 ms
+          SNR 46.1 dB before, 46.1 dB after the end
+  V.22    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 296 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 313 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 297 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 314 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 297 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 314 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 297 bits unchecked, 0 wrong; last 2 s 2402 bits, 0 wrong -> held
+  V.22    answerer hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 314 bits unchecked, 0 wrong; last 2 s 2402 bits, 0 wrong -> held
+  V.22    answerer hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 297 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 314 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 295 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    answerer hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 312 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    the caller gone: end 2 after 2601 ms
+          SNR 46.1 dB before, 46.1 dB after the end
+  V.22    caller   hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 313 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 313 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 1200 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 311 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 311 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 313 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 313 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 500 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 312 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 500 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 312 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 1200 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 307 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 1200 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 307 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 2400 ms zero, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 319 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    caller   hears 2400 ms noise, late: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 319 bits unchecked, 0 wrong; last 2 s 2400 bits, 0 wrong -> held
+  V.22    the answerer gone: end 2 after 2600 ms
+          SNR 46.1 dB before, 46.1 dB after the end
+  V.32bis: held 56, recovered 0, GARBLED 0, LOST 0
+  V.22bis: held 54, recovered 2, GARBLED 0, LOST 0
   V.34   : held 16, recovered 22, GARBLED 0, LOST 0
   V.90   : held 18, recovered 20, GARBLED 0, LOST 0
   V.92   : held 3, recovered 3, GARBLED 0, LOST 0
-rideout: 152 checks, 0 failures
+  V.22   : held 24, recovered 0, GARBLED 0, LOST 0
+rideout: 271 checks, 0 failures

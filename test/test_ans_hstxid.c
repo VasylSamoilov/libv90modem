@@ -22,7 +22,7 @@
  *   dm_lost          the DM lost: commit by CARRIER (its carrier off, the line,
  *                    our carrier detect's release, HST_XID_CD_MS), then data
  *   dm_late_carrier  the DM 3.2 s after: NONE at 3 s; the caller's carrier
- *                    off: ANS_END_LOST after CD_LOSS_MS, never ANS_HST
+ *                    off: ANS_END_LOST after V22_LOSS_MS, never ANS_HST
  *   v22_1200         V.22 at 1200: NONE from CONNECTED, no set, LAPM
  *   retrain_after    answer_retrain after the switch: the Courier's training
  *                    again (AB 72, A C C B), data moving again
