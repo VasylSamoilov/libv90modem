@@ -69,7 +69,12 @@
  *     stands far out of the variance assumed, the constellation is built
  *     again for it (at most twice); if the power limit is broken or x(n)
  *     makes excursions beyond V92_DSN_XPEAK times its RMS, the modulus is
- *     lowered and the trial repeated.
+ *     lowered and the trial repeated. With the rate capped many M carry
+ *     the last rate, and from a large one the Mi come out uneven (M0 over
+ *     2 M3), which brings excursions: the next M is then the least that
+ *     carries the rate, not one a twelfth lower (1000 simulated lines at
+ *     33600 bit/s: 7 with the trial repeated twice or more, 28 before,
+ *     the mean rate the same).
  *     Above LC, the allowance for the channel estimate's error (ST_POINTS)
  *     is checked against the signal as it is. The estimate is worst at low
  *     frequencies, below the codec's high-pass, where a channel of

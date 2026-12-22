@@ -81,6 +81,21 @@ static int set_rate(v92_dsn_t *d, int lc) { return set_rate_of(d, lc, d->cfg.rat
  * when Ja allows no rate that LC carries (ST_TRIAL), never a design's */
 static int set_rate_any(v92_dsn_t *d, int lc) { return set_rate_of(d, lc, (1u << V92_UP_NUM_RATES) - 1, 0); }
 
+/* the smallest modulus that carries the rate lc carries (its moduli are
+ * left set): lowered from a larger one, the moduli come out uneven
+ * (M0 over 2 M3), which costs power and makes x(n) peak */
+static int least_lc(v92_dsn_t *d, int lc)
+{
+    int lo = d->base, hi = lc, drn;     /* lo: too small, hi: enough */
+    if (set_rate(d, lc) == 0) return 0;
+    drn = d->cpd.drn;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        if (set_rate(d, mid) != 0 && d->cpd.drn == drn) hi = mid; else lo = mid;
+    }
+    return set_rate(d, hi) ? hi : 0;
+}
+
 /* num / den * 2^q for 0 <= num, 0 < den, without losing the top bits */
 static int64_t ratio(int64_t num, int64_t den, int q)
 {
@@ -511,7 +526,12 @@ int v92_dsn_step(v92_dsn_t *d)
                     return 0;
                 }
             }
-            d->lc -= d->lc / 12 + 1;
+            {
+                /* the least modulus of the same rate, if that is lower
+                 * than a cut: those between would be refused as well */
+                int m = least_lc(d, d->lc), l = d->lc - d->lc / 12 - 1;
+                d->lc = (int16_t)(m > 0 && m < l ? m : l);
+            }
             d->lo = d->hi = d->lc;
             d->cut++;
             if (d->lc <= d->base) { d->st = ST_FAIL; return V92_DSN_ERR_RATE; }
