@@ -35,6 +35,14 @@ this library's own answering modem, never against a real modem or server.
   REJ. The REJ made the far modem go back over all it had sent since, which
   brought more repeats and more REJs: after one repeated frame a busy link
   carried everything twice from then on.
+- Answering V.92: the receiver of the caller's training finds where TRN1u
+  began itself when the reversal before it was heard far off. An Intel
+  softmodem's Su to Su-bar reached us through some 20 samples of ringing
+  (from the SIP bridge in between, we think), the reversal was heard inside
+  TRN1u, the receiver started 27 symbols late and the channel it measured
+  was wrong: no PCM upstream rate fitted and the call went down to V.90
+  (#163). The reporter's recording, replayed, now designs 41333 bit/s up.
+  Training heard where it was expected is received as before.
 
 ## 0.9.8 (2026-12-20)
 
