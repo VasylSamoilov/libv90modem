@@ -1,0 +1,9 @@
+prefix=@PREFIX@
+libdir=@LIBDIR@
+includedir=@INCDIR@
+
+Name: libv90mfax
+Description: A fax machine in software, both ways: Group 3 (T.30), V.17, V.29, V.27ter, MH, MR and MMR pages, error correction
+Version: @VERSION@
+Libs: -L${libdir} -lv90mfax
+Cflags: -I${includedir}

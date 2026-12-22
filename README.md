@@ -248,8 +248,9 @@ built and why; `docs/history/` keeps the development logs.
   never answered a real Rockwell or Lucent client, so the training lengths, the tables for
   Lucent clients and the client's renegotiation are assumptions
   ([docs/limits.md](docs/limits.md)).
-- Fax (V.17, V.29, V.27ter), half-duplex V.34; V.23 has met no real modem
-  or terminal.
+- Fax is a library of its own, libv90mfax, still without Super G3
+  (half-duplex V.34) and colour ([docs/fax.md](docs/fax.md)). V.23 has met no
+  real modem or terminal.
 - V.FC has no far-echo canceller. The answerer can respond to a caller’s
   retrain request. See [V.FC limits](docs/answering.md#vfc).
 

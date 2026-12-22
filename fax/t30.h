@@ -13,14 +13,18 @@ typedef struct {
     void *user;
     /* SEND: mode, short_train; bits are taken from t30_getbit until it says
      * -1, then the owner calls t30_sent. LISTEN: mode is the page's (FP_NONE:
-     * none); V.21 is always listened for with it, whichever comes first wins */
+     * none); V.21 is always listened for with it, whichever comes first wins;
+     * after a page's signal ended or failed the session asks to LISTEN anew.
+     * CNG and CED: the bare tone until the next call, the session makes their
+     * cadence. Called from t30_tick only, never from within the bits */
     void (*line)(void *user, t30_line what, fp_mode mode, int short_train);
 } t30_pump;
 
 /* a page's parameters */
 typedef struct {
     int width;                  /* pixels: 1728, 2048, 2432 at 204 dots an inch, and their multiples */
-    int xres, yres;             /* pixels a metre: 8031 by 3850, 7700, 15400; 16063 by 15400; 11811 by 11811 */
+    int xres, yres;             /* pixels a metre: 8031 by 3850, 7700, 15400; 16063 by 15400; 11811 by 11811;
+                                 * in inches 7874 by 7874, 15748 by 15748 */
     t4_coding coding;
     int length_mm;              /* 297 (A4), 364 (B4), 0 unlimited */
 } t30_page;
@@ -34,22 +38,32 @@ typedef struct {
     int      calling, sending;          /* who we are; polling is stage 4 */
     unsigned modes;                     /* 1u << fp_mode */
     unsigned codings;                   /* 1u << t4_coding */
-    int      ecm;
+    int      ecm;                       /* 1: error correction; 2: and, receiving, frames of 64 octets preferred */
     int      max_width;                 /* pixels at 204 dots an inch */
     unsigned resolutions;               /* T30_RES_* */
     int      min_scan_ms;               /* receiving without ECM: 0, 5, 10, 20, 40 */
     char     id[21];                    /* TSI / CSI: digits, +, space; "" none */
-    uint8_t  nsf[32]; int nsf_len;      /* 0: none is sent */
+    uint8_t  nsf[32]; int nsf_len;      /* 0: none is sent. T.35's country code first */
     void    *user;
-    /* sending. next_page: 1 and *p, or 0: no more. The coding is what the
-     * session agreed on: *p comes with the document's, the callback may be
-     * asked again with another (want). read: coded octets, 0 at the end */
+    /* sending. next_page, want NULL: goes on to the next page: 1 and *p as
+     * the document has it, or 0: no more. want: the same page once more, from
+     * its beginning, as *want is (coding, resolution, width), since the far
+     * end cannot take the other: 1 and *p, or 0: it cannot be had like that.
+     * peek_page: 1 and the page that a next_page would go on to, 0: none;
+     * nothing moves. It is asked while the page before may still have to be
+     * sent again. NULL: there is one page only */
     int  (*next_page)(void *user, t30_page *p, const t30_page *want);
+    int  (*peek_page)(void *user, t30_page *p);
+    /* read: coded octets, RTC or EOFB among them, 0 at the end. Without ECM
+     * the session puts in the fill for the far end's minimum scan time */
     int  (*read)(void *user, uint8_t *buf, int max);
-    /* the page asked for again from its beginning */
+    /* the page asked for again from its beginning. NULL: it cannot be */
     void (*rewind)(void *user);
     /* receiving: the page begins, its coded octets in order, its end (good:
-     * confirmed to the far end; bad_rows without ECM) */
+     * confirmed to the far end; bad_rows without ECM). A page that was not
+     * good may come again, as a new one. rows is -1 with ECM: not counted.
+     * Without ECM bad_rows is what was noticed, there may be more: T.4 has no
+     * check, and only a page with ECM is proven whole */
     void (*page_begin)(void *user, const t30_page *p);
     void (*write)(void *user, const uint8_t *buf, int n);
     void (*page_end)(void *user, int good, long rows, long bad_rows);
@@ -69,6 +83,10 @@ void t30_sent(t30_t *s);                     /* the pump is done */
 void t30_putbit_v21(void *s, int bit);       /* fp_putbit_fn */
 void t30_putbit_page(void *s, int bit);
 void t30_rx_state(t30_t *s, fp_mode mode, fp_rxstate st);
+/* a signal as strong as the far end's was on the line for 200 ms or more, and
+ * neither receiver knew it: a page may have been lost. While a page is
+ * listened for only, once per LISTEN; at any other time it does nothing */
+void t30_rx_missed(t30_t *s);
 void t30_stop(t30_t *s);                     /* our side ends the call: DCN */
 t30_end t30_ended(const t30_t *s);
 /* for a status: the rate in use, ECM, the far end's id, pages confirmed */

@@ -16,6 +16,7 @@ these pages follow it.
 - [MNP class 5](mnp5.md): its selection, reporting and limits.
 - [V.32terbo on the wire](v32terbo-spec.md): the 16800 and 19200 bit/s signal,
   measured from our own recordings of a USR Courier.
+- [Fax](fax.md): libv90mfax, the fax library beside the modem.
 - [API reference](api.md): every type, constant and function of the
   header, by topic.
 - [Testing](testing.md): `make check`, `check-arm`, `check-ubsan`, the port

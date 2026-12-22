@@ -1,0 +1,343 @@
+/* The public API (include/v90mfax.h): T.30's session (t30.h), the signals
+ * (fpump.h) and the page coder (t4.h) put together. The only file here that
+ * allocates. */
+#include <stdlib.h>
+#include <string.h>
+#pragma GCC visibility push(default)
+#include "../include/v90mfax.h"
+#pragma GCC visibility pop
+#include "../modem/sintab.h"
+#include "fpump.h"
+#include "t4.h"
+#include "t30.h"
+
+#define LEVEL_MAX 11000         /* V.17's peaks still fit 16 bits */
+
+struct v90mfax {
+    t30_t       s;
+    fp_tx_t     tx;
+    fp_rx_t     rx21, rx;
+    v90mfax_cfg cfg;
+    t30_line    what;
+    fp_mode     mode;           /* sent, or the page's listened for */
+    fp_rxstate  st21, st;       /* what the session was told last */
+    int         sent;
+    uint32_t    ph, dph;        /* CNG, CED */
+    int         snr, level;
+    /* a page's signal that its receiver never knew (missed()) */
+    int32_t     dc, pw;         /* the line's mean and power, smoothed over 128 samples */
+    int         loud;           /* samples as loud as the far end, less those that are not; -1 told */
+};
+
+/* T.30's CNG 1100 Hz (4.2.3.1), CED 2100 Hz (4.1.1) */
+#define TONE(hz) ((uint32_t)(((uint64_t)(hz) << 32) / 8000u))
+
+static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
+{
+    v90mfax_t *f = user;
+    f->what = what;
+    f->mode = mode;
+    switch (what) {
+    case T30_LINE_CNG: f->ph = 0; f->dph = TONE(1100); break;
+    case T30_LINE_CED: f->ph = 0; f->dph = TONE(2100); break;
+    case T30_LINE_SEND:
+        fp_tx_init(&f->tx, mode, short_train, f->cfg.tep && mode != FP_V21, f->cfg.tx_level, t30_getbit, &f->s);
+        f->sent = 0;
+        break;
+    case T30_LINE_LISTEN:
+        fp_rx_init(&f->rx21, FP_V21, 0, 0, t30_putbit_v21, &f->s);
+        f->st21 = FP_RX_WAIT;
+        if (mode != FP_NONE) {
+            /* V.17's short train starts from the last good long one */
+            fp_rx_init(&f->rx, mode, short_train, short_train, t30_putbit_page, &f->s);
+            f->st = FP_RX_WAIT;
+        }
+        f->dc = f->pw = 0;
+        f->loud = 0;
+        break;
+    default: break;
+    }
+}
+
+/* A page whose training was lost in noise leaves its receiver waiting, and
+ * the session would take the command after it for the last one again. So it is
+ * told when the line was as loud as the far end's last page or training,
+ * less 9 dB, for 240 ms (a talker echo protection tone is 200 ms at most), and
+ * V.21 knew nothing of it */
+static void missed(v90mfax_t *f, int16_t x)
+{
+    int32_t d = x - (f->dc >> 7), lim = f->level / 3;
+    f->dc += d;
+    d = (d < 0 ? -d : d) >> 1;                      /* 15 bits: the square fits */
+    f->pw += (int32_t)((uint32_t)(d * d) >> 7) - (f->pw >> 7);
+    if (f->loud < 0 || !f->level) return;
+    if (f->st21 != FP_RX_WAIT || f->st != FP_RX_WAIT) { f->loud = 0; return; }
+    if (f->pw > (lim * lim) >> 2) f->loud++;
+    else if (f->loud) f->loud--;
+    if (f->loud < 1920) return;
+    f->loud = -1;
+    t30_rx_missed(&f->s);
+}
+
+static void listen(v90mfax_t *f, int16_t x)
+{
+    fp_rxstate st = fp_rx_tick(&f->rx21, x);
+    if (st != f->st21) t30_rx_state(&f->s, FP_V21, f->st21 = st);
+    if (st == FP_RX_LOST || st == FP_RX_FAILED) {
+        /* on for the next one: this may have been our own echo, or a frame
+         * that the session goes on waiting after */
+        fp_rx_init(&f->rx21, FP_V21, 0, 0, t30_putbit_v21, &f->s);
+        f->st21 = FP_RX_WAIT;
+    }
+    if (f->mode == FP_NONE) return;
+    missed(f, x);
+    st = f->st;
+    if (st == FP_RX_LOST || st == FP_RX_FAILED) return;
+    st = fp_rx_tick(&f->rx, x);
+    if (st == FP_RX_DATA) { f->snr = fp_rx_snr_db10(&f->rx); f->level = fp_rx_level(&f->rx); }
+    if (st != f->st) t30_rx_state(&f->s, f->mode, f->st = st);
+}
+
+int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
+{
+    int i;
+    if (!f || n < 0 || (n && (!rx || !tx))) return V90MFAX_EINVAL;
+    for (i = 0; i < n; i++) {
+        int16_t x = rx[i], y = 0;
+        t30_tick(&f->s);
+        switch (f->what) {
+        case T30_LINE_CNG: case T30_LINE_CED:
+            y = (int16_t)((tab_sin(f->ph) * ((f->cfg.tx_level * 181) >> 7)) >> 15);
+            f->ph += f->dph;
+            break;
+        case T30_LINE_SEND:
+            y = fp_tx_tick(&f->tx);
+            if (!f->sent && fp_tx_done(&f->tx)) { f->sent = 1; t30_sent(&f->s); }
+            break;
+        case T30_LINE_LISTEN: listen(f, x); break;
+        default: break;
+        }
+        tx[i] = y;
+    }
+    return V90MFAX_OK;
+}
+
+/* ---- the session's callbacks, its page made the API's ---- */
+
+static void page_out(v90mfax_page *q, const t30_page *p)
+{
+    memset(q, 0, sizeof *q);
+    q->width = p->width; q->xres = p->xres; q->yres = p->yres;
+    q->coding = p->coding; q->length_mm = p->length_mm;
+}
+static int page_in(t30_page *p, const v90mfax_page *q)
+{
+    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_MMR) return 0;
+    p->width = q->width; p->xres = q->xres; p->yres = q->yres;
+    p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
+    return 1;
+}
+
+static int cb_next(void *user, t30_page *p, const t30_page *want)
+{
+    v90mfax_t *f = user;
+    v90mfax_page q, w;
+    memset(&q, 0, sizeof q);
+    if (want) page_out(&w, want);
+    return f->cfg.next_page(f->cfg.user, &q, want ? &w : NULL) ? page_in(p, &q) : 0;
+}
+static int cb_peek(void *user, t30_page *p)
+{
+    v90mfax_t *f = user;
+    v90mfax_page q;
+    memset(&q, 0, sizeof q);
+    return f->cfg.peek_page(f->cfg.user, &q) ? page_in(p, &q) : 0;
+}
+static int cb_read(void *user, uint8_t *buf, int max)
+{
+    v90mfax_t *f = user;
+    int n = f->cfg.read(f->cfg.user, buf, max);
+    return n < 0 ? 0 : n > max ? max : n;
+}
+static void cb_rewind(void *user) { v90mfax_t *f = user; f->cfg.rewind(f->cfg.user); }
+static void cb_begin(void *user, const t30_page *p)
+{
+    v90mfax_t *f = user;
+    v90mfax_page q;
+    page_out(&q, p);
+    if (f->cfg.page_begin) f->cfg.page_begin(f->cfg.user, &q);
+}
+static void cb_write(void *user, const uint8_t *buf, int n)
+{
+    v90mfax_t *f = user;
+    if (f->cfg.write) f->cfg.write(f->cfg.user, buf, n);
+}
+static void cb_end(void *user, int good, long rows, long bad)
+{
+    v90mfax_t *f = user;
+    if (f->cfg.page_end) f->cfg.page_end(f->cfg.user, good, rows, bad);
+}
+
+static v90mfax_end end_of(t30_end e)
+{
+    switch (e) {
+    case T30_OK:             return V90MFAX_DONE;
+    case T30_RUNNING:        return V90MFAX_RUNNING;
+    case T30_NO_ANSWER:      return V90MFAX_NO_ANSWER;
+    case T30_NOT_FAX:        return V90MFAX_NOT_FAX;
+    case T30_INCOMPATIBLE:   return V90MFAX_INCOMPATIBLE;
+    case T30_TRAIN_FAILED:   return V90MFAX_TRAIN_FAILED;
+    case T30_NO_REPLY:       return V90MFAX_NO_REPLY;
+    case T30_PAGE_REJECTED:  return V90MFAX_PAGE_REJECTED;
+    case T30_FAR_DISCONNECT: return V90MFAX_FAR_DISCONNECT;
+    case T30_LOST:           return V90MFAX_LOST;
+    case T30_OUR_STOP:       return V90MFAX_STOPPED;
+    default:                 return V90MFAX_PROTOCOL;
+    }
+}
+static void cb_ended(void *user, t30_end why)
+{
+    v90mfax_t *f = user;
+    if (f->cfg.ended) f->cfg.ended(f->cfg.user, end_of(why));
+}
+
+/* ---- life ---- */
+
+void v90mfax_cfg_default(v90mfax_cfg *cfg)
+{
+    if (!cfg) return;
+    memset(cfg, 0, sizeof *cfg);
+    cfg->size = sizeof *cfg;
+    cfg->rates = V90MFAX_RATES_ALL;
+    cfg->codings = 1u << V90MFAX_MH | 1u << V90MFAX_MR | 1u << V90MFAX_MMR;
+    cfg->ecm = 1;
+    cfg->max_width = 1728;
+    cfg->resolutions = V90MFAX_RES_FINE | V90MFAX_RES_SFINE;
+    cfg->tx_level = 3000;
+}
+
+/* a string that ends within n */
+static int ends(const char *s, size_t n)
+{
+    while (n && *s) { s++; n--; }
+    return n != 0;
+}
+
+size_t v90mfax_size(void) { return sizeof(v90mfax_t); }
+
+int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
+{
+    t30_cfg c;
+    t30_pump pump;
+    if (!f || !cfg || cfg->size != sizeof *cfg) return V90MFAX_EINVAL;
+    if (cfg->tx_level < 1 || cfg->tx_level > LEVEL_MAX || !(cfg->rates & V90MFAX_V27TER)
+        || (cfg->rates & ~V90MFAX_RATES_ALL) || !(cfg->codings & 1u << V90MFAX_MH) || cfg->codings > 7
+        || !ends(cfg->id, sizeof cfg->id)
+        || (cfg->max_width != 1728 && cfg->max_width != 2048 && cfg->max_width != 2432)
+        || (cfg->calling && (!cfg->next_page || !cfg->read))) return V90MFAX_EINVAL;
+    memset(f, 0, sizeof *f);
+    f->cfg = *cfg;
+    f->snr = -1;
+    f->what = T30_LINE_SILENT;
+    memset(&c, 0, sizeof c);
+    c.calling = cfg->calling != 0; c.sending = c.calling;
+    c.modes = 1u << FP_V27_2400 | 1u << FP_V27_4800;
+    if (cfg->rates & V90MFAX_V29) c.modes |= 1u << FP_V29_7200 | 1u << FP_V29_9600;
+    if (cfg->rates & V90MFAX_V17)
+        c.modes |= 1u << FP_V17_7200 | 1u << FP_V17_9600 | 1u << FP_V17_12000 | 1u << FP_V17_14400;
+    c.codings = cfg->codings;           /* the same numbers: the check below */
+    c.ecm = cfg->ecm != 0;
+    c.max_width = cfg->max_width;
+    c.resolutions = T30_RES_STD | cfg->resolutions;
+    memcpy(c.id, cfg->id, sizeof c.id);
+    c.user = f;
+    c.next_page = cfg->next_page ? cb_next : NULL;
+    c.peek_page = cfg->peek_page ? cb_peek : NULL;
+    c.read = cfg->read ? cb_read : NULL;
+    c.rewind = cfg->rewind ? cb_rewind : NULL;
+    c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended;
+    pump.user = f; pump.line = on_line;
+    return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
+}
+typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR
+    && T30_RES_FINE == V90MFAX_RES_FINE && T30_RES_SFINE == V90MFAX_RES_SFINE && T30_RES_300 == V90MFAX_RES_300
+    && T30_RES_400 == V90MFAX_RES_400 && V90MFAX_MAX_WIDTH == T4_MAX_WIDTH && V90MFAX_ROW_MAX >= T4_ENC_MAX ? 1 : -1];
+
+v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err)
+{
+    v90mfax_t *f = malloc(sizeof *f);
+    int e = f ? v90mfax_init(f, cfg) : V90MFAX_ENOMEM;
+    if (err) *err = e;
+    if (e) { free(f); return NULL; }
+    return f;
+}
+void v90mfax_destroy(v90mfax_t *f) { free(f); }
+
+void v90mfax_stop(v90mfax_t *f) { if (f) t30_stop(&f->s); }
+v90mfax_end v90mfax_ended(const v90mfax_t *f) { return f ? end_of(t30_ended(&f->s)) : V90MFAX_STOPPED; }
+
+int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
+{
+    if (!f || !st || st->size != sizeof *st) return V90MFAX_EINVAL;
+    st->ended = end_of(t30_ended(&f->s));
+    st->bitrate = t30_bitrate(&f->s);
+    st->ecm = t30_ecm(&f->s);
+    st->pages = t30_pages(&f->s);
+    st->snr_db10 = f->snr;
+    st->rx_level = f->level;
+    memcpy(st->far_id, t30_far_id(&f->s), sizeof st->far_id);       /* 21 as well */
+    return V90MFAX_OK;
+}
+
+/* ---- the page coder ---- */
+
+struct v90mfax_enc { t4_enc_t e; };
+struct v90mfax_dec { t4_dec_t d; };
+
+v90mfax_enc_t *v90mfax_enc_create(int coding, int width, int yres)
+{
+    v90mfax_enc_t *e;
+    if (coding < V90MFAX_MH || coding > V90MFAX_MMR) return NULL;
+    if (!(e = malloc(sizeof *e))) return NULL;
+    /* T.4 4.2.2: K is 2 at the standard resolution, 4 at the fine one */
+    if (t4_enc_init(&e->e, (t4_coding)coding, width, yres > 5000 ? 4 : 2, 0)) { free(e); return NULL; }
+    return e;
+}
+void v90mfax_enc_destroy(v90mfax_enc_t *e) { free(e); }
+int v90mfax_enc_row(v90mfax_enc_t *e, const uint8_t *row, uint8_t *out, size_t room)
+{
+    int n;
+    if (!e || !row || !out) return V90MFAX_EINVAL;
+    n = t4_enc_row(&e->e, row, out, room);
+    return n < 0 ? V90MFAX_ENOMEM : n;
+}
+int v90mfax_enc_end(v90mfax_enc_t *e, uint8_t *out, size_t room)
+{
+    int n;
+    if (!e || !out) return V90MFAX_EINVAL;
+    n = t4_enc_end(&e->e, out, room);
+    return n < 0 ? V90MFAX_ENOMEM : n;
+}
+
+v90mfax_dec_t *v90mfax_dec_create(int coding, int width, v90mfax_row_fn row, void *user)
+{
+    v90mfax_dec_t *d;
+    if (coding < V90MFAX_MH || coding > V90MFAX_MMR) return NULL;
+    if (!(d = malloc(sizeof *d))) return NULL;
+    if (t4_dec_init(&d->d, (t4_coding)coding, width, row, user)) { free(d); return NULL; }
+    return d;
+}
+void v90mfax_dec_destroy(v90mfax_dec_t *d) { free(d); }
+int v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets)
+{
+    if (!d || (octets && !data)) return V90MFAX_EINVAL;
+    return t4_dec_bits(&d->d, data, octets);
+}
+long v90mfax_dec_end(v90mfax_dec_t *d, long *bad)
+{
+    long rows;
+    if (!d) return V90MFAX_EINVAL;
+    rows = t4_dec_end(&d->d);
+    if (bad) *bad = t4_dec_bad(&d->d);
+    return rows;
+}

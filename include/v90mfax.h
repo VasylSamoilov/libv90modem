@@ -1,0 +1,163 @@
+/* libv90mfax: a fax machine in software, both ways: Group 3 (T.30) with
+ * V.27ter, V.29 and V.17, 2400 to 14400 bit/s, MH, MR and MMR pages (T.4,
+ * T.6) and error correction (T.30 Annex A). It comes with libv90modem and
+ * needs nothing of it; a program can link both.
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ * The API is NOT stable before version 1.0: any 0.x release may change it.
+ *
+ * Rules the library keeps: C99, fixed-point arithmetic in the signal path, no
+ * memory allocation after a create, no global state (any number of calls in
+ * one process, one thread per object at a time).
+ *
+ * The line: 8000 samples per second, 16-bit linear. The call is set up and
+ * taken down by the program: v90mfax_run from the moment it is answered,
+ * hang up when v90mfax_ended says so.
+ *
+ * Pages cross the API as coded octets (MH, MR or MMR, the first bit on the
+ * line in an octet's lowest bit) with their parameters. The coder below turns
+ * them into rows of pixels and back.
+ *
+ * Callbacks are only made from inside v90mfax_run, on its thread. They may
+ * call v90mfax_stop and v90mfax_get_status, nothing else on that object. */
+#ifndef V90MFAX_H
+#define V90MFAX_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define V90MFAX_OK      0
+#define V90MFAX_EINVAL -1       /* a NULL argument or a value out of range */
+#define V90MFAX_ENOMEM -2       /* too little memory */
+
+typedef enum { V90MFAX_MH = 0, V90MFAX_MR = 1, V90MFAX_MMR = 2 } v90mfax_coding;
+
+/* a page's parameters */
+typedef struct {
+    int width;                  /* pixels a row: 1728 (A4), 2048 (B4), 2432 (A3) at 204 dots an inch */
+    int xres, yres;             /* pixels a metre: 8031 by 3850 (standard), 7700 (fine), 15400 (superfine);
+                                   11811 by 11811 (300 dots an inch); 16063 by 15400 (400) */
+    int coding;                 /* v90mfax_coding */
+    int length_mm;              /* the paper: 297 (A4), 364 (B4), 0: no limit */
+    int reserved[4];            /* 0 */
+} v90mfax_page;
+
+/* rates offered, v90mfax_cfg.rates */
+#define V90MFAX_V27TER  0x01u   /* 2400, 4800: every machine has them */
+#define V90MFAX_V29     0x02u   /* 7200, 9600 */
+#define V90MFAX_V17     0x04u   /* 7200 to 14400 */
+#define V90MFAX_RATES_ALL 0x07u
+/* resolutions we can take, v90mfax_cfg.resolutions; standard always is */
+#define V90MFAX_RES_FINE  0x02u
+#define V90MFAX_RES_SFINE 0x04u
+#define V90MFAX_RES_300   0x08u
+#define V90MFAX_RES_400   0x10u
+
+typedef enum {                  /* how the call ended */
+    V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; both sides said goodbye */
+    V90MFAX_RUNNING,
+    V90MFAX_NO_ANSWER,          /* calling: nobody there */
+    V90MFAX_NOT_FAX,            /* somebody, but no fax */
+    V90MFAX_INCOMPATIBLE,       /* no way of sending in common, or two callers, or two called */
+    V90MFAX_TRAIN_FAILED,       /* the line is too bad for every rate */
+    V90MFAX_NO_REPLY,           /* the far end stopped answering */
+    V90MFAX_PAGE_REJECTED,      /* the far end did not take a page */
+    V90MFAX_FAR_DISCONNECT,     /* it hung up in the middle */
+    V90MFAX_LOST,               /* nothing more came */
+    V90MFAX_STOPPED,            /* v90mfax_stop */
+    V90MFAX_PROTOCOL            /* it did what T.30 does not allow */
+} v90mfax_end;
+
+typedef struct {
+    size_t   size;              /* sizeof(v90mfax_cfg): v90mfax_cfg_default sets it */
+    int      calling;           /* 1: we placed the call and send our pages; 0: we were called and
+                                   receive (T.30's polling, the other way round, is not there yet) */
+    unsigned rates;             /* V90MFAX_V*, V27TER among them */
+    unsigned codings;           /* 1u << V90MFAX_MH, always, _MR, _MMR (with ecm only) */
+    int      ecm;               /* error correction, when the far end has it too */
+    int      max_width;         /* 1728, 2048 or 2432 */
+    unsigned resolutions;       /* V90MFAX_RES_* */
+    int      tep;               /* talker echo protection ahead of V.17's and V.29's training */
+    int      tx_level;          /* RMS on the line, 16-bit units: 1 .. 11000; 3000 is about -14 dBm0 */
+    char     id[21];            /* our number for the far end's display: digits, +, spaces; "" none */
+    void    *user;              /* the callbacks' first argument */
+    /* Sending. next_page, want NULL: go on to the next page and give its
+     * parameters: 1, or 0: there are no more. want: the page we are at once
+     * more from its beginning, but as *want is, because the far end cannot
+     * take it as it was: 1 and what it is now, or 0: not possible */
+    int    (*next_page)(void *user, v90mfax_page *p, const v90mfax_page *want);
+    /* 1 and the page a next_page would go on to, 0: none. Moves nothing.
+     * NULL: there is one page only */
+    int    (*peek_page)(void *user, v90mfax_page *p);
+    /* the page's coded octets, in order: how many, at most max; 0: its end */
+    int    (*read)(void *user, uint8_t *buf, int max);
+    /* the page has to be sent again from its beginning. NULL: it cannot be */
+    void   (*rewind)(void *user);
+    /* Receiving: a page begins; its coded octets; its end. good: we confirmed
+     * it to the far end. With ecm its octets are then exactly the ones sent,
+     * and rows is -1, not counted. Without, T.4 has no check: bad_rows are
+     * the ones that did not decode, and others may be wrong. A page that was
+     * not good may come again, as a new one */
+    void   (*page_begin)(void *user, const v90mfax_page *p);
+    void   (*write)(void *user, const uint8_t *buf, int n);
+    void   (*page_end)(void *user, int good, long rows, long bad_rows);
+    /* the call is over: hang up */
+    void   (*ended)(void *user, v90mfax_end why);
+} v90mfax_cfg;
+
+typedef struct v90mfax v90mfax_t;
+
+/* everything offered, with error correction, tx_level 3000; called, receiving */
+void v90mfax_cfg_default(v90mfax_cfg *cfg);
+v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err);    /* NULL, and *err (when given) says why */
+void v90mfax_destroy(v90mfax_t *f);
+/* the same in the program's own memory: v90mfax_size() octets, aligned as
+ * malloc's */
+size_t v90mfax_size(void);
+int  v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg);
+
+/* n samples each way; rx and tx may be the same buffer */
+int  v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n);
+/* end the call politely: the far end is told, then `ended` */
+void v90mfax_stop(v90mfax_t *f);
+v90mfax_end v90mfax_ended(const v90mfax_t *f);
+
+typedef struct {
+    size_t size;                /* set it to sizeof(v90mfax_status) first */
+    int    ended;               /* v90mfax_end */
+    int    bitrate;             /* of the pages, 0 not agreed yet */
+    int    ecm;                 /* agreed on */
+    int    pages;               /* confirmed so far */
+    int    snr_db10;            /* the last page signal received, 0.1 dB, -1 none */
+    int    rx_level;            /* its level, RMS */
+    char   far_id[21];          /* the far end's number, "" none */
+} v90mfax_status;
+int  v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st);
+
+/* ---- the page coder: rows of pixels, 1 = black, the leftmost in an
+ * octet's top bit ---- */
+#define V90MFAX_MAX_WIDTH 4864
+#define V90MFAX_ROW_MAX   6000  /* octets a coded row can have */
+typedef struct v90mfax_enc v90mfax_enc_t;
+v90mfax_enc_t *v90mfax_enc_create(int coding, int width, int yres);
+void v90mfax_enc_destroy(v90mfax_enc_t *e);
+/* octets written, 0 among them; V90MFAX_ENOMEM: room is too little, nothing done */
+int  v90mfax_enc_row(v90mfax_enc_t *e, const uint8_t *row, uint8_t *out, size_t room);
+int  v90mfax_enc_end(v90mfax_enc_t *e, uint8_t *out, size_t room);     /* the page's end; a new one may follow */
+
+typedef struct v90mfax_dec v90mfax_dec_t;
+typedef void (*v90mfax_row_fn)(void *user, const uint8_t *row, int bad);
+v90mfax_dec_t *v90mfax_dec_create(int coding, int width, v90mfax_row_fn row, void *user);
+void v90mfax_dec_destroy(v90mfax_dec_t *d);
+/* 1: the page's end was read; 0: not yet */
+int  v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets);
+/* no more octets: the last row is handed on. Returns how many rows there were;
+ * *bad (when given): of them, the ones that did not decode */
+long v90mfax_dec_end(v90mfax_dec_t *d, long *bad);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
