@@ -2,7 +2,7 @@
  * And what the pumps' sources share. */
 #ifndef V90M_FAX_FPUMP_PRIV_H
 #define V90M_FAX_FPUMP_PRIV_H
-#include <stdint.h>
+#include "fpump.h"
 #include "../modem/v21.h"
 #include "../v32/v32.h"
 

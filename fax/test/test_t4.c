@@ -8,6 +8,19 @@
 #include <string.h>
 #include "../t4.h"
 
+/* The short set, about a tenth, is test/test.h's TEST_SHORT: 32-bit ARM, or
+ * -DTEST_FORCE_SHORT anywhere, but not with -DTEST_FULL. (That header's own
+ * counters are not used here, so it is not included.) Either set prints the
+ * same on every target */
+#if !defined(TEST_SHORT) && ((defined(__arm__) && !defined(TEST_FULL)) || defined(TEST_FORCE_SHORT))
+#define TEST_SHORT 1
+#endif
+#ifdef TEST_SHORT
+#define PART(full, few) (few)
+#else
+#define PART(full, few) (full)
+#endif
+
 static long checks, failures;
 static int check(int ok, const char *what, long a, long b)
 {
@@ -494,22 +507,20 @@ static void words(void)
         int rows = 0;
         for (r = 0; r < 64 + 41 + (int)(sizeof len / sizeof *len); r++) {
             int run = r < 64 ? r : r < 105 ? (r - 64) * 64 : len[r - 105];
-            uint8_t *p = page[rows++];
-            memset(p, !c, (size_t)w);
-            memset(p + 7, c, (size_t)run);
-            p = page[rows++];
-            memset(p, !c, (size_t)w);
-            memset(p, c, (size_t)run);
-            p = page[rows++];
-            memset(p, !c, (size_t)w);
-            memset(p + w - run, c, (size_t)run);
+            for (i = 0; i < 3; i++) {   /* short: every run still, at one of the three */
+                uint8_t *p = page[rows];
+                if (PART(0, i != r % 3)) continue;
+                memset(p, !c, (size_t)w);
+                memset(p + (i == 0 ? 7 : i == 1 ? 0 : w - run), c, (size_t)run);
+                rows++;
+            }
         }
         for (i = 0; i < 3; i++) round_trip(all[i], w, rows, 2, 0, "every word");
     }
     /* and each by itself against its string: a row of that run, then the
      * rest. Every 13 bits there are as a row's start: the plain decoder
      * says which are words and which are not */
-    for (r = 0; r < 8192; r++) {
+    for (r = 0; r < 8192; r += PART(1, 7)) {
         int j;
         tx_n = 0;
         add("000000000001");
@@ -571,18 +582,18 @@ static void pages(void)
     int i, j, c, k, m, rows;            /* one rnd() a statement: the order of arguments is the compiler's */
     for (i = 0; i < WIDTHS; i++)
         for (c = 0; c < 3; c++) {
-            for (j = 0; j <= 9; j++) {
+            for (j = PART(0, (i + c) % 5); j <= 9; j += PART(1, 5)) {
                 make_page(widths[i], 12, j);
                 round_trip(all[c], widths[i], 12, 4, 0, "one kind of row");
             }
-            for (j = 0; j < 8; j++) {
-                make_page(widths[i], 40, j & 1 ? 20 : -1);
+            for (j = PART(0, (i + c) % 2); j < PART(8, 2); j += PART(1, 2)) {
+                make_page(widths[i], PART(40, 20), j & 1 ? 20 : -1);
                 k = ks[upto(5)];
                 m = mins[upto(6)];
-                round_trip(all[c], widths[i], 40, k, m, "mixed rows");
+                round_trip(all[c], widths[i], PART(40, 20), k, m, "mixed rows");
             }
         }
-    for (j = 0; j < 1500; j++) {
+    for (j = 0; j < PART(1500, 150); j++) {
         int w = 1 + upto(upto(4) ? 200 : T4_MAX_WIDTH);
         rows = 1 + upto(10);
         k = 1 + upto(6);
@@ -600,7 +611,7 @@ static void variants(void)
 {
     int c, how, i, cut;
     seen_t s;
-    for (i = 0; i < 40; i++)
+    for (i = 0; i < PART(40, 4); i++)
         for (c = 0; c < 2; c++)
             for (how = 0; how < 16; how++) {
                 int w = widths[2 + upto(WIDTHS - 2)];
@@ -718,7 +729,7 @@ static void hit(t4_coding coding, int w, int k, int burst, long *bad, long *wron
 static void errors(void)
 {
     static const int bursts[] = { 1, 1, 8, 60, 400 };
-    int c, b, i, tries = 400;
+    int c, b, i, tries = PART(400, 40);
     for (c = 0; c < 2; c++)
         for (b = 0; b < 5; b++) {
             long bad = 0, wrong = 0, missed = 0;
@@ -729,7 +740,7 @@ static void errors(void)
             check(bad <= (long)tries * (c ? 6 : 3) + (long)tries * bursts[b] / 20, "hits stay small", bad, tries);
         }
     /* MMR: up to the hit, then nothing more than the one bad row */
-    for (i = 0; i < 300; i++) {
+    for (i = 0; i < PART(300, 30); i++) {
         seen_t s;
         make_page(1728, 30, 20);
         plain_page(T4_MMR, 1728, 30, 0, 0, 0);
@@ -742,7 +753,7 @@ static void errors(void)
 static void fuzz(void)
 {
     int i, j;
-    for (i = 0; i < 12000; i++) {
+    for (i = 0; i < PART(12000, 1200); i++) {
         t4_coding c = all[i % 3];
         int w = upto(3) ? 1 + upto(100) : widths[upto(WIDTHS)], kind = upto(4);
         long n;
@@ -766,14 +777,14 @@ static void fuzz(void)
     }
     /* zeros, ones and words of no pixels without end */
     for (i = 0; i < 3; i++) {
-        static uint8_t data[200000];
+        static uint8_t data[PART(200000, 4000)];     /* ones are a row a bit in MMR */
         memset(data, 0, sizeof data);
         our_decode(all[i], 1728, data, sizeof data, 0);
         memset(data, 0xff, sizeof data);
         our_decode(all[i], T4_MAX_WIDTH, data, sizeof data, 0);
         tx_n = 0;
         if (i == 2) add("001");
-        while (tx_n < 1000000) add(i == 2 && upto(2) ? "001" "001101010000110111" : "001101010000110111");
+        while (tx_n < PART(1000000, 100000)) add(i == 2 && upto(2) ? "001" "001101010000110111" : "001101010000110111");
         both(all[i], 1728, tx, tx_n, "empty words");
     }
 }
@@ -791,7 +802,7 @@ static void limits(void)
     check(t4_dec_init(&d, T4_MH, 0, NULL, NULL) < 0 && t4_dec_init(&d, T4_MH, T4_MAX_WIDTH + 1, NULL, NULL) < 0, "decoder widths", 0, 0);
     /* the longest rows: many short runs, the row above of no help */
     for (c = 0; c < 3; c++)
-        for (i = 0; i < 400; i++) {
+        for (i = 0; i < PART(400, 40); i++) {
             int x = 0, k = 0, a = 1 + upto(3), b = 1 + upto(5), r;
             t4_enc_init(&e, all[c], T4_MAX_WIDTH, 2, 0);
             for (j = 0; j < 2; j++) {

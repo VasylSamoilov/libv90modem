@@ -1,7 +1,7 @@
 /* The fax pumps (fax/fpump.h): the transmitters against the Recommendations,
  * the receivers over a simulated line.
  *
- * What a pump sends is checked without its own code: cases 1 to 3 hold the
+ * What a pump sends is checked without its own code: the first two cases hold the
  * printed patterns and the figures' points, code the bits a second time (the
  * scramblers on a list of bits, the encoders from the tables' text) and
  * demodulate the samples in floating point with the pulse's formula. A
@@ -9,7 +9,11 @@
  *
  *   ./test_fpump            all cases
  *   ./test_fpump --cases    how many
- *   ./test_fpump N          one */
+ *   ./test_fpump N          one
+ *
+ * With TEST_SHORT (test.h) about a tenth of the work: every mode and both
+ * trainings still go through each kind of trouble's first example. What is
+ * printed has only counts in it, so that every target prints the same. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +26,11 @@
 #include "g711.h"
 
 #define PI 3.14159265358979323846
+#ifdef TEST_SHORT
+enum { SHORT = 1 };
+#else
+enum { SHORT = 0 };
+#endif
 static const char *const name[FP_NMODES] = {
     "none", "V.21", "V.27 2400", "V.27 4800", "V.29 7200", "V.29 9600", "V.17 7200", "V.17 9600", "V.17 12000", "V.17 14400",
 };
@@ -134,8 +143,8 @@ static void reference(int m, int brief, const int *d, int n)
         int st = 0, first = 0;
         static const int y1[4] = { 0, 0, 1, 1 }, y2[4] = { 0, 1, 1, 0 };        /* A B C D: 00 01 11 10 */
         for (i = 0; i < 256; i++) add(ABCD[i & 1].re, ABCD[i & 1].im);
-        /* the scrambler's past that gives Table 4's print, solved in
-         * case 1; here only checked: the first bits are pushed as printed */
+        /* the scrambler's past that gives Table 4's print, solved for
+         * in fp_code.c; here only checked: the first bits are pushed as printed */
         {
             const char *p = "00010001000100010001000110011001";
             for (i = 0; p[i]; i++) sbits[ns++] = p[i] - '0';
@@ -225,9 +234,11 @@ static void demodulate(int m, double at)
 {
     static cpx y[MAXSYM];
     static double h[64][200];
+    double cw[80], sw[80];                          /* 1700 and 1800 Hz come round in 80 samples */
     double fc = is29(m) ? 1700 : 1800, sps = 8000 / baud(m), a = is27(m) ? 0.5 : 0.25, gr = 0, gi = 0, p = 0, pd = 0;
     int k, i, span = (int)(10 * sps), ph;
     for (ph = 0; ph < 3; ph++) for (i = 0; i <= 2 * span; i++) h[ph][i] = rrc((i - span - ph / 3.0) / sps, a);
+    for (i = 0; i < 80; i++) { cw[i] = cos(2 * PI * fc * i / 8000); sw[i] = sin(2 * PI * fc * i / 8000); }
     for (k = 0; k < nref; k++) {
         double t = at + k * sps, ip = floor(t + 1e-6);
         y[k].re = y[k].im = 0;
@@ -235,8 +246,8 @@ static void demodulate(int m, double at)
         for (i = 0; i <= 2 * span; i++) {
             int n = (int)ip - span + i;
             if (n < 0 || n >= nsmp) continue;
-            y[k].re += smp[n] * h[ph][i] * cos(2 * PI * fc * n / 8000);
-            y[k].im -= smp[n] * h[ph][i] * sin(2 * PI * fc * n / 8000);
+            y[k].re += smp[n] * h[ph][i] * cw[n % 80];
+            y[k].im -= smp[n] * h[ph][i] * sw[n % 80];
         }
         gr += y[k].re * ref[k].re + y[k].im * ref[k].im;
         gi += y[k].im * ref[k].re - y[k].re * ref[k].im;
@@ -256,12 +267,13 @@ static void demodulate(int m, double at)
     erms = sqrt(erms / nref);
 }
 
-/* ---- case 1: the printed patterns, the figures, the modes' numbers ---- */
+/* ---- the printed patterns, the figures, the modes' numbers ---- */
 
-static void t_print(void)
+static void t_print(int part)
 {
     static const int brs[FP_NMODES] = { 0, 300, 2400, 4800, 7200, 9600, 7200, 9600, 12000, 14400 };
     int m, i, l, x, y;
+    (void)part;
     CHECK_EQ_I(fp_bitrate((fp_mode)-1), 0); CHECK_EQ_I(fp_bitrate(FP_NMODES), 0);
     for (m = 0; m < FP_NMODES; m++) CHECK_EQ_I(fp_bitrate((fp_mode)m), brs[m]);
     /* V.17 Table 3 (1393, 142 ms), V.29 Table 4 (253), V.27 ter Table 3
@@ -321,7 +333,7 @@ static void t_print(void)
     }
 }
 
-/* ---- case 2: the samples, demodulated ---- */
+/* ---- the samples, demodulated ---- */
 
 static double band(double f, int from, int to)     /* power near f, Hz: the mean of short transforms */
 {
@@ -343,9 +355,10 @@ static double rms(int from, int to)
     return sqrt(p / (to - from));
 }
 
-static void t_samples(void)
+static void t_samples(int part)
 {
     int m, brief, i;
+    (void)part;
     for (m = FP_V27_2400; m < FP_NMODES; m++) for (brief = 0; brief < 2; brief++) {
         int n = 3000 * nbits(m), first, off;
         double sps = 8000 / baud(m), at, lev = 3000, fc = is29(m) ? 1700 : 1800, e = baud(m) / 2, c, lo, hi, want, tol;
@@ -358,7 +371,7 @@ static void t_samples(void)
         CHECK_EQ_I(first, off);
         at = off + (is27(m) ? 4 : 6) * sps;         /* half the pulse */
         demodulate(m, at);
-        printf("  %-10s %-5s: %4d symbols demodulated, error max %.4f rms %.4f\n", name[m], brief ? "short" : "long", nref, emax, erms);
+        printf("  %-10s %-5s: %4d symbols demodulated%s\n", name[m], brief ? "short" : "long", nref, emax < 0.03 && erms < 0.01 ? "" : ", BADLY");
         CHECK(emax < 0.03); CHECK(erms < 0.01);
         /* as long as it says, and nothing after */
         CHECK_NEAR(nsmp - off, (nref + (is27(m) ? 8 : 12)) * sps, sps + 1);
@@ -508,9 +521,9 @@ static int whole(const char *what, const run_t *r, int maxerr)
     return ok;
 }
 
-/* ---- case 3: levels, offsets, lines, codecs ---- */
+/* ---- levels, offsets, lines, codecs ---- */
 
-static void t_lines(void)
+static void t_lines(int part)
 {
     static const struct { const char *what; double lev, snr, df, ppm; int law, bad, tep; double sec; int maxerr; } c[] = {
         { "clean",                   -13, 100,  0,    0, 0, 0, 0, 0.5, 0 },
@@ -526,9 +539,12 @@ static void t_lines(void)
         { "poor line, mu-law",       -20,  38,  7,  100, 1, 2, 0, 1.0, 0 },
         { "poor line, A-law",        -30,  38, -7, -100, 2, 2, 0, 1.0, 0 },
     };
+    /* the longer pages apart from the rest */
+    static const uint8_t group[sizeof c / sizeof *c] = { 0, 0, 0, 1, 1, 0, 0, 2, 2, 3, 3 };
     unsigned i; int m, s;
     for (i = 0; i < sizeof c / sizeof *c; i++) for (m = FP_V21; m < FP_NMODES; m++) for (s = 0; s < 3; s++) {
         run_t r = base(m);
+        if (group[i] != part || (SHORT && (s || (int)i % 9 != m - 1))) continue;
         r.lev = c[i].lev; r.snr = c[i].snr; r.df = c[i].df; r.ppm = c[i].ppm; r.law = c[i].law; r.bad = c[i].bad; r.tep = c[i].tep;
         r.n = (int)(c[i].sec * fp_bitrate((fp_mode)m)) / nbits(m) * nbits(m) + s * nbits(m); r.seed = 10u * i + 100u * (unsigned)s + 1;
         if (m == FP_V21) { r.v21_like = 1; r.n += 600; }
@@ -537,11 +553,17 @@ static void t_lines(void)
         CHECK_NEAR(20 * log10(fp_rx_level(&R) / v32line_rms(c[i].lev)), 0, c[i].bad ? 3 : 1);
         if (m != FP_V21 && c[i].snr >= 90 && !c[i].law) CHECK(fp_rx_snr_db10(&R) > 280 || c[i].lev == 0);
     }
-    /* a page of 60 s at the worst offsets */
+}
+
+/* long ones: 60 s at the worst offsets */
+static void t_long(int part)
+{
+    int m, s;
     for (m = FP_V27_2400; m < FP_NMODES; m++) {
         run_t r = base(m);
-        if (m != FP_V27_4800 && m != FP_V29_9600 && m != FP_V17_14400) continue;
+        if (m != (part == 0 ? FP_V27_4800 : part == 1 ? FP_V29_9600 : FP_V17_14400) || (SHORT && part != 2)) continue;
         r.df = 7; r.ppm = m == FP_V29_9600 ? -100 : 100; r.snr = 35; r.n = 400000 / 12 * 12 > 60 * fp_bitrate((fp_mode)m) ? 60 * fp_bitrate((fp_mode)m) : 399996;
+        if (SHORT) r.n = 8 * fp_bitrate((fp_mode)m);
         run(&r);
         CHECK(whole("60 s", &r, 0));
         /* the clock's error, learnt: the timing loop's integrator, in 2^-14
@@ -549,15 +571,16 @@ static void t_lines(void)
          * hide it for a while if it were not */
         CHECK_NEAR(-R.u.q.t_integ / 16384.0 / (2 * R.u.q.s->half) * 1e6, r.ppm, 60);
     }
+    if (part) return;
     /* V.21 for 30 s: 100 ppm are a bit's length by then */
-    for (s = -1; s <= 1; s += 2) {
+    for (s = SHORT ? 1 : -1; s <= 1; s += 2) {
         run_t r = base(FP_V21);
-        r.v21_like = 1; r.n = 9000; r.ppm = 100 * s; r.df = 7 * s; r.snr = 20;
+        r.v21_like = 1; r.n = SHORT ? 1500 : 9000; r.ppm = 100 * s; r.df = 7 * s; r.snr = 20;
         run(&r); CHECK(whole("V.21, 30 s", &r, 0));
     }
 }
 
-/* ---- case 4: errors against noise ---- */
+/* ---- errors against noise ---- */
 
 /* Es / N0 = SNR 4000 / baud (the noise is white to 4000 Hz). A decision
  * between points d apart errs with Q(d / sqrt(2 N0)), Es = 1. Uncoded: d the
@@ -585,54 +608,54 @@ static double theory(int m, double snr)
     }
     return k * Q(sqrt(d2 * esn0 / 2));
 }
-static void t_noise(void)
+static void t_noise(int part)
 {
-    int m;
+    /* where to begin, tenths of a dB: about the SNR where theory gives 1e-3,
+     * for V.17 1e-4: a union bound says nothing where many paths are likely */
+    static const int from[FP_NMODES] = { 0, 0, 55, 120, 125, 160, 110, 140, 170, 200 };
+    int m, i;
     for (m = FP_V27_2400; m < FP_NMODES; m++) {
-        double s, b, th3, th4; int i;
-        /* the SNR where theory gives 1e-3 and 1e-4. V.17 is held to it from
-         * 1e-4 on: a union bound says nothing where many paths are likely */
-        for (th3 = 0; theory(m, th3) > 1e-3; th3 += 0.01) ;
-        for (th4 = 0; theory(m, th4) > 1e-4; th4 += 0.01) ;
-        printf("  %-10s theory: 1e-3 at %.1f dB, 1e-4 at %.1f dB; measured", name[m], th3, th4);
-        for (i = 0; i < 4; i++) {
+        if (is17(m) != part) continue;
+        printf("  %-10s", name[m]);
+        for (i = SHORT ? 2 : 0; i < (SHORT ? 3 : 4); i++) {
             run_t r = base(m);
-            s = floor((is17(m) ? th4 : th3) * 2) / 2 + i;
-            r.snr = s; r.n = (i < 2 ? 60000 : 120000); r.seed = 300u + (unsigned)i;
+            int db = from[m] + 10 * i;
+            r.snr = db / 10.0; r.n = SHORT ? 12000 : i < 2 ? 60000 : 120000; r.seed = 300u + (unsigned)i;
             run(&r);
-            b = ngot ? (double)errs / (ngot < nsrc ? ngot : nsrc) : 1;
-            printf(" %.1f:%.1e", s, b);
+            printf(" %d.%d dB: %d of %d", db / 10, db % 10, errs, nsrc);
             CHECK(st_last == FP_RX_LOST && !short_by);
             /* and two unlucky symbols: 24 bits */
-            CHECK(errs <= theory(m, s - 1.2) * nsrc + 24);
+            CHECK(errs <= theory(m, r.snr - 1.2) * nsrc + 24);
         }
         printf("\n");
     }
+    if (!part) return;
     /* V.21: orthogonal tones at 200 Hz for 300 bit/s: noncoherent, with
      * loss from the short window: good at 12 dB in 4 kHz */
     {
-        static const double sn[4] = { 4, 6, 8, 12 }; int i;
+        static const int sn[4] = { 4, 6, 8, 12 };
         printf("  V.21      ");
-        for (i = 0; i < 4; i++) {
-            run_t r = base(FP_V21); r.v21_like = 1; r.n = 9000; r.snr = sn[i]; r.seed = 9;
+        for (i = SHORT ? 3 : 0; i < 4; i++) {
+            run_t r = base(FP_V21); r.v21_like = 1; r.n = SHORT ? 1500 : 9000; r.snr = sn[i]; r.seed = 9;
             run(&r);
-            printf(" %.0f dB: %.1e (state %d)", sn[i], ngot ? (double)errs / ngot : 1, st_last);
+            printf(" %d dB: %d of %d (state %d)", sn[i], errs, ngot, st_last);
         }
         printf("\n");
         CHECK(errs == 0 && !short_by);
     }
 }
 
-/* ---- case 5: short trains, pages one after another ---- */
+/* ---- short trains, pages one after another ---- */
 
-static void t_short(void)
+static void t_short(int part)
 {
     static const struct { double lev, snr, df, ppm; int law, bad; } c[] = {
         { -13, 100, 0, 0, 0, 0 }, { -43, 33, 7, 100, 0, 0 }, { -20, 36, -7, -100, 1, 1 }, { -20, 36, 3, 40, 2, 1 }, { -25, 38, 7, 100, 1, 2 },
     };
     unsigned i; int m, pg;
-    for (i = 0; i < sizeof c / sizeof *c; i++) for (m = FP_V27_2400; m < FP_NMODES; m++) {
-        for (pg = 0; pg < 5; pg++) {
+    for (i = 0; i < sizeof c / sizeof *c && !part; i++) for (m = FP_V27_2400; m < FP_NMODES; m++) {
+        if (SHORT && (int)i != m % 5) continue;
+        for (pg = 0; pg < (SHORT ? 2 : 5); pg++) {
             run_t r = base(m);
             r.lev = c[i].lev; r.snr = c[i].snr; r.df = c[i].df; r.ppm = c[i].ppm; r.law = c[i].law; r.bad = c[i].bad;
             r.brief = r.keep = pg > 0; r.seed = 50 * i + (unsigned)pg + 1;
@@ -648,29 +671,33 @@ static void t_short(void)
             run(&r); CHECK(whole("short at 9600 after 14400", &r, 0));
         }
     }
+    if (!part) return;
     /* 14400 on an ordinary line, where a short train that starts with the
      * clock or the phase a little off costs a burst in one page of ten */
     for (i = 0; i < 12; i++) for (pg = 0; pg < 6; pg++) {
+        if (SHORT) break;
         run_t r = base(FP_V17_14400);
         r.lev = -20; r.snr = 36; r.df = i & 1 ? 7 : -7; r.ppm = i & 1 ? 100 : -100; r.law = 1; r.bad = 1; r.brief = r.keep = pg > 0; r.seed = 400 + 10 * i + (unsigned)pg;
         run(&r); CHECK(whole("short, seeds", &r, 0));
     }
     /* V.29 and V.27 ter's long training with `keep`, as T.30's pages have it */
-    for (m = FP_V27_2400; m <= FP_V29_9600; m++) for (pg = 0; pg < 3; pg++) {
-        run_t r = base(m); r.keep = pg > 0; r.df = 5; r.ppm = 50; r.snr = 35;
+    for (m = FP_V27_2400; m <= FP_V29_9600; m++) for (pg = 0; pg < (SHORT ? 2 : 3); pg++) {
+        run_t r = base(m); if (SHORT && m != FP_V29_9600) continue;
+        r.keep = pg > 0; r.df = 5; r.ppm = 50; r.snr = 35;
         run(&r); CHECK(whole("long with keep", &r, 0));
     }
 }
 
-/* ---- case 6: gaps, an end without warning, any page length ---- */
+/* ---- gaps, an end without warning, any page length ---- */
 
-static void t_gaps(void)
+static void t_gaps(int part)
 {
     static const int len[4] = { 1, 40, 80, 160 };
     int m, i, s, k;
     for (m = FP_V27_2400; m < FP_NMODES; m++) for (i = 0; i < 4; i++) for (s = 0; s < 3; s++) {
         run_t r = base(m); int first = -1, last = -1, d;
-        r.n = 2 * fp_bitrate((fp_mode)m) / 12 * 12; r.gap_at = 3000 + 777 * s; r.gap_n = len[i]; r.seed = 7u + (unsigned)s;
+        if (part || (SHORT && (i < 3 || s))) continue;
+        r.n = (SHORT ? 1 : 2) * fp_bitrate((fp_mode)m) / 12 * 12; r.gap_at = 3000 + 777 * s; r.gap_n = len[i]; r.seed = 7u + (unsigned)s;
         r.df = 4; r.ppm = 60; r.snr = 38;
         run(&r);
         for (d = 0; d < ngot && d < nsrc; d++) if (got[d] != bitsrc[d]) { if (first < 0) first = d; last = d; }
@@ -682,8 +709,9 @@ static void t_gaps(void)
             CHECK(0); printf("  %s, gap of %.1f ms: wrong over %.1f ms (%d bits)\n", name[m], len[i] / 8.0, 1000.0 * k / fp_bitrate((fp_mode)m), errs);
         } else CHECK(1);
     }
-    for (m = FP_V21; m < FP_NMODES; m++) for (s = 0; s < 6; s++) {
+    for (m = FP_V21; m < FP_NMODES; m++) for (s = 0; s < (SHORT ? 1 : 6); s++) {
         run_t r = base(m);
+        if (part != 1) continue;
         r.chop = (m == FP_V21 ? 4000 : fp_train_ms((fp_mode)m, 0) * 8 + 1000) + 317 * s; r.n = fp_bitrate((fp_mode)m) * 3 / 12 * 12; r.snr = 35; r.v21_like = m == FP_V21;
         run(&r);
         CHECK(whole("cut dead", &r, 0));
@@ -697,13 +725,15 @@ static void t_gaps(void)
     }
     /* the last bit is never lost, whatever the end looks like */
     for (m = FP_V27_2400; m < FP_NMODES; m++) for (s = 0; s < 25; s++) {
-        run_t r = base(m); r.n = 600 + s * nbits(m); r.n -= r.n % nbits(m); r.seed = 900u + (unsigned)s; r.snr = 32; r.bad = s % 3; r.law = s % 3; r.df = 7 - s % 15;
+        run_t r = base(m);
+        if (part != 1 || (SHORT && s != m)) continue;
+        r.n = 600 + s * nbits(m); r.n -= r.n % nbits(m); r.seed = 900u + (unsigned)s; r.snr = 32; r.bad = s % 3; r.law = s % 3; r.df = 7 - s % 15;
         if (m == FP_V17_14400) r.snr = 36;
         run(&r); CHECK(whole("short page", &r, r.bad == 2 ? 8 : 0));
     }
 }
 
-/* ---- case 7: what is not ours ---- */
+/* ---- what is not ours ---- */
 
 static double voice(int n, rng_t *g)
 {
@@ -746,44 +776,51 @@ static int alien(int m, int brief, int kind, double a, double secs, int *fails)
     }
     return s;
 }
-static void t_alien(void)
+static void t_alien(int part)
 {
     int m, x, brief, i, f;
-    for (m = FP_V21; m < FP_NMODES; m++) for (brief = 0; brief < 2; brief++) {
+    for (m = FP_V21; m < FP_NMODES && !part; m++) for (brief = 0; brief < 2; brief++) {
+        double secs = SHORT ? 2 : 20;
         static const double tone[] = { 1100, 2100, 1650, 1700, 1800, 1850, 600, 440, 3000 };
-        CHECK(alien(m, brief, W_NOISE, 0, 20, &f) < FP_RX_DATA);
-        CHECK(alien(m, brief, W_SPEECH, 0, 20, &f) < FP_RX_DATA);
+        if (SHORT && brief != (m & 1)) continue;
+        CHECK(alien(m, brief, W_NOISE, 0, secs, &f) < FP_RX_DATA);
+        CHECK(alien(m, brief, W_SPEECH, 0, secs, &f) < FP_RX_DATA);
         CHECK_EQ_I(alien(m, brief, W_SILENCE, 0, 2, &f), FP_RX_WAIT);
-        for (i = 0; i < 9; i++) CHECK(alien(m, brief, W_TONE, tone[i], 2, &f) < FP_RX_DATA);
-        for (i = 0; i < 3; i++) CHECK(alien(m, brief, W_TWO, i ? 600 * i : 1000, 2, &f) < FP_RX_DATA);
+        for (i = 0; i < 9; i++) if (!SHORT || i == m - 1) CHECK(alien(m, brief, W_TONE, tone[i], 2, &f) < FP_RX_DATA);
+        for (i = 0; i < 3; i++) if (!SHORT || i == m % 3) CHECK(alien(m, brief, W_TWO, i ? 600 * i : 1000, 2, &f) < FP_RX_DATA);
     }
+    if (!part) return;
     /* every mode's signal into every other's receiver: never data, and a
-     * training taken for ours given up within what ours would take */
-    printf("  received as (. waits, F failed): ");
+     * training taken for ours given up within what ours would take. (Short: the next mode's, V.21 and V.21's) */
     for (x = FP_V21; x < FP_NMODES; x++) {
-        printf(" ");
+        if ((x <= FP_V29_9600 ? 1 : x <= FP_V17_9600 ? 2 : 3) != part) continue;
+        printf("  %-10s received as V.21 .. V.17 14400 (. waits, F failed): ", name[x]);
         for (m = FP_V21; m < FP_NMODES; m++) {
             run_t r = base(x); int seen;
             if (m == x) { printf("="); continue; }
-            r.rx = m; r.v21_like = x == FP_V21; r.n = fp_bitrate((fp_mode)x) * 3 / 12 * 12; r.snr = 35; r.tep = x & 1;
+            if (SHORT && m != x % 9 + 1 && m != FP_V21 && x != FP_V21) { printf("-"); continue; }
+            r.rx = m; r.v21_like = x == FP_V21; r.n = fp_bitrate((fp_mode)x) * (SHORT ? 1 : 3) / 12 * 12; r.snr = 35; r.tep = x & 1;
             run(&r); seen = st_last;
             printf("%c", seen == FP_RX_FAILED ? 'F' : seen == FP_RX_WAIT ? '.' : seen == FP_RX_TRAIN ? 'T' : 'D');
             CHECK(t_data < 0); CHECK_EQ_I(ngot, 0);
             CHECK(seen == FP_RX_WAIT || seen == FP_RX_FAILED);
             if (trained) CHECK(t_end - t_train <= fp_train_ms((fp_mode)m, 0) * 8 + 400);
+            if (SHORT && m != x % 9 + 1) continue;
             r.brief = 1; r.tep = 0; r.lev = -40;
             run(&r); CHECK(t_data < 0); CHECK_EQ_I(ngot, 0);
         }
+        printf("\n");
     }
-    printf("\n");
+    if (part != 3) return;
     /* our training, cut in its middle: given up */
     for (m = FP_V27_2400; m < FP_NMODES; m++) {
-        run_t r = base(m); r.chop = fp_train_ms((fp_mode)m, 0) * 4 + (is29(m) ? 160 : 0);
+        run_t r = base(m); if (SHORT && m != FP_V27_4800 && m != FP_V29_9600 && m != FP_V17_14400) continue;
+        r.chop = fp_train_ms((fp_mode)m, 0) * 4 + (is29(m) ? 160 : 0);
         run(&r); CHECK_EQ_I(st_last, FP_RX_FAILED); CHECK((t_end - t_txend) < 400);
     }
 }
 
-/* ---- case 8: V.21 beside a page, the T.30 way ---- */
+/* ---- V.21 beside a page, the T.30 way ---- */
 
 /* V.21 frame, 75 ms, page, 75 ms, V.21 frame: both receivers listen all the
  * time, the V.21 one started over at its LOST, as fax/t30.c has them */
@@ -796,14 +833,15 @@ static int both(int16_t x)
     if (s == FP_RX_LOST) { if (on21) frames21++; on21 = 0; fp_rx_init(&R21, FP_V21, 0, 0, putb21, NULL); }
     return fp_rx_tick(&R, x);
 }
-static void t_both(void)
+static void t_both(int none)
 {
     int m, pg, i, part;
+    (void)none;
     for (m = FP_V27_2400; m < FP_NMODES; m++) {
         rng_t g;
         rng_seed(&g, (uint32_t)m);
         fp_rx_init(&R21, FP_V21, 0, 0, putb21, NULL); on21 = frames21 = 0;
-        for (pg = 0; pg < 3; pg++) {
+        for (pg = 0; pg < (SHORT ? 2 : 3); pg++) {
             int brief = pg && is17(m), seen = -1;
             fp_rx_init(&R, (fp_mode)m, brief, brief, putb, NULL); ngot = 0;
             for (part = 0; part < 2; part++) {
@@ -828,14 +866,17 @@ static void t_both(void)
             CHECK_EQ_I(frames21, pg + 1);
         }
     }
-    printf("  fp_tx_t %d, fp_rx_t %d octets\n", (int)sizeof(fp_tx_t), (int)sizeof(fp_rx_t));
     CHECK(sizeof(fp_rx_t) < 4096); CHECK(sizeof(fp_tx_t) < 512);
 }
 
 int main(int argc, char **argv)
 {
-    static void (*const f[])(void) = { t_print, t_samples, t_lines, t_noise, t_short, t_gaps, t_alien, t_both };
-    int n = (int)(sizeof f / sizeof *f), only = t_case_arg(argc, argv, n), k;
-    for (k = 1; k <= n; k++) if (T_CASE(only, k)) f[k - 1]();
+    static const struct { void (*f)(int part); int part; } c[] = {
+        { t_print, 0 }, { t_samples, 0 }, { t_lines, 0 }, { t_lines, 1 }, { t_lines, 2 }, { t_lines, 3 },
+        { t_long, 0 }, { t_long, 1 }, { t_long, 2 }, { t_noise, 0 }, { t_noise, 1 }, { t_short, 0 }, { t_short, 1 },
+        { t_gaps, 0 }, { t_gaps, 1 }, { t_alien, 0 }, { t_alien, 1 }, { t_alien, 2 }, { t_alien, 3 }, { t_both, 0 },
+    };
+    int n = (int)(sizeof c / sizeof *c), only = t_case_arg(argc, argv, n), k;
+    for (k = 1; k <= n; k++) if (T_CASE(only, k)) c[k - 1].f(c[k - 1].part);
     T_REPORT("test_fpump");
 }
