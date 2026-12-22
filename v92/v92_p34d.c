@@ -1490,7 +1490,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
     switch (p->state) {
     case V92D_PH4: {
         int ack = p->got_cpu;
-        v90tx_sig_t suvd = ack ? V90TX_SUVD_ACK : V90TX_SUVD, cpd = ack ? V90TX_CPD_ACK : V90TX_CPD;
+        v90tx_sig_t suvd = ack ? V90TX_SUVD_ACK : V90TX_SUVD;
         int is_suvd = sig == V90TX_SUVD || sig == V90TX_SUVD_ACK, is_cpd = sig == V90TX_CPD || sig == V90TX_CPD_ACK;
 
         /* the design, on the estimate TRN2u has refined */
@@ -1543,10 +1543,14 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
                 /* 9.6.1.1.2. The first CPd without the acknowledge bit, also when
                  * CPu is in already (SUVd went out before the design was done):
                  * a U.S. Robotics 5686 answered a first CPd that had the bit set
-                 * with silence, seven calls of seven, and a plain one never. */
+                 * with silence, seven calls of seven, and a plain one never.
+                 * Nor do the repeats have it: the first CPd a caller takes
+                 * may be one of them (a U.S. Robotics 56K that missed the
+                 * first sent no B1u after a repeat with the bit, two calls
+                 * of two). SUVd' has it, which is enough for 9.6.1.1.4. */
                 if (p->got_suvu && !p->cpd_sent) sel(p, V90TX_CPD);
                 else if (p->cpd_sent == 2 && !p->got_ack
-                         && clk_diff(p->now, p->t_cpd) > MS(100) + p->cfg.rtd + 1200) sel(p, cpd);     /* 9.6.1.1.3 */
+                         && clk_diff(p->now, p->t_cpd) > MS(100) + p->cfg.rtd + 1200) sel(p, V90TX_CPD);     /* 9.6.1.1.3 */
                 else if (sig != suvd) sel(p, suvd);                                 /* the acknowledge bit */
             } else if (is_cpd) {
                 /* one CPd at a time, then SUVd: a repeat of 9.6.1.1.3 too,

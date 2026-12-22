@@ -688,6 +688,23 @@ int main(int argc, char **argv)
             }
         }
 
+        /* both at once, as a U.S. Robotics 56K did it on the line: it misses
+         * our first CPd, its CPu is in by then, and the repeat is the first
+         * CPd it takes: with the acknowledge bit set, no B1u follows */
+        {
+            static char name[64];
+            int n;
+            for (n = 1; n <= 3; n += 2) {
+                snprintf(name, sizeof name, "25f misses %d, wants its first without the bit", n);
+                base(&s, name, 0, 0, 5, 40);
+                s.drop_cpd = n; s.first_cpd_plain = 1; s.seconds = 11;
+                run(&s, &o); report(&s, &o); check_good(&s, &o);
+                CHECK_EQ_I(a.cpd_dropped, n);
+                CHECK(o.cpd_copies >= n + 1);
+                CHECK_EQ_I(o.cpd_run, 1);
+            }
+        }
+
         /* and what it showed in data mode: a slow wander under the symbols
          * (our own low frequencies, which the tail estimate does not take
          * away once the downstream carries data), a hundred units where
