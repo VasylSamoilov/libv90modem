@@ -23,6 +23,7 @@
 #ifndef V90D_MODEM_V34DX_H
 #define V90D_MODEM_V34DX_H
 #include <stdint.h>
+#include "linegone.h"
 #include "seqhunt.h"
 #include "ec.h"
 #include "ecdly.h"
@@ -177,6 +178,7 @@ typedef struct {
     ec_t        ec, fec;            /* near; far (round trip later), when far_on */
     int         ec_mu, far_on;
     ecdly_t     ecd;                /* what we sent; ecd.delay is our own path's delay in use */
+    linegone_t gone;                    /* data mode: the line silent, whatever the canceller leaves */
     int32_t     trn_t;              /* samples of Phase 3 TRN sent */
     int32_t     pw_in, pw_res;      /* smoothed power into and out of the cancellers */
     int32_t     far_rtd;            /* the far echo's lag past the near one, samples: cfg.rtd,

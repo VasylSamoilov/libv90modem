@@ -480,6 +480,7 @@ int16_t v32_tick(v32_t *m, int16_t rx)
     if (v32tx_symbol_due(&m->tx)) { if (m->call) v32c_tx_control(m); else tx_control(m); }
     tx = v32tx_tick(&m->tx);
     e = v32ec_tick(&m->ec, m->tx.ref, rx, m->ec_mu);
+    if (linegone(&m->gone, rx, m->state == V32S_DATA && m->connected && !m->retraining && !m->rn)) e = 0;
     v32rx_tick(&m->rx, e);
     if (m->retraining && ++m->rt_time > T_RETRAINS) v32_fail(m, V32_ERR_TRAIN);
     else if (m->retraining && m->rt_asked < RT_ASKED && asked_again(m)) { m->rt_asked++; v32_restart(m, V32_WHY_FAR); }

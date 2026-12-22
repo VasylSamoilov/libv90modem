@@ -19,6 +19,7 @@
 #ifndef V90D_MODEM_P34D_H
 #define V90D_MODEM_P34D_H
 #include <stdint.h>
+#include "linegone.h"
 #include "seqhunt.h"
 #include "ec.h"
 #include "ecdly.h"
@@ -157,6 +158,7 @@ typedef struct {
     int        sd_ph1;              /* spec 4.3: (sd_at - ja_at) mod 48, plus 1; 0 not known
                                        (v90m_diag.sd_phase48). (ja_at, sd_at and this sit in
                                        what were holes: p34d_t keeps its size, 0.8.0) */
+    linegone_t gone;                    /* data mode: the line silent, whatever the canceller leaves */
     ecdly_t    ecd;                 /* what we sent, for the delayed echo reference; ecd.delay
                                        is the echo delay in use, given or measured */
     sdet_t     sdet;

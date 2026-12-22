@@ -246,6 +246,7 @@ void v32rn_watch(v32_t *m)
     if (!m->carrier) return;
     if (m->mse_avg == 0) m->mse_avg = r->mse > 0 ? r->mse : 1;
     else m->mse_avg += (r->mse - m->mse_avg) >> 4;
+    if (m->data_ms % 100 == 0) { m->mse_was[1] = m->mse_was[0]; m->mse_was[0] = m->mse_avg; }
     /* the slip watch's repairs (v32_set_slip_repair): one note each 10 ms at
      * most (its hold-off is 100 ms); a decision of the policy's below, in the
      * same 10 ms, is the note the API reads */
@@ -410,7 +411,7 @@ void v32rn_tail(v32_t *m)
         m->rt_again = m->rt_asked = m->rt_late = 0;
         m->bitrate = V32_BITRATE(m->rate);
         m->pw_data = r->pw_raw;
-        m->mse_avg = 0;
+        m->mse_avg = 0; m->mse_was[0] = m->mse_was[1] = 0;
         m->hold_quiet = 0;
         far_pre_clear(m);
     }

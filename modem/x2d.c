@@ -486,6 +486,7 @@ uint8_t x2d_tick(x2d_t *d, int16_t rxs)
 #endif
     x = ec_tick(&d->ec, ecdly_ref(&d->ecd, 0), rxs, d->ec_mu);
     ecdly_next(&d->ecd);
+    if (linegone(&d->gone, rxs, d->rxmode == RX_DATA)) x = 0;
 
     /* receiver */
     if (d->state == X2D_RT) {

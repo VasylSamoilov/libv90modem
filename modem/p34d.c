@@ -444,6 +444,7 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
     ecdly_put(&p->ecd, tl);
     x = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
     ecdly_next(&p->ecd);
+    if (linegone(&p->gone, rxs, p->rxmode == RX_DATA)) x = 0;
 #ifdef P34D_TRACE
     p34d_trace(p, rxs, x);      /* live/replay.c: what the canceller left */
 #endif

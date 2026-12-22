@@ -56,6 +56,7 @@
 #ifndef V90D_MODEM_X2D_H
 #define V90D_MODEM_X2D_H
 #include <stdint.h>
+#include "linegone.h"
 #include "seqhunt.h"
 #include "ec.h"
 #include "ecdly.h"
@@ -153,6 +154,7 @@ typedef struct {
     ec_t       ec;
     int        ec_mu;
     ecdly_t    ecd;                 /* what we sent; ecd.delay the echo delay in use */
+    linegone_t gone;                    /* data mode: the line silent, whatever the canceller leaves */
     sdet_t     sdet;
     v34up_t    up;                  /* the client's V.34: its Phase 3 and 4, its data */
     int        rxmode;

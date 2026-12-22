@@ -19,9 +19,19 @@ this library's own answering modem, never against a real modem or server.
 - V.32bis: while there is no signal the receiver's error starts no
   renegotiation or retrain, and after 60 ms of it nothing more is handed on
   as data until the signal is back.
-- V.22 and V.22bis: the SNR kept after a call that ended with the carrier
-  lost is the line's. It was taken from the signal's fading end: some 8 dB
-  (V.22bis) or 1 dB (V.22), whatever the line.
+- V.32bis, V.34, V.90, K56flex and x2: a silence that takes our own echo
+  away with the far end's signal (a stall of the bearer, a far end gone with
+  its gateway) is known as one. The echo canceller made a signal of our own
+  out of it: answering V.32bis retrained and never ended the call (seen on a
+  bench call), V.34 and V.90 took 16 s with a strong echo (simulation). The
+  line's power before the canceller is now watched as well, as V.92 does,
+  and acts after 100 ms, so shorter gaps are as before. The library's state
+  is 32 octets larger (`v90m_mem_size`; `V90M_MEM_SIZE` unchanged).
+  K56flex and x2 have the same change, not tried with such a silence.
+- V.22, V.22bis and, calling, V.32bis: the SNR kept after a call that ended
+  with the carrier lost is the line's. It was taken from the signal's fading
+  end: some 8 dB (V.22bis), 1 dB (V.22) or 19 dB (V.32bis), whatever the
+  line.
 
 ## 0.9.9 (2026-12-22)
 

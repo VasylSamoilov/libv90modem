@@ -64,6 +64,11 @@ static int is_xfail(const char *key)
 
 static int tally[NMODS][4];
 
+/* the gateway's hybrid: the answerer's own signal back at this gain (0: none).
+ * A silence of the bearer takes it away with the caller's, and the echo
+ * canceller then makes a signal of our own out of nothing */
+static double hybrid;
+
 static void one(int mi, int hears, int form, int ms, int fill)
 {
     static cpair_t p;
@@ -78,6 +83,7 @@ static void one(int mi, int hears, int form, int ms, int fill)
     char key[64];
 
     bearer_cfg_clear(&bc);
+    bc.echo_b = hybrid; bc.echo_b_delay = 24;
     if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
     if (m->conn == V90M_CONN_V22) CHECK_EQ_I(v90m_set_legacy(p.b.m, V90M_CONN_V22), V90M_OK);
     if (cp_to_data(&p, 8000L * 40)) { printf("  %s: no data mode\n", m->name); CHECK(0); cp_free(&p); return; }
@@ -133,6 +139,7 @@ static void gone(int mi, int who)
     v90m_stats s0, s1;
     long k0, ms;
     bearer_cfg_clear(&bc);
+    bc.echo_b = hybrid; bc.echo_b_delay = 24;
     if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
     if (m->conn == V90M_CONN_V22) CHECK_EQ_I(v90m_set_legacy(p.b.m, V90M_CONN_V22), V90M_OK);
     if (cp_to_data(&p, 8000L * 40)) { CHECK(0); cp_free(&p); return; }
@@ -148,7 +155,7 @@ static void gone(int mi, int who)
      * calls at 29 dB read 1 and 8 dB until 0.9.10) */
     v90m_get_stats(e->m, &s1);
     printf("          SNR %.1f dB before, %.1f dB after the end\n", s0.snr_db10 / 10.0, s1.snr_db10 / 10.0);
-    if (mi == 1 || mi == 5) CHECK(s1.snr_db10 >= s0.snr_db10 - 30 && s1.snr_db10 <= s0.snr_db10 + 30);
+    if (mi == 1 || mi == 5 || (mi == 0 && who)) CHECK(s1.snr_db10 >= s0.snr_db10 - 30 && s1.snr_db10 <= s0.snr_db10 + 30);
     else CHECK(s1.snr_db10 < 0 || s1.snr_db10 >= 200);
     cp_free(&p);
 }
@@ -190,6 +197,17 @@ int main(void)
             gone(mi, hears);
         }
     }
+    /* the answerer again, its echo gone with the caller's signal (0.9.10: the
+     * canceller's leavings were taken for a caller: V.32bis never ended the
+     * call, V.34 and V.90 after 16 s) */
+    printf(" with the gateway's echo, 10 dB down\n");
+    hybrid = 0.3;
+    for (mi = 0; mi < 5; mi++) {
+        if (mi == 1) continue;                  /* (V.22bis: no canceller) */
+        for (v = 0; v < 6; v++) one(mi, 0, LOST, LONG[v / 2], v & 1);
+        gone(mi, 0);
+    }
+    hybrid = 0;
     for (mi = 0; mi < NMODS; mi++) {
         printf("  %-7s:", MODS[mi].name);
         for (v = 0; v < 4; v++) printf(" %s %d%s", VERDICT[v], tally[mi][v], v < 3 ? "," : "\n");

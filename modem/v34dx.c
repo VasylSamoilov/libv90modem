@@ -681,6 +681,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
         x = x1 = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
     }
     ecdly_next(&p->ecd);
+    if (linegone(&p->gone, rxs, p->rxmode == RX_DATA)) x = 0;
     p->pw_in += ((int32_t)rxs * rxs - p->pw_in) >> 8;
     p->pw_res += ((int32_t)x * x - p->pw_res) >> 8;
 
