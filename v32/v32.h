@@ -9,6 +9,7 @@
 #define V90D_V32_H
 #include <stdint.h>
 #include "../modem/supnote.h"
+#include "../modem/linegone.h"
 
 /* data signalling rates: index 0..6, 2 + index bits per symbol. 0..4 are
  * V.32bis's. 5 and 6 are V.32terbo's (16800 and 19200 bit/s, issue #42,
@@ -497,6 +498,7 @@ typedef struct {
     int32_t   nt;              /* round trip as measured, samples (includes the answerer's 64 T) */
     int32_t   nt_max;          /* the longest of this call that led to data mode */
     int32_t   snt_len;         /* symbols of S for NT */
+    linegone_t gone;           /* data mode: the line silent, whatever the canceller leaves */
     int64_t   pw_data;         /* data mode: received power (v32rx_t.pw_raw), slowly followed */
     uint16_t  r1_word, r2_word, r3_word;   /* rate signals received, sent, received */
     uint8_t   force_uncoded, failed_state;       /* wait in progress on entry to V32S_FAILED */

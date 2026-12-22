@@ -236,7 +236,7 @@ void v32c_rx_control(v32_t *m)
          * shifted) can be above the fixed threshold */
         m->carrier = r->pw_raw * 3 > CD_OFF && r->pw_raw * 16 > m->pw_data;
         if (m->carrier) { m->lost_run = 0; m->pw_data += (r->pw_raw - m->pw_data) >> 10; }
-        else if (++m->lost_run > (int32_t)MS(CD_LOSS_MS)) { v32_fail(m, V32_ERR_CARRIER); break; }
+        else if (v32_silent(m)) break;
         /* the rate, a retrain or the end, for the line: the policy (v32_rn.c) */
         v32rn_watch(m);
         break;

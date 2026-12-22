@@ -74,7 +74,10 @@ extern const uint8_t v32_abcd_label[4], v32_label_abcd[4];
 #define REREV_MAX  2
 typedef char v32_check_ac1[AC1_MIN >= 128 && !(AC1_MIN & 1) && !(REREV_T & 1) ? 1 : -1];
 #define T_TRAIN    MS(10000)     /* no S / R2 / E */
-#define CD_LOSS_MS 400
+#define CD_LOSS_MS 2500          /* data mode: no signal so long ends the call (400 until 0.9.10) */
+#define CLAMP_MS   60            /* ... and so long clamps circuit 104 (a lost packet or three does not) */
+#define CLAMP_BACK 24            /* ... until so many symbols after it is back */
+int v32_silent(v32_t *m);
 /* samples from a reversed symbol's pulse centre arriving at the line to the
  * answering receiver's tone detector firing: filter bank centre 16, two
  * symbols of averaging, and "three of the four newest T/2 samples"

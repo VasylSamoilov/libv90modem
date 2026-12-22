@@ -69,8 +69,8 @@ static void test_cfg(void)
     static uint8_t buf[1 << 20] __attribute__((aligned(16)));
 
     /* the version: the library's string, the header's numbers, and the two agree */
-    CHECK(strcmp(v90m_version(), "0.9.9") == 0);
-    CHECK_EQ_I(V90M_VERSION_MAJOR * 10000 + V90M_VERSION_MINOR * 100 + V90M_VERSION_PATCH, 909);
+    CHECK(strcmp(v90m_version(), "0.9.10") == 0);
+    CHECK_EQ_I(V90M_VERSION_MAJOR * 10000 + V90M_VERSION_MINOR * 100 + V90M_VERSION_PATCH, 910);
     {
         char hv[32];
         snprintf(hv, sizeof hv, "%d.%d.%d", V90M_VERSION_MAJOR, V90M_VERSION_MINOR, V90M_VERSION_PATCH);
@@ -298,15 +298,17 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 107344, was = 118824;
+        size_t expect = 107400, was = 118880;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
          * 8 more with the echo search's two pointers (clang's armv5te
          * layout); 0.8.11: 16 more with the spectrograms' attach;
          * 0.8.12: 8 more on 32-bit ARM with V.92's wider upstream design
-         * (#95; x86-64 unchanged, by padding) */
-        size_t expect = 107032, was = 118512;
+         * (#95; x86-64 unchanged, by padding); 0.9.10: 48 more (56 on
+         * x86-64) with the watch of the line itself (modem/linegone.h) and
+         * the SNR's history */
+        size_t expect = 107080, was = 118560;
 #else
         size_t expect = v90m_mem_size(), was = expect + 11480;
 #endif

@@ -25,7 +25,7 @@ The host suite:
   shared library exports exactly its `v90m_*`;
 - `check-version`: the Makefile's `VERSION` is the header's
   `V90M_VERSION_*`, README's "This is X" and the `.so` names of
-  [getting-started.md](getting-started.md) (`version: 0.9.9 everywhere`);
+  [getting-started.md](getting-started.md) (`version: 0.9.10 everywhere`);
 - `check-soname` compares the ELF SONAME with the Makefile's explicit
   `SOVER` (currently `libv90modem.so.0.9`).
 - `check-abi`: the public header's layout as this compiler builds it

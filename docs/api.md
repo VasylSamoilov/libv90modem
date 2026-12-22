@@ -49,8 +49,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 9, 9 |
-| `const char *v90m_version(void)` | "0.9.9": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 9, 10 |
+| `const char *v90m_version(void)` | "0.9.10": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -324,7 +324,7 @@ it with `V90M_END_CLEARDOWN_FAR` once its carrier goes (2 s at most).
 | `v90m_stats` | |
 |---|---|
 | `modulation`, `tx_bps`, `rx_bps` | as in the state |
-| `snr_db10` | receiver signal to error, 0.1 dB, 0..600; -1 = none. While connected, the engine's figure, in a retrain too; where it has none, the last measured while data moved. After the end of the call, that last value (-1 only if none was measured this call), until `v90m_reset` |
+| `snr_db10` | receiver signal to error, 0.1 dB, 0..600; -1 = none. While connected, the engine's figure, in a retrain too; where it has none, the last measured while data moved. After the end of the call, that last value, or with `V90M_END_LOST` the one of about 3 s before (0.9.10: the silence itself measures as noise) (-1 only if none was measured this call), until `v90m_reset` |
 | `rtd` | round-trip delay measured in the handshake, samples; -1 = none (answering: V.34, V.90, V.92, x2, K56flex; calling: V.32bis, V.34, V.90, V.92); live or kept as `snr_db10` is |
 | `echo_delay` | answering V.90 / V.92 / x2 / K56flex: in use (configured or measured) by the engine running now, during a retrain or after the end the call's; samples; -1 = none, and always -1 calling |
 | `retrains` | begun, this call |

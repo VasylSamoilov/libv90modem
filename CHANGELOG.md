@@ -8,6 +8,34 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.9.10 (2026-12-22)
+
+- V.22, V.22bis and V.32bis, either role: a silence in data mode ends the
+  call after 2.5 s, not 0.4 s, as V.34 and up since 0.9.9. In simulation all
+  72 silences of 0.5 to 2.4 s (audio lost or late, zero or noise, at either
+  end) ended the call before; all are ridden out now, without a retrain. A
+  far end that hangs up without the host being told is noticed 2 s later
+  than before. V.21, V.23 and Bell 103 keep their 400 ms.
+  On bench calls from a U.S. Robotics 56K modem, V.22, V.22bis, V.32bis
+  (both roles), V.34 and V.90 all came through silences of 1 and 2 s.
+- V.32bis: while there is no signal the receiver's error starts no
+  renegotiation or retrain, and after 60 ms of it nothing more is handed on
+  as data until the signal is back.
+- V.32bis, V.34, V.90, K56flex and x2: a silence that takes our own echo
+  away with the far end's signal (a stall of the bearer, a far end gone with
+  its gateway) is known as one. The echo canceller made a signal of our own
+  out of it: answering V.32bis retrained and never ended the call (seen on a
+  bench call), V.34 and V.90 took 16 s with a strong echo (simulation). The
+  line's power before the canceller is now watched as well, as V.92 does,
+  and acts after 100 ms, so shorter gaps are as before. The library's state
+  is 56 octets larger (`v90m_mem_size`; `V90M_MEM_SIZE` unchanged).
+  K56flex and x2 have the same change, not tried with such a silence.
+- The SNR kept after a call that ended with `V90M_END_LOST` is that of about
+  3 s before the end, so of the line and not of the silence that ended the
+  call. That read some 8 dB in V.22bis, 1 dB in V.22, 19 dB in V.32bis
+  (calling) and 21 to 26 dB in V.34 and V.90 on a bench line of 34 to 52.
+  Simulation only.
+
 ## 0.9.9 (2026-12-22)
 
 - V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not

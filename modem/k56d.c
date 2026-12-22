@@ -634,6 +634,7 @@ uint8_t k56d_tick(k56d_t *d, int16_t rxs)
     ecdly_put(&d->ecd, (int16_t)v90_octet_linear(d->cfg.alaw != 0, octet));
     x = ec_tick(&d->ec, ecdly_ref(&d->ecd, 0), rxs, d->ec_mu);
     ecdly_next(&d->ecd);
+    if (linegone(&d->gone, rxs, d->rxmode == RX_DATA)) x = 0;
 
     if (seg >= K56TX_TRN1A && seg <= K56TX_TRN1C) ec_schedule(d, rxs);
     else d->ec_mu = -1;

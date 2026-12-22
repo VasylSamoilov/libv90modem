@@ -288,7 +288,7 @@ group delay at the band's edges, both ways
   the caller's R5 cut off, the line noisy: our renegotiation 1 (heard the far preamble 1), retrain 5.07 s after the noise (why 1), deaf 1; data again at 7200 bit/s, the policy's retrains 1
     30 s more: renegotiations ours 1, retrains 0 more, state 16
   v32_retrain outside data mode: -1
-  the answerer silent: caller state 18 error 4 after 439 ms
+  the answerer silent: caller state 18 error 4 after 2539 ms
   nothing in common: R2 0991; caller state 18 error 3, answerer error 3
   R3 calling for a cleardown: caller state 18 error 3
   no answerer: caller state 18 error 1

@@ -84,6 +84,8 @@ typedef char dec_check_names[((int)SUPA_GIVE_UP == (int)V90M_ACT_GIVE_UP && (int
                               && CEV_TX_AGAIN == (int)V90M_CAUSE_TX_AGAIN && CEV_EC_SILENT == (int)V90M_CAUSE_EC_SILENT
                               && CEV_FRAMES == (int)V90M_CAUSE_RX_FRAMES && SUP_NA == V90M_NA) ? 1 : -1];
 
+#define SNR_STEP 25     /* calls of keep_measures, one each 128 samples: 0.4 s */
+#define SNR_WAS  8
 struct v90m {
     v90m_cfg cfg;
     uint8_t  owned;             /* from v90m_create: v90m_destroy frees it */
@@ -101,6 +103,9 @@ struct v90m {
     int      was_tx, was_rx;
     unsigned renegotiations;
     int16_t  last_snr, last_rtd;    /* the last measured while data moves; -1 before the first */
+    int16_t  snr_was[SNR_WAS];      /* last_snr as it was, one each SNR_STEP, the latest first; -1 none:
+                                       for a call that ends with the signal lost (snr_before) */
+    uint8_t  snr_n;                 /* keep_measures' calls since the last */
     diag_track_t diag;          /* v90m_get_diag: as the last sample before the end left it */
     uint8_t  data_reached;      /* data moved both ways this call (v90m_get_diag) */
     v90m_ec_t *hst_ec;          /* the endpoint linked to us for HST (v90m_ec_link_hst), NULL none:
@@ -326,6 +331,7 @@ static void setup(v90m_t *m, const v90m_cfg *cfg_in)
     m->owned = owned;
     m->cfg = *cfg;
     m->last_snr = m->last_rtd = -1;
+    { int i; for (i = 0; i < SNR_WAS; i++) m->snr_was[i] = -1; }
     sup_init(&m->sup);
     if (ORIGINATING(m)) {
         orig_cfg oc;
@@ -571,8 +577,22 @@ static void keep_measures(v90m_t *m, int orig)
 {
     int v = snr_of(m, orig);
     if (v >= 0) m->last_snr = v;
+    if (++m->snr_n >= SNR_STEP) {
+        m->snr_n = 0;
+        for (v = SNR_WAS - 1; v > 0; v--) m->snr_was[v] = m->snr_was[v - 1];
+        m->snr_was[0] = m->last_snr;
+    }
     v = rtd_of(m, orig);
     if (v >= 0) m->last_rtd = v;
+}
+
+/* The signal was lost: what has been measured since it went (up to 2.65 s,
+ * modem/linegone.h's 0.1 s and the canceller's leavings in it) is of
+ * silence. The SNR of 2.8 to 3.2 s ago, or the oldest there is. */
+static void snr_before(v90m_t *m)
+{
+    int i;
+    for (i = SNR_WAS - 1; i >= 0; i--) if (m->snr_was[i] >= 0) { m->last_snr = m->snr_was[i]; return; }
 }
 
 /* the link supervisor's measurements (stage 1): while connected, at the
@@ -816,6 +836,7 @@ static inline void after(v90m_t *m, int orig)
     if (failed && !m->was_ended) {
         spec_cut(m, ev->now - 1);   /* the end, likewise */
         m->was_ended = 1;
+        if (end_of(m) == V90M_END_LOST) snr_before(m);
         event(m, V90M_EV_ENDED);
     }
 }

@@ -858,7 +858,7 @@ int main(int argc, char **argv)
         while (now - t0 < 8000L * 3 && C.state != V32S_FAILED) run(8);
         printf("  the answerer silent: caller state %d error %d after %.0f ms\n", C.state, C.error, (now - t0) / 8.0);
         CHECK_EQ_I(C.state, V32S_FAILED); CHECK_EQ_I(C.error, V32_ERR_CARRIER); CHECK_EQ_I(C.connected, 0);
-        CHECK(now - t0 > 8 * 400 && now - t0 < 8 * 800);
+        CHECK(now - t0 > 8 * 2400 && now - t0 < 8 * 2800);
     }
 
     /* no rate in common: R2 calls for a cleardown, so does R3 */

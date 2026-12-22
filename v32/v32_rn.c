@@ -240,6 +240,10 @@ void v32rn_watch(v32_t *m)
     if (--m->pol_div > 0) return;
     m->pol_div = (int)MS(10);
     m->data_ms += 10;
+    /* no signal: nothing the receiver says is of the line, and nobody would
+     * answer a renegotiation or a retrain. Rides on until the signal is back
+     * or CD_LOSS ends the call */
+    if (!m->carrier) return;
     if (m->mse_avg == 0) m->mse_avg = r->mse > 0 ? r->mse : 1;
     else m->mse_avg += (r->mse - m->mse_avg) >> 4;
     /* the slip watch's repairs (v32_set_slip_repair): one note each 10 ms at

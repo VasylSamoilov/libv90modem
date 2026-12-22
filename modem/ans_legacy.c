@@ -24,7 +24,8 @@
  * being heard */
 #define V23_TRY_MS        3000
 #define V21_CD_ON_MS       100
-#define CD_LOSS_MS         400
+#define CD_LOSS_MS         400     /* V.21 and Bell 103 */
+#define V22_LOSS_MS        2500    /* V.22, V.22bis: a stall of the bearer is not the end (as V.34's, v34up.c) */
 #define V21_CD_AMP         110   /* about -46 dBm0, as in v8ans */
 #define BELL103_MARK_BLOCKS 20   /* 200 ms of the caller's 1270 Hz and little else */
 #define BELL103_1270 ((uint32_t)(((uint64_t)BELL103_O_MARK << 32) / 8000))
@@ -358,7 +359,7 @@ static int16_t tick_v22(answer_t *a, int16_t rx)
         if (a->v22.state == V22S_FAILED) ans_fail(a, ANS_END_LOST);   /* a retrain (V.22bis 6.4) that never completed */
         else if (a->v22.rx.carrier) a->cd_run = 0;
         else if (xopen) { if (++a->cd_run >= MS(HST_XID_CD_MS)) k->xid_cd = 1; }
-        else if (++a->cd_run > MS(CD_LOSS_MS)) ans_fail(a, ANS_END_LOST);
+        else if (++a->cd_run > MS(V22_LOSS_MS)) ans_fail(a, ANS_END_LOST);
         if (xid && a->phase == ANS_V22 && k->xid_commit) ans_start_hst_xid(a);
     }
     return tx;

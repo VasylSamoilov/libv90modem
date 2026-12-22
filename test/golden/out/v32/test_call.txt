@@ -123,7 +123,7 @@
  our renegotiation unanswered (sim/v32call has no 8.2)
   retrain 1057 ms after the request (round trip 56.5 ms), why 1; data again at 14400 bit/s: c->a 114427 bits 0 errors, a->c 114415 bits 0 errors
  the caller disappears in data mode (near echo 15 dB down stays)
-  answerer: error 4 (carrier lost) 450 ms after the caller went silent
+  answerer: error 4 (carrier lost) 2550 ms after the caller went silent
  no rate in common (answerer 14400 only, caller 7200 only)
   answerer gave up after 5.16 s with error 3 (no rate), then silent
 test_call: 520 checks, 0 failures

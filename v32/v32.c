@@ -351,6 +351,16 @@ static void tx_control(v32_t *m)
 }
 
 /* every sample, after the receiver has run: what was heard */
+/* data mode, a sample without line signal: 1 when that was the call's end.
+ * After CLAMP_MS circuit 104 is clamped: what the slicer makes of silence is
+ * not data (a host without error control would get 2.5 s of it) */
+int v32_silent(v32_t *m)
+{
+    if (++m->lost_run > (int32_t)MS(CD_LOSS_MS)) { v32_fail(m, V32_ERR_CARRIER); return 1; }
+    if (m->lost_run > (int32_t)MS(CLAMP_MS)) m->rx.clamp = CLAMP_BACK;
+    return 0;
+}
+
 static void rx_control(v32_t *m)
 {
     v32rx_t *r = &m->rx;
@@ -447,7 +457,7 @@ static void rx_control(v32_t *m)
          * CD_LOSS: the call is over */
         m->carrier = r->pw_raw * 3 > CD_OFF;
         if (m->carrier) m->lost_run = 0;
-        else if (++m->lost_run > (int32_t)MS(CD_LOSS_MS)) { v32_fail(m, V32_ERR_CARRIER); break; }
+        else if (v32_silent(m)) break;
         /* the rate, a retrain or the end, for the line: the policy (v32_rn.c) */
         v32rn_watch(m);
         break;
@@ -470,6 +480,7 @@ int16_t v32_tick(v32_t *m, int16_t rx)
     if (v32tx_symbol_due(&m->tx)) { if (m->call) v32c_tx_control(m); else tx_control(m); }
     tx = v32tx_tick(&m->tx);
     e = v32ec_tick(&m->ec, m->tx.ref, rx, m->ec_mu);
+    if (linegone(&m->gone, rx, m->state == V32S_DATA && m->connected && !m->retraining && !m->rn)) e = 0;
     v32rx_tick(&m->rx, e);
     if (m->retraining && ++m->rt_time > T_RETRAINS) v32_fail(m, V32_ERR_TRAIN);
     else if (m->retraining && m->rt_asked < RT_ASKED && asked_again(m)) { m->rt_asked++; v32_restart(m, V32_WHY_FAR); }
