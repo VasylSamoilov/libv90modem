@@ -8,7 +8,7 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.9.9 (2026-12-21)
 
 - V.34, V.90 and V.92: a silence in data mode ends the call after 2.5 s, not
   about half a second (467 ms at 3429 baud). A packet network's stall is
@@ -42,7 +42,28 @@ this library's own answering modem, never against a real modem or server.
   TRN1u, the receiver started 27 symbols late and the channel it measured
   was wrong: no PCM upstream rate fitted and the call went down to V.90
   (#163). The reporter's recording, replayed, now designs 41333 bit/s up.
-  Training heard where it was expected is received as before.
+  Training heard where it was expected is received as before. Not yet tried
+  on a live call with such a modem.
+- Calling, V.42: an answerer's ADP with no mark between its E and C is
+  recognised. A U.S. Robotics 56K FAX EXT sends it so; we went on with the
+  ODP, and the modem hung up some 1.4 s into data. Any program that places
+  calls with the detection phase on could meet it. Found on the bench
+  (V.32bis at 14400): 4 of 4 calls failed before; all 60 since have LAPM
+  and carry data. V.42 asks for 8 to 16 marks; 22 were taken already.
+- Answering V.92: a CPd sent again because the caller did not answer the
+  first goes out without the acknowledge bit, as the first did. On the bench
+  a U.S. Robotics 56K FAX EXT now and then misses the first CPd; every
+  start-up with that bit in the repeat failed (6 of 6), and most without it
+  went on to data. Why the modem misses the first is not known.
+- Answering V.92: where the final trial of a CPd design is refused, the next
+  one takes the smallest modulus that carries the same rate, not one a
+  twelfth smaller each time. Of 1000 simulated lines capped at 33600 bit/s,
+  28 needed two or more further trials before and 7 do now; the rates stay
+  the same but for the odd line. Simulation only.
+- Answering V.92: the CPd design takes about a quarter fewer instructions on
+  ARMv5 and gives the same designs, bit for bit. It is still the
+  heaviest part of a start-up: a host that cannot keep up while it runs
+  sends gaps, and on the bench calls with such gaps often failed.
 
 ## 0.9.8 (2026-12-20)
 

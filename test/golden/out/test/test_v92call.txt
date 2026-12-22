@@ -52,6 +52,8 @@
     CPds sent 3, at most 1 in a row
   25e the caller misses 4 CPds       A-law  shape 0 noise 3  : state 9 err 0, data after 4626 ms, up 40000 bit/s (LC 40, K 60, 4G 71, 192 taps, delay 116), down 50666, up 254880 bits 0 bad, down 325584 bits 0 bad, tx power 0.32, peak at -0.05 T
     CPds sent 5, at most 1 in a row
+  25f misses 1, wants its first without the bit mu-law shape 0 noise 5  : state 9 err 0, data after 3368 ms, up 38666 bit/s (LC 37, K 58, 4G 71, 192 taps, delay 116), down 50666, up 295046 bits 0 bad, down 389310 bits 0 bad, tx power 0.31, peak at -0.05 T
+  25f misses 3, wants its first without the bit mu-law shape 0 noise 5  : state 9 err 0, data after 4232 ms, up 38666 bit/s (LC 37, K 58, 4G 71, 192 taps, delay 116), down 50666, up 261638 bits 0 bad, down 345572 bits 0 bad, tx power 0.31, peak at -0.05 T
   25d a slow wander under the data   mu-law shape 0 noise 5  : state 9 err 0, data after 3020 ms, up 38666 bit/s (LC 38, K 58, 4G 106, 192 taps, delay 116), down 50666, up 308502 bits 0 bad, down 406980 bits 0 bad, tx power 0.76, peak at -0.05 T
   26 a data frame of Ki = 0 before B1u mu-law shape 1 noise 3  : state 9 err 0, data after 3066 ms, up 40000 bit/s (LC 39, K 60, 4G 79, 192 taps, delay 114), down 50666, up 237300 bits 0 bad, down 303354 bits 0 bad, tx power 0.77, peak at -0.05 T
   27 the same, A-law, another line   A-law  shape 0 noise 3  : state 9 err 0, data after 2991 ms, up 40000 bit/s (LC 40, K 60, 4G 71, 192 taps, delay 116), down 50666, up 240300 bits 0 bad, down 307192 bits 0 bad, tx power 0.33, peak at -0.05 T
@@ -86,5 +88,5 @@
   34 2.4 of the design on a long line A-law  shape 1 noise 3  : state 9 err 0, data after 3060 ms, up 38666 bit/s (LC 37, K 58, 4G 79, 192 taps, delay 114), down 50666, up 229622 bits 234 bad, down 303544 bits 0 bad, tx power 0.51, peak at -0.05 T
   35 symbols on the points at scale 2 only: scale 1.000 with the power as designed, 1.953 with it 6 dB under
 su2_boundary
-  54 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
-v92call: 2146 checks, 0 failures
+  56 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
+v92call: 2222 checks, 0 failures

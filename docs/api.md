@@ -49,8 +49,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 9, 8 |
-| `const char *v90m_version(void)` | "0.9.8": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 9, 9 |
+| `const char *v90m_version(void)` | "0.9.9": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
