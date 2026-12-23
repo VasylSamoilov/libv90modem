@@ -392,7 +392,17 @@ static void args(void)
     c.ecm = 0; CHECK(!v90mfax_create(&c, NULL));
     c.ecm = 1; c.resolutions = V90MFAX_RES_300; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.codings = 7 | 1u << 5; CHECK(!v90mfax_create(&c, NULL));
-    c.codings = 7 | V90MFAX_TAKES(0x80); CHECK(!v90mfax_create(&c, NULL));
+    /* only what V90MFAX_TAKES is for; T.43 and T.44 with JPEG, T.44 with colour */
+    c.codings = 7 | V90MFAX_TAKES(V90MFAX_K_ONEBIT); CHECK(!v90mfax_create(&c, NULL));
+    c.codings = 7 | V90MFAX_TAKES(V90MFAX_K_MMR); CHECK(!v90mfax_create(&c, NULL));
+    c.codings = 7 | 1u << 7; CHECK(!v90mfax_create(&c, NULL));
+    c.codings = 7 | 1u << V90MFAX_T44 | V90MFAX_TAKES(V90MFAX_K_COLOUR); CHECK(!v90mfax_create(&c, NULL));
+    c.codings |= 1u << V90MFAX_JPEG;
+    { v90mfax_t *f = v90mfax_create(&c, &err); CHECK(f && err == V90MFAX_OK); v90mfax_destroy(f); }
+    c.codings = 7 | 1u << V90MFAX_JPEG | 1u << V90MFAX_T44; CHECK(!v90mfax_create(&c, NULL));
+    c.codings = 7 | 1u << V90MFAX_JPEG | 1u << V90MFAX_T43 | V90MFAX_TAKES(V90MFAX_K_PLANES | V90MFAX_K_LONG);
+    { v90mfax_t *f = v90mfax_create(&c, &err); CHECK(f && err == V90MFAX_OK); v90mfax_destroy(f); }
+    c.ecm = 0; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.rates = 7 | V90MFAX_V34; c.ecm = 0; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
     v90mfax_cfg_default(&c); c.rates = 7 | 0x10; CHECK(!v90mfax_create(&c, NULL));
     CHECK(!v90mfax_create(NULL, NULL));
@@ -403,7 +413,7 @@ static void args(void)
     CHECK(!v90mfax_dec_create(-1, 1728, NULL, NULL));
 }
 
-/* A page that is only octets, JPEG or JBIG, over a line without faults. The
+/* A page that is only octets, JBIG and on, over a line without faults. The
  * program has it as MMR too, when it is asked for that */
 typedef struct {
     v90mfax_page page; int began, asked, at, as; long pos;
@@ -443,6 +453,10 @@ static void colour(void)
         { V90MFAX_JPEG, V90MFAX_K_COLOUR, 1u << V90MFAX_JPEG, V90MFAX_JPEG, 0 },
         { V90MFAX_JBIG, 0, 1u << V90MFAX_JBIG, V90MFAX_JBIG, 0 },
         { V90MFAX_JPEG, V90MFAX_K_COLOUR, 0, V90MFAX_MMR, 0 },          /* a program that asks for nothing new */
+        { V90MFAX_T43, V90MFAX_K_COLOUR, 1u << V90MFAX_JPEG | 1u << V90MFAX_T43 | V90MFAX_TAKES(V90MFAX_K_COLOUR), V90MFAX_T43, V90MFAX_K_COLOUR },
+        { V90MFAX_T44, V90MFAX_K_COLOUR | V90MFAX_K_MMR | V90MFAX_K_T43 | V90MFAX_K_LOW100,
+          1u << V90MFAX_JPEG | 1u << V90MFAX_T43 | 1u << V90MFAX_T44 | V90MFAX_TAKES(V90MFAX_K_COLOUR), V90MFAX_T44, V90MFAX_K_COLOUR | V90MFAX_K_MMR | V90MFAX_K_T43 },
+        { V90MFAX_T44, V90MFAX_K_COLOUR | V90MFAX_K_MMR, 0, V90MFAX_MMR, 0 },
     };
     unsigned k;
     for (k = 0; k < sizeof r / sizeof *r; k++) {
@@ -478,7 +492,7 @@ static void colour(void)
     }
 }
 
-/* ---- the coders of JBIG and JPEG pages ---- */
+/* ---- the coders of the other pages ---- */
 
 typedef struct { uint8_t *b; size_t n, room; } octs;
 static void put_octs(void *u, const uint8_t *d, size_t n)
@@ -508,6 +522,7 @@ static void pic_row_fn(void *u, const uint8_t *row, int bad)
     int i, n = c->jbig ? (c->width + 7) / 8 : c->width * (c->kind & V90MFAX_K_COLOUR ? 3 : 1);
     if (c->jbig) draw(want, c->width, 1, (int)c->rows, F); else paint(want, c->width, (int)c->rows, c->kind & V90MFAX_K_COLOUR);
     c->off += bad;
+    if (c->kind & V90MFAX_K_ONEBIT) for (i = 0; i < n; i++) want[i] = want[i] & 128 ? 255 : 0;
     for (i = 0; i < n; i++) { c->diff += abs(row[i] - want[i]); c->off += row[i] != want[i]; c->sum += row[i]; }
     c->rows++;
 }
@@ -555,6 +570,17 @@ static int pic_decode(const v90mfax_page *p, const uint8_t *b, size_t n, size_t 
     return end;
 }
 
+/* T.44's page of letters against draw()'s */
+typedef struct { int y; long off; } text_page;
+static void text_row(void *u, const uint8_t *row, int bad)
+{
+    static uint8_t bits[(V90MFAX_MAX_WIDTH + 7) / 8];
+    text_page *t = u;
+    int x;
+    draw(bits, 1728, 1, t->y++, F);
+    for (x = 0; x < 3 * 1728; x++) t->off += bad + (row[x] != (bits[x / 3 >> 3] >> (7 - (x / 3 & 7)) & 1 ? 0 : 255));
+}
+
 static void coder(void)
 {
     static const struct { int coding, width, res, kind, rows; double off; } g[] = {
@@ -562,7 +588,16 @@ static void coder(void)
         { V90MFAX_JPEG, 1728, 7874, 0, 300, 2.5 }, { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR, 300, 6 },
         { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_FULL | V90MFAX_K_TABLES, 301, 6 },
         { V90MFAX_JPEG, 864, 3937, V90MFAX_K_COLOUR | V90MFAX_K_12BIT, 97, 6 }, { V90MFAX_JPEG, 3648, 11811, V90MFAX_K_12BIT, 64, 2.5 },
-        { V90MFAX_JPEG, 4864, 15748, V90MFAX_K_COLOUR | V90MFAX_K_FULL | V90MFAX_K_12BIT, 40, 6 }, { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR, 1, 6 } };
+        { V90MFAX_JPEG, 4864, 15748, V90MFAX_K_COLOUR | V90MFAX_K_FULL | V90MFAX_K_12BIT, 40, 6 }, { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR, 1, 6 },
+        { V90MFAX_T43, 1728, 7874, 0, 300, 0.6 }, { V90MFAX_T43, 1728, 7874, V90MFAX_K_COLOUR, 300, 2 }, { V90MFAX_T43, 1728, 7874, V90MFAX_K_COLOUR, 1, 6 },
+        { V90MFAX_T43, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_ONEBIT, 300, 0 }, { V90MFAX_T43, 4864, 15748, V90MFAX_K_COLOUR | V90MFAX_K_12BIT, 40, 1 },
+        { V90MFAX_T43, 864, 3937, V90MFAX_K_PLANES | V90MFAX_K_12BIT, 300, 0.6 },
+        { V90MFAX_T44, 1728, 7874, V90MFAX_K_COLOUR, 300, 6 }, { V90MFAX_T44, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_MMR, 1, 6 },
+        { V90MFAX_T44, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_T43 | V90MFAX_K_JBIG, 513, 2 },
+        { V90MFAX_T44, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_MMR | V90MFAX_K_LOW100, 511, 6 },
+        { V90MFAX_T44, 2592, 11811, V90MFAX_K_COLOUR | V90MFAX_K_MR | V90MFAX_K_LOW100 | V90MFAX_K_12BIT, 100, 11 },     /* bands not of 3 rows: 4.8 is the least */
+        { V90MFAX_T44, 4864, 15748, V90MFAX_K_COLOUR | V90MFAX_K_MMR | V90MFAX_K_LOW200 | V90MFAX_K_FULL, 41, 6 },
+        { V90MFAX_T44, 864, 3937, V90MFAX_K_COLOUR | V90MFAX_K_MMR | V90MFAX_K_LONG, 300, 6 } };
     static uint8_t row[3 * V90MFAX_MAX_WIDTH];
     pic_check c;
     octs o = { NULL, 0, 0 };
@@ -570,13 +605,13 @@ static void coder(void)
     v90mfax_page p;
     unsigned k, i;
     long tries = 0, whole = 0;
-    for (k = 0; k < sizeof g / sizeof *g; k++) for (i = 0; i < 2; i++) {
+    for (k = 0; k < sizeof g / sizeof *g; k++) for (i = 0; i < (g[k].kind & V90MFAX_K_PLANES ? 1u : 2u); i++) {
         const int n = g[k].width * (g[k].kind & V90MFAX_K_COLOUR ? 3 : 1);
         p = pic_page(g[k].coding, g[k].width, g[k].res, g[k].kind);
         o = pic_code(&p, g[k].rows, i ? 0 : g[k].rows, 75);     /* the height told, and not */
         CHECK_EQ_I(pic_decode(&p, o.b, o.n, i ? 1 : 1000, g[k].rows, &c), V90MFAX_OK);
         CHECK_EQ_I(c.rows, g[k].rows);
-        if (c.jbig) CHECK_EQ_I(c.off, 0); else CHECK(c.diff / n / g[k].rows < g[k].off);
+        if (c.jbig) CHECK_EQ_I(c.off, 0); else CHECK(c.diff / n / g[k].rows <= g[k].off);
         if (!i) printf("  coding %d kind 0x%02x, %d by %d: %lu octets, off by %.1f of 255\n", g[k].coding, (unsigned)g[k].kind, g[k].width, g[k].rows,
                        (unsigned long)o.n, c.jbig ? 0.0 : c.diff / n / g[k].rows);
         /* zeros after its end are nothing (T.4 E.6.1; the last frame's fill) */
@@ -593,19 +628,51 @@ static void coder(void)
             q.width = V90MFAX_MAX_WIDTH - 1;
             CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
             q = p; q.reserved[0] ^= V90MFAX_K_COLOUR;
-            if (!c.jbig) { CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0); }
-            q = p; q.coding = V90MFAX_JBIG + V90MFAX_JPEG - p.coding;
+            if (p.coding == V90MFAX_JPEG || p.coding == V90MFAX_T43) { CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0); }
+            q = p; q.coding = p.coding == V90MFAX_T44 ? V90MFAX_JBIG : p.coding + 1;
             CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
         }
         free(o.b);
     }
+    /* T.44: a page of letters takes about what it does in black and white, and nothing is lost */
+    {
+        static uint8_t bits[(V90MFAX_MAX_WIDTH + 7) / 8];
+        size_t mmr = 0;
+        int y, x;
+        long off = 0;
+        v90mfax_enc_t *t = v90mfax_enc_create(V90MFAX_MMR, 1728, F);
+        v90mfax_pic_dec_t *d;
+        text_page tp;
+        memset(&o, 0, sizeof o);
+        p = pic_page(V90MFAX_T44, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_MMR);
+        e = v90mfax_pic_enc_create(&p, 0, 75, put_octs, &o);
+        CHECK(t && e);
+        for (y = 0; y < 800; y++) {
+            static uint8_t out[V90MFAX_ROW_MAX];
+            draw(bits, 1728, 1, y, F);
+            mmr += (size_t)v90mfax_enc_row(t, bits, out, sizeof out);
+            for (x = 0; x < 1728; x++) memset(row + 3 * x, bits[x >> 3] >> (7 - (x & 7)) & 1 ? 0 : 255, 3);
+            CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_OK);
+        }
+        CHECK_EQ_I(v90mfax_pic_enc_end(e), V90MFAX_OK);
+        memset(&tp, 0, sizeof tp);
+        d = v90mfax_pic_dec_create(&p, 800, text_row, &tp);
+        CHECK_EQ_I(v90mfax_pic_dec_write(d, o.b, o.n), 1);
+        CHECK_EQ_I(v90mfax_pic_dec_end(d, &off), V90MFAX_OK); CHECK_EQ_I(off, 800); CHECK_EQ_I(tp.off, 0);
+        printf("  letters only, 800 rows: %lu octets in T.44, %lu in MMR\n", (unsigned long)o.n, (unsigned long)mmr);
+        CHECK(o.n < mmr + 1500);
+        v90mfax_pic_dec_destroy(d); v90mfax_pic_enc_destroy(e); v90mfax_enc_destroy(t); free(o.b);
+    }
     /* damage: octets changed, cut out, put in; and nothing but noise */
-    for (k = 0; k < 4; k++) {
+    for (k = 0; k < 7; k++) {
+        static const struct { int coding, kind; } dk[] = { { V90MFAX_JBIG, 0 }, { V90MFAX_JPEG, 0 }, { V90MFAX_JPEG, V90MFAX_K_COLOUR },
+            { V90MFAX_JPEG, V90MFAX_K_COLOUR | V90MFAX_K_12BIT }, { V90MFAX_T43, V90MFAX_K_COLOUR }, { V90MFAX_T44, V90MFAX_K_COLOUR | V90MFAX_K_MMR },
+            { V90MFAX_T44, V90MFAX_K_COLOUR | V90MFAX_K_JBIG | V90MFAX_K_T43 | V90MFAX_K_LOW100 } };
         const uint32_t seed = 12345 + k;
         uint32_t h = seed;
         octs d;
         int n;
-        p = pic_page(k ? V90MFAX_JPEG : V90MFAX_JBIG, 1728, 7874, k == 2 ? V90MFAX_K_COLOUR : k == 3 ? V90MFAX_K_COLOUR | V90MFAX_K_12BIT : 0);
+        p = pic_page(dk[k].coding, 1728, 7874, dk[k].kind);
         o = pic_code(&p, 48, k & 1 ? 0 : 48, 50);
         d.room = o.n + 64; d.b = malloc(d.room);
 #ifdef TEST_SHORT
@@ -664,10 +731,14 @@ static void coder(void)
     p.width = V90MFAX_MAX_WIDTH + 1; NONE(&p, 10, 75); CHECK(!v90mfax_pic_dec_create(&p, 10, NULL, NULL)); p.width = 0; NONE(&p, 10, 75); p.width = 1728;
     p.coding = V90MFAX_MMR; NONE(&p, 10, 75); CHECK(!v90mfax_pic_dec_create(&p, 10, NULL, NULL));
     p.coding = V90MFAX_JBIG; p.reserved[0] = V90MFAX_K_L0; NONE(&p, 10, 75);
+    p.coding = V90MFAX_T43; p.reserved[0] = V90MFAX_K_PLANES; NONE(&p, 0, 75); p.reserved[0] = V90MFAX_K_ILLUM; NONE(&p, 10, 75);
+    p.reserved[0] = V90MFAX_K_COLOUR; p.yres = 3850; NONE(&p, 10, 75); p.yres = 7874;
+    p.coding = V90MFAX_T44; NONE(&p, 10, 0); p.reserved[0] = V90MFAX_K_COLOUR | V90MFAX_K_GAMUT; NONE(&p, 10, 75);
+    p.coding = V90MFAX_T44 + 1; p.reserved[0] = 0; NONE(&p, 10, 75); CHECK(!v90mfax_pic_dec_create(&p, 10, NULL, NULL));
     CHECK_EQ_I(o.n, 0);
     /* rows too few, too many, none */
-    for (k = 0; k < 2; k++) {
-        p = pic_page(k ? V90MFAX_JPEG : V90MFAX_JBIG, 1728, 7874, 0);
+    for (k = 0; k < 4; k++) {
+        p = pic_page(V90MFAX_JBIG + (int)k, 1728, 7874, k == 3 ? V90MFAX_K_COLOUR : 0);
         memset(row, 255, sizeof row);
         e = v90mfax_pic_enc_create(&p, 2, 75, put_octs, &o);
         CHECK_EQ_I(v90mfax_pic_enc_row(e, NULL), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_OK);

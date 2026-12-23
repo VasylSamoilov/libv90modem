@@ -1,6 +1,6 @@
 /* The public API (include/v90mfax.h): T.30's session (t30.h), the signals
- * (fpump.h) and the page coders (t4.h, jbig.h, jpeg.h) put together. The only file here that
- * allocates. */
+ * (fpump.h) and the page coders (t4.h, jbig.h, jpeg.h, t43.h, t44_page.h)
+ * put together. The only file here that allocates. */
 #include <stdlib.h>
 #include <string.h>
 #pragma GCC visibility push(default)
@@ -11,6 +11,8 @@
 #include "t4.h"
 #include "jbig.h"
 #include "jpeg.h"
+#include "t43.h"
+#include "t44_page.h"
 #include "t30.h"
 #include "fp34.h"
 
@@ -176,7 +178,10 @@ int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
 
 /* ---- the session's callbacks, its page made the API's ---- */
 
-#define KINDS 0x7Fu             /* V90MFAX_K_*, all */
+#define CODINGS 0x7Fu           /* 1u << V90MFAX_*, all */
+#define KINDS 0xFFFFu           /* V90MFAX_K_*, all */
+/* the ones for V90MFAX_TAKES */
+#define TAKES (0x7Fu | V90MFAX_K_PLANES | V90MFAX_K_LONG)
 
 static void page_out(v90mfax_page *q, const t30_page *p)
 {
@@ -187,10 +192,10 @@ static void page_out(v90mfax_page *q, const t30_page *p)
 }
 static int page_in(t30_page *p, const v90mfax_page *q)
 {
-    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_JPEG) return 0;
+    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_T44) return 0;
     p->width = q->width; p->xres = q->xres; p->yres = q->yres;
     p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
-    /* only a program that knows of JBIG and JPEG writes anything there */
+    /* only a program that knows of JBIG and on writes anything there */
     p->kind = q->coding > V90MFAX_MMR ? (unsigned)q->reserved[V90MFAX_PAGE_KIND] & KINDS : 0;
     return 1;
 }
@@ -280,14 +285,18 @@ static int ends(const char *s, size_t n)
     return n != 0;
 }
 
-/* JBIG and JPEG need ecm (T.30 Table 2 notes 17, 25), taking JPEG 200 dots an
- * inch as well, V.34 ecm (Annex F) */
+/* From JBIG on they need ecm (T.30 Table 2 notes 17, 25), taking JPEG 200
+ * dots an inch as well, taking T.43 or T.44 JPEG (notes 25, 50), T.44 colour;
+ * V.34 needs ecm (Annex F) */
 static int codings_ok(const v90mfax_cfg *c)
 {
-    const unsigned jbig = 1u << V90MFAX_JBIG, jpeg = 1u << V90MFAX_JPEG;
-    if (!(c->codings & 1u << V90MFAX_MH) || (c->codings & ~(0x1Fu | V90MFAX_TAKES(KINDS)))) return 0;
-    if ((c->codings & (jbig | jpeg)) && !c->ecm) return 0;
-    return c->calling || !(c->codings & jpeg) || (c->resolutions & V90MFAX_RES_FINE);
+    const unsigned jpeg = 1u << V90MFAX_JPEG, t43 = 1u << V90MFAX_T43, t44 = 1u << V90MFAX_T44;
+    if (!(c->codings & 1u << V90MFAX_MH) || (c->codings & ~(CODINGS | V90MFAX_TAKES(TAKES)))) return 0;
+    if ((c->codings & CODINGS) >> V90MFAX_JBIG && !c->ecm) return 0;
+    if (c->calling) return 1;
+    if ((c->codings & jpeg) && !(c->resolutions & V90MFAX_RES_FINE)) return 0;
+    if ((c->codings & (t43 | t44)) && !(c->codings & jpeg)) return 0;
+    return !(c->codings & t44) || (c->codings & V90MFAX_TAKES(V90MFAX_K_COLOUR));
 }
 static int rates_ok(const v90mfax_cfg *c)
 {
@@ -317,7 +326,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     if (cfg->rates & V90MFAX_V29) c.modes |= 1u << FP_V29_7200 | 1u << FP_V29_9600;
     if (cfg->rates & V90MFAX_V17)
         c.modes |= 1u << FP_V17_7200 | 1u << FP_V17_9600 | 1u << FP_V17_12000 | 1u << FP_V17_14400;
-    c.codings = cfg->codings & 0x1Fu;   /* the same numbers: the check below */
+    c.codings = cfg->codings & CODINGS;   /* the same numbers: the check below */
     c.kinds = cfg->codings >> 8 & KINDS;
     c.ecm = cfg->ecm != 0;
     c.max_width = cfg->max_width;
@@ -339,7 +348,10 @@ typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR 
     && (int)T30_JBIG == V90MFAX_JBIG && (int)T30_JPEG == V90MFAX_JPEG && T30_RES_100 == V90MFAX_RES_100
     && T30_K_COLOUR == V90MFAX_K_COLOUR && T30_K_12BIT == V90MFAX_K_12BIT && T30_K_FULL == V90MFAX_K_FULL
     && T30_K_ILLUM == V90MFAX_K_ILLUM && T30_K_GAMUT == V90MFAX_K_GAMUT && T30_K_TABLES == V90MFAX_K_TABLES
-    && T30_K_L0 == V90MFAX_K_L0
+    && T30_K_L0 == V90MFAX_K_L0 && T30_K_PLANES == V90MFAX_K_PLANES && T30_K_ONEBIT == V90MFAX_K_ONEBIT
+    && T30_K_LONG == V90MFAX_K_LONG && T30_K_T43 == V90MFAX_K_T43 && T30_K_MR == V90MFAX_K_MR && T30_K_MMR == V90MFAX_K_MMR
+    && T30_K_JBIG == V90MFAX_K_JBIG && T30_K_LOW100 == V90MFAX_K_LOW100 && T30_K_LOW200 == V90MFAX_K_LOW200
+    && (int)T30_T43 == V90MFAX_T43 && (int)T30_T44 == V90MFAX_T44
     && T30_RES_400 == V90MFAX_RES_400 && V90MFAX_MAX_WIDTH == T4_MAX_WIDTH && V90MFAX_ROW_MAX >= T4_ENC_MAX ? 1 : -1];
 
 v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err)
@@ -421,12 +433,12 @@ long v90mfax_dec_end(v90mfax_dec_t *d, long *bad)
     return rows;
 }
 
-/* ---- JBIG and JPEG pages ---- */
+/* ---- the other pages ---- */
 
-/* the struct, then the JPEG coder's work, aligned as malloc's is */
+/* the struct, then the coder's, then its work, all aligned as malloc's is */
 #define ROUND(n) (((n) + 15) / 16 * 16)
 
-/* dots an inch of JPEG's resolutions; 0: none of them */
+/* dots an inch of the resolutions of grey and colour; 0: none of them */
 static int page_dpi(const v90mfax_page *p)
 {
     const int x = p->xres, y = p->yres;
@@ -435,46 +447,97 @@ static int page_dpi(const v90mfax_page *p)
 }
 static int pic_ok(const v90mfax_page *p)
 {
-    return p && (p->coding == V90MFAX_JBIG || p->coding == V90MFAX_JPEG) && p->width >= 1 && p->width <= V90MFAX_MAX_WIDTH;
+    return p && p->coding >= V90MFAX_JBIG && p->coding <= V90MFAX_T44 && p->width >= 1 && p->width <= V90MFAX_MAX_WIDTH;
+}
+static void *pic_alloc(size_t own, size_t coder, size_t work)
+{
+    own = ROUND(own) + ROUND(coder);
+    return work > (size_t)-1 - own ? NULL : malloc(own + work);
 }
 
 struct v90mfax_pic_enc {
-    int  jpeg;
+    int  coding;
     long rows, y;
-    union { jbig_enc_t jbig; jpeg_enc_t jpeg; } u;
+    int  onebit, width;
+    union { void *any; jbig_enc_t *jbig; jpeg_enc_t *jpeg; t43_enc_t *t43; t44p_t *t44; } u;
+    uint8_t *line;                      /* onebit: a row for the coder */
 };
 
 v90mfax_pic_enc_t *v90mfax_pic_enc_create(const v90mfax_page *p, long rows, int quality, v90mfax_put_fn put, void *user)
 {
     v90mfax_pic_enc_t *e;
-    jpeg_cfg c;
-    size_t work = 0;
-    int kind, r;
+    jbig_cfg b;
+    jpeg_cfg j;
+    t43_cfg t;
+    t44p_cfg m;
+    size_t coder, work = 0;
+    uint8_t *w;
+    int kind, bits, dpi, onebit = 0, r;
     if (!pic_ok(p) || !put || rows < 0 || rows > 0x7fffffff) return NULL;
     kind = p->reserved[V90MFAX_PAGE_KIND];
-    memset(&c, 0, sizeof c);
-    if (p->coding == V90MFAX_JPEG) {
-        if (rows > 65535 || (kind & (V90MFAX_K_ILLUM | V90MFAX_K_GAMUT)) || !(c.res = page_dpi(p))) return NULL;
-        c.space = JPEG_LAB;
-        c.width = p->width; c.height = (int)rows;
-        c.colour = (kind & V90MFAX_K_COLOUR) != 0;
-        c.bits = kind & V90MFAX_K_12BIT ? 12 : 8;
-        c.subsample = c.colour && !(kind & V90MFAX_K_FULL);
-        c.quality = quality;
-        if (!(work = jpeg_enc_work(&c))) return NULL;
-    } else if (kind & V90MFAX_K_L0) return NULL;
-    if (!(e = malloc(ROUND(sizeof *e) + work))) return NULL;
-    e->jpeg = p->coding == V90MFAX_JPEG;
-    e->rows = rows;
-    e->y = 0;
-    if (e->jpeg) r = jpeg_enc_init(&e->u.jpeg, &c, (uint8_t *)e + ROUND(sizeof *e), work, put, user);
-    else {
-        jbig_cfg b;
+    bits = kind & V90MFAX_K_12BIT ? 12 : 8;
+    dpi = page_dpi(p);
+    if (kind & (p->coding == V90MFAX_JBIG ? V90MFAX_K_L0 : V90MFAX_K_ILLUM | V90MFAX_K_GAMUT)) return NULL;
+    if (p->coding != V90MFAX_JBIG && !dpi) return NULL;
+    switch (p->coding) {
+    case V90MFAX_JBIG:
         memset(&b, 0, sizeof b);
         b.width = p->width; b.height = rows;
         b.tp = 1;
         b.mx = 32;                      /* dithered pictures repeat within that */
-        r = jbig_enc_init(&e->u.jbig, &b, put, user);
+        coder = sizeof(jbig_enc_t);
+        break;
+    case V90MFAX_JPEG:
+        memset(&j, 0, sizeof j);
+        if (rows > 65535) return NULL;
+        j.space = JPEG_LAB;
+        j.width = p->width; j.height = (int)rows;
+        j.res = dpi;
+        j.colour = (kind & V90MFAX_K_COLOUR) != 0;
+        j.bits = bits;
+        j.subsample = j.colour && !(kind & V90MFAX_K_FULL);
+        j.quality = quality;
+        coder = sizeof(jpeg_enc_t);
+        if (!(work = jpeg_enc_work(&j))) return NULL;
+        break;
+    case V90MFAX_T43:
+        memset(&t, 0, sizeof t);
+        onebit = (kind & V90MFAX_K_COLOUR) && (kind & V90MFAX_K_ONEBIT);
+        t.space = onebit ? T43_RAW : T43_SRGB;
+        t.type = onebit ? T43_RGB1 : kind & V90MFAX_K_COLOUR ? T43_LAB : T43_GREY;
+        t.width = p->width; t.height = rows;
+        t.res = dpi;
+        t.bits[0] = t.bits[1] = t.bits[2] = onebit ? 0 : bits;
+        t.tp = 1;
+        t.plane_interleave = (kind & V90MFAX_K_PLANES) != 0;
+        coder = sizeof(t43_enc_t);
+        if (!(work = t43_enc_work(&t))) return NULL;
+        break;
+    default:
+        memset(&m, 0, sizeof m);
+        m.width = p->width; m.res = dpi;
+        m.factor = (kind & V90MFAX_K_LOW200) && dpi == 400 ? 2 : (kind & V90MFAX_K_LOW100) ? dpi / 100 : 1;
+        m.mask = kind & V90MFAX_K_JBIG ? T44_JBIG : kind & V90MFAX_K_MMR ? T44_MMR : kind & V90MFAX_K_MR ? T44_MR : T44_MH;
+        m.t43 = (kind & V90MFAX_K_T43) != 0;
+        m.bits = bits;
+        m.subsample = !(kind & V90MFAX_K_FULL);
+        m.quality = quality;
+        coder = sizeof(t44p_t);
+        if (!(work = t44p_work(&m))) return NULL;
+    }
+    if (!(e = pic_alloc(sizeof *e, coder, ROUND(work) + (onebit ? (size_t)p->width : 0)))) return NULL;
+    e->coding = p->coding;
+    e->rows = rows;
+    e->y = 0;
+    e->onebit = onebit; e->width = p->width;
+    e->u.any = (uint8_t *)e + ROUND(sizeof *e);
+    w = (uint8_t *)e->u.any + ROUND(coder);
+    e->line = w + ROUND(work);
+    switch (p->coding) {
+    case V90MFAX_JBIG: r = jbig_enc_init(e->u.jbig, &b, put, user); break;
+    case V90MFAX_JPEG: r = jpeg_enc_init(e->u.jpeg, &j, w, work, put, user); break;
+    case V90MFAX_T43:  r = t43_enc_init(e->u.t43, &t, w, work, put, user); break;
+    default:           r = t44p_init(e->u.t44, &m, w, work, put, user);
     }
     if (r) { free(e); return NULL; }
     return e;
@@ -482,56 +545,114 @@ v90mfax_pic_enc_t *v90mfax_pic_enc_create(const v90mfax_page *p, long rows, int 
 void v90mfax_pic_enc_destroy(v90mfax_pic_enc_t *e) { free(e); }
 int v90mfax_pic_enc_row(v90mfax_pic_enc_t *e, const uint8_t *row)
 {
-    if (!e || !row || (e->jpeg ? jpeg_enc_row(&e->u.jpeg, row) : jbig_enc_row(&e->u.jbig, row))) return V90MFAX_EINVAL;
+    int r, x;
+    if (!e || !row || (e->rows && e->y >= e->rows)) return V90MFAX_EINVAL;
+    if (e->onebit) {
+        for (x = 0; x < e->width; x++) e->line[x] = (uint8_t)((row[3*x] >> 7) << 2 | (row[3*x+1] >> 7) << 1 | row[3*x+2] >> 7);
+        row = e->line;
+    }
+    switch (e->coding) {
+    case V90MFAX_JBIG: r = jbig_enc_row(e->u.jbig, row); break;
+    case V90MFAX_JPEG: r = jpeg_enc_row(e->u.jpeg, row); break;
+    case V90MFAX_T43:  r = t43_enc_row(e->u.t43, row); break;
+    default:           r = t44p_row(e->u.t44, row);
+    }
+    if (r) return V90MFAX_EINVAL;
     e->y++;
     return V90MFAX_OK;
 }
 int v90mfax_pic_enc_end(v90mfax_pic_enc_t *e)
 {
+    int r;
     if (!e || (e->rows && e->y != e->rows)) return V90MFAX_EINVAL;
-    return (e->jpeg ? jpeg_enc_end(&e->u.jpeg) : jbig_enc_end(&e->u.jbig)) ? V90MFAX_EINVAL : V90MFAX_OK;
+    switch (e->coding) {
+    case V90MFAX_JBIG: r = jbig_enc_end(e->u.jbig); break;
+    case V90MFAX_JPEG: r = jpeg_enc_end(e->u.jpeg); break;
+    case V90MFAX_T43:  r = t43_enc_end(e->u.t43); break;
+    default:           r = t44p_end(e->u.t44);
+    }
+    return r ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 
 struct v90mfax_pic_dec {
-    int  jpeg, width, colour;
+    int  coding, width, colour;
     int  err;                           /* it is not the page it was said to be, or too long */
     long max_rows, rows;
     v90mfax_row_fn row;
     void *user;
-    union { jbig_dec_t jbig; jpeg_dec_t jpeg; } u;
+    union { void *any; jbig_dec_t *jbig; jpeg_dec_t *jpeg; t43_dec_t *t43; t44_dec_t *t44; } u;
 };
 
 /* The program has room for the page it was told of: another is stopped here,
  * before its first row */
+static int pic_same(const v90mfax_pic_dec_t *d)
+{
+    switch (d->coding) {
+    case V90MFAX_JBIG: return jbig_dec_info(d->u.jbig)->width == d->width;
+    case V90MFAX_JPEG: return jpeg_dec_info(d->u.jpeg)->width == d->width && !jpeg_dec_info(d->u.jpeg)->colour == !d->colour;
+    case V90MFAX_T43:  return t43_dec_info(d->u.t43)->width == d->width && (t43_dec_info(d->u.t43)->type == T43_GREY) == !d->colour;
+    default:           return t44_dec_info(d->u.t44)->width == d->width;
+    }
+}
 static void pic_row(void *user, const uint8_t *row)
 {
     v90mfax_pic_dec_t *d = user;
-    const int same = d->jpeg ? jpeg_dec_info(&d->u.jpeg)->width == d->width && !jpeg_dec_info(&d->u.jpeg)->colour == !d->colour
-                             : jbig_dec_info(&d->u.jbig)->width == d->width;
-    if (!same || d->rows >= d->max_rows) d->err = 1;
+    if (d->rows >= d->max_rows || !pic_same(d)) d->err = 1;
     if (d->err) return;
     d->rows++;
     if (d->row) d->row(d->user, row, 0);
 }
 
+/* What T.43 may need by the kind: 12 bits are also palettes of 2^16 colours,
+ * 8 bits those of 2^12 (T.4 G.1, G.2). stripe: the most rows if it is not
+ * made of T.4's stripes of 128 */
+static size_t t43_work(int width, int kind, long stripe)
+{
+    const int colour = kind & V90MFAX_K_COLOUR, deep = kind & V90MFAX_K_12BIT;
+    return t43_dec_work(width, kind & V90MFAX_K_PLANES ? stripe : 128, (colour ? 3 : 1) * (deep ? 12 : 8),
+                        !colour ? 0 : deep ? 65536L * 6 : 4096L * 3);
+}
+static size_t t44_work(int width, int kind, long max_rows)
+{
+    const long stripe = kind & V90MFAX_K_LONG ? max_rows : 256;
+    size_t coder = jpeg_dec_work(width, kind & V90MFAX_K_12BIT ? 12 : 8), n;
+    if (kind & V90MFAX_K_T43) {
+        if (!(n = t43_work(width, kind | V90MFAX_K_COLOUR, stripe))) return 0;
+        if (n > coder) coder = n;
+    }
+    return t44_dec_work(width, stripe, coder);
+}
+
 v90mfax_pic_dec_t *v90mfax_pic_dec_create(const v90mfax_page *p, long max_rows, v90mfax_row_fn row, void *user)
 {
     v90mfax_pic_dec_t *d;
-    size_t work = 0;
+    size_t coder, work;
+    uint8_t *w;
     int kind, r;
     if (!pic_ok(p) || max_rows < 1 || max_rows > 0x7fffffff) return NULL;
     kind = p->reserved[V90MFAX_PAGE_KIND];
-    if (p->coding == V90MFAX_JPEG) work = jpeg_dec_work(p->width, kind & V90MFAX_K_12BIT ? 12 : 8);
-    if (!(d = malloc(ROUND(sizeof *d) + work))) return NULL;
-    d->jpeg = p->coding == V90MFAX_JPEG;
+    switch (p->coding) {
+    case V90MFAX_JBIG: coder = sizeof(jbig_dec_t); work = 0; break;
+    case V90MFAX_JPEG: coder = sizeof(jpeg_dec_t); work = jpeg_dec_work(p->width, kind & V90MFAX_K_12BIT ? 12 : 8); break;
+    case V90MFAX_T43:  coder = sizeof(t43_dec_t); work = t43_work(p->width, kind, max_rows); break;
+    default:           coder = sizeof(t44_dec_t); work = t44_work(p->width, kind, max_rows);
+    }
+    if ((!work && p->coding != V90MFAX_JBIG) || !(d = pic_alloc(sizeof *d, coder, work))) return NULL;
+    d->coding = p->coding;
     d->width = p->width;
     d->colour = (kind & V90MFAX_K_COLOUR) != 0;
     d->err = 0;
     d->max_rows = max_rows;
     d->rows = 0;
     d->row = row; d->user = user;
-    r = d->jpeg ? jpeg_dec_init(&d->u.jpeg, JPEG_LAB, (uint8_t *)d + ROUND(sizeof *d), work, pic_row, d)
-                : jbig_dec_init(&d->u.jbig, max_rows, pic_row, d);
+    d->u.any = (uint8_t *)d + ROUND(sizeof *d);
+    w = (uint8_t *)d->u.any + ROUND(coder);
+    switch (p->coding) {
+    case V90MFAX_JBIG: r = jbig_dec_init(d->u.jbig, max_rows, pic_row, d); break;
+    case V90MFAX_JPEG: r = jpeg_dec_init(d->u.jpeg, JPEG_LAB, w, work, pic_row, d); break;
+    case V90MFAX_T43:  r = t43_dec_init(d->u.t43, T43_SRGB, max_rows, w, work, pic_row, d); break;
+    default:           r = t44_dec_init(d->u.t44, max_rows, w, work, pic_row, d);
+    }
     if (r) { free(d); return NULL; }
     return d;
 }
@@ -544,8 +665,15 @@ int v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octe
     do {
         size_t n = octets > 256 ? 256 : octets;
         if (d->err) return V90MFAX_EDATA;
-        r = d->jpeg ? jpeg_dec_data(&d->u.jpeg, data, n) : jbig_dec_data(&d->u.jbig, data, n);
-        if (d->jpeg && jpeg_dec_info(&d->u.jpeg)->height > d->max_rows) d->err = 1;
+        switch (d->coding) {
+        case V90MFAX_JBIG: r = jbig_dec_data(d->u.jbig, data, n); break;
+        case V90MFAX_JPEG:
+            r = jpeg_dec_data(d->u.jpeg, data, n);
+            if (jpeg_dec_info(d->u.jpeg)->height > d->max_rows) d->err = 1;
+            break;
+        case V90MFAX_T43:  r = t43_dec_data(d->u.t43, data, n); break;
+        default:           r = t44_dec_data(d->u.t44, data, n);
+        }
         if (r < 0) d->err = 1;
         if (n) data += n;
         octets -= n;
@@ -554,9 +682,14 @@ int v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octe
 }
 int v90mfax_pic_dec_end(v90mfax_pic_dec_t *d, long *rows)
 {
-    int r;
+    int r = 1;
     if (!d) return V90MFAX_EINVAL;
-    r = d->err ? 1 : d->jpeg ? jpeg_dec_end(&d->u.jpeg) : jbig_dec_end(&d->u.jbig);
+    if (!d->err) switch (d->coding) {
+    case V90MFAX_JBIG: r = jbig_dec_end(d->u.jbig); break;
+    case V90MFAX_JPEG: r = jpeg_dec_end(d->u.jpeg); break;
+    case V90MFAX_T43:  r = t43_dec_end(d->u.t43); break;
+    default:           r = t44_dec_end(d->u.t44);
+    }
     if (r) d->err = 1;                  /* and pic_row() may have set it */
     if (rows) *rows = d->rows;
     return d->err ? V90MFAX_EDATA : V90MFAX_OK;
