@@ -164,7 +164,7 @@ void fp34_pcrx_block(fp34_pcrx_t *r, const v34_cfg_t *c)
     r->up.zpw = 0;
     sres_init(&r->sres);
     sdet_init(&r->sdet, r->sr, r->car_num, r->car_den);
-    r->late = 0; r->slow = 0; r->b1_bad = 0; r->quiet = 0; r->got_data = 0; r->n = 0;
+    r->late = 0; r->slow = 0; r->b1_bad = 0; r->quiet = 0; r->dmse = 0; r->got_data = 0; r->n = 0;
     r->mode = PCR_SRES;
 }
 
@@ -172,7 +172,7 @@ static void keep(fp34_pcrx_t *r)
 {
     const qamrx_t *q = &r->up.rx;
     qamrx_get_eq(q, r->kcr, r->kci, &r->kfreq);
-    r->kt = q->t_integ; r->kmse = q->mse;
+    r->kt = q->t_integ; r->kmse = q->mse > 0 ? q->mse : 1;    /* (a line without noise rounds to 0) */
 }
 
 /* in samples x 256 */
@@ -230,7 +230,8 @@ static void pp_symbol(fp34_pcrx_t *r)
         qamrx_update(q, dr, di, QRX_CARRIER | QRX_TIMING | (n >= PP_HOLD + 24 ? QRX_EQ : 0), 12);
     }
     if (++r->n < V34_PP_LEN) return;
-    if (q->mse < 65536 / 16) keep(r);           /* (else this was not PP) */
+    if (q->mse >= 65536 / 16) { r->mode = PCR_OFF; return; }    /* that was not PP */
+    keep(r);
     if (v34up_data_begin(&r->up, &r->c, r->put, r->user) != 0) { r->mode = PCR_OFF; return; }
     r->up.mse_m = 0;
     r->mode = PCR_DATA; r->n = 0; r->got_data = 1;
@@ -304,6 +305,7 @@ void fp34_pcrx_tick(fp34_pcrx_t *r, int16_t x)
         }
         r->quiet = 0;
         ev = v34up_data(u, 0, 1);
+        if (++r->n == 400) r->dmse = u->rx.mse;         /* the line's own error */
         if (ev == V34UP_SLOW) r->slow = 1;
         else if (ev == V34UP_B1_BAD) { r->b1_bad = 1; u->rx_ready = 1; }    /* the frames' own FCS judge it */
         return;

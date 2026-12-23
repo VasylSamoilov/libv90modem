@@ -11,6 +11,8 @@
 #include "../modem/v34mp.h"
 #include "../modem/v34mod.h"
 #include "../modem/v34up.h"
+#include "../modem/v34sr.h"
+#include "../modem/fixmath.h"
 
 #define FP34_MS(x) ((x) * 8)
 
@@ -97,7 +99,7 @@ typedef struct {
     const int16_t (*bank)[67][2];
     int16_t  ring[256]; int rpos;
     int32_t  tnext, t_integ;            /* 1/6144 sample */
-    uint32_t cph; int32_t cstep;        /* carrier; its turn in 1/6144 sample, Q8 */
+    uint32_t cph; int32_t cstep, cnom;       /* carrier; its turn in 1/6144 sample, Q8 */
     int      half;                      /* the next output lies between symbols */
     int16_t  hr[32], hi[32]; int hpos;  /* baseband at T/2 */
     int32_t  gain;                      /* Q12 */
@@ -149,7 +151,7 @@ typedef struct {
     int32_t  fast, loud;                /* PCR_WAIT_S: power, and the tone's */
     int64_t  ur, ui, vr, vi;            /* PP against its upper and its lower half */
     int32_t  n, late;                   /* symbols of PP; samples since S's end was seen */
-    int32_t  kcr[QRX_NTAP], kci[QRX_NTAP], kfreq, kt, kmse;     /* what each block starts from */
+    int32_t  kcr[QRX_NTAP], kci[QRX_NTAP], kfreq, kt, kmse, dmse;     /* what each block starts from */
     int64_t  kpw;
     sdet_t   sdet;
     sres_t   sres;
@@ -167,25 +169,32 @@ int     fp34_pcrx_snr_db10(const fp34_pcrx_t *r);
 unsigned fp34_ratemask(int sr, int max, int c1664);
 
 /* ---- all of it (fp34.c) ---- */
+/* The library's duplex modems ask for 9 dB and 3 dB a bit per symbol, which
+ * leaves some 3 dB in hand. A block sent half duplex has no echo to spoil it,
+ * and a frame that fails is sent again: this much nearer the limit */
+#define FP34_NEARER_DB10 30
+
 struct fp34 {
     fp34_cfg cfg;
     fp34_cb  cb;
     void    *user;
-    uint8_t  calling, source, state, sub;
-    uint8_t  cc_up, tx_up, rx_up;       /* the control channel as the session knows it */
-    uint8_t  want_mph;                  /* our parameters have changed: MPh at the next start */
+    uint8_t  calling, source, state, req;
+    uint8_t  cc_up, pc_up;              /* what the session has been told */
+    uint8_t  tx_up, rx_up;              /* our E is out, the far one in */
+    uint8_t  hear, sent_pph, ac;        /* the start: what is awaited; our PPh went out; our AC does */
     uint8_t  first;                     /* the start right after phase 3, no PPh heard yet */
-    uint8_t  tries, redo, full, ones_ok;
-    uint8_t  req;                       /* fp34_primary and the like, for the next sample */
-    uint8_t  down, lower;
-    int32_t  t, t_prog, t_sil;
+    uint8_t  want_mph, new_max;         /* our parameters have changed: MPh at the next start */
+    uint8_t  tries, redo, full;         /* the recoveries used up */
+    uint8_t  bad, done;                 /* no rate in common; recipient: the block is over */
+    int32_t  t, ac_wait, quiet, listen;
+    int32_t  pw, ref_pw;                /* received power, some ms; the primary channel's */
+    int64_t  level2;
+    int      ref_level;
     int      ones;                      /* received in a row */
     int      max, rate, cc_rate;
-    int32_t  level2; int level;         /* received */
     info0_t  far; fp34_line line;
     v34_mp_t mine, theirs;
-    int16_t  far_h[3][2];
-    uint8_t  fbuf[192]; int fn; seqhunt_t sh;
+    uint8_t  fbuf[V34_MP_MAX_BITS + 4]; int fn; seqhunt_t sh;
     tonedet_t tone;
     union {
         struct {

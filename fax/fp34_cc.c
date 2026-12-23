@@ -152,7 +152,7 @@ void fp34_ccrx_init(fp34_ccrx_t *r, int calling, void (*bits)(void *, unsigned, 
     memset(r, 0, sizeof *r);
     r->bank = calling ? v22_rx_hi : v22_rx_lo;      /* the far end's */
     /* 2^32 f / 8000 / 6144, Q8 */
-    r->cstep = calling ? 53687091 : 26843546;
+    r->cstep = r->cnom = calling ? 53687091 : 26843546;
     r->tnext = SAMPLE; r->pts = 4;
     v34_tdem_init(&r->dem, calling ? V34_GPA : V34_GPC, 4);
     r->bits = bits; r->user = user;
@@ -244,6 +244,7 @@ static int lock_pph(fp34_ccrx_t *r, uint32_t rot8)
     dev = (int32_t)rot8;
     dev = clip(dev, 0x28000000);
     r->cstep += (int32_t)(((int64_t)dev * 256) / (16 * HALF));
+    r->cstep = r->cnom + clip(r->cstep - r->cnom, 335544);  /* within 15 Hz of nominal in all */
     for (j = 0; j < 32; j++) {          /* oldest first, T/4 apart */
         int32_t back = (31 - j) * (HALF / 2);
         baseband(r, f0 + back, r->cph - turn(r, back), &yr[j], &yi[j]);
@@ -385,7 +386,9 @@ static int classify(fp34_ccrx_t *r)
     {
         int64_t m2 = r8r * r8r / 65536 + r8i * r8i / 65536, l2 = r2r * r2r / 65536 + r2i * r2i / 65536, q = p * p / 65536;
         if (m2 * 3 > q * 2 && l2 * 4 < q) {
-            if (++r->pph_run >= 3) {
+            /* (this begins with some four fifths of the window filled; its
+             * phase is the carrier's only with all of it, 6 symbols on) */
+            if (++r->pph_run >= 14) {
                 while (r8r > 0x3fffffff || r8r < -0x3fffffff || r8i > 0x3fffffff || r8i < -0x3fffffff) { r8r /= 2; r8i /= 2; }
                 r->pph_run = 0;
                 if (lock_pph(r, v34_angle((int32_t)r8r, (int32_t)r8i))) ev |= CCRX_PPH;
