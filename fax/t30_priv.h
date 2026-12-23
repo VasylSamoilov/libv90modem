@@ -50,6 +50,17 @@ struct t30 {
     uint8_t  vbuf[T30_V21_MAX], vlen;
     uint8_t  tbuf[128], tbuf_n, tbuf_p;
 
+    /* Annex F */
+    uint8_t  sg;                /* SG_: V.21, V.8 and training, V.34 */
+    uint8_t  ccup;              /* the control channel runs */
+    uint8_t  v8n, v8_done;      /* times V.8 was tried; it is known that the far end has no V.34 */
+    uint8_t  idle;              /* where in a flag, between frames */
+    uint8_t  losses;            /* retrains since something was confirmed */
+    uint8_t  vev;               /* 1u << T30_EV_, for the next tick */
+    uint16_t rate34;            /* the primary channel's, bit/s */
+    uint16_t mute;              /* control channel bits without sense */
+    uint16_t pgood, pbad;       /* a block's frames by their FCS */
+
     /* the bits being sent: HDLC */
     uint8_t  tcur, tnbits, tones, traw, tend;
     uint8_t  tafter;            /* flags after this frame */
@@ -64,6 +75,7 @@ struct t30 {
     uint8_t  tries, rr, rr_tries, odd;
     uint8_t  page_tries, low_tries;
     uint8_t  no_mh;             /* the program has no MH of its MR pages */
+    uint8_t  no;                /* 1u << t4_coding: nor these of its JPEG and JBIG pages */
     uint8_t  retx, longnext, rcp, ppr, ctcs;
     uint8_t  eof, over;         /* read() said 0; no more in the page than the block holds */
     int16_t  carry;             /* an octet read ahead, -1 none */

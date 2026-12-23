@@ -256,7 +256,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     c.read = cfg->read ? cb_read : NULL;
     c.rewind = cfg->rewind ? cb_rewind : NULL;
     c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended;
-    pump.user = f; pump.line = on_line;
+    pump.user = f; pump.line = on_line; pump.v34 = NULL;
     return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR

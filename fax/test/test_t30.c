@@ -46,6 +46,14 @@ static int coded(const page_t *g, const t30_page *as, uint8_t **out)
     uint8_t row[T4_ROW_OCTETS], *d = NULL;
     uint32_t r = g->seed;
     int i, k, n = 0, room = 0, w = (as->width + 7) / 8;
+    if (as->coding >= T30_JBIG) {
+        /* the session does not look into these: any octets, others for each way of coding */
+        n = g->rows * 40 + 7;
+        *out = d = malloc((size_t)n);
+        r ^= as->kind * 0x01000193u + as->coding * 977u + (uint32_t)as->width;
+        for (i = 0; i < n; i++) { r = r * 1103515245u + 12345u; d[i] = i % 9 ? (uint8_t)(r >> 24) : 0xFF; }
+        return n;
+    }
     t4_enc_init(&e, as->coding, as->width, 4, 0);
     memset(row, 0, sizeof row);
     for (i = 0; i <= g->rows; i++) {
@@ -66,7 +74,9 @@ static int coded(const page_t *g, const t30_page *as, uint8_t **out)
 
 /* ------------------------------------------------------------ a terminal and its pump */
 
-enum { Y_NONE, Y_CNG, Y_CED, Y_V21, Y_TRAIN, Y_DATA };
+enum { Y_NONE, Y_CNG, Y_CED, Y_V21, Y_TRAIN, Y_DATA,
+       /* V.8 (mode: V.34 fax is in it) and V.34 */
+       Y_ANSAM, Y_CI, Y_CM, Y_JM, Y_CCSYNC, Y_CC, Y_ONES, Y_PCSYNC, Y_PC };
 /* what the line carries in one sample */
 typedef struct { uint8_t what, mode, sh, first, nbits, bits; } sym_t;
 
@@ -105,6 +115,19 @@ typedef struct term {
     int  modes_tcf[16], ntcf;
     char *cap; int ncap, capmax;        /* V.21 bits as sent */
     long gap_bad;
+    /* the V.34 pump */
+    int  fax34;                 /* it has V.34 fax, not only V.8 */
+    int  vp, vsub, maxr, rate, lastr, cc_up_n, retrains;
+    long vt, heard_t, hn;       /* the state's beginning; the far end was last heard, for how many samples */
+    int  hwhat;                 /* what it was */
+    int  asked;                 /* requests for the next sample, 1u << T30_V34_ */
+    int  in_call;               /* a request from within an event */
+    int  jobdrop;               /* this frame's sending is lost (1) or garbled (2) */
+    int  drop_block;            /* the primary signal of this number is not heard */
+    int  blocks;
+    long retrain_at;            /* the pump starts anew by itself then; 0 never */
+    int  deaf34;                /* it does not hear ANSam */
+    long junk_at;               /* from then on its control channel brings anything, until the next retrain; 0 never */
 } term;
 
 typedef struct {
@@ -121,6 +144,10 @@ typedef struct {
     long now;
     int  only_pages;            /* errors in pages, not in TCF */
     long cut;                   /* from then on the line is dead, 0 never */
+    uint32_t ber34, bercc;      /* bit errors of the primary and the control channel */
+    int  ok34;                  /* over this rate every fourth frame is bad, 0 none */
+    int  fades;                 /* the line drops out, one way: about so many seconds apart, 0 never */
+    long fade_end[2];
 } call;
 static call C;
 
@@ -132,11 +159,23 @@ static int far_ms(int mode, int sh)     /* trainings, about */
 }
 
 static int is_v17_mode(int mode) { return mode >= FP_V17_7200; }
+static void vp_start(term *t);
+static sym_t vp_tx(term *t);
+static void vp_rx(term *t, sym_t y);
+static void pump_v34(void *user, t30_v34 what, int arg)
+{
+    term *t = user;
+    CHECK(t->what == T30_LINE_V34 && !t->in_call, "a request without the pump, or from within its events");
+    if (what == T30_V34_RATES) { CHECK(arg >= 2400 && arg % 2400 == 0 && arg <= 33600, "rate %d", arg); t->maxr = arg; }
+    else t->asked |= 1 << what;
+}
 static void pump_line(void *user, t30_line what, fp_mode mode, int sh)
 {
     term *t = user;
     t->what = what; t->mode = mode; t->sh = sh;
     t->t0 = C.now; t->acc = 0; t->over = 0; t->rx = 0; t->nbit = 0;
+    if (what == T30_LINE_V34) { vp_start(t); return; }
+    t->hn = 0;
     if (what != T30_LINE_SEND) return;
     if (t->last_end) {
         long gap = C.now - t->last_end;
@@ -172,7 +211,9 @@ static int doc_next(void *user, t30_page *p, const t30_page *want)
     term *t = user;
     if (!want) t->at++;
     if (t->at >= t->ndoc) return 0;
-    if (want && t->as_is && want->coding != t->doc[t->at].p.coding) { t->given_pos = 7; return 0; }
+    if (want && t->as_is == 3) { if (want->coding == t->doc[t->at].p.coding) return 0; }
+    else if (want && t->as_is && want->coding != t->doc[t->at].p.coding) { t->given_pos = 7; return 0; }
+    if (want && t->as_is == 2 && want->kind != t->doc[t->at].p.kind) return 0;
     *p = want ? *want : t->doc[t->at].p;
     p->length_mm = t->doc[t->at].p.length_mm;
     free(t->given);
@@ -249,6 +290,7 @@ static t30_cfg base_cfg(int sending)
 static sym_t pump_tx(term *t)
 {
     sym_t y;
+    if (t->what == T30_LINE_V34) return vp_tx(t);
     memset(&y, 0, sizeof y);
     if (t->what == T30_LINE_CNG) y.what = Y_CNG;
     if (t->what == T30_LINE_CED) y.what = Y_CED;
@@ -288,6 +330,9 @@ static sym_t pump_tx(term *t)
 static void pump_rx(term *t, sym_t y)
 {
     int i;
+    if (t->what == T30_LINE_V34) { vp_rx(t, y); return; }
+    if (y.what == Y_CI && t->what == T30_LINE_LISTEN && ++t->hn == 2400) t30_rx_ci(t->s);
+    if (y.what > Y_DATA) y.what = Y_NONE;
     if (y.what != Y_TRAIN && y.what != Y_DATA) t->deaf = 0;
     if (t->what != T30_LINE_LISTEN || t->deaf) return;
     if (t->rx == 1 && y.what != Y_V21) {
@@ -322,6 +367,170 @@ static void pump_rx(term *t, sym_t y)
     if (y.what == Y_DATA && t->rx == 3) for (i = 0; i < y.nbits; i++) t30_putbit_page(t->s, y.bits >> i & 1);
 }
 
+/* ---- a V.34 pump in outline: what fp34.h promises, with its turns and
+ * times, and a line between the two that loses what lines lose */
+enum { VP_TONE, VP_V8, VP_TRAIN, VP_SYNC, VP_CC, VP_ONES, VP_PCSYNC, VP_PC, VP_OFF, VP_WAIT, VP_PCRX, VP_OVER };
+
+static void vp_to(term *t, int st) { t->vp = st; t->vt = C.now; t->acc = 0; t->hn = 0; t->heard_t = C.now; }
+static void vp_event(term *t, t30_v34_ev e, int arg)
+{
+    t->in_call = 1;
+    t30_v34_event(t->s, e, arg);
+    t->in_call = 0;
+}
+static void vp_start(term *t)
+{
+    vp_to(t, VP_TONE);
+    t->vsub = t->asked = 0;
+    if (!t->maxr) t->maxr = 33600;
+}
+static void vp_retrain(term *t)
+{
+    t->retrains++;
+    if (C.now >= t->junk_at) t->junk_at = 0;
+    vp_to(t, VP_SYNC);
+    vp_event(t, T30_EV_RETRAIN, 0);
+}
+static void vp_none(term *t, int v8)
+{
+    vp_to(t, VP_OVER);
+    vp_event(t, T30_EV_NO_V34, v8);
+}
+/* a new sending of control frames: is it one to lose? */
+static void vp_job(term *t)
+{
+    t30_t *s = t->s;
+    const uint8_t *l = s->tbuf;
+    int i = 0, last = 0;
+    if (s->st != 4) { t->jobdrop = 0; return; }
+    if (s->job == 5 || s->tbuf_p || s->tnbits || s->tflags != 2) return;
+    while (i < s->tbuf_n) { last = i; i += l[i] + 1; }
+    t->cur_fcf = t30_rev8(l[last + 3]) & 0x7F;
+    t->sent[t->cur_fcf]++;
+    t->jobdrop = 0;
+    if (t->cur_fcf == t->drop_fcf && t->drop_n) { t->drop_n--; t->jobdrop = t->drop_how ? 2 : 1; t->nbit = 0; }
+}
+static sym_t vp_tx(term *t)
+{
+    sym_t y;
+    long ms;
+    int caller = t == &C.a, b, rate;
+    memset(&y, 0, sizeof y);
+    if (t->asked & 1 << T30_V34_RETRAIN) { t->asked = 0; vp_retrain(t); return y; }
+    if (t->retrain_at && C.now >= t->retrain_at && (t->vp == VP_CC || t->vp == VP_PC || t->vp == VP_PCRX)) { t->retrain_at = 0; vp_retrain(t); return y; }
+    if ((t->asked & 1 << T30_V34_PRIMARY)) { CHECK(t->vp == VP_CC && caller, "primary in state %d", t->vp); vp_to(t, VP_ONES); t->rate = t->lastr; }
+    if ((t->asked & 1 << T30_V34_CONTROL) && t->vp == VP_PCRX) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+    t->asked = 0;
+    ms = (C.now - t->vt) / 8;
+    y.mode = (uint8_t)t->fax34;
+    switch (t->vp) {
+    case VP_TONE:
+        if (caller) {
+            y.what = t->sh ? Y_CI : ms % 3500 < 500 ? Y_CNG : Y_NONE;
+            if (ms >= (t->sh ? 6000 : 60000)) vp_none(t, 0);
+        } else {
+            y.what = ms >= 200 && ms < 3500 ? Y_ANSAM : Y_NONE;
+            if (ms >= 3575) vp_none(t, 0);
+        }
+        return y;
+    case VP_V8:
+        y.what = caller ? Y_CM : Y_JM;
+        if (ms >= 1500 && !(t->vsub & t->fax34)) { y.what = Y_NONE; if (ms >= 1575) vp_none(t, 1); }
+        else if (ms >= 1500) vp_to(t, VP_TRAIN);
+        return y;
+    case VP_TRAIN:
+        if (ms >= 2000) vp_to(t, VP_SYNC);
+        return y;
+    case VP_SYNC:
+        y.what = Y_CCSYNC;
+        if (ms >= 100 && t->hn > 80) {
+            t->lastr = C.a.maxr < C.b.maxr ? C.a.maxr : C.b.maxr;
+            t->cc_up_n++;
+            vp_to(t, VP_CC);
+            vp_event(t, T30_EV_CC_UP, t->lastr);
+        } else if (ms >= 10000) { vp_to(t, VP_OVER); vp_event(t, T30_EV_FAILED, 0); }
+        return y;
+    case VP_CC:
+    case VP_PC:
+        rate = t->vp == VP_CC ? 1200 : t->rate;
+        y.what = t->vp == VP_CC ? Y_CC : Y_PC;
+        for (t->acc += rate; t->acc >= 8000; t->acc -= 8000) {
+            if (t->vp == VP_CC) {
+                vp_job(t);
+                b = t30_cc_get(t->s);
+                if (t->jobdrop == 1) b = 0x7E >> (t->nbit++ & 7) & 1;
+                if (t->jobdrop == 2 && (++t->nbit == 30 || rn(20) == 0)) b ^= 1;
+                if (C.bercc && rnd() < C.bercc) b ^= 1;
+            } else {
+                b = t30_getbit(t->s);
+                if (b < 0) { vp_to(t, VP_OFF); return y; }
+                if (C.ber34 && rnd() < C.ber34) b ^= 1;
+                if (C.ok34 && rate > C.ok34 && rn(8000) == 0) b ^= 1;
+            }
+            y.bits |= (uint8_t)(b << y.nbits++);
+        }
+        return y;
+    case VP_ONES:
+        y.what = Y_ONES;
+        if (ms >= 34 && C.now - t->heard_t > 80) vp_to(t, VP_PCSYNC);
+        else if (ms >= 1500) vp_retrain(t);
+        return y;
+    case VP_PCSYNC:
+        if (ms < 70) return y;
+        if (ms == 70) t->vsub = t->blocks + 1 == t->drop_block;
+        y.what = Y_PCSYNC;
+        if (ms >= 320) { t->blocks++; vp_to(t, VP_PC); vp_event(t, T30_EV_PC_UP, 0); }
+        return y;
+    case VP_OFF:
+        if (ms >= 35) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+        return y;
+    default: return y;
+    }
+}
+static void vp_rx(term *t, sym_t y)
+{
+    int caller = t == &C.a, i;
+    if (y.what != t->hwhat) { t->hwhat = y.what; t->hn = 0; }
+    t->hn++;
+    switch (t->vp) {
+    case VP_TONE:
+        if (caller && y.what == Y_ANSAM && t->hn == 4000 && !(t->deaf34 == 1 || (t->deaf34 == 2 && !t->sh))) { t->vsub = 0; vp_to(t, VP_V8); }
+        /* flags without a tone before them, or after one without V.8 */
+        if (caller && y.what == Y_V21 && t->hn == 800) vp_none(t, 0);
+        if (!caller && y.what == Y_CM && t->hn == 800) { t->vsub = y.mode; vp_to(t, VP_V8); }
+        break;
+    case VP_V8: if (y.what == Y_CM || y.what == Y_JM) t->vsub = y.mode; break;
+    case VP_SYNC: if (y.what != Y_CCSYNC && y.what != Y_CC) t->hn = 0; break;
+    case VP_CC:
+        if (y.what == Y_CC) {
+            t->heard_t = C.now;
+            if (t->junk_at && C.now >= t->junk_at) y.bits = (uint8_t)rnd();
+            for (i = 0; i < y.nbits; i++) t30_cc_put(t->s, y.bits >> i & 1);
+        } else if (y.what == Y_ONES && !caller) { if (t->hn >= 270) vp_to(t, VP_WAIT); }
+        else if (y.what == Y_CCSYNC && t->hn > 80 && C.now - t->vt > 16000) vp_retrain(t);
+        else if (C.now - t->heard_t > 4000) vp_retrain(t);
+        break;
+    case VP_ONES: if (y.what == Y_CC) t->heard_t = C.now; break;
+    case VP_PC: if (y.what == Y_CCSYNC && t->hn > 800) vp_retrain(t); break;
+    case VP_WAIT:
+        if (y.what == Y_PC && t->hn > 1 && C.a.blocks != t->drop_block) {
+            vp_to(t, VP_PCRX);
+            vp_event(t, T30_EV_PC_UP, 0);
+            t->hwhat = Y_PC;
+        } else if (y.what == Y_CCSYNC && t->hn > 80) vp_to(t, VP_SYNC);
+        else if (y.what != Y_PC && C.now - t->vt > 24000) vp_retrain(t);
+        if (t->vp != VP_PCRX) break;
+        /* fall through */
+    case VP_PCRX:
+        if (y.what == Y_PC) {
+            t->heard_t = C.now;
+            for (i = 0; i < y.nbits; i++) t30_putbit_page(t->s, y.bits >> i & 1);
+        } else if (C.now - t->heard_t > 80) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+        break;
+    default: break;
+    }
+}
+
 static void call_free(void)
 {
     int i;
@@ -330,6 +539,7 @@ static void call_free(void)
 }
 
 static t30_cfg CA, CB;
+static term *stop_who; static long stop_at;     /* the program stops this side then */
 /* a fresh call; the documents and faults are set after it */
 static void call_new(void)
 {
@@ -366,13 +576,14 @@ static void poke(t30_t *s)
 /* until both have ended; the seconds it took, -1: it did not end */
 static double call_run(double limit)
 {
-    t30_pump pa = { &C.a, pump_line }, pb = { &C.b, pump_line };
+    t30_pump pa = { &C.a, pump_line, pump_v34 }, pb = { &C.b, pump_line, pump_v34 };
     long end = C.now + (long)(limit * 8000), start = C.now;
     CA.user = &C.a; CB.user = &C.b;
     CHECK(t30_init(C.a.s, &CA, &pa) == 0 && t30_init(C.b.s, &CB, &pb) == 0, "init");
     if (C.poke) { poke(C.a.s); poke(C.b.s); }
     while (C.now < end) {
         int k = (int)(C.now & 16383);
+        if (stop_who && C.now == stop_at) t30_stop(stop_who->s);
         t30_tick(C.a.s);
         t30_tick(C.b.s);
         C.ring[0][k] = pump_tx(&C.a);
@@ -380,6 +591,12 @@ static double call_run(double limit)
         {
             sym_t y = C.ring[1][(k - C.delay[1] * 8) & 16383], z = C.ring[0][(k - C.delay[0] * 8) & 16383];
             if (C.cut && C.now >= C.cut) { memset(&y, 0, sizeof y); z = y; }
+            if (C.fades) {
+                int w;
+                for (w = 0; w < 2; w++) if (rn((uint32_t)C.fades * 8000u) == 0) C.fade_end[w] = C.now + 80 + (long)rn(rn(4) ? 1600 : 12000);
+                if (C.now < C.fade_end[0]) memset(&y, 0, sizeof y);
+                if (C.now < C.fade_end[1]) memset(&z, 0, sizeof z);
+            }
             if (y.what == Y_V21) C.a.far_v21 = C.now;
             if (z.what == Y_V21) C.b.far_v21 = C.now;
             if (C.echo) {
@@ -550,7 +767,7 @@ static void test_bits(void)
             { F_RNR, "0110111" }, { F_ERR, "0111000" }, { F_CTC, "1001000" }, { F_CTR, "0100011" }, { F_FTT, "0100010" },
             { F_CRP, "1011000" }, { F_TSI, "1000010" }, { F_CFR, "0100001" }, { F_MCF, "0110001" }, { F_DCN, "1011111" } };
         uint8_t dis[3] = { 0, 0, 0 }, d[T30_FIF_MAX];
-        t30_page p = { 1728, 8031, 3850, T4_MH, 297 }, q;
+        t30_page p = { 1728, 8031, 3850, T4_MH, 297, 0 }, q;
         t30_cfg c = base_cfg(0);
         unsigned k;
         int m, e, x, n, w;
@@ -714,7 +931,7 @@ static void test_pages(void)
 static uint8_t raw_doc[70000]; static int raw_n, raw_pos, raw_pages;
 static int raw_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
     (void)u;
     if (!w && raw_pages-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1006,7 +1223,7 @@ static void test_untidy(void)
     printf("  a dead line is noticed after %.0f s at most\n", worst_cut);
     /* our side ends the call, anywhere */
     for (i = 0; i < SOME(60); i++) {
-        t30_pump pa = { &C.a, pump_line }, pb = { &C.b, pump_line };
+        t30_pump pa = { &C.a, pump_line, NULL }, pb = { &C.b, pump_line, NULL };
         long stop_at, k, start;
         call_new();
         CB.ecm = i & 1;
@@ -1067,7 +1284,7 @@ static void h_write(void *u, const uint8_t *b, int n)
 }
 static void h_init(const t30_cfg *c)
 {
-    t30_pump p = { NULL, h_line };
+    t30_pump p = { NULL, h_line, NULL };
     t30_t *s = H.s ? H.s : malloc(sizeof *s);
     memset(&H, 0, sizeof H);
     H.s = s;
@@ -1139,7 +1356,7 @@ static void h_finish(int secs, int why, const char *name)
 
 static int h_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
     int *left = u;
     if (!w && (*left)-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1147,7 +1364,7 @@ static int h_next(void *u, t30_page *p, const t30_page *w)
 }
 static int h_peek(void *u, t30_page *p)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
     if (*(int *)u <= 0) return 0;
     *p = q;
     return 1;
@@ -1328,7 +1545,7 @@ static void test_by_hand(void)
 
     /* what t30_init refuses */
     {
-        t30_pump p = { NULL, h_line };
+        t30_pump p = { NULL, h_line, NULL };
         c = h_sender(1); c.modes = 0; CHECK(t30_init(H.s, &c, &p) < 0, "no modes");
         c = h_sender(1); c.calling = 0; CHECK(t30_init(H.s, &c, &p) < 0, "polling");
         c = h_sender(1); c.next_page = NULL; CHECK(t30_init(H.s, &c, &p) < 0, "no document");
@@ -1623,8 +1840,553 @@ static void test_fuzz(int calls)
     printf("\n");
 }
 
+/* ------------------------------------------------------------ Annex F */
+
+static void v34_new(void)
+{
+    call_new();
+    CA.v34 = CB.v34 = 1;
+    C.a.fax34 = C.b.fax34 = 1;
+}
+/* what holds for every call over V.34 */
+static void v34_well(const char *name)
+{
+    all_well(name, 0);
+    CHECK(C.a.cc_up_n && C.b.cc_up_n, "%s: no control channel", name);
+    CHECK(!C.a.modes_used && !C.a.ntcf, "%s: page modulations %x", name, C.a.modes_used);
+    CHECK(!C.a.sent[F_CTC] && !C.b.sent[F_CTR] && !C.b.sent[F_FTT], "%s: CTC, CTR or FTT", name);
+    CHECK(t30_ecm(C.a.s) && t30_ecm(C.b.s), "%s: no ECM", name);
+}
+
+static void test_v34(void)
+{
+    static const int delays[] = { 5, 60, 300, 700 };
+    char name[80];
+    double t;
+    int c, d, i;
+    /* the plain call: what is sent, and the DCS's bits (Table 2 note 33) */
+    v34_new(); std_page();
+    t = call_run(60);
+    v34_well("V.34, one page");
+    CHECK(t30_bitrate(C.a.s) == 33600 && t30_bitrate(C.b.s) == 33600, "rate %d", t30_bitrate(C.a.s));
+    CHECK(C.b.sent[F_DIS] == 1 && C.a.sent[F_DCS] == 1 && C.b.sent[F_CFR] == 1 && C.a.sent[F_PPS] == 1 &&
+          C.b.sent[F_MCF] == 1 && C.a.sent[F_DCN] == 1 && C.a.blocks == 1, "one page takes DIS, DCS, CFR, PPS, MCF, DCN once");
+    CHECK(!strcmp(t30_far_id(C.a.s), CB.id) && !strcmp(t30_far_id(C.b.s), CA.id), "ids");
+    CHECK(t30_bit(C.a.s->fdis, C.a.s->fdis_n, 6) == 1, "DIS bit 6");
+    CHECK((C.a.s->dcs[1] & 0x3C) == 0 && !t30_bit(C.a.s->dcs, C.a.s->dcs_n, 6) && t30_bit(C.a.s->dcs, C.a.s->dcs_n, 27), "DCS bits 6, 11-14, 27");
+    CHECK(t < 20, "%.1f s", t);
+    /* codings, delays, frames of 64 octets, pages of several blocks, EOM */
+    for (c = T4_MH; c <= T4_MMR; c++) for (d = 0; d < 4; d++) for (i = 0; i < 2; i++) {
+        snprintf(name, sizeof name, "V.34 coding %d delay %d small %d", c, delays[d], i);
+        v34_new();
+        C.delay[0] = delays[d]; C.delay[1] = delays[3 - d];
+        if (i) CB.ecm = 2;
+        add_page(1728, 8031, 3850, (t4_coding)c, 300, 60);
+        add_page(1728, 8031, 3850, (t4_coding)c, 10, 20);
+        add_page(1728, 8031, 7700, (t4_coding)c, 20, 20);       /* EOM: another DCS */
+        call_run(300);
+        v34_well(name);
+        CHECK(C.a.sent[F_DCS] == 2 && C.b.sent[F_CFR] == 2 && C.b.sent[F_DIS] >= 2, "%s: DCS %d", name, C.a.sent[F_DCS]);
+        if (c == T4_MH) CHECK(C.a.blocks > 3, "%s: %d blocks", name, C.a.blocks);
+    }
+    /* a page of nothing, one of exactly a block, one octet more */
+    for (i = 0; i < 3; i++) {
+        v34_new();
+        add_page(1728, 7874, 7874, T30_JBIG, i == 0 ? 0 : i == 1 ? 1638 : 1639, 0);
+        CA.codings |= 1u << T30_JBIG; CB.codings |= 1u << T30_JBIG;
+        call_run(200);
+        v34_well("V.34, block bounds");
+    }
+}
+
+/* one side with V.34, one without; V.8 only; V.8 that comes after DIS */
+static void test_v34_mixed(void)
+{
+    char name[80];
+    int k, ecm;
+    /* bit 0, 1: the side's session tries V.8; 2, 3: its pump has V.34 fax */
+    for (k = 0; k < 16; k++) for (ecm = 0; ecm < 2; ecm++) {
+        int both = k == 15;
+        if (!ecm && both) continue;
+        snprintf(name, sizeof name, "V.34 of the sides %x, ecm %d", k, ecm);
+        call_new();
+        CA.v34 = k & 1; CB.v34 = k >> 1 & 1;
+        C.a.fax34 = k >> 2 & 1; C.b.fax34 = k >> 3 & 1;
+        if (!ecm) { if (!CB.v34) CB.ecm = 0; else if (!CA.v34) CA.ecm = 0; else continue; }
+        std_page(); std_page();
+        call_run(200);
+        all_well(name, 0);
+        CHECK((C.a.cc_up_n > 0) == both, "%s: V.34 %d", name, C.a.cc_up_n);
+        if (!both) CHECK(C.a.ntcf == 1 && t30_bitrate(C.a.s) == 14400, "%s: %d TCF, %d bit/s", name, C.a.ntcf, t30_bitrate(C.a.s));
+        CHECK(t30_bit(C.a.s->fdis, C.a.s->fdis_n, 6) == CB.v34, "%s: bit 6", name);
+        /* CI only where nobody heard V.8 */
+        CHECK(C.a.s->v8n <= 1 + (CA.v34 && !both), "%s: %d times V.8", name, C.a.s->v8n);
+    }
+    /* 6.1.4: the first ANSam was not known; DIS says V.8, and CI brings it back */
+    for (k = 0; k < 3; k++) {
+        v34_new(); std_page();
+        C.a.deaf34 = 1;
+        if (k == 1) C.b.fax34 = 0;
+        CA.id[0] = 0;
+        {
+            /* deaf until the first V.8 is over */
+            if (k < 2) C.a.deaf34 = 2;
+        }
+        call_run(200);
+        all_well("V.8 after DIS", 0);
+        CHECK((C.a.cc_up_n > 0) == (k == 0), "V.8 after DIS %d: %d", k, C.a.cc_up_n);
+        CHECK(C.a.s->v8n == 2, "V.8 after DIS %d: tried %d times", k, C.a.s->v8n);
+    }
+    /* no V.34 pump, or no ECM: refused at the start */
+    {
+        t30_pump p = { NULL, pump_line, NULL };
+        t30_cfg c = base_cfg(0);
+        c.v34 = 1;
+        CHECK(t30_init(C.b.s, &c, &p) == -1, "V.34 without its pump");
+        p.v34 = pump_v34; c.ecm = 0;
+        CHECK(t30_init(C.b.s, &c, &p) == -1, "V.34 without ECM");
+    }
+}
+
+/* each frame lost or damaged, once, twice, always, from both sides */
+static void test_v34_loss(void)
+{
+    static const int a[] = { F_DCS, F_PPS, F_DCN }, b[] = { F_DIS, F_CFR, F_MCF, F_PPR };
+    static const int times[] = { 1, 2, 1000 };
+    int i, k, how, doc;
+    char name[80];
+    for (i = 0; i < 7; i++) for (k = 0; k < 3; k++) for (how = 0; how < 2; how++) for (doc = 0; doc < 2; doc++) {
+        term *t = i < 3 ? &C.a : &C.b;
+        int fcf = i < 3 ? a[i] : b[i-3], n;
+        snprintf(name, sizeof name, "V.34, frame %02x %s %d times, %s", fcf, how ? "damaged" : "lost", times[k], doc ? "EOM" : "MPS");
+        v34_new();
+        std_page(); std_page();
+        if (doc) add_page(1728, 8031, 7700, T4_MH, 20, 20);
+        if (fcf == F_PPR) C.b.drop_block = 1;
+        t->drop_fcf = fcf; t->drop_n = times[k]; t->drop_how = how;
+        call_run(400);
+        n = good_pages(0, 1, name);
+        if (k < 2 || fcf == F_DCN) all_well(name, 0);
+        else {
+            CHECK(t30_ended(C.a.s) != T30_OK || n == C.a.ndoc, "%s: said to be good, %d pages", name, n);
+            CHECK(t30_ended(C.a.s) != T30_OK, "%s: ended %d %d", name, t30_ended(C.a.s), t30_ended(C.b.s));
+        }
+    }
+    /* the primary signal: the first, second or third not heard at all */
+    for (i = 1; i <= 3; i++) {
+        v34_new(); std_page(); std_page(); std_page();
+        C.b.drop_block = i;
+        call_run(300);
+        v34_well("V.34, a block not heard");
+        CHECK(C.b.sent[F_PPR] == 1 && C.a.blocks == 4, "block %d: %d PPR, %d blocks", i, C.b.sent[F_PPR], C.a.blocks);
+    }
+}
+
+/* starts anew at any time, line drops, errors, rates */
+static void test_v34_line(void)
+{
+    char name[80];
+    int k, n, well = 0, calls;
+    for (k = 0; k < SOME(200); k++) {
+        term *t;
+        snprintf(name, sizeof name, "V.34, retrain %d", k);
+        v34_new();
+        add_page(1728, 8031, 3850, T4_MMR, 200, 60); std_page();
+        t = rn(2) ? &C.a : &C.b;
+        t->retrain_at = C.now + 40000 + (long)rn(200000);
+        if (rn(3) == 0) (t == &C.a ? &C.b : &C.a)->retrain_at = t->retrain_at + (long)rn(4000);
+        C.delay[0] = 5 + (int)rn(300); C.delay[1] = 5 + (int)rn(300);
+        call_run(400);
+        v34_well(name);
+    }
+    /* the control channel brings only nonsense and its pump sees nothing
+     * wrong: the session has it started again (F.3.1.5) */
+    n = 0;
+    for (k = 0; k < SOME(60); k++) {
+        snprintf(name, sizeof name, "V.34, nonsense %d", k);
+        v34_new(); std_page(); std_page();
+        (k & 1 ? &C.a : &C.b)->junk_at = C.now + 40000 + (long)rn(80000);
+        call_run(400);
+        v34_well(name);
+        n += C.a.retrains + C.b.retrains > 0;
+    }
+    CHECK(n > SOME(60) / 2, "only %d started again", n);
+    calls = SOME(300);
+    for (k = 0; k < calls; k++) {
+        snprintf(name, sizeof name, "V.34, fades %d", k);
+        v34_new();
+        add_page(1728, 8031, 3850, T4_MR, 200, 60); std_page(); add_page(1728, 8031, 7700, T4_MH, 30, 20);
+        C.fades = 2 + (int)rn(20);
+        if (rn(2)) C.bercc = 1u << (18 + rn(5));
+        call_run(4000);
+        n = good_pages(0, 1, name);
+        CHECK(t30_ended(C.a.s) != T30_OK || n == 3, "%s: said to be good, %d pages", name, n);
+        CHECK(C.a.gap_bad == 0, "%s", name);
+        well += t30_ended(C.a.s) == T30_OK;
+    }
+    CHECK(well >= calls / 2, "%d of %d calls over a line with fades went well", well, calls);
+    printf("  V.34 over a line that drops out: %d of %d calls went well\n", well, calls);
+    /* errors in the primary channel: the rate comes down, and stays */
+    for (k = 2400; k <= 31200; k += 2400 * SHORT_STEP(3)) {
+        snprintf(name, sizeof name, "V.34, good to %d", k);
+        v34_new();
+        add_page(1728, 8031, 7700, T4_MMR, 1200, 60); std_page(); add_page(1728, 8031, 7700, T4_MMR, 200, 60);
+        C.ok34 = k;
+        call_run(3000);
+        v34_well(name);
+        CHECK(t30_bitrate(C.a.s) <= k + 7200, "%s: %d at the end", name, t30_bitrate(C.a.s));
+        CHECK(t30_bitrate(C.a.s) >= k - 4800, "%s: only %d at the end", name, t30_bitrate(C.a.s));
+    }
+    /* bad at every rate: the page is refused, not called good */
+    v34_new(); std_page(); add_page(1728, 8031, 3850, T4_MMR, 400, 60);
+    C.ber34 = 1u << 26;
+    call_run(4000);
+    n = good_pages(0, 1, "V.34, bad at every rate");
+    CHECK(t30_ended(C.a.s) == T30_PAGE_REJECTED && n == t30_pages(C.a.s) && n < 2, "bad at every rate: ended %d, %d pages", t30_ended(C.a.s), n);
+    CHECK(C.a.sent[F_EOR] >= 1 && C.b.sent[F_ERR] >= 1, "EOR %d ERR %d", C.a.sent[F_EOR], C.b.sent[F_ERR]);
+    /* and rows, few of them */
+    v34_new(); add_page(1728, 8031, 7700, T4_MMR, 800, 60); std_page();
+    C.ber34 = 1u << 17;
+    call_run(1000);
+    v34_well("V.34, some errors");
+}
+
+/* the line dies, or the program stops, at any time */
+static void test_v34_end(void)
+{
+    double worst = 0, t;
+    int k, n;
+    for (k = 0; k < SOME(300); k++) {
+        long at;
+        v34_new();
+        add_page(1728, 8031, 3850, T4_MMR, 200, 60); std_page(); add_page(1728, 8031, 7700, T4_MH, 30, 20);
+        at = C.now + 1 + (long)rn(260000);
+        C.cut = at;
+        t = call_run(600) - (double)(at - 1000) / 8000;
+        if (t > worst) worst = t;
+        n = good_pages(0, 1, "V.34, cut");
+        CHECK(t30_ended(C.a.s) != T30_OK || n == 3, "cut: said to be good, %d pages", n);
+    }
+    CHECK(worst < 130, "a dead line took %.0f s", worst);
+    for (k = 0; k < SOME(300); k++) {
+        int who = (int)rn(2);
+        v34_new();
+        add_page(1728, 8031, 3850, T4_MMR, 200, 60); std_page(); add_page(1728, 8031, 7700, T4_MH, 30, 20);
+        stop_who = who ? &C.a : &C.b; stop_at = C.now + 1 + (long)rn(200000);
+        call_run(300);
+        stop_who = NULL;
+        n = good_pages(0, 1, "V.34, stopped");
+        CHECK(t30_ended((who ? &C.a : &C.b)->s) == T30_OUR_STOP || n == 3 || t30_ended(C.b.s) == T30_OK, "stopped %d: %d %d", who, t30_ended(C.a.s), t30_ended(C.b.s));
+        CHECK(t30_ended(C.a.s) != T30_OK || n == 3, "stop: said to be good, %d pages", n);
+    }
+}
+
+/* ------------------------------------------------------------ colour, JBIG */
+
+#define K_ALL (T30_K_COLOUR | T30_K_12BIT | T30_K_FULL | T30_K_ILLUM | T30_K_GAMUT | T30_K_L0)
+
+static void test_kinds(void)
+{
+    static const struct { unsigned kind; int bit; } kb[] = {
+        { T30_K_COLOUR, 69 }, { T30_K_12BIT, 71 }, { T30_K_FULL, 73 }, { T30_K_ILLUM, 74 }, { T30_K_GAMUT, 75 }, { T30_K_L0, 79 } };
+    static const struct { int res, w; unsigned cap; int bits[3]; } rs[] = {
+        { 3937, 864, T30_RES_100, { 98, 0, 0 } }, { 7874, 1728, T30_RES_FINE, { 15, 44, 0 } },
+        { 11811, 2592, T30_RES_300, { 42, 97, 0 } }, { 15748, 3456, T30_RES_400, { 43, 44, 97 } } };
+    uint8_t dis[T30_FIF_MAX], d[T30_FIF_MAX], x[T30_FIF_MAX];
+    t30_cfg c = base_cfg(0), s = base_cfg(1);
+    t30_page p, q, w;
+    unsigned k, i, j;
+    int n, nd, m, e, sm, b;
+    memset(&p, 0, sizeof p);
+    /* today's DIS has none of these bits, whatever the kinds say */
+    c.kinds = K_ALL;
+    nd = t30_put_dis(dis, &c);
+    CHECK(nd == 6, "DIS of %d octets", nd);
+    for (b = 57; b <= 127; b++) CHECK(!t30_bit(dis, nd, b), "bit %d", b);
+    CHECK(!t30_bit(dis, nd, 6), "bit 6 without V.34");
+    c.codings |= 1u << T30_JPEG | 1u << T30_JBIG;
+    /* the DIS, kind by kind; without ECM nothing (notes 17, 25) */
+    for (k = 0; k < 128; k++) {
+        c.kinds = k; c.ecm = 1; c.resolutions = 63;
+        nd = t30_put_dis(dis, &c);
+        CHECK(t30_bit(dis, nd, 68) && t30_bit(dis, nd, 78) && t30_bit(dis, nd, 97) && t30_bit(dis, nd, 98) && t30_bit(dis, nd, 15) && t30_bit(dis, nd, 27), "DIS %x", k);
+        for (i = 0; i < 6; i++) CHECK(t30_bit(dis, nd, kb[i].bit) == !!(k & kb[i].kind), "DIS %x bit %d", k, kb[i].bit);
+        CHECK(!t30_bit(dis, nd, 70), "bit 70 is 0 in a DIS");
+        c.ecm = 0;
+        nd = t30_put_dis(dis, &c);
+        for (b = 68; b <= 98; b++) CHECK(!t30_bit(dis, nd, b), "without ECM: bit %d", b);
+    }
+    c.ecm = 1; c.kinds = K_ALL;
+    c.resolutions = T30_RES_STD | T30_RES_SFINE;
+    nd = t30_put_dis(dis, &c);
+    CHECK(!t30_bit(dis, nd, 68) && t30_bit(dis, nd, 78), "JPEG needs 200 dots an inch");
+    c.resolutions = T30_RES_FINE;
+    nd = t30_put_dis(dis, &c);
+    CHECK(t30_bit(dis, nd, 68) && !t30_bit(dis, nd, 97) && !t30_bit(dis, nd, 98), "resolutions not offered");
+    /* a DCS and back, every kind and resolution, 200 dots in metric too */
+    c.resolutions = 63;
+    nd = t30_put_dis(dis, &c);
+    for (k = 0; k < 64; k++) for (i = 0; i < 4; i++) for (j = 0; j < 3; j++) {
+        unsigned want = k & ((k & T30_K_COLOUR) ? ~0u : ~T30_K_FULL);
+        p.width = rs[i].w * (j == 0 ? 27 : j == 1 ? 32 : 38) / 27; p.xres = p.yres = rs[i].res;
+        p.coding = T30_JPEG; p.kind = k; p.length_mm = 0;
+        if (k & T30_K_12BIT) want &= ~T30_K_TABLES;
+        n = t30_put_dcs(d, &p, FP_V17_14400, 1, 0, dis, nd);
+        CHECK(t30_bit(d, n, 68) && t30_bit(d, n, 27) && !t30_bit(d, n, 16) && !t30_bit(d, n, 31) && !t30_bit(d, n, 78) && !t30_bit(d, n, 79), "JPEG DCS");
+        for (b = 0; b < 3; b++) if (rs[i].bits[b]) CHECK(t30_bit(d, n, rs[i].bits[b]), "JPEG at %d: bit %d", rs[i].res, rs[i].bits[b]);
+        CHECK(t30_bit(d, n, 97) == (i >= 2) && t30_bit(d, n, 98) == (i == 0) && t30_bit(d, n, 70) == !!(want & T30_K_TABLES), "bits 97, 98, 70");
+        CHECK(t30_get_dcs(d, n, &c, &q, &m, &e, &sm) && q.coding == T30_JPEG && q.kind == want && q.width == p.width && q.xres == p.xres && q.yres == p.yres && e, "JPEG %x at %d back: %x", k, p.xres, q.kind);
+        /* what we did not offer is refused, one condition after the other */
+        for (b = 0; b < 5; b++) {
+            t30_cfg o = c;
+            o.kinds = K_ALL & ~kb[b].kind;
+            CHECK(t30_get_dcs(d, n, &o, &q, &m, &e, &sm) == !(want & kb[b].kind), "JPEG %x with %x", k, o.kinds);
+        }
+        { t30_cfg o = c; o.resolutions &= ~rs[i].cap; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "a resolution not offered"); }
+        { t30_cfg o = c; o.codings = 7; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "JPEG not offered"); }
+        { t30_cfg o = c; o.ecm = 0; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "no ECM"); }
+        memcpy(x, d, sizeof x); x[3] &= (uint8_t)~4;            /* bit 27 */
+        CHECK(!t30_get_dcs(x, n, &c, &q, &m, &e, &sm), "JPEG without ECM");
+        memcpy(x, d, sizeof x); x[9] |= 0x20; for (b = 2; b < 9; b++) x[b] |= 0x80;     /* 78 */
+        CHECK(!t30_get_dcs(x, n > 10 ? n : 10, &c, &q, &m, &e, &sm), "JPEG and JBIG");
+        memcpy(x, d, sizeof x); x[3] |= 0x40;                   /* 31 */
+        CHECK(!t30_get_dcs(x, n, &c, &q, &m, &e, &sm), "JPEG and MMR");
+        if (i == 1) { memcpy(x, d, sizeof x); x[1] &= (uint8_t)~0x40; CHECK(!t30_get_dcs(x, n, &c, &q, &m, &e, &sm), "JPEG at 204 by 98"); }
+    }
+    p.kind = 0; p.coding = T30_JBIG; p.width = 1728; p.xres = 8031;
+    for (i = 0; i < 6; i++) {
+        p.kind = i & 1 ? T30_K_L0 : 0; p.yres = i < 2 ? 3850 : i < 4 ? 7700 : 15400;
+        n = t30_put_dcs(d, &p, FP_V17_14400, 1, 1, dis, nd);
+        CHECK(t30_bit(d, n, 78) == !(i & 1) && t30_bit(d, n, 79) == (int)(i & 1) && !t30_bit(d, n, 68), "JBIG DCS");
+        CHECK(t30_get_dcs(d, n, &c, &q, &m, &e, &sm) && t30_same(&p, &q) && q.kind == p.kind && sm, "JBIG back");
+        { t30_cfg o = c; o.kinds = 0; CHECK(t30_get_dcs(d, n, &o, &q, &m, &e, &sm) == !(i & 1), "L0 not offered"); }
+        { t30_cfg o = c; o.codings = 7; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "JBIG not offered"); }
+        x[0] = 0; memcpy(x, d, sizeof x); x[3] &= (uint8_t)~4;
+        CHECK(!t30_get_dcs(x, n, &c, &q, &m, &e, &sm), "JBIG without ECM");
+    }
+    /* whatever a DIS says: what we would send lies within it, and what we
+     * were sent within ours */
+    s.codings = 31;
+    for (k = 0; k < (unsigned)SOME(200000); k++) {
+        static const int xx[] = { 3937, 8031, 7874, 11811, 15748, 16063, 8031 }, yy[] = { 3937, 7700, 7874, 11811, 15748, 15400, 3850 };
+        static const int ww[] = { 864, 1728, 1728, 2592, 3456, 3456, 1728 };
+        int r = (int)rn(7), ecm, f;
+        unsigned no = rn(3) ? 0 : rn(32) & 30;
+        for (i = 0; i < T30_FIF_MAX; i++) dis[i] = (uint8_t)(rnd() | (rn(8) ? 0x80 : 0));
+        nd = 3 + (int)rn(14);
+        ecm = t30_bit(dis, nd, 27);
+        p.xres = xx[r]; p.yres = yy[r]; p.width = ww[r] * (int)(rn(2) ? 27 : rn(2) ? 32 : 38) / 27;
+        p.coding = (t4_coding)rn(5); p.kind = rn(128);
+        f = t30_fit(&s, &p, dis, nd, ecm, no, &w);
+        if (p.coding == T30_JPEG && r == 6) { CHECK(!f, "JPEG at 204 by 98"); continue; }
+        if (p.coding != T30_JPEG && r == 0) { CHECK(!f, "100 dots an inch without JPEG"); continue; }
+        CHECK(f, "coding %d at %d has a way", p.coding, p.xres);
+        if (!f) continue;
+        n = t30_put_dcs(d, &w, FP_V27_2400, ecm, 0, dis, nd);
+        if (t30_bit(d, n, 68)) CHECK(ecm && t30_bit(dis, nd, 68) && t30_bit(dis, nd, 15) && t30_bit(d, n, 27), "JPEG not offered");
+        for (b = 0; b < 5; b++) if (t30_bit(d, n, kb[b].bit)) CHECK(t30_bit(dis, nd, kb[b].bit) && t30_bit(d, n, 68), "bit %d not offered", kb[b].bit);
+        if (t30_bit(d, n, 78)) CHECK(ecm && t30_bit(dis, nd, 78), "JBIG not offered");
+        if (t30_bit(d, n, 79)) CHECK(ecm && t30_bit(dis, nd, 78) && t30_bit(dis, nd, 79), "L0 not offered");
+        for (b = 41; b <= 43; b++) if (t30_bit(d, n, b)) CHECK(t30_bit(dis, nd, b), "bit %d not offered", b);
+        if (t30_bit(d, n, 97)) CHECK(t30_bit(dis, nd, 97), "bit 97");
+        if (t30_bit(d, n, 98)) CHECK(t30_bit(dis, nd, 98), "bit 98");
+        if (t30_bit(d, n, 68) && (t30_bit(d, n, 42) || t30_bit(d, n, 43))) CHECK(t30_bit(d, n, 97), "colour at 300 without bit 97");
+        /* what fits is left alone, and asking twice changes nothing */
+        CHECK(t30_fit(&s, &w, dis, nd, ecm, no, &q) && t30_same(&w, &q), "fit twice");
+        /* a DCS of anything: it is ours, or refused */
+        c.codings = 1u | rn(32); c.kinds = rn(128); c.resolutions = 1u | rn(64); c.ecm = (int)rn(2);
+        if (t30_get_dcs(dis, nd, &c, &q, &m, &e, &sm)) {
+            CHECK(c.codings >> q.coding & 1u, "coding %d taken", q.coding);
+            if (q.coding >= T4_MMR) CHECK(e && c.ecm, "coding %d without ECM", q.coding);
+            CHECK(!(q.kind & ~(c.kinds | T30_K_TABLES)), "kind %x taken with %x", q.kind, c.kinds);
+            if (q.coding == T30_JPEG) CHECK(q.xres == 3937 || q.yres == 7700 || q.xres == q.yres || q.xres == 16063, "JPEG at %d by %d", q.xres, q.yres);
+        }
+    }
+}
+
+/* calls: colour offered and not, taken as it is, as less, or in black and white */
+static void test_colour(void)
+{
+    static const struct { unsigned cod, kinds; int as_is; unsigned doc, got_c, got_k; int well; } r[] = {
+        /* the receiver's codings and kinds, how the program is, the page's kind; what arrives */
+        { 7,  0,                                  0, T30_K_COLOUR,                T4_MMR,   0, 1 },
+        { 15, 0,                                  0, T30_K_COLOUR,                T30_JBIG, 0, 1 },
+        { 31, 0,                                  0, T30_K_COLOUR,                T30_JPEG, 0, 1 },
+        { 31, T30_K_COLOUR,                       0, T30_K_COLOUR,                T30_JPEG, T30_K_COLOUR, 1 },
+        { 31, T30_K_COLOUR,                       0, T30_K_COLOUR | T30_K_FULL | T30_K_12BIT, T30_JPEG, T30_K_COLOUR, 1 },
+        { 31, T30_K_COLOUR | T30_K_FULL,          0, T30_K_COLOUR | T30_K_FULL | T30_K_TABLES, T30_JPEG, T30_K_COLOUR | T30_K_FULL | T30_K_TABLES, 1 },
+        { 31, 0,                                  0, 0,                           T30_JPEG, 0, 1 },
+        { 7,  0,                                  1, T30_K_COLOUR,                0, 0, 0 },    /* it has no other */
+        { 31, 0,                                  2, T30_K_COLOUR,                0, 0, 0 },
+        { 23, T30_K_COLOUR | T30_K_L0,            2, T30_K_COLOUR,                T30_JPEG, T30_K_COLOUR, 1 },
+    };
+    unsigned i;
+    int v, how;
+    char name[80];
+    for (i = 0; i < sizeof r / sizeof *r; i++) for (v = 0; v < 2; v++) for (how = 0; how < 3; how++) {
+        snprintf(name, sizeof name, "colour %u V.34 %d %d", i, v, how);
+        if (v) v34_new(); else call_new();
+        CA.codings = 31; CA.kinds = K_ALL;
+        CB.codings = r[i].cod; CB.kinds = r[i].kinds; CB.resolutions = 63;
+        C.a.as_is = r[i].as_is;
+        add_page(1728, 7874, 7874, T30_JPEG, 300, 20);
+        C.a.doc[0].p.kind = r[i].doc;
+        if (how == 1) { add_page(1728, 7874, 7874, T30_JPEG, 50, 20); C.a.doc[1].p.kind = r[i].doc; }   /* the same: MPS */
+        if (how == 2) add_page(1728, 7874, 7874, T4_MMR, 50, 20);       /* another coding: EOM */
+        call_run(400);
+        if (!r[i].well) {
+            CHECK(t30_ended(C.a.s) == T30_INCOMPATIBLE && C.b.ngot == 0, "%s: ended %d, %d pages", name, t30_ended(C.a.s), C.b.ngot);
+            continue;
+        }
+        all_well(name, 0);
+        CHECK(C.b.got[0].p.coding == (t4_coding)r[i].got_c && C.b.got[0].p.kind == r[i].got_k, "%s: arrived as %d %x", name, C.b.got[0].p.coding, C.b.got[0].p.kind);
+        CHECK(C.b.got[0].rows == -1, "%s: rows are not counted", name);
+        if (how == 1) CHECK(C.a.sent[F_DCS] == 1, "%s: %d DCS", name, C.a.sent[F_DCS]);
+    }
+    /* the receiver has no ECM, or the sender: black and white; errors in the
+     * page are mended as in any other */
+    for (i = 0; i < 4; i++) {
+        call_new();
+        CA.codings = CB.codings = 31; CA.kinds = CB.kinds = K_ALL;
+        if (i == 0) CB.ecm = 0;
+        if (i == 1) CA.ecm = 0;
+        add_page(1728, 7874, 7874, i == 3 ? T30_JBIG : T30_JPEG, 300, 20);
+        C.a.doc[0].p.kind = i == 3 ? T30_K_L0 : T30_K_COLOUR;
+        if (i >= 2) { C.ber[FP_V17_14400] = 1u << 17; C.only_pages = 1; }
+        call_run(400);
+        all_well("colour and ECM", 0);
+        CHECK(i < 2 ? C.b.got[0].p.coding <= T4_MR : C.b.got[0].p.kind == C.a.doc[0].p.kind, "colour and ECM %u: coding %d", i, C.b.got[0].p.coding);
+        if (i >= 2) CHECK(C.b.sent[F_PPR] > 0, "errors were made");
+    }
+    /* JBIG with an L0 that the far end lacks */
+    for (i = 0; i < 3; i++) {
+        call_new();
+        CA.codings = 31; CB.codings = 15; CB.kinds = i == 0 ? T30_K_L0 : 0;
+        C.a.as_is = i == 2 ? 3 : 0;
+        add_page(1728, 7874, 7874, T30_JBIG, 100, 20);
+        C.a.doc[0].p.kind = T30_K_L0;
+        call_run(300);
+        all_well("JBIG, L0", 0);
+        CHECK(C.b.got[0].p.coding == (i == 2 ? T4_MMR : T30_JBIG) && C.b.got[0].p.kind == (i ? 0 : T30_K_L0), "JBIG, L0: %u", i);
+    }
+}
+
+/* ------------------------------------------------------------ anything at all, over V.34 */
+
+/* The session alone: control frames that mostly fit, events in any order,
+ * bits of anything. It must end, and call its pump only from the tick */
+static struct { t30_t *s; int primary, retrain, tick, sending; long good; } G;
+static void g_line(void *u, t30_line what, fp_mode m, int sh) { (void)u; (void)what; (void)m; (void)sh; CHECK(G.tick, "line outside the tick"); }
+static void g_v34(void *u, t30_v34 what, int arg)
+{
+    (void)u; (void)arg;
+    CHECK(G.tick, "a request outside the tick");
+    if (what == T30_V34_PRIMARY) { CHECK(G.sending && G.s->ccup, "primary"); G.primary = 1; }
+    if (what == T30_V34_RETRAIN) G.retrain = 1;
+}
+static void g_end(void *u, int good, long rows, long bad) { (void)u; (void)rows; (void)bad; G.good += good; }
+static void g_frame(int fcf, const uint8_t *fif, int n)
+{
+    uint8_t l[300];
+    int i, k, ones = 0, len = t30_put_frame(l, 0, sizeof l, 1, fcf, fif, n);
+    for (k = 0; k < 16; k++) t30_cc_put(G.s, 0x7E >> (k & 7) & 1);
+    for (i = 1; i < len; i++) for (k = 0; k < 8; k++) {
+        int b = l[i] >> k & 1;
+        t30_cc_put(G.s, b);
+        ones = b ? ones + 1 : 0;
+        if (ones == 5) { t30_cc_put(G.s, 0); ones = 0; }
+    }
+    for (k = 0; k < 8; k++) t30_cc_put(G.s, 0x7E >> k & 1);
+}
+static void test_v34_fuzz(int calls)
+{
+    static const int fcfs[] = { F_DIS, F_CSI, F_NSF, F_DCS, F_TSI, F_CTC, F_CFR, F_FTT, F_CTR, F_EOM, F_MPS, F_EOP, F_PPS,
+        F_EOR, F_RR, F_MCF, F_RTN, F_RTP, F_PIN, F_PIP, F_RNR, F_ERR, F_PPR, F_DCN, F_CRP };
+    int n, ends[12] = { 0 };
+    double worst = 0;
+    G.s = malloc(sizeof *G.s);
+    for (n = 0; n < calls; n++) {
+        t30_pump p = { NULL, g_line, g_v34 };
+        int sending = n & 1, style = n >> 1 & 3, i;
+        t30_cfg c = sending ? h_sender(1 + (int)rn(5)) : base_cfg(0);
+        long now = 0, next = 0;
+        c.v34 = 1; c.codings = 31; c.kinds = rn(128); c.resolutions = 63; c.ended = NULL;
+        c.page_begin = NULL; c.write = NULL; c.page_end = g_end;
+        G.primary = G.retrain = 0; G.sending = sending; G.good = 0; G.tick = 0;
+        CHECK(t30_init(G.s, &c, &p) == 0, "init");
+        while (t30_ended(G.s) == T30_RUNNING && now < 2000L * 8000) {
+            G.tick = 1; t30_tick(G.s); G.tick = 0;
+            now++;
+            if (G.s->ccup && now % 5 == 0) (void)t30_cc_get(G.s);
+            if (now < next) continue;
+            next = now + 80 + (long)rn(rn(4) ? 4000 : style == 3 ? 100000 : 16000);
+            if (style == 0 || rn(style == 1 ? 40 : 400) == 0) {
+                if (rn(style ? 1 : 6) == 0) { t30_v34_ev e = (t30_v34_ev)(rn(20) ? 1 + rn(4) : rn(6)); t30_v34_event(G.s, e, 2400 * (int)(1 + rn(14))); continue; }
+            }
+            if (G.s->sg == 1) { t30_v34_event(G.s, T30_EV_CC_UP, 2400 * (int)(1 + rn(14))); continue; }
+            if (G.retrain) { G.retrain = 0; if (rn(9)) t30_v34_event(G.s, T30_EV_CC_UP, 2400 * (int)(1 + rn(14))); continue; }
+            if (G.primary) {
+                G.primary = 0;
+                t30_v34_event(G.s, T30_EV_PC_UP, 0);
+                for (i = 0; i < 600000 && t30_getbit(G.s) >= 0; i++) { }
+                t30_v34_event(G.s, T30_EV_PC_DOWN, 0);
+                t30_v34_event(G.s, T30_EV_CC_UP, 2400 * (int)(1 + rn(14)));
+                continue;
+            }
+            if (!sending && G.s->have_dcs && rn(3) == 0) {
+                /* a block of a few frames, some of them wrong */
+                int f, k, b;
+                t30_v34_event(G.s, T30_EV_PC_UP, 0);
+                for (f = (int)rn(12); f >= 0; f--) {
+                    uint8_t l[300], d[257];
+                    int len, ones = 0;
+                    d[0] = rn(20) ? (uint8_t)rn(10) : (uint8_t)rnd();
+                    for (k = 1; k < 257; k++) d[k] = (uint8_t)rnd();
+                    /* t30_put_frame's length is one octet: frames of 64 */
+                    len = t30_put_frame(l, 0, sizeof l, 0, f ? 0x60 : 0x61, d, f ? 1 + (int)rn(65) : 0);
+                    if (rn(6) == 0) l[1 + rn(5)] ^= 4;
+                    for (k = 0; k < 8; k++) t30_putbit_page(G.s, 0x7E >> k & 1);
+                    for (i = 1; i < len; i++) for (k = 0; k < 8; k++) {
+                        b = l[i] >> k & 1;
+                        t30_putbit_page(G.s, b);
+                        ones = b ? ones + 1 : 0;
+                        if (ones == 5) { t30_putbit_page(G.s, 0); ones = 0; }
+                    }
+                }
+                for (k = 0; k < 8; k++) t30_putbit_page(G.s, 0x7E >> k & 1);
+                t30_v34_event(G.s, T30_EV_PC_DOWN, 0);
+                t30_v34_event(G.s, T30_EV_CC_UP, 2400 * (int)(1 + rn(14)));
+                continue;
+            }
+            if (rn(10) == 0) { for (i = (int)rn(4000); i > 0; i--) t30_cc_put(G.s, rnd() >> 9 & 1); continue; }
+            for (i = rn(4) ? 1 : 2; i > 0; i--) {
+                uint8_t f[128];
+                int k, len, fcf = fcfs[rn(sizeof fcfs / sizeof *fcfs)];
+                for (k = 0; k < 128; k++) f[k] = rn(3) ? (uint8_t)rnd() : 0;
+                len = rn(3) ? 32 : (int)rn(126);
+                if (rn(6)) {
+                    if (sending) fcf = G.s->wait < 2 ? F_DIS : G.s->cmd == F_DCS ? F_CFR : G.s->cmd == F_EOR ? F_ERR : rn(4) ? F_MCF : rn(3) ? F_PPR : F_RNR;
+                    else fcf = !G.s->have_dcs ? F_DCS : rn(8) ? F_PPS : F_EOR;
+                }
+                if (fcf == F_DIS && rn(6)) f[1] |= 0x02;
+                if (fcf == F_DCS && rn(4)) { memset(f, 0, 16); f[1] = 0x42; f[2] = 0xF0; f[3] = 4; len = 4; }
+                if (fcf == F_PPS && rn(4)) { f[0] = rn(2) ? 0 : t30_rev8(0xF2); f[1] = (uint8_t)rn(3); f[2] = (uint8_t)rn(3); f[3] = (uint8_t)rn(12); }
+                g_frame(fcf | (rn(2) ? 0x80 : 0), f, len);
+            }
+        }
+        CHECK(t30_ended(G.s) != T30_RUNNING, "call %d (sending %d, style %d) did not end: st %d wait %d", n, sending, style, G.s->st, G.s->wait);
+        if ((double)now / 8000 > worst) worst = (double)now / 8000;
+        if (!sending) CHECK(G.good <= t30_pages(G.s), "%ld good pages, %d counted", G.good, t30_pages(G.s));
+        ends[t30_ended(G.s)]++;
+    }
+    printf("  %d calls with anything over V.34: the longest %.0f s; ends", calls, worst);
+    for (n = 0; n < 12; n++) printf(" %d", ends[n]);
+    printf("\n");
+    free(G.s);
+}
+
 /* each case from its own seed, so that it is the same alone */
-enum { NFUZZ = 5, NCASES = 4 + NFUZZ };
+enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NCASES = NOLD + 7 };
 static void run_case(int k)
 {
     int i;
@@ -1646,6 +2408,13 @@ static void run_case(int k)
     case 2: test_loss(); break;
     case 3: test_errors(); break;
     case 4: test_untidy(); break;
+    case NOLD + 1: test_v34(); test_v34_mixed(); break;
+    case NOLD + 2: test_v34_loss(); break;
+    case NOLD + 3: test_v34_line(); break;
+    case NOLD + 4: test_v34_end(); break;
+    case NOLD + 5: test_kinds(); break;
+    case NOLD + 6: test_colour(); break;
+    case NOLD + 7: test_v34_fuzz(FUZZ_CALLS / 2); break;
     default: test_fuzz(FUZZ_CALLS / NFUZZ); break;
     }
 }

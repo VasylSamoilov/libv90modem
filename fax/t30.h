@@ -8,7 +8,17 @@
 #include "t4.h"
 
 /* what the session asks of the line. One thing is sent or heard at a time */
-typedef enum { T30_LINE_SILENT, T30_LINE_CNG, T30_LINE_CED, T30_LINE_SEND, T30_LINE_LISTEN } t30_line;
+typedef enum {
+    T30_LINE_SILENT, T30_LINE_CNG, T30_LINE_CED, T30_LINE_SEND, T30_LINE_LISTEN,
+    T30_LINE_V34            /* V.8, then V.34 (fp34.h), until the next call. short_train: the caller says CI first */
+} t30_line;
+/* requests to the V.34 pump, as fp34.h has them */
+typedef enum {
+    T30_V34_PRIMARY,        /* the source: the control channel off, the primary channel on */
+    T30_V34_CONTROL,        /* the recipient: the block is over */
+    T30_V34_RATES,          /* arg: the primary channel's new ceiling, bit/s */
+    T30_V34_RETRAIN         /* the control channel is started anew */
+} t30_v34;
 typedef struct {
     void *user;
     /* SEND: mode, short_train; bits are taken from t30_getbit until it says
@@ -18,15 +28,33 @@ typedef struct {
      * CNG and CED: the bare tone until the next call, the session makes their
      * cadence. Called from t30_tick only, never from within the bits */
     void (*line)(void *user, t30_line what, fp_mode mode, int short_train);
+    /* NULL: there is no V.34 pump. From t30_tick only, too */
+    void (*v34)(void *user, t30_v34 what, int arg);
 } t30_pump;
+
+/* codings beyond t4.h's, as T.30 negotiates them; the session only carries
+ * their octets. Both need error correction */
+#define T30_JBIG ((t4_coding)3)     /* T.85 */
+#define T30_JPEG ((t4_coding)4)     /* T.4 Annex E: grey or colour */
+/* what a page of these is like, and what a receiver can take of them. None
+ * of the JPEG ones: grey (L* only), 8 bits */
+#define T30_K_COLOUR 0x01u      /* JPEG: L*a*b* */
+#define T30_K_12BIT  0x02u      /* JPEG: 12 bits a component */
+#define T30_K_FULL   0x04u      /* JPEG in colour: a* and b* in every pixel, else one for 2 by 2 (T.30's 4:1:1) */
+#define T30_K_ILLUM  0x08u      /* JPEG: another illuminant than D50 */
+#define T30_K_GAMUT  0x10u      /* JPEG: another gamut range than T.42's */
+#define T30_K_TABLES 0x20u      /* JPEG, 8 bits: the Huffman tables are the preferred ones; only said, never refused */
+#define T30_K_L0     0x40u      /* JBIG: another L0 than 128 */
 
 /* a page's parameters */
 typedef struct {
     int width;                  /* pixels: 1728, 2048, 2432 at 204 dots an inch, and their multiples */
     int xres, yres;             /* pixels a metre: 8031 by 3850, 7700, 15400; 16063 by 15400; 11811 by 11811;
-                                 * in inches 7874 by 7874, 15748 by 15748 */
+                                 * in inches 7874 by 7874, 15748 by 15748; JPEG has square ones only, and
+                                 * 3937 by 3937, 864, 1024 or 1216 wide */
     t4_coding coding;
     int length_mm;              /* 297 (A4), 364 (B4), 0 unlimited */
+    unsigned kind;              /* T30_K_* */
 } t30_page;
 
 typedef enum {                  /* how it ended */
@@ -37,11 +65,13 @@ typedef enum {                  /* how it ended */
 typedef struct {
     int      calling, sending;          /* who we are; polling is stage 4 */
     unsigned modes;                     /* 1u << fp_mode */
-    unsigned codings;                   /* 1u << t4_coding */
+    unsigned codings;                   /* 1u << t4_coding, T30_JBIG, T30_JPEG */
+    unsigned kinds;                     /* receiving: T30_K_*, what we take of JPEG and JBIG */
     int      ecm;                       /* 1: error correction; 2: and, receiving, frames of 64 octets preferred */
     int      max_width;                 /* pixels at 204 dots an inch */
     unsigned resolutions;               /* T30_RES_* */
     int      min_scan_ms;               /* receiving without ECM: 0, 5, 10, 20, 40 */
+    int      v34;                       /* 1: V.8 and V.34 are tried (Annex F); with ecm only */
     char     id[21];                    /* TSI / CSI: digits, +, space; "" none */
     uint8_t  nsf[32]; int nsf_len;      /* 0: none is sent. T.35's country code first */
     void    *user;
@@ -74,6 +104,7 @@ typedef struct {
 #define T30_RES_SFINE 0x04u     /* 204 x 391 */
 #define T30_RES_300   0x08u     /* 300 x 300 */
 #define T30_RES_400   0x10u     /* 408 x 391 */
+#define T30_RES_100   0x20u     /* 100 x 100: JPEG only */
 
 typedef struct t30 t30_t;
 int  t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump);
@@ -87,6 +118,21 @@ void t30_rx_state(t30_t *s, fp_mode mode, fp_rxstate st);
  * neither receiver knew it: a page may have been lost. While a page is
  * listened for only, once per LISTEN; at any other time it does nothing */
 void t30_rx_missed(t30_t *s);
+/* ---- Annex F: V.34's pump, while T30_LINE_V34 is on. Its primary channel
+ * takes its bits from t30_getbit and gives them to t30_putbit_page */
+int  t30_cc_get(void *s);                    /* the control channel's next bit; always one */
+void t30_cc_put(void *s, int bit);
+typedef enum {
+    T30_EV_NO_V34,          /* go on in V.21. arg: 1 the far end has V.8, without V.34 fax; 0 no V.8 heard */
+    T30_EV_CC_UP,           /* the control channel runs, both ways. arg: the primary channel's bit/s */
+    T30_EV_PC_UP, T30_EV_PC_DOWN,
+    T30_EV_RETRAIN,         /* the channel in use is lost: CC_UP comes, or FAILED */
+    T30_EV_FAILED
+} t30_v34_ev;
+void t30_v34_event(t30_t *s, t30_v34_ev what, int arg);
+/* V.8's CI was heard while V.21 was listened for (6.1.4) */
+void t30_rx_ci(t30_t *s);
+
 void t30_stop(t30_t *s);                     /* our side ends the call: DCN */
 t30_end t30_ended(const t30_t *s);
 /* for a status: the rate in use, ECM, the far end's id, pages confirmed */
