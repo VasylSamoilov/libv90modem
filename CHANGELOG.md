@@ -63,6 +63,9 @@ version. The minor number is for the new library, `libv90mfax`.
   renegotiation or a retrain, and V.34 may then receive at 12000 bit/s for
   some 15 s. Known: in simulation 1 of 8 answered V.32bis calls stayed up
   without data after 100 ms of it, in 0.9.10 too.
+  K56flex is helped only against clicks that leave its receiver in step: we
+  cannot ask its client for a retrain, and noise of 15 to 500 ms in place of
+  the signal ended all 40 simulated calls, as in 0.9.10.
 - V.42 (LAPM): a second break that comes before the program has asked for the
   first (`v90m_ec_get_break`) is no longer lost or misplaced: the far end sends
   it again. A program that leaves a break unread for some 11 s makes the far
