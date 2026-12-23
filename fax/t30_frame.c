@@ -220,30 +220,67 @@ static const struct { uint8_t kind, bit; } kind_tab[] = {
 };
 #define NKIND (sizeof kind_tab / sizeof *kind_tab)
 #define K_JPEG (T30_K_COLOUR | T30_K_12BIT | T30_K_FULL | T30_K_ILLUM | T30_K_GAMUT)
+/* and what a T.44 page may be made of (T.30 J.6: several coders and
+ * resolutions may be named). JBIG and L0: see below */
+static const struct { uint16_t kind; uint8_t bit; } mix_tab[] = {
+    { T30_K_T43, 36 }, { T30_K_PLANES, 37 }, { T30_K_MR, 16 }, { T30_K_MMR, 31 },
+    { T30_K_LONG, 95 }, { T30_K_LOW100, 98 }, { T30_K_LOW200, 15 }
+};
+#define NMIX (sizeof mix_tab / sizeof *mix_tab)
+#define K_MASKS (T30_K_MR | T30_K_MMR | T30_K_JBIG)
 
 /* what counts of a page's kind */
 static unsigned kind_of(const t30_page *p)
 {
     unsigned k = p->kind;
     if (p->coding == T30_JBIG) return k & T30_K_L0;
+    if (p->coding == T30_T43) return k & ((K_JPEG & ~T30_K_FULL) | T30_K_PLANES);
+    if (p->coding == T30_T44) {
+        k |= T30_K_COLOUR;
+        if (!(k & T30_K_T43)) k &= ~T30_K_PLANES;
+        if (!(k & T30_K_JBIG)) k &= ~T30_K_L0;
+        if (p->xres < 15748) k &= ~T30_K_LOW200;        /* layers are whole parts of the mask's resolution */
+        if (p->xres < 7874) k &= ~T30_K_LOW100;
+        return k & ~(T30_K_TABLES | T30_K_ONEBIT);
+    }
     if (p->coding != T30_JPEG) return 0;
     if (!(k & T30_K_COLOUR)) k &= ~T30_K_FULL;          /* grey has nothing to subsample */
     return k & K_JPEG;
 }
 
-/* T.4 2.1: JPEG at square resolutions only */
+/* T.4 2.1, notes 34 and 62: grey and colour at square resolutions only */
 static int is_square(int r) { return r != R_STD && r != R_SFINE; }
 
-/* Note 25: who takes JPEG has 200 dots an inch and ECM */
-static int takes_jpeg(const t30_cfg *c)
+/* Note 25: who takes JPEG has 200 dots an inch and ECM, and who takes T.43
+ * takes JPEG. Note 50: so does who takes T.44, as an option of colour (J.4.1) */
+static int takes(const t30_cfg *c, t4_coding coding)
 {
-    return c->ecm && (c->codings >> T30_JPEG & 1u) && (c->resolutions & T30_RES_FINE);
+    return c->ecm && (c->codings >> T30_JPEG & 1u) && (c->codings >> coding & 1u) && (c->resolutions & T30_RES_FINE)
+        && (coding != T30_T44 || (c->kinds & T30_K_COLOUR));
 }
 
-static unsigned dis_kinds(const uint8_t *d, int n)
+/* T.44's mode, bit 92 lowest (note 50) */
+static int mrc_mode(const uint8_t *d, int n) { return t30_bit(d, n, 92) | t30_bit(d, n, 93) << 1 | t30_bit(d, n, 94) << 2; }
+
+/* of a DIS: does the far end take pages of this coding? In mode 1 bit 119
+ * says sYCC and not CIELAB, from mode 2 on both (note 83) */
+static int dis_takes(const uint8_t *d, int n, t4_coding coding)
+{
+    int mode = mrc_mode(d, n);
+    if (!t30_bit(d, n, 68) || !t30_bit(d, n, 15)) return 0;     /* notes 25, 49: the others count with these only */
+    if (coding == T30_T43) return t30_bit(d, n, 36);
+    if (coding == T30_T44) return t30_bit(d, n, 69) && mode && !(mode == 1 && t30_bit(d, n, 119));
+    return 1;
+}
+
+/* every kind that the bits of a DIS or DCS say; kind_of() takes what counts */
+static unsigned bit_kinds(const uint8_t *d, int n)
 {
     unsigned i, k = 0;
     for (i = 0; i < NKIND; i++) if (t30_bit(d, n, kind_tab[i].bit)) k |= kind_tab[i].kind;
+    for (i = 0; i < NMIX; i++) if (t30_bit(d, n, mix_tab[i].bit)) k |= mix_tab[i].kind;
+    if (t30_bit(d, n, 78)) k |= T30_K_JBIG;
+    if (t30_bit(d, n, 79)) k |= T30_K_L0;               /* a DCS has it without 78 */
     return k;
 }
 
@@ -279,9 +316,17 @@ int t30_put_dis(uint8_t *fif, const t30_cfg *c)
             if (c->kinds & T30_K_L0) put(fif, 79);      /* note 30: with 78 only */
         }
     }
-    if (takes_jpeg(c)) {
+    if (takes(c, T30_JPEG)) {
         unsigned i;
         put(fif, 68);
+        if (takes(c, T30_T43)) {
+            put(fif, 36);
+            if (c->kinds & T30_K_PLANES) put(fif, 37);          /* note 46 */
+        }
+        if (takes(c, T30_T44)) {
+            put(fif, 92);                                       /* mode 1; 119 not set: CIELAB (note 83) */
+            if (c->kinds & T30_K_LONG) put(fif, 95);            /* note 51 */
+        }
         for (i = 0; i < NKIND; i++) if (c->kinds & kind_tab[i].kind) put(fif, kind_tab[i].bit);
         if (r & (T30_RES_300 | T30_RES_400)) put(fif, 97);      /* note 49 */
         if (r & T30_RES_100) put(fif, 98);                      /* note 48 */
@@ -299,23 +344,25 @@ int t30_same(const t30_page *a, const t30_page *b)
         && kind_of(a) == kind_of(b);
 }
 
-/* A JPEG page as the far end's JPEG allows it. 0: not at all; 1: with
- * changes; 2: as it is */
-static int fit_jpeg(const t30_page *p, const uint8_t *dis, int n, int ecm, int r, int size, t30_page *w)
+/* A grey or colour page as the far end allows it in this coding, its own or
+ * JPEG. 0: not at all; 1: with changes; 2: as it is */
+static int fit_colour(const t30_page *p, t4_coding coding, const uint8_t *dis, int n, int ecm, int r, int size, t30_page *w)
 {
-    unsigned k = kind_of(p), can = dis_kinds(dis, n);
-    /* notes 25, 49: these bits count only with their conditions */
-    if (!ecm || !t30_bit(dis, n, 68) || !t30_bit(dis, n, 15)) return 0;
+    unsigned can = bit_kinds(dis, n), k = kind_of(p) & can;
+    if (!ecm || !dis_takes(dis, n, coding)) return 0;
     if (r == R_100 && !t30_bit(dis, n, 98)) r = R_200I;
     if (res_tab[r].bit == 43 && !(t30_bit(dis, n, 43) && t30_bit(dis, n, 97))) r = R_300;
     if (r == R_300 && !(t30_bit(dis, n, 42) && t30_bit(dis, n, 97))) r = R_200I;
     if (size > dis_size(dis, n)) size = dis_size(dis, n);
     *w = *p;
-    w->kind = (k & can) | (p->kind & T30_K_TABLES);
-    if (!(w->kind & T30_K_COLOUR)) w->kind &= ~T30_K_FULL;
+    w->coding = coding;
     w->xres = res_tab[r].x;
     w->yres = res_tab[r].y;
     w->width = width_tab[res_tab[r].size][size];
+    if (coding != p->coding) k &= T30_K_COLOUR | T30_K_12BIT;   /* made anew: nothing special */
+    else k |= p->kind & (coding == T30_JPEG ? T30_K_TABLES : coding == T30_T43 && (k & T30_K_COLOUR) ? T30_K_ONEBIT : 0);
+    w->kind = k;
+    w->kind = kind_of(w) | (k & (T30_K_TABLES | T30_K_ONEBIT));
     return t30_same(p, w) ? 2 : 1;
 }
 
@@ -324,11 +371,14 @@ int t30_fit(const t30_cfg *c, const t30_page *p, const uint8_t *dis, int n, int 
     unsigned cod = 1u << T4_MH;
     int r = res_of(p), size;
     if (r < 0 || (size = size_of(p, r)) < 0) return 0;
-    if (p->coding == T30_JPEG) {
+    if (p->coding >= T30_JPEG) {
         int f;
         if (!is_square(r)) return 0;
-        f = fit_jpeg(p, dis, n, ecm, r, size, w);
-        if (f == 2 || (f == 1 && !(no >> T30_JPEG & 1u))) return 1;
+        f = fit_colour(p, p->coding, dis, n, ecm, r, size, w);
+        if (f == 2 || (f == 1 && !(no >> p->coding & 1u))) return 1;
+        /* who has T.43 or T.44 has JPEG, and who has neither may have it */
+        if (p->coding != T30_JPEG && (c->codings & ~no) >> T30_JPEG & 1u
+            && fit_colour(p, T30_JPEG, dis, n, ecm, r, size, w)) return 1;
     } else if (r == R_100) return 0;
     *w = *p;
     if (r == R_100) r = R_200I;                         /* black and white starts there */
@@ -394,11 +444,19 @@ int t30_put_dcs(uint8_t *fif, const t30_page *p, int mode, int ecm, int is64, co
         if (p->coding == T4_MMR) put(fif, 31);
         if (p->coding == T30_JBIG) put(fif, kind_of(p) ? 79 : 78);
     }
-    if (p->coding == T30_JPEG) {
+    if (p->coding >= T30_JPEG) {
         unsigned i, k = kind_of(p);
-        put(fif, 68);
+        if (p->coding == T30_T43) {
+            put(fif, 36);                               /* note 34: and not 68 */
+            if (k & T30_K_PLANES) put(fif, 37);
+        } else put(fif, 68);
+        if (p->coding == T30_T44) {
+            put(fif, 92);
+            for (i = 0; i < NMIX; i++) if (k & mix_tab[i].kind) put(fif, mix_tab[i].bit);
+            if (k & T30_K_JBIG) put(fif, k & T30_K_L0 ? 79 : 78);
+        }
         for (i = 0; i < NKIND; i++) if (k & kind_tab[i].kind) put(fif, kind_tab[i].bit);
-        if ((p->kind & T30_K_TABLES) && !(k & T30_K_12BIT)) put(fif, 70);       /* for 8 bits only */
+        if (p->coding == T30_JPEG && (p->kind & T30_K_TABLES) && !(k & T30_K_12BIT)) put(fif, 70);       /* for 8 bits only */
         if (r > 0 && (res_tab[r].bit == 42 || res_tab[r].bit == 43)) put(fif, 97);
     }
     if (r > 0 && res_tab[r].inch) put(fif, 44);         /* note 13 */
@@ -407,11 +465,13 @@ int t30_put_dcs(uint8_t *fif, const t30_page *p, int mode, int ecm, int is64, co
 
 int t30_get_dcs(const uint8_t *fif, int n, const t30_cfg *c, t30_page *p, int *mode, int *ecm, int *is64)
 {
-    /* what our DIS never offers: T.43, files, characters, MRC, T.45, sYCC */
-    static const uint8_t other[] = { 36, 53, 54, 55, 57, 60, 62, 65, 92, 93, 94, 116, 127 };
+    /* what our DIS never offers: files, characters, T.45, sYCC */
+    static const uint8_t other[] = { 53, 54, 55, 57, 60, 62, 65, 116, 127 };
     unsigned i;
-    int r, size, jpeg = t30_bit(fif, n, 68), jbig = t30_bit(fif, n, 78) || t30_bit(fif, n, 79);
+    int r, size, jbig = t30_bit(fif, n, 78) || t30_bit(fif, n, 79), mrc = mrc_mode(fif, n);
+    int t43 = t30_bit(fif, n, 36), jpeg = t30_bit(fif, n, 68), colour = t43 || jpeg || mrc;
     for (i = 0; i < sizeof other; i++) if (t30_bit(fif, n, other[i])) return 0;
+    if (mrc > 1 || (mrc && t30_bit(fif, n, 119))) return 0;     /* note 83 */
 
     *mode = t30_get_rate(fif);
     if (*mode != FP_NONE && !(c->modes >> *mode & 1u)) *mode = FP_NONE;
@@ -421,20 +481,17 @@ int t30_get_dcs(const uint8_t *fif, int n, const t30_cfg *c, t30_page *p, int *m
 
     p->coding = t30_bit(fif, n, 31) ? T4_MMR : t30_bit(fif, n, 16) ? T4_MR : T4_MH;
     p->kind = 0;
-    if (jpeg || jbig) {
-        /* notes 17, 34: ECM; and one coding, not two. Only what we offered */
-        if (!*ecm || (jpeg && jbig) || t30_bit(fif, n, 31)) return 0;
-        p->coding = jpeg ? T30_JPEG : T30_JBIG;
-        p->kind = jpeg ? dis_kinds(fif, n) : t30_bit(fif, n, 79) ? T30_K_L0 : 0;
-        if ((p->kind = kind_of(p)) & ~c->kinds) return 0;
-        if (jpeg && !takes_jpeg(c)) return 0;
-        if (jpeg && t30_bit(fif, n, 70) && !(p->kind & T30_K_12BIT)) p->kind |= T30_K_TABLES;
+    if (colour || jbig) {
+        /* notes 17, 34: ECM; and one coding, not two, but for T.44 */
+        if (!*ecm || (!mrc && ((t43 && jpeg) || (colour && jbig) || t30_bit(fif, n, 31)))) return 0;
+        p->coding = mrc ? T30_T44 : t43 ? T30_T43 : jpeg ? T30_JPEG : T30_JBIG;
+        if (colour && !takes(c, p->coding)) return 0;
     }
     if (!(c->codings >> p->coding & 1u) || (p->coding == T4_MMR && !*ecm)) return 0;
 
     r = t30_bit(fif, n, 43) ? (t30_bit(fif, n, 44) ? R_400I : R_400) : t30_bit(fif, n, 42) ? R_300 :
         t30_bit(fif, n, 41) ? R_SFINE : t30_bit(fif, n, 15) ? (t30_bit(fif, n, 44) ? R_200I : R_FINE) : R_STD;
-    if (jpeg) {
+    if (colour) {
         /* note 48; 600 dots an inch and more, which we never offer */
         if (t30_bit(fif, n, 105) || t30_bit(fif, n, 106)) return 0;
         if (r == R_STD && t30_bit(fif, n, 98)) r = R_100;
@@ -443,6 +500,21 @@ int t30_get_dcs(const uint8_t *fif, int n, const t30_cfg *c, t30_page *p, int *m
     if (r != R_STD && !(c->resolutions & res_tab[r].cap)) return 0;
     p->xres = res_tab[r].x;
     p->yres = res_tab[r].y;
+
+    if (colour || jbig) {
+        /* only what we offered: for the parts of a T.44 page that is in the
+         * other bits of our DIS */
+        unsigned can = c->kinds & ~(T30_K_T43 | K_MASKS | T30_K_LOW100);
+        p->kind = bit_kinds(fif, n) | (jbig ? T30_K_JBIG : 0);
+        p->kind = kind_of(p);
+        if (takes(c, T30_T43)) can |= T30_K_T43;
+        if (c->codings >> T4_MR & 1u) can |= T30_K_MR;
+        if (c->codings >> T4_MMR & 1u) can |= T30_K_MMR;
+        if (c->codings >> T30_JBIG & 1u) can |= T30_K_JBIG;
+        if (c->resolutions & T30_RES_100) can |= T30_K_LOW100;
+        if (p->kind & ~(can | T30_K_LOW200)) return 0;
+        if (p->coding == T30_JPEG && t30_bit(fif, n, 70) && !(p->kind & T30_K_12BIT)) p->kind |= T30_K_TABLES;
+    }
 
     /* unlike in a DIS, (1,1) says nothing */
     if (t30_bit(fif, n, 17) && t30_bit(fif, n, 18)) return 0;

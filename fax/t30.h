@@ -33,9 +33,12 @@ typedef struct {
 } t30_pump;
 
 /* codings beyond t4.h's, as T.30 negotiates them; the session only carries
- * their octets. Both need error correction */
+ * their octets. All need error correction, and who takes one of the last two
+ * takes JPEG (notes 25, 50) */
 #define T30_JBIG ((t4_coding)3)     /* T.85 */
 #define T30_JPEG ((t4_coding)4)     /* T.4 Annex E: grey or colour */
+#define T30_T43  ((t4_coding)5)     /* T.4 Annex G: the same without loss */
+#define T30_T44  ((t4_coding)6)     /* T.4 Annex H, T.44 mode 1: layers; always colour, CIELAB only */
 /* what a page of these is like, and what a receiver can take of them. None
  * of the JPEG ones: grey (L* only), 8 bits */
 #define T30_K_COLOUR 0x01u      /* JPEG: L*a*b* */
@@ -45,13 +48,26 @@ typedef struct {
 #define T30_K_GAMUT  0x10u      /* JPEG: another gamut range than T.42's */
 #define T30_K_TABLES 0x20u      /* JPEG, 8 bits: the Huffman tables are the preferred ones; only said, never refused */
 #define T30_K_L0     0x40u      /* JBIG: another L0 than 128 */
+/* COLOUR, 12BIT, ILLUM and GAMUT are T.43's as well; T.44's layers have all of the above */
+#define T30_K_PLANES 0x80u      /* T.43: plane after plane, not stripes of 128 rows */
+#define T30_K_ONEBIT 0x100u     /* T.43: one bit a colour. Never on the line (T.4 G.2.3: all colour machines
+                                 * take it): it stays with the page for the program */
+#define T30_K_LONG   0x200u     /* T.44: stripes of more than 256 rows */
+/* T.44: what else than JPEG, MH and the page's own resolution is in it. To
+ * receive, these follow from codings and resolutions */
+#define T30_K_T43    0x400u     /* layers in T.43 */
+#define T30_K_MR     0x800u     /* masks in MR, MMR, JBIG */
+#define T30_K_MMR    0x1000u
+#define T30_K_JBIG   0x2000u
+#define T30_K_LOW100 0x4000u    /* layers of 100 dots an inch */
+#define T30_K_LOW200 0x8000u    /* of 200, when the page has 400 */
 
 /* a page's parameters */
 typedef struct {
     int width;                  /* pixels: 1728, 2048, 2432 at 204 dots an inch, and their multiples */
     int xres, yres;             /* pixels a metre: 8031 by 3850, 7700, 15400; 16063 by 15400; 11811 by 11811;
                                  * in inches 7874 by 7874, 15748 by 15748; JPEG has square ones only, and
-                                 * 3937 by 3937, 864, 1024 or 1216 wide */
+                                 * 3937 by 3937, 864, 1024 or 1216 wide; T.43, T.44 likewise */
     t4_coding coding;
     int length_mm;              /* 297 (A4), 364 (B4), 0 unlimited */
     unsigned kind;              /* T30_K_* */
@@ -65,8 +81,8 @@ typedef enum {                  /* how it ended */
 typedef struct {
     int      calling, sending;          /* who we are; polling is stage 4 */
     unsigned modes;                     /* 1u << fp_mode */
-    unsigned codings;                   /* 1u << t4_coding, T30_JBIG, T30_JPEG */
-    unsigned kinds;                     /* receiving: T30_K_*, what we take of JPEG and JBIG */
+    unsigned codings;                   /* 1u << t4_coding, T30_JBIG and on */
+    unsigned kinds;                     /* receiving: T30_K_*, what we take of T30_JBIG and on */
     int      ecm;                       /* 1: error correction; 2: and, receiving, frames of 64 octets preferred */
     int      max_width;                 /* pixels at 204 dots an inch */
     unsigned resolutions;               /* T30_RES_* */
@@ -104,7 +120,7 @@ typedef struct {
 #define T30_RES_SFINE 0x04u     /* 204 x 391 */
 #define T30_RES_300   0x08u     /* 300 x 300 */
 #define T30_RES_400   0x10u     /* 408 x 391 */
-#define T30_RES_100   0x20u     /* 100 x 100: JPEG only */
+#define T30_RES_100   0x20u     /* 100 x 100: JPEG, T.43 and T.44 only */
 
 typedef struct t30 t30_t;
 int  t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump);

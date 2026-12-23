@@ -53,7 +53,7 @@ static int coded(const page_t *g, const t30_page *as, uint8_t **out)
         /* the session does not look into these: any octets, others for each way of coding */
         n = g->rows * 40 + 7;
         *out = d = malloc((size_t)n);
-        r ^= as->kind * 0x01000193u + as->coding * 977u + (uint32_t)as->width;
+        r ^= (as->kind & ~T30_K_ONEBIT) * 0x01000193u + as->coding * 977u + (uint32_t)as->width;
         for (i = 0; i < n; i++) { r = r * 1103515245u + 12345u; d[i] = i % 9 ? (uint8_t)(r >> 24) : 0xFF; }
         return n;
     }
@@ -2279,6 +2279,176 @@ static void test_colour(void)
     }
 }
 
+/* ------------------------------------------------------------ T.43 and T.44 */
+
+/* Table 2 once more, by hand: the bits of a page's DCS (what it is made of),
+ * and whether a DIS allows it (notes 25, 34 to 40, 46, 48 to 51, 83) */
+static const struct { unsigned kind; int bit, t43, t44; } mixed_bits[] = {
+    { T30_K_12BIT, 71, 1, 1 }, { T30_K_FULL, 73, 0, 1 }, { T30_K_ILLUM, 74, 1, 1 }, { T30_K_GAMUT, 75, 1, 1 },
+    { T30_K_LONG, 95, 0, 1 }, { T30_K_T43, 36, 0, 1 }, { T30_K_MR, 16, 0, 1 }, { T30_K_MMR, 31, 0, 1 } };
+#define NMIXED (int)(sizeof mixed_bits / sizeof *mixed_bits)
+
+static int mixed_allowed(const t30_page *p, const uint8_t *d, int n, int ecm)
+{
+    int i, t44 = p->coding == T30_T44, mode = t30_bit(d, n, 92) + 2 * t30_bit(d, n, 93) + 4 * t30_bit(d, n, 94);
+    unsigned k = p->kind;
+    if (!ecm || !t30_bit(d, n, 27) || !t30_bit(d, n, 68) || !t30_bit(d, n, 15)) return 0;
+    if (t44 ? !t30_bit(d, n, 69) || !mode || (mode == 1 && t30_bit(d, n, 119)) : !t30_bit(d, n, 36)) return 0;
+    if ((k & T30_K_COLOUR) && !t30_bit(d, n, 69)) return 0;
+    for (i = 0; i < NMIXED; i++)
+        if ((t44 ? mixed_bits[i].t44 : mixed_bits[i].t43) && (k & mixed_bits[i].kind) && !t30_bit(d, n, mixed_bits[i].bit)) return 0;
+    if ((k & T30_K_PLANES) && (!t44 || (k & T30_K_T43)) && !t30_bit(d, n, 37)) return 0;
+    if (t44 && (k & T30_K_JBIG) && (!t30_bit(d, n, 78) || ((k & T30_K_L0) && !t30_bit(d, n, 79)))) return 0;
+    if (t44 && (k & T30_K_LOW100) && p->xres > 3937 && !t30_bit(d, n, 98)) return 0;
+    return 1;
+}
+
+static void test_mixed(void)
+{
+    static const int res[][3] = { { 3937, 864, 98 }, { 7874, 1728, 15 }, { 11811, 2592, 42 }, { 15748, 3456, 43 } };
+    static const struct { unsigned cod, kinds; int as_is; t4_coding doc; unsigned kind, got_c, got_k; int well; } g[] = {
+        /* the receiver; how the program is; its page; what arrives */
+        { 63,  0,            0, T30_T43, 0,                              T30_T43, 0, 1 },
+        { 63,  T30_K_COLOUR, 0, T30_T43, T30_K_COLOUR | T30_K_ONEBIT,    T30_T43, T30_K_COLOUR, 1 },
+        { 63,  T30_K_COLOUR, 0, T30_T43, T30_K_COLOUR | T30_K_PLANES | T30_K_12BIT, T30_T43, T30_K_COLOUR, 1 },
+        { 63,  0,            0, T30_T43, T30_K_COLOUR | T30_K_ONEBIT,    T30_T43, 0, 1 },
+        { 31,  T30_K_COLOUR, 0, T30_T43, T30_K_COLOUR,                   T30_JPEG, T30_K_COLOUR, 1 },
+        { 31,  0,            0, T30_T44, T30_K_COLOUR | T30_K_MMR,       T30_JPEG, 0, 1 },
+        { 47,  T30_K_COLOUR, 0, T30_T43, T30_K_COLOUR,                   T30_JBIG, 0, 1 },     /* T.43 is nothing without JPEG */
+        { 7,   T30_K_COLOUR, 0, T30_T43, T30_K_COLOUR,                   T4_MMR, 0, 1 },
+        { 1,   0,            0, T30_T44, T30_K_COLOUR,                   T4_MH, 0, 1 },
+        { 127, T30_K_COLOUR, 0, T30_T44, T30_K_COLOUR | T30_K_MMR | T30_K_T43, T30_T44, T30_K_COLOUR | T30_K_MMR | T30_K_T43, 1 },
+        { 81,  T30_K_COLOUR, 0, T30_T44, T30_K_COLOUR | T30_K_MMR | T30_K_T43 | T30_K_FULL, T30_T44, T30_K_COLOUR, 1 },
+        { 127, T30_K_COLOUR, 0, T30_T44, T30_K_COLOUR | T30_K_LONG | T30_K_JBIG, T30_T44, T30_K_COLOUR | T30_K_JBIG, 1 },
+        { 127, T30_K_COLOUR | T30_K_LONG, 2, T30_T44, T30_K_COLOUR | T30_K_LONG, T30_T44, T30_K_COLOUR | T30_K_LONG, 1 },
+        { 127, 0,            0, T30_T44, T30_K_COLOUR,                   T30_JPEG, 0, 1 },     /* it takes grey only */
+        { 127, T30_K_COLOUR, 2, T30_T44, T30_K_COLOUR | T30_K_LONG,      0, 0, 0 },
+        { 31,  T30_K_COLOUR, 1, T30_T43, T30_K_COLOUR,                   0, 0, 0 } };
+    uint8_t dis[T30_FIF_MAX], d[T30_FIF_MAX], x[T30_FIF_MAX];
+    t30_cfg c = base_cfg(0), s = base_cfg(1);
+    t30_page p, q, w;
+    unsigned k;
+    int n, nd, m, e, sm, b, i, j;
+    memset(&p, 0, sizeof p);
+    /* the DIS: what is asked for, and only with what it needs */
+    for (k = 0; k < (unsigned)SOME(40000); k++) {
+        int jpeg, t43, t44;
+        c.codings = 1u | rn(128); c.kinds = rn(1u << 16); c.resolutions = 1u | rn(64); c.ecm = (int)rn(4) != 0; c.v34 = 0;
+        jpeg = c.ecm && (c.codings & 16) && (c.resolutions & T30_RES_FINE);
+        t43 = jpeg && (c.codings & 32);
+        t44 = jpeg && (c.codings & 64) && (c.kinds & T30_K_COLOUR);
+        nd = t30_put_dis(dis, &c);
+        CHECK(t30_bit(dis, nd, 68) == jpeg && t30_bit(dis, nd, 36) == t43 && t30_bit(dis, nd, 92) == t44, "DIS %x %x %x: %d %d %d",
+              c.codings, c.kinds, c.resolutions, t30_bit(dis, nd, 68), t30_bit(dis, nd, 36), t30_bit(dis, nd, 92));
+        CHECK(t30_bit(dis, nd, 37) == (t43 && (c.kinds & T30_K_PLANES)) && t30_bit(dis, nd, 95) == (t44 && (c.kinds & T30_K_LONG)), "bits 37, 95");
+        CHECK(!t30_bit(dis, nd, 93) && !t30_bit(dis, nd, 94) && !t30_bit(dis, nd, 115) && !t30_bit(dis, nd, 116) && !t30_bit(dis, nd, 119) && !t30_bit(dis, nd, 127), "mode 1, CIELAB");
+        CHECK(nd <= 13, "a DIS of %d octets", nd);
+    }
+    /* a DCS and back, and each thing it has refused by who did not offer it */
+    c.ecm = 1; c.codings = 127; c.kinds = 0xFFFF; c.resolutions = 63;
+    nd = t30_put_dis(dis, &c);
+    for (k = 0; k < (unsigned)SOME(40000); k++) {
+        int t44 = (int)rn(2);
+        i = (int)rn(4); j = (int)rn(3);
+        p.width = res[i][1] * (j == 0 ? 27 : j == 1 ? 32 : 38) / 27; p.xres = p.yres = res[i][0];
+        p.coding = t44 ? T30_T44 : T30_T43; p.kind = rn(1u << 16); p.length_mm = 0;
+        n = t30_put_dcs(d, &p, FP_V17_14400, 1, 0, dis, nd);
+        CHECK(t30_bit(d, n, 27) && t30_bit(d, n, 68) == t44 && t30_bit(d, n, 92) == t44 && !t30_bit(d, n, 93) && !t30_bit(d, n, 94) && !t30_bit(d, n, 119) && !t30_bit(d, n, 70), "DCS");
+        CHECK(t30_bit(d, n, 36) == (!t44 || (p.kind & T30_K_T43)) && t30_bit(d, n, res[i][2]) && t30_bit(d, n, 97) == (i >= 2), "DCS: bits 36, 97, %d", res[i][2]);
+        for (b = 0; b < NMIXED; b++) if (mixed_bits[b].bit != 36)
+            CHECK(t30_bit(d, n, mixed_bits[b].bit) == ((t44 ? mixed_bits[b].t44 : mixed_bits[b].t43) && (p.kind & mixed_bits[b].kind)), "DCS %x: bit %d", p.kind, mixed_bits[b].bit);
+        CHECK(t30_bit(d, n, 37) == ((p.kind & T30_K_PLANES) && (!t44 || (p.kind & T30_K_T43))), "bit 37");
+        if (i != 0) CHECK(t30_bit(d, n, 98) == (t44 && (p.kind & T30_K_LOW100)), "bit 98");
+        if (i > 1) CHECK(t30_bit(d, n, 15) == (t44 && i == 3 && (p.kind & T30_K_LOW200)), "bit 15");
+        CHECK(t30_get_dcs(d, n, &c, &q, &m, &e, &sm) && t30_same(&p, &q) && e, "%s %x at %d and back: %d %x", t44 ? "T.44" : "T.43", p.kind, p.xres, q.coding, q.kind);
+        CHECK(mixed_allowed(&p, dis, nd, 1), "our own DIS allows all");
+        { t30_cfg o = c; o.codings &= t44 ? ~64u : ~32u; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "a coding not offered"); }
+        { t30_cfg o = c; o.codings &= ~16u; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "offered without JPEG"); }
+        { t30_cfg o = c; o.ecm = 0; CHECK(!t30_get_dcs(d, n, &o, &q, &m, &e, &sm), "no ECM"); }
+        for (b = 0; b < 3; b++) {
+            /* somebody who takes less, and so says less in the DIS: the same page goes or not */
+            t30_cfg o = c;
+            uint8_t od[T30_FIF_MAX];
+            int no;
+            o.kinds = rn(1u << 16) | (rn(4) ? T30_K_COLOUR : 0); o.codings = 1u | rn(128) | (rn(4) ? 16u | (t44 ? 64u : 32u) : 0);
+            o.resolutions = 63u ^ (rn(3) ? 0 : 1u << rn(6));
+            no = t30_put_dis(od, &o);
+            m = t30_get_dcs(d, n, &o, &q, &m, &e, &sm);
+            CHECK(m == (mixed_allowed(&p, od, no, 1) && t30_bit(od, no, res[i][2]) && (i < 2 || t30_bit(od, no, 97))), "%s %x at %d: with %x %x %x taken: %d",
+                  t44 ? "T.44" : "T.43", p.kind, p.xres, o.codings, o.kinds, o.resolutions, m);
+        }
+        /* another mode, sYCC, two codings, no ECM */
+        memcpy(x, d, sizeof x); for (b = 2; b < 15; b++) x[b] |= 0x80;
+        CHECK(t30_get_dcs(x, 16, &c, &q, &m, &e, &sm), "longer");
+        x[11] = (uint8_t)((x[11] & ~0x38) | (2 + rn(6)) << 3);
+        CHECK(!t30_get_dcs(x, 16, &c, &q, &m, &e, &sm), "mode 2 and on");
+        memcpy(x, d, sizeof x); for (b = 2; b < 15; b++) x[b] |= 0x80;
+        x[14] |= 0x40;
+        CHECK(t30_get_dcs(x, 16, &c, &q, &m, &e, &sm) == !t44, "sYCC: bit 119 says something with a mode only");
+        memcpy(x, d, sizeof x); x[3] &= (uint8_t)~4;
+        CHECK(!t30_get_dcs(x, n, &c, &q, &m, &e, &sm), "without ECM");
+        if (!t44) {
+            memcpy(x, d, sizeof x); x[8] |= 8; for (b = 2; b < 8; b++) x[b] |= 0x80;
+            CHECK(!t30_get_dcs(x, n > 9 ? n : 9, &c, &q, &m, &e, &sm), "T.43 and JPEG");
+        }
+    }
+    /* any DIS, any page: what goes is allowed, and is the page itself if that is */
+    s.codings = 127;
+    for (k = 0; k < (unsigned)SOME(200000); k++) {
+        int ecm, f, most;
+        unsigned no;
+        for (i = 0; i < T30_FIF_MAX; i++) dis[i] = (uint8_t)(rnd() | (rn(8) ? 0x80 : 0));
+        if (rn(2)) { dis[1] |= 0x40; dis[3] |= 0x84; dis[4] |= 0x88; dis[8] |= 0x18; }     /* 15, 27, 36, 68, 69 */
+        nd = 3 + (int)rn(14);
+        ecm = t30_bit(dis, nd, 27);
+        most = t30_bit(dis, nd, 18) ? 2 : t30_bit(dis, nd, 17);
+        no = rn(3) ? 0 : rn(128) & 126;
+        s.codings = rn(2) ? 127 : 1u | rn(128);
+        i = (int)rn(4); j = (int)rn(3);
+        p.width = res[i][1] * (j == 0 ? 27 : j == 1 ? 32 : 38) / 27; p.xres = p.yres = res[i][0];
+        p.coding = rn(2) ? T30_T44 : T30_T43; p.kind = rn(1u << 16) & (rn(2) ? 0xFFFF : rnd());
+        f = t30_fit(&s, &p, dis, nd, ecm, no, &w);
+        CHECK(f || !(~no & s.codings & (i ? 15 : 7)), "coding %d has a way", p.coding);
+        if (!f) continue;
+        if (mixed_allowed(&p, dis, nd, ecm) && j <= most && t30_bit(dis, nd, res[i][2]) && (i < 2 || t30_bit(dis, nd, 97)))
+            CHECK(t30_same(&p, &w) && !(w.kind & ~(p.kind | (p.coding == T30_T44 ? T30_K_COLOUR : 0u))), "%d %x fits, but %d %x", p.coding, p.kind, w.coding, w.kind);
+        if (w.coding >= T30_T43) CHECK(w.coding == p.coding && mixed_allowed(&w, dis, nd, ecm), "%d %x is not allowed", w.coding, w.kind);
+        else if (w.coding == T30_JPEG) CHECK(ecm && t30_bit(dis, nd, 68) && t30_bit(dis, nd, 15) && (s.codings & 16) && !(no & 16)
+            && !(w.kind & ~(T30_K_COLOUR | T30_K_12BIT)) && (!(w.kind & T30_K_COLOUR) || t30_bit(dis, nd, 69)), "JPEG %x is not allowed", w.kind);
+        else CHECK((s.codings & ~no) >> w.coding & 1u && w.xres != 3937 && !w.kind, "as %d", w.coding);
+        CHECK((w.kind & T30_K_ONEBIT) == (w.coding == T30_T43 && (w.kind & T30_K_COLOUR) ? p.kind & T30_K_ONEBIT : 0), "one bit a colour");
+        n = t30_put_dcs(d, &w, FP_V27_2400, ecm, 0, dis, nd);
+        for (b = 0; b < NMIXED; b++) if (t30_bit(d, n, mixed_bits[b].bit)) CHECK(t30_bit(dis, nd, mixed_bits[b].bit), "bit %d not offered", mixed_bits[b].bit);
+        if (t30_bit(d, n, 97)) CHECK(t30_bit(dis, nd, 97), "bit 97");
+        if (t30_bit(d, n, 98)) CHECK(t30_bit(dis, nd, 98), "bit 98");
+        if (t30_bit(d, n, 37)) CHECK(t30_bit(dis, nd, 37), "bit 37");
+        CHECK(t30_fit(&s, &w, dis, nd, ecm, no, &q) && t30_same(&w, &q), "fit twice");
+        c.codings = 1u | rn(128); c.kinds = rn(1u << 16); c.resolutions = 1u | rn(64); c.ecm = (int)rn(2);
+        if (t30_get_dcs(dis, nd, &c, &q, &m, &e, &sm)) {
+            CHECK(c.codings >> q.coding & 1u, "coding %d taken", q.coding);
+            if (q.coding >= T30_JPEG) CHECK(e && c.ecm && (c.codings & 16) && (q.xres == q.yres || q.yres == 7700 || q.xres == 16063), "colour taken with %x", c.codings);
+        }
+    }
+    /* calls. how: once more the same page (MPS), V.34 */
+    for (i = 0; i < (int)(sizeof g / sizeof *g); i++) for (j = 0; j < 4; j++) {
+        char name[80];
+        snprintf(name, sizeof name, "T.43 and T.44 %d, %d", i, j);
+        if (j & 1) v34_new(); else call_new();
+        CA.codings = 127; CA.kinds = 0xFFFF;
+        CB.codings = g[i].cod; CB.kinds = g[i].kinds; CB.resolutions = 63;
+        C.a.as_is = g[i].as_is;
+        for (m = 0; m <= j >> 1; m++) { add_page(1728, 7874, 7874, g[i].doc, 200, 20); C.a.doc[m].p.kind = g[i].kind; }
+        call_run(400);
+        if (!g[i].well) {
+            CHECK(t30_ended(C.a.s) == T30_INCOMPATIBLE && !C.b.ngot, "%s: ended %d, %d pages", name, t30_ended(C.a.s), C.b.ngot);
+            continue;
+        }
+        all_well(name, 0);
+        CHECK(C.b.got[0].p.coding == (t4_coding)g[i].got_c && C.b.got[0].p.kind == g[i].got_k, "%s: arrived as %d %x", name, C.b.got[0].p.coding, C.b.got[0].p.kind);
+        CHECK(C.a.sent[F_DCS] == 1, "%s: %d DCS", name, C.a.sent[F_DCS]);
+    }
+}
+
 /* ------------------------------------------------------------ anything at all, over V.34 */
 
 /* The session alone: control frames that mostly fit, events in any order,
@@ -2550,7 +2720,7 @@ static void test_v34_fuzz(int calls)
         int sending = n & 1, style = n >> 1 & 3, i;
         t30_cfg c = sending ? h_sender(1 + (int)rn(5)) : base_cfg(0);
         long now = 0, next = 0;
-        c.v34 = 1; c.codings = 31; c.kinds = rn(128); c.resolutions = 63; c.ended = NULL;
+        c.v34 = 1; c.codings = 127; c.kinds = rn(1u << 16); c.resolutions = 63; c.ended = NULL;
         c.page_begin = NULL; c.write = NULL; c.page_end = g_end;
         G.primary = G.retrain = 0; G.sending = sending; G.good = 0; G.tick = 0;
         CHECK(t30_init(G.s, &c, &p) == 0, "init");
@@ -2648,7 +2818,7 @@ static const struct { int x, y, w[3], bit; } a_shape[] = {
 /* Table 2: may p go to who sent this DIS? */
 static int a_allowed(const t30_page *p, const uint8_t *d, int n, int ecm)
 {
-    int i, k, jpeg = p->coding == T30_JPEG, most = t30_bit(d, n, 18) ? 2 : t30_bit(d, n, 17) ? 1 : 0;
+    int i, k, jpeg = p->coding >= T30_JPEG, most = t30_bit(d, n, 18) ? 2 : t30_bit(d, n, 17) ? 1 : 0;
     for (i = 0; i < 8; i++) if (a_shape[i].x == p->xres && a_shape[i].y == p->yres) break;
     if (i == 8 || (a_shape[i].bit && !t30_bit(d, n, a_shape[i].bit))) return 0;
     for (k = 0; k < 3; k++) if (a_shape[i].w[k] == p->width) break;
@@ -2660,6 +2830,7 @@ static int a_allowed(const t30_page *p, const uint8_t *d, int n, int ecm)
     case T4_MR:    return t30_bit(d, n, 16);
     case T4_MMR:   return ecm && t30_bit(d, n, 31);
     case T30_JBIG: return ecm && t30_bit(d, n, 78) && (!(p->kind & T30_K_L0) || t30_bit(d, n, 79));
+    case T30_T43: case T30_T44: return mixed_allowed(p, d, n, ecm);
     default:       return ecm && t30_bit(d, n, 68) && t30_bit(d, n, 15) && (!(p->kind & T30_K_COLOUR) || t30_bit(d, n, 69))
                        && (!(p->kind & T30_K_FULL) || t30_bit(d, n, 73));
     }
@@ -2669,17 +2840,19 @@ static void test_ask(void)
 {
     static const struct { int coding; unsigned kind; } pg[] = {
         { T4_MH, 0 }, { T4_MR, 0 }, { T4_MMR, 0 }, { T30_JBIG, 0 }, { T30_JBIG, T30_K_L0 },
-        { T30_JPEG, 0 }, { T30_JPEG, T30_K_COLOUR | T30_K_FULL } };
+        { T30_JPEG, 0 }, { T30_JPEG, T30_K_COLOUR | T30_K_FULL },
+        { T30_T43, 0 }, { T30_T43, T30_K_COLOUR | T30_K_PLANES }, { T30_T44, T30_K_COLOUR | T30_K_MMR | T30_K_T43 } };
     /* the codings of a DIS: without ECM, then with it */
-    static const int cods[][7] = { { 0 }, { 16 }, { 27 }, { 27, 16, 31 }, { 27, 78 }, { 27, 78, 79 }, { 27, 16, 31, 78 },
-        { 27, 16, 31, 78, 79 }, { 27, 16, 68, 69 }, { 27, 16, 31, 68, 78 }, { 27, 16, 31, 68, 69, 73, 78 } };
+    static const int cods[][9] = { { 0 }, { 16 }, { 27 }, { 27, 16, 31 }, { 27, 78 }, { 27, 78, 79 }, { 27, 16, 31, 78 },
+        { 27, 16, 31, 78, 79 }, { 27, 16, 68, 69 }, { 27, 16, 31, 68, 78 }, { 27, 16, 31, 68, 69, 73, 78 },
+        { 27, 16, 36, 68, 69 }, { 27, 16, 31, 36, 37, 68, 69, 78, 92 }, { 27, 31, 68, 69, 92 }, { 27, 16, 31, 36, 68, 69, 78, 92, 119 } };
     static const int rbit[] = { 15, 41, 42, 43 };
     t30_cfg c = base_cfg(1);
     t30_t *was = malloc(sizeof *was);
     long calls = 0, none = 0;
     int most = 0, cd, sz, rs, cl, i, n, ip, sh, wd, k;
     c.next_page = a_next; c.peek_page = NULL; c.read = raw_read; c.rewind = h_rewind; c.ended = NULL;
-    c.codings = 31; c.ecm = 1;
+    c.codings = 127; c.ecm = 1;
     raw_n = 600;
     h_init(&c);
     while (H.now < 8000 * 5) h_tick();
@@ -2689,20 +2862,20 @@ static void test_ask(void)
         const int ecm = cods[cd][0] == 27;
         memset(d, 0, sizeof d);
         d[1] = 0x2E; d[2] = 0x70;
-        for (i = 0; i < 7; i++) if (cods[cd][i]) a_set(d, cods[cd][i]);
+        for (i = 0; i < 9; i++) if (cods[cd][i]) a_set(d, cods[cd][i]);
         if (sz) a_set(d, 16 + sz);
         for (i = 0; i < 4; i++) if (rs >> i & 1) a_set(d, rbit[i]);
         if (cl) { a_set(d, 97); a_set(d, 98); }
-        n = 13;
+        n = 15;
         for (i = 2; i < n - 1; i++) d[i] |= 0x80;       /* there is an octet more */
         h_say(F_DIS, d, n);
-        for (ip = 0; ip < 7; ip++) for (sh = 0; sh < 8; sh++) for (wd = 0; wd < 3; wd++) for (k = 0; k < NASK; k++) {
-            const int jpeg = pg[ip].coding == T30_JPEG;
+        for (ip = 0; ip < 10; ip++) for (sh = 0; sh < 8; sh++) for (wd = 0; wd < 3; wd++) for (k = 0; k < NASK; k++) {
+            const int jpeg = pg[ip].coding >= (int)T30_JPEG;
             int fits, went;
             if (jpeg ? sh == 0 || sh == 2 : sh == 7 || cl) continue;    /* no such page; or the same again */
             memcpy(H.s, was, sizeof *was);
             /* what the program had not of the page before is no matter */
-            if (calls & 1) H.s->no = (uint8_t)rn(32);
+            if (calls & 1) H.s->no = (uint8_t)rn(128);
             A.doc.width = a_shape[sh].w[wd]; A.doc.xres = a_shape[sh].x; A.doc.yres = a_shape[sh].y;
             A.doc.coding = (t4_coding)pg[ip].coding; A.doc.kind = pg[ip].kind; A.doc.length_mm = 297;
             A.takes = k; A.asked = 0;
@@ -2712,7 +2885,7 @@ static void test_ask(void)
             went = H.s->dcs_n != 0;
             calls++; none += !went;
             if (A.asked > most) most = A.asked;
-            CHECK(A.asked <= 5, "coding %d kind %x %dx%d w %d, DIS %d %d %x %d, program %d: asked %d times",
+            CHECK(A.asked <= 6, "coding %d kind %x %dx%d w %d, DIS %d %d %x %d, program %d: asked %d times",
                   pg[ip].coding, pg[ip].kind, a_shape[sh].x, a_shape[sh].y, A.doc.width, cd, sz, rs, cl, k, A.asked);
             CHECK(went == (fits || k != ASK_NONE) && (went || H.s->why == T30_INCOMPATIBLE),
                   "coding %d kind %x %dx%d w %d, DIS %d %d %x %d, program %d: went %d, fits %d, why %d",
@@ -2761,6 +2934,7 @@ static struct {
     struct { uint32_t serial; int len; uint8_t d[256]; } f[256];
     uint32_t serial, since;     /* since: the last one before this block */
     int k, brief, gap;          /* given to the program: the next number, a short one was, one is missing */
+    unsigned codings;
     int count, cmd, eor;        /* of the last PPS; the last command; it is an EOR of this moment */
     int id, was_id;             /* page and block of the last PPS, of the last block given */
     int plan, last, pc, bc, q;  /* the far end's own idea of its block */
@@ -2769,7 +2943,7 @@ static struct {
     uint8_t ring[8][300]; int rlen[8], rk;      /* frames said before */
     uint8_t *doc[2]; int ndoc[2];               /* a page in MH and in MR */
 } Z;
-static struct { int good, bad, blocks, pages; } ZT;
+static struct { int good, bad, blocks, pages, came[7], went[7]; } ZT;
 
 static void z_line(void *u, t30_line what, fp_mode m, int sh)
 {
@@ -2785,7 +2959,9 @@ static void z_v34(void *u, t30_v34 what, int arg)
 }
 static void z_begin(void *u, const t30_page *p)
 {
-    (void)u; (void)p;
+    (void)u;
+    CHECK(p->coding == T4_MH || Z.codings >> p->coding & 1u, "a page in coding %d, of %x", p->coding, Z.codings);
+    ZT.came[p->coding]++;
     CHECK(!Z.open && !Z.ended, "page_begin: open %d, ended %d", Z.open, Z.ended);
     Z.open = 1;
     Z.k = Z.brief = Z.gap = 0;
@@ -3003,6 +3179,23 @@ static void z_tcf(void)
     z_signal(0);
 }
 
+/* the bits of grey and colour, most of them as they belong together; the length */
+static int z_colour(uint8_t *f, int dis)
+{
+    static const int bits[] = { 16, 31, 36, 37, 42, 43, 69, 71, 73, 74, 75, 78, 79, 95, 97, 98, 119 };
+    const uint32_t what = rn(4);        /* a DCS: JPEG, T.43, T.44, JBIG */
+    int i;
+    a_set(f, 15);
+    if (dis || what == 0 || what == 2) a_set(f, 68);
+    if (dis ? rn(2) : what == 1) a_set(f, 36);
+    if (dis ? rn(2) : what == 2) { a_set(f, 92); a_set(f, 69); }
+    if (!dis && what == 3) a_set(f, 78);
+    for (i = 0; i < (int)(sizeof bits / sizeof *bits); i++) if (rn(dis ? 2 : 8) == 0) a_set(f, bits[i]);
+    if (rn(20) == 0) a_set(f, 93 + (int)rn(2));
+    for (i = 2; i < 14; i++) f[i] |= 0x80;
+    return 15;
+}
+
 /* what would be right just now, FIF in f; its length */
 static int z_right(uint8_t *f, int *fcf)
 {
@@ -3014,7 +3207,7 @@ static int z_right(uint8_t *f, int *fcf)
         if (s->wait <= ZW_REDIS) {
             *fcf = F_DIS;
             f[1] = 0x2E; f[2] = 0xF0; f[3] = rn(3) ? 4 : 0; f[0] = rn(2) ? 0x20 : 0;
-            return 4;
+            return rn(2) ? 4 : z_colour(f, 1);
         }
         *fcf = s->cmd == F_DCS ? (rn(5) ? F_CFR : F_FTT) : s->cmd == F_CTC ? F_CTR : s->cmd == F_EOR ? F_ERR : post[rn(7)];
         if (s->cmd == F_PPS && rn(3) == 0) {
@@ -3031,7 +3224,7 @@ static int z_right(uint8_t *f, int *fcf)
         if (s->sg) f[1] = 0x02;
         f[2] = 0x70;
         if (s->sg || rn(2)) { f[2] = 0xF0; f[3] = rn(2) ? 0x04 : 0x0C; }
-        return 4;
+        return !(f[3] & 4) || rn(2) ? 4 : z_colour(f, 0);
     }
     if (s->ecm) {
         static const int q[] = { F_EOP, F_MPS, F_EOM };
@@ -3110,6 +3303,26 @@ static void z_act(void)
     } else z_say();
 }
 
+/* our pages: MH, or grey and colour of every kind */
+static t30_page z_page;
+static int z_next(void *u, t30_page *p, const t30_page *w)
+{
+    static const t30_page mh = { 1728, 8031, 3850, T4_MH, 297, 0 };
+    int *left = u;
+    if (w && rn(8) == 0) return 0;
+    if (!w && (*left)-- <= 0) return 0;
+    if (!w) {
+        z_page = mh;
+        if (rn(2)) {
+            z_page.xres = z_page.yres = 7874;
+            z_page.coding = (t4_coding)(T30_JPEG + rn(3)); z_page.kind = rn(1u << 16);
+        }
+    }
+    *p = w ? *w : z_page; raw_pos = 0;
+    ZT.went[p->coding]++;
+    return 1;
+}
+
 static void test_hostile(int calls)
 {
     static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0 }, 30, 6, 20 } };
@@ -3132,8 +3345,9 @@ static void test_hostile(int calls)
         Z.sending = sending;
         c.v34 = n >> 1 & 1;
         c.ecm = c.v34 || rn(3) ? 1 + (int)rn(2) : 0;
-        c.codings = 31; c.kinds = rn(128); c.resolutions = 63; c.ended = z_ended;
-        if (sending) { c.read = z_read; raw_n = 1 + (int)rn(rn(5) ? 3000 : sizeof raw_doc); }
+        c.codings = rn(4) ? 127 : 1u | rn(128); c.kinds = rn(1u << 16); c.resolutions = 63; c.ended = z_ended;
+        Z.codings = c.codings;
+        if (sending) { c.next_page = z_next; c.read = z_read; raw_n = 1 + (int)rn(rn(5) ? 3000 : sizeof raw_doc); }
         else { c.page_begin = z_begin; c.write = z_write; c.page_end = z_end; }
         CHECK(t30_init(s, &c, &p) == 0, "init");
         for (i = 0; i < steps && !Z.ended; i++) {
@@ -3169,13 +3383,17 @@ static void test_hostile(int calls)
     printf("  %d hostile calls: %d pages good, %d not, %d blocks, %d pages sent; over %ld s after the last word at most; ends",
            calls, ZT.good, ZT.bad, ZT.blocks, ZT.pages, worst / 8000);
     for (i = 0; i < 12; i++) printf(" %d", ends[i]);
+    printf("\n  pages begun, by coding:");
+    for (i = 0; i < 7; i++) { printf(" %d", ZT.came[i]); CHECK(calls < 1000 || (ZT.came[i] && ZT.went[i]), "no page in coding %d", i); }
+    printf("; given to send:");
+    for (i = 0; i < 7; i++) printf(" %d", ZT.went[i]);
     printf("\n");
     Z.s = NULL;
     free(s); free(doc[0]); free(doc[1]);
 }
 
 /* each case from its own seed, so that it is the same alone */
-enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NHOSTILE = 4, NCASES = NOLD + 8 + NHOSTILE };
+enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NHOSTILE = 4, NCASES = NOLD + 9 + NHOSTILE };
 static void run_case(int k)
 {
     int i;
@@ -3205,6 +3423,7 @@ static void run_case(int k)
     case NOLD + 6: test_colour(); break;
     case NOLD + 7: test_v34_fuzz(FUZZ_CALLS / 2); break;
     case NOLD + 8: test_ask(); break;
+    case NCASES: test_mixed(); break;
     default: if (k > NOLD) test_hostile(HOSTILE_CALLS / NHOSTILE); else test_fuzz(FUZZ_CALLS / NFUZZ); break;
     }
 }
