@@ -321,7 +321,7 @@ $(BUILD)/abi-fax-arm.txt: $(BUILD)/abi-fax-probe.c .abi-force
 	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-fax-probe.arm; } > $@
 abi_check = g=test/golden/abi-$(1).txt; \
 	 if [ -z "$(1)" ]; then echo "abi: cannot identify compiler target"; exit 1; fi; \
-	 if [ -z "$<" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
+	 if [ -z "$(filter %.txt,$<)" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
 	 if [ ! -f $$g ]; then echo "abi: missing required $$g"; exit 1; fi; \
 	 python3 -I tools/abi.py compare $$g $< && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(1), .so.$(SOVER))"
 check-abi: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi.txt)
