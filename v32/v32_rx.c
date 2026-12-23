@@ -617,7 +617,9 @@ void v32rx_tick(v32rx_t *r, int32_t sample)
         }
         br = ar >> 10; bi = ai >> 10;                   /* Q14 taps: 4 fractional bits kept */
         /* to baseband, with the carrier phase of the output instant (p/48 sample back) */
-        ph = r->cph - (uint32_t)(((uint64_t)r->dph * (uint32_t)p) / V32_RXP);
+        /* (dph p / V32_RXP exactly, in 32 bits: a 64-bit division is a library
+         * call on ARMv5. p < V32_RXP keeps both products under 2^32) */
+        ph = r->cph - (r->dph / V32_RXP * (uint32_t)p + r->dph % V32_RXP * (uint32_t)p / V32_RXP);
         s = sintab[(ph >> 22) & SIN_MASK];
         c = sintab[((ph >> 22) + SIN_N / 4) & SIN_MASK];
         yr = (int32_t)((br * c + bi * s) >> 15);
