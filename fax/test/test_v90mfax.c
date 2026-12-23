@@ -420,6 +420,8 @@ static void args(void)
     int err = 0;
     v90mfax_cfg_default(&c); CHECK_EQ_I(c.size, sizeof c);
     c.size--; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+    v90mfax_cfg_default(&c); c.reserved[7] = 1; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+    v90mfax_cfg_default(&c); c.reserved_ptr[3] = &c; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.calling = 1; CHECK(!v90mfax_create(&c, NULL));       /* no pages to send */
     v90mfax_cfg_default(&c); c.rates = V90MFAX_V17; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.codings = 1u << V90MFAX_MMR; CHECK(!v90mfax_create(&c, NULL));

@@ -6,7 +6,7 @@ field v90mfax_page.yres 8 4
 field v90mfax_page.coding 12 4
 field v90mfax_page.length_mm 16 4
 field v90mfax_page.reserved 20 16
-type v90mfax_cfg size 136 align 8
+type v90mfax_cfg size 200 align 8
 field v90mfax_cfg.size 0 8
 field v90mfax_cfg.calling 8 4
 field v90mfax_cfg.rates 12 4
@@ -26,7 +26,9 @@ field v90mfax_cfg.page_begin 104 8
 field v90mfax_cfg.write 112 8
 field v90mfax_cfg.page_end 120 8
 field v90mfax_cfg.ended 128 8
-type v90mfax_status size 56 align 8
+field v90mfax_cfg.reserved 136 32
+field v90mfax_cfg.reserved_ptr 168 32
+type v90mfax_status size 80 align 8
 field v90mfax_status.size 0 8
 field v90mfax_status.ended 8 4
 field v90mfax_status.bitrate 12 4
@@ -35,6 +37,7 @@ field v90mfax_status.pages 20 4
 field v90mfax_status.snr_db10 24 4
 field v90mfax_status.rx_level 28 4
 field v90mfax_status.far_id 32 21
+field v90mfax_status.reserved 56 24
 type v90mfax_coding size 4
 enum v90mfax_coding.V90MFAX_MH 0
 enum v90mfax_coding.V90MFAX_MR 1

@@ -165,6 +165,10 @@ typedef struct {
     void   (*page_end)(void *user, int good, long rows, long bad_rows);
     /* the call is over: hang up */
     void   (*ended)(void *user, v90mfax_end why);
+    /* what later versions add goes here, by index, so that the size stays:
+     * v90mfax_cfg_default writes it whole. All 0, or V90MFAX_EINVAL */
+    int      reserved[8];
+    void    *reserved_ptr[4];
 } v90mfax_cfg;
 
 #define V90MFAX_TAKES(kinds) ((unsigned)(kinds) << 8)   /* in v90mfax_cfg.codings */
@@ -196,6 +200,7 @@ typedef struct {
     int    snr_db10;            /* the last page signal received, 0.1 dB, -1 none */
     int    rx_level;            /* its level, RMS */
     char   far_id[21];          /* the far end's number, "" none */
+    int    reserved[6];         /* 0; for later versions, by index */
 } v90mfax_status;
 int  v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st);
 

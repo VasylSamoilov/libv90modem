@@ -332,6 +332,16 @@ static int rates_ok(const v90mfax_cfg *c)
     return (c->rates & V90MFAX_V27TER) && !(c->rates & ~all);
 }
 
+/* An option of a later version, which we do not have, is refused and not
+ * passed over */
+static int reserved_ok(const v90mfax_cfg *c)
+{
+    unsigned i;
+    for (i = 0; i < sizeof c->reserved / sizeof *c->reserved; i++) if (c->reserved[i]) return 0;
+    for (i = 0; i < sizeof c->reserved_ptr / sizeof *c->reserved_ptr; i++) if (c->reserved_ptr[i]) return 0;
+    return 1;
+}
+
 size_t v90mfax_size(void) { return sizeof(v90mfax_t); }
 
 int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
@@ -340,7 +350,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     t30_pump pump;
     if (!f || !cfg || cfg->size != sizeof *cfg) return V90MFAX_EINVAL;
     if (cfg->tx_level < 1 || cfg->tx_level > LEVEL_MAX || !rates_ok(cfg) || !codings_ok(cfg)
-        || !ends(cfg->id, sizeof cfg->id)
+        || !ends(cfg->id, sizeof cfg->id) || !reserved_ok(cfg)
         || (cfg->max_width != 1728 && cfg->max_width != 2048 && cfg->max_width != 2432)
         || (cfg->calling && (!cfg->next_page || !cfg->read))) return V90MFAX_EINVAL;
     memset(f, 0, sizeof *f);
@@ -397,6 +407,8 @@ v90mfax_end v90mfax_ended(const v90mfax_t *f) { return f ? end_of(t30_ended(&f->
 int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
 {
     if (!f || !st || st->size != sizeof *st) return V90MFAX_EINVAL;
+    memset(st, 0, sizeof *st);
+    st->size = sizeof *st;
     st->ended = end_of(t30_ended(&f->s));
     st->bitrate = t30_bitrate(&f->s);
     st->ecm = t30_ecm(&f->s);

@@ -20,6 +20,7 @@ manifest a check can compare.
       of GOLD gone or changed), naming each, and exit 3 if it only adds
       (a new type, member at the end of a struct that starts with a size
       member the caller fills, enumerator, macro or function): re-record.
+      Not so the structs in EXACT, which the library takes at one size only.
       With a new soname every difference is expected: exit 3.
 
 The header is parsed, not compiled, so it has to stay as regular as it is:
@@ -151,6 +152,12 @@ def probe(path):
     return '\n'.join(out) + '\n'
 
 
+# These start with a size as well, but the library wants its own sizeof there
+# and v90mfax_cfg_default writes that much: one octet more breaks every program
+# built before. They grow into their `reserved` members, by index
+EXACT = {'v90mfax_cfg', 'v90mfax_status'}
+
+
 def compare(gold_path, now_path):
     gold = open(gold_path).read().splitlines()
     now = open(now_path).read().splitlines()
@@ -167,7 +174,7 @@ def compare(gold_path, now_path):
     g = {key(l): l for l in gold[1:]}
     n = {key(l): l for l in now[1:]}
     sized = {k.split()[1].split('.')[0] for k, l in g.items()
-             if k.startswith('field ') and k.endswith('.size') and l.split()[2] == '0'}
+             if k.startswith('field ') and k.endswith('.size') and l.split()[2] == '0'} - EXACT
     breaks, adds = [], []
     for k, l in g.items():
         if k not in n:
