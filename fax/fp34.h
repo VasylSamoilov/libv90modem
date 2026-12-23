@@ -99,12 +99,26 @@ int  fp34_retrain(fp34_t *p);
  * end that has hung up then ends in FAILED about half a minute later */
 void fp34_stop(fp34_t *p);
 
+/* At V8_NONE: 1 when the far end did V.8 with us (a CM or JM came) but has no
+ * V.34 fax or not the role that fits, so V.8 again brings nothing; 0 when no
+ * menu came: no V.8 there, or the exchange was spoilt */
+int  fp34_v8(const fp34_t *p);
+
 /* 0 until known */
 int  fp34_rate(const fp34_t *p);        /* primary channel, bit/s */
 int  fp34_sym_rate(const fp34_t *p);    /* its symbol rate: 2400 .. 3429 */
 int  fp34_cc_rate(const fp34_t *p);     /* control channel, bit/s */
 int  fp34_snr_db10(const fp34_t *p);    /* recipient, primary channel: 0.1 dB; -1 none */
 int  fp34_level(const fp34_t *p);       /* the received level, RMS */
+
+/* CI for the answerer that waits for the reply to its DIS (T.30 6.1.4), beside
+ * the V.21 receiver and without a pump: init, then every received sample. 1 at
+ * the second of two CI sequences in a row that name a fax call function,
+ * once for each burst of them (V.8 7.1 sends three or more, then a pause).
+ * After it fp34_init as the answerer sends ANSam */
+typedef struct fp34_ci fp34_ci_t;
+void fp34_ci_init(fp34_ci_t *c);
+int  fp34_ci_tick(fp34_ci_t *c, int16_t x);
 
 #include "fp34_priv.h"          /* the struct, for who allocates it */
 #endif

@@ -68,6 +68,34 @@ static int flags_heard(fp34_t *p, int16_t x)
     return p->u.v8.flags >= 4;
 }
 
+/* T.30 6.1.4: ten ONEs, a zero octet, the call function (V.8 Table 3) */
+void fp34_ci_init(fp34_ci_t *c)
+{
+    memset(c, 0, sizeof *c);
+    v21demod_init(&c->dem, V21L_MARK, V21L_SPACE, 8000, 300);
+    arx_init(&c->u, 8000, 300);
+    c->since = FP34_MS(1000);
+}
+
+int fp34_ci_tick(fp34_ci_t *c, int16_t x)
+{
+    int lev = v21demod_tick(&c->dem, x), o, first;
+    if (c->since < FP34_MS(1000)) c->since++;
+    if (c->dem.energy < v21demod_energy_of(&c->dem, 110)) lev = 1;
+    o = arx_tick(&c->u, lev);
+    if (o == ARX_NONE) return 0;
+    first = o != ARX_FRAMEERR && arx_pre_bits(&c->u) >= 8;
+    if (first) { c->sync = o == V8_SYNC_CI; return 0; }
+    if (!c->sync) return 0;
+    c->sync = 0;
+    if (o != (1 | 4 << 5) && o != (1 | 5 << 5)) { c->n = 0; return 0; }
+    /* a sequence is 30 bits, 100 ms */
+    if (c->n && o == c->last && c->since < FP34_MS(120)) { c->n = 0; c->since = 0; return 1; }
+    c->n = c->since >= FP34_MS(120);            /* (not the rest of a burst already told of) */
+    c->last = (uint8_t)o; c->since = 0;
+    return 0;
+}
+
 static void p2_begin(fp34_t *p, int entry)
 {
     int have = entry != FP34_P2_START;
@@ -81,6 +109,7 @@ static int16_t v8_tick(fp34_t *p, int16_t x)
     if (!p->calling) {
         v8ans_t *a = &p->u.v8.v.a;
         if (v8ans_tick(a, x, &y) != V8A_DONE) return y;
+        p->v8 = a->result != V8A_RES_NO_CM;
         /* without CJ the caller may still have heard the JM: its INFO0 says */
         if (a->result != V8A_RES_NO_CM && a->selected == 2) p2_begin(p, FP34_P2_START);
         else over(p, FP34_EV_V8_NONE);
@@ -89,6 +118,7 @@ static int16_t v8_tick(fp34_t *p, int16_t x)
         int listening = o->state == V8O_LISTEN;
         if (listening && flags_heard(p, x)) { over(p, FP34_EV_V8_NONE); return 0; }
         if (v8orig_tick(o, x, &y) == V8O_DONE) {
+            p->v8 = o->jm_seen != 0;
             if (o->result == V8O_RES_OK && o->selected == 2) p2_begin(p, FP34_P2_START);
             else over(p, FP34_EV_V8_NONE);
             return y;
@@ -582,6 +612,7 @@ int fp34_retrain(fp34_t *p)
 
 void fp34_stop(fp34_t *p) { p->req |= REQ_STOP; }
 
+int fp34_v8(const fp34_t *p) { return p->v8; }
 int fp34_rate(const fp34_t *p) { return p->rate; }
 int fp34_sym_rate(const fp34_t *p) { return p->rate ? p2_sr[p->line.sr] : 0; }
 int fp34_cc_rate(const fp34_t *p) { return p->cc_rate; }

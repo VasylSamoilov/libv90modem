@@ -8,6 +8,8 @@
 #include "../fp34.h"
 #include "../fpump.h"
 #include "v32line.h"
+#include "noise.h"
+#include "../../modem/v8orig.h"
 #include "../../modem/v8ans.h"
 
 #define MS(n) ((n) * 8)
@@ -235,6 +237,7 @@ static void t_v8(int part)
         fp34_init(&A.p, 0, i, &k.cfg, &cb, &A); fp34_init(&C.p, 1, i, &k.cfg, &cb, &C);
         for (n = 0; n < 12 * 8000 && !(A.dead && C.dead); n++) { int16_t y = fp34_tick(&A.p, c); c = fp34_tick(&C.p, a); a = y; }
         CHECK_EQ_I(A.cnt[FP34_EV_V8_NONE], 1); CHECK_EQ_I(C.cnt[FP34_EV_V8_NONE], 1);
+        CHECK_EQ_I(fp34_v8(&A.p), 1); CHECK_EQ_I(fp34_v8(&C.p), 1);
     }
     for (i = 0; i < 2; i++) {               /* what CM says (V.8 Table 3): 4 the caller sends the fax, 5 it receives */
         static const fp34_cb cb = { cc_get, cc_put, pc_get, pc_put, event };
@@ -260,13 +263,13 @@ static void t_v8(int part)
       CHECK_EQ_I(C.dead, 0);
       fp_tx_init(&ftx, FP_V21, 0, 0, 1500, flag_bit, NULL);
       for (n = 0; n < MS(1000) && !C.dead; n++) (void)fp34_tick(&C.p, fp_tx_tick(&ftx));
-      CHECK_EQ_I(C.cnt[FP34_EV_V8_NONE], 1);
+      CHECK_EQ_I(C.cnt[FP34_EV_V8_NONE], 1); CHECK_EQ_I(fp34_v8(&C.p), 0);
       CHECK(n < MS(600));                   /* before the second of preamble is over */
       /* CED, 2100 Hz without V.8's modulation */
       memset(&C, 0, sizeof C);
       fp34_init(&C.p, 1, 1, &k.cfg, &cb, &C);
       for (n = 0; n < MS(4000) && !C.dead; n++) (void)fp34_tick(&C.p, (int16_t)lrint(3000 * sin(2 * 3.14159265358979 * 2100 * n / 8000)));
-      CHECK_EQ_I(C.cnt[FP34_EV_V8_NONE], 1);
+      CHECK_EQ_I(C.cnt[FP34_EV_V8_NONE], 1); CHECK_EQ_I(fp34_v8(&C.p), 0);
       /* nobody: after tone_ms, and never without it */
       for (i = 0; i < 2; i++) {
           memset(&C, 0, sizeof C);
@@ -280,8 +283,83 @@ static void t_v8(int part)
       memset(&A, 0, sizeof A);
       fp34_init(&A.p, 0, 0, &k.cfg, &cb, &A);
       for (n = 0; n < MS(9000) && !A.dead; n++) (void)fp34_tick(&A.p, 0);
-      CHECK_EQ_I(A.cnt[FP34_EV_V8_NONE], 1); }
+      CHECK_EQ_I(A.cnt[FP34_EV_V8_NONE], 1); CHECK_EQ_I(fp34_v8(&A.p), 0); }
     plain(&k, 0); k.blocks = 1; k.cfg2.cng = 0; k.cfg2.ci = 1; run(&k); CHECK_EQ_I(trouble(), 0);
+}
+
+/* ---- CI beside V.21 (T.30 6.1.4) ---- */
+
+static int rbit(void *u) { return (int)(rnd(u) & 1); }
+
+/* the detector on ms of a sender's signal at gain/256: how often it fired */
+static int ci_count(v8orig_t *o, fp_tx_t *f, int ms, int gain, double noise, uint32_t seed)
+{
+    static fp34_ci_t d;
+    rng_t ns;
+    int32_t n;
+    int hits = 0;
+    rng_seed(&ns, seed);
+    fp34_ci_init(&d);
+    for (n = 0; n < MS(ms); n++) {
+        int16_t y = 0;
+        if (o) (void)v8orig_tick(o, 0, &y); else if (f) y = fp_tx_tick(f);
+        hits += fp34_ci_tick(&d, (int16_t)lrint(y * (double)gain / 256 + noise * rng_gauss(&ns)));
+    }
+    return hits;
+}
+
+static void t_ci(int part)
+{
+    static const fp_mode page[5] = { FP_V21, FP_V27_4800, FP_V29_9600, FP_V17_14400, FP_V17_7200 };
+    static const fp34_cb cb = { cc_get, cc_put, pc_get, pc_put, event };
+    static v8orig_t o;
+    static fp34_ci_t d;
+    v8orig_cfg oc;
+    call_t k;
+    uint32_t s = 5;
+    int32_t n;
+    int i, ms = 20000;
+#ifdef TEST_SHORT
+    ms = 4000;
+#endif
+    if (part) {                 /* what else is on the line then */
+        for (i = 0; i < 5; i++) {
+            fp_tx_init(&ftx, page[i], 0, 0, 3000, rbit, &s);
+            CHECK_EQ_I(ci_count(NULL, &ftx, ms, 256, 5, 1), 0);
+        }
+        CHECK_EQ_I(ci_count(NULL, NULL, ms, 256, 1000, 2), 0);
+        return;
+    }
+    for (i = 0; i < 8; i++) {   /* call functions 0 to 7: fax is 4 and 5. Four bursts in 5.2 s, one count each */
+        int j;
+        for (j = 0; j < 3; j++) {
+            static const int gain[3] = { 256, 64, 12 };
+            memset(&oc, 0, sizeof oc);
+            oc.amp = 4000; oc.send_ci = 1; oc.tone_ms = 100000;
+            oc.local.call_function = (uint8_t)i; oc.local.modes = V8_MOD_V34HD; oc.local.n_mod_octets = 3;
+            v8orig_init(&o, &oc);
+            n = ci_count(&o, NULL, 5200, gain[j], 4, (uint32_t)(i + 1));
+            CHECK_EQ_I(n, i == 4 || i == 5 ? o.ci_sent / 3 : 0);
+            CHECK(o.ci_sent >= 9);
+        }
+    }
+    for (i = 0; i < 4; i++) {   /* DIS answered with CI: the pump starts there, and it is a V.34 call */
+        int16_t a = 0, c = 0;
+        int up = 0;
+        plain(&k, i & 1); K = &k;
+        k.cfg.cng = 0; k.cfg.ci = 1;
+        memset(&A, 0, sizeof A); memset(&C, 0, sizeof C); A.lf = 1; C.lf = 5;
+        fp34_init(&C.p, 1, i & 1, &k.cfg, &cb, &C);
+        for (n = 0; n < MS(100 + 370 * i); n++) (void)fp34_tick(&C.p, 0);
+        fp34_ci_init(&d);
+        for (n = 0; n < MS(15000) && !(A.cnt[FP34_EV_CC_UP] && C.cnt[FP34_EV_CC_UP]); n++) {
+            int16_t y = 0;
+            if (up) y = fp34_tick(&A.p, c);
+            else if (fp34_ci_tick(&d, c)) { up = 1; fp34_init(&A.p, 0, !(i & 1), &k.cfg2, &cb, &A); }
+            c = fp34_tick(&C.p, a); a = y;
+        }
+        CHECK_EQ_I(up, 1); CHECK_EQ_I(A.cnt[FP34_EV_CC_UP], 1); CHECK_EQ_I(C.cnt[FP34_EV_CC_UP], 1);
+    }
 }
 
 /* ---- calls ---- */
@@ -403,7 +481,7 @@ static void t_requests(int part)
 int main(int argc, char **argv)
 {
     static const struct { void (*f)(int part); int part; } c[] = {
-        { t_pph, 0 }, { t_pph, 1 }, { t_v8, 0 },
+        { t_pph, 0 }, { t_pph, 1 }, { t_v8, 0 }, { t_ci, 0 }, { t_ci, 1 },
         { t_rates, 0 }, { t_rates, 1 }, { t_rates, 2 }, { t_rates, 3 }, { t_rates, 4 }, { t_rates, 5 },
         { t_lines, 0 }, { t_lines, 1 }, { t_packets, 0 }, { t_packets, 1 }, { t_packets, 2 }, { t_packets, 3 },
         { t_long, 0 }, { t_long, 1 }, { t_requests, 0 }, { t_requests, 1 }, { t_requests, 2 }, { t_requests, 3 },
