@@ -189,6 +189,8 @@ static const kase K[] = {
 #define NONE_HOME (NCASE + 1)
 #define STOPPED   (NCASE + 2)
 #define ARGS      (NCASE + 3)
+#define COLOUR    (NCASE + 4)
+#define LAST      COLOUR
 
 typedef struct { v90mfax_t *f; const kase *k; long t; } caller;
 static double peer(void *u, double rx)
@@ -344,6 +346,16 @@ static void args(void)
     v90mfax_cfg_default(&c); c.tx_level = 0; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.max_width = 1000; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); memset(c.id, '1', sizeof c.id); CHECK(!v90mfax_create(&c, NULL));
+    /* JBIG and JPEG: with ecm, JPEG with 200 dots an inch, known kinds; V.34 with ecm */
+    v90mfax_cfg_default(&c); CHECK_EQ_I(c.codings, 7); CHECK_EQ_I(c.rates, 7);
+    v90mfax_cfg_default(&c); c.codings = 7 | 1u << V90MFAX_JBIG | 1u << V90MFAX_JPEG | V90MFAX_TAKES(0x7F);
+    { v90mfax_t *f = v90mfax_create(&c, &err); CHECK(f && err == V90MFAX_OK); v90mfax_destroy(f); }
+    c.ecm = 0; CHECK(!v90mfax_create(&c, NULL));
+    c.ecm = 1; c.resolutions = V90MFAX_RES_300; CHECK(!v90mfax_create(&c, NULL));
+    v90mfax_cfg_default(&c); c.codings = 7 | 1u << 5; CHECK(!v90mfax_create(&c, NULL));
+    c.codings = 7 | V90MFAX_TAKES(0x80); CHECK(!v90mfax_create(&c, NULL));
+    v90mfax_cfg_default(&c); c.rates = 7 | V90MFAX_V34; c.ecm = 0; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+    v90mfax_cfg_default(&c); c.rates = 7 | 0x10; CHECK(!v90mfax_create(&c, NULL));
     CHECK(!v90mfax_create(NULL, NULL));
     CHECK_EQ_I(v90mfax_run(NULL, NULL, NULL, 0), V90MFAX_EINVAL);
     CHECK_EQ_I(v90mfax_get_status(NULL, &st), V90MFAX_EINVAL);
@@ -352,12 +364,87 @@ static void args(void)
     CHECK(!v90mfax_dec_create(-1, 1728, NULL, NULL));
 }
 
+/* A page that is only octets, JPEG or JBIG, over a line without faults. The
+ * program has it as MMR too, when it is asked for that */
+typedef struct {
+    v90mfax_page page; int began, asked, at, as; long pos;
+    int ngot, good, begun; v90mfax_page gp; uint8_t got[40000];
+} raw_side;
+static uint8_t raw_octet(long i, int coding) { uint32_t h = (uint32_t)(i + 1000003L * coding) * 2654435761u; return (uint8_t)(h >> 24); }
+static int raw_next(void *u, v90mfax_page *p, const v90mfax_page *want)
+{
+    raw_side *s = u;
+    if (!want && s->began) return 0;
+    s->began = 1; s->pos = 0;
+    *p = s->page;
+    if (want) { s->asked++; *p = *want; }
+    s->as = p->coding;
+    return 1;
+}
+static int raw_read(void *u, uint8_t *b, int max)
+{
+    raw_side *s = u;
+    int n = 0;
+    while (n < max && s->pos < 20000) b[n++] = raw_octet(s->pos++, s->as);
+    return n;
+}
+static void raw_begin(void *u, const v90mfax_page *p) { raw_side *s = u; s->gp = *p; s->ngot = 0; s->begun++; }
+static void raw_write(void *u, const uint8_t *b, int n)
+{
+    raw_side *s = u;
+    if (s->ngot + n <= (int)sizeof s->got) memcpy(s->got + s->ngot, b, (size_t)n);
+    s->ngot += n;
+}
+static void raw_end(void *u, int good, long rows, long bad) { raw_side *s = u; (void)bad; s->good += good; CHECK_EQ_I(rows, -1); }
+
+static void colour(void)
+{
+    static const struct { int coding, kind; unsigned takes; int got, gkind; } r[] = {
+        { V90MFAX_JPEG, V90MFAX_K_COLOUR | V90MFAX_K_TABLES, 1u << V90MFAX_JPEG | V90MFAX_TAKES(V90MFAX_K_COLOUR), V90MFAX_JPEG, V90MFAX_K_COLOUR | V90MFAX_K_TABLES },
+        { V90MFAX_JPEG, V90MFAX_K_COLOUR, 1u << V90MFAX_JPEG, V90MFAX_JPEG, 0 },
+        { V90MFAX_JBIG, 0, 1u << V90MFAX_JBIG, V90MFAX_JBIG, 0 },
+        { V90MFAX_JPEG, V90MFAX_K_COLOUR, 0, V90MFAX_MMR, 0 },          /* a program that asks for nothing new */
+    };
+    unsigned k;
+    for (k = 0; k < sizeof r / sizeof *r; k++) {
+        raw_side *a = calloc(1, sizeof *a), *b = calloc(1, sizeof *b);
+        v90mfax_cfg ca, cb;
+        v90mfax_t *fa, *fb;
+        int16_t x[160] = { 0 }, y[160] = { 0 };
+        long t, i, wrong = 0;
+        v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
+        ca.calling = 1; ca.user = a; cb.user = b;
+        ca.next_page = raw_next; ca.read = raw_read;
+        cb.page_begin = raw_begin; cb.write = raw_write; cb.page_end = raw_end;
+        cb.codings |= r[k].takes;
+        a->page.width = 1728; a->page.xres = a->page.yres = 7874; a->page.coding = r[k].coding;
+        a->page.reserved[V90MFAX_PAGE_KIND] = r[k].kind;
+        fa = v90mfax_create(&ca, NULL); fb = v90mfax_create(&cb, NULL);
+        CHECK(fa && fb);
+        for (t = 0; t < 50 * 120 && v90mfax_ended(fa) == V90MFAX_RUNNING; t++) {
+            int16_t z[160];
+            v90mfax_run(fa, y, z, 160); v90mfax_run(fb, x, y, 160);
+            memcpy(x, z, sizeof x);
+        }
+        for (; t < 50 * 130 && v90mfax_ended(fb) == V90MFAX_RUNNING; t++) { memset(x, 0, sizeof x); v90mfax_run(fb, x, y, 160); }
+        printf("  a page of coding %d kind 0x%02x arrives as %d kind 0x%02x, asked %d times\n", r[k].coding, (unsigned)r[k].kind, b->gp.coding, (unsigned)b->gp.reserved[0], a->asked);
+        CHECK_EQ_I(v90mfax_ended(fa), V90MFAX_DONE); CHECK_EQ_I(v90mfax_ended(fb), V90MFAX_DONE);
+        CHECK_EQ_I(b->good, 1); CHECK_EQ_I(b->begun, 1);
+        CHECK_EQ_I(b->gp.coding, r[k].got); CHECK_EQ_I(b->gp.reserved[V90MFAX_PAGE_KIND], r[k].gkind);
+        CHECK_EQ_I(a->asked, r[k].got != r[k].coding || r[k].gkind != r[k].kind);
+        CHECK(b->ngot >= 20000 && b->ngot < 20256);
+        for (i = 0; i < 20000 && i < b->ngot; i++) wrong += b->got[i] != raw_octet(i, r[k].got);
+        CHECK_EQ_I(wrong, 0);
+        v90mfax_destroy(fa); v90mfax_destroy(fb); free(a); free(b);
+    }
+}
+
 int main(int argc, char **argv)
 {
     int i, one = 0;
-    if (argc > 1 && !strcmp(argv[1], "--cases")) { printf("%d\n", ARGS); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "--cases")) { printf("%d\n", LAST); return 0; }
     if (argc > 1) one = atoi(argv[1]);
-    if (one < 0 || one > ARGS) return 2;
+    if (one < 0 || one > LAST) return 2;
     for (i = 1; i <= NCASE; i++) {
 #ifdef TEST_SHORT
         if (i != 1 && i != 4 && i != 6 && i != 8) continue;     /* V.17, V.29, V.27 ter; ECM and not */
@@ -367,6 +454,7 @@ int main(int argc, char **argv)
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
     if (!one || one == ARGS) args();
+    if (!one || one == COLOUR) colour();
     printf("test_v90mfax: %d checks, %d failures\n", t_checks, t_fails);
     return t_fails != 0;
 }

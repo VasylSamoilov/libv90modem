@@ -12,7 +12,10 @@ What it does:
 | Procedure | T.30, Group 3: the caller sends, the called machine receives |
 | Rates | V.27ter 2400 and 4800, V.29 7200 and 9600, V.17 7200 to 14400 bit/s, falling back when the training fails or a page is refused |
 | Pages | MH, MR (T.4) and MMR (T.6); A4, B4 and A3 width; standard, fine and superfine, 300 and 400 dots an inch |
-| Error correction | T.30 Annex A (ECM), 256- and 64-octet frames; MMR needs it |
+| Error correction | T.30 Annex A (ECM), 256- and 64-octet frames; MMR, JBIG, JPEG and Super G3 need it |
+| On request: Super G3 | T.30 Annex F over V.8 and V.34 half duplex, 2400 to 33600 bit/s; a far end without it gets the rates above |
+| On request: JBIG | T.85, stripes of 128 rows or any height |
+| On request: grey and colour | JPEG (T.4 Annex E): L* or L*a*b*, 8 or 12 bits, 100 to 400 dots an inch |
 
 ## A call
 
@@ -50,6 +53,52 @@ it is: `next_page` is then called with `want`, the form it can take. Another
 coding is only a matter of encoding the rows again; another width or
 resolution means scaling the picture, and a program that does not returns 0.
 
+## Super G3
+
+Add `V90MFAX_V34` to `rates` (with `ecm`; `V90MFAX_EINVAL` where the library
+was built without its V.34 pump). The call then begins with V.8: the called
+side answers with ANSam, and when both have V.34 fax everything up to the end
+goes over it. When the far end has no V.8, or has it without V.34 fax, the
+call goes on as without the option. A far end that is found to have V.8 only
+by its DIS (bit 6) is called again with CI, once.
+
+There is no training check (TCF) over V.34: the rate is what the two pumps
+agreed on. When frames arrive damaged the receiver asks for a lower one at
+the next turn, by 2400 bit/s, or 4800 when over half were bad; the sender
+does after the second request for the same block. It never goes up again
+during a call. `bitrate` in the status is the page channel's.
+
+## JBIG, grey and colour
+
+These pages cross the API as the octets of a file, and the page says what
+they are:
+
+```c
+p->coding = V90MFAX_JPEG;
+p->xres = p->yres = 7874;                       /* 200 dots an inch */
+p->reserved[V90MFAX_PAGE_KIND] = V90MFAX_K_COLOUR;
+```
+
+To receive them, ask for them; a program that does not is never sent any:
+
+```c
+c.codings |= 1u << V90MFAX_JBIG;
+c.codings |= 1u << V90MFAX_JPEG | V90MFAX_TAKES(V90MFAX_K_COLOUR | V90MFAX_K_FULL);
+```
+
+Without `V90MFAX_K_COLOUR` only grey is offered. What the far end did not say
+it takes is not sent to it: `next_page` is called with `want`, first as a
+lesser JPEG (grey for colour, 8 bits for 12, one a* and b* for four pixels,
+a lower resolution), and if the program returns 0, in the best black and
+white coding that both have among `codings`, down to MH. If it returns 0 to
+all, the call ends in `V90MFAX_INCOMPATIBLE`.
+
+A fax JPEG is not a camera's: its samples are CIELAB (T.42) and it has a
+`G3FAX` marker. The session does not look into the octets, sending or
+receiving. A JPEG page may have zeros after its end marker (T.4 E.6.1).
+`fax_pipe -b -j receive DIR` stores both kinds as they come, and
+`fax_pipe send` takes such files beside PBM ones.
+
 ## With error correction and without
 
 With it (`ecm`, the default) what arrives is octet for octet what was sent.
@@ -83,8 +132,10 @@ the call goes on.
   Robotics modem's, and BinModem's signal reads as if it had none; with ours
   taken out all three calls tried with it went through.
 - Not there: polling (the called machine sends), subaddresses and passwords
-  (SUB, SEP, PWD), colour and grey, JBIG, Super G3 (V.34 half duplex),
-  T.38, V.33 and Group 1 and 2.
+  (SUB, SEP, PWD), T.38, V.33 and Group 1 and 2. In colour: 600 dots an
+  inch and more, MRC (T.44), T.43 and sYCC.
+- Super G3, JBIG and JPEG have met only our own machine so far, and that on
+  simulated lines.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in
   `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.

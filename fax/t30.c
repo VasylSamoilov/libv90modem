@@ -380,7 +380,7 @@ static void start_v34(t30_t *s, int ci)
 /* the call is over and nobody said so */
 static int gone(const t30_t *s)
 {
-    return s->cfg.sending ? T30_LOST : s->done ? T30_OK : s->rejected ? T30_PAGE_REJECTED : T30_LOST;
+    return s->done ? T30_OK : s->rejected ? T30_PAGE_REJECTED : T30_LOST;
 }
 
 /* a block's longest time, its headers and stuffed zeros, ms */

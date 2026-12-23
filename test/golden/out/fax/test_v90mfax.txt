@@ -15,4 +15,8 @@
   a short page unheard        41 s, 12000 bit/s, ecm 0, pages 3/3 of 3, end 0/0, snr 36.5, rewound 1
   alone, calling 0: end 3 after 40 s
   alone, calling 1: end 2 after 61 s
-test_v90mfax: 474 checks, 0 failures
+  a page of coding 4 kind 0x21 arrives as 4 kind 0x21, asked 0 times
+  a page of coding 4 kind 0x01 arrives as 4 kind 0x00, asked 1 times
+  a page of coding 3 kind 0x00 arrives as 3 kind 0x00, asked 0 times
+  a page of coding 4 kind 0x01 arrives as 2 kind 0x00, asked 1 times
+test_v90mfax: 528 checks, 0 failures

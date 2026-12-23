@@ -10,6 +10,9 @@
 #include "fpump.h"
 #include "t4.h"
 #include "t30.h"
+#ifdef V90M_FAX_FP34
+#include "fp34.h"
+#endif
 
 #define LEVEL_MAX 11000         /* V.17's peaks still fit 16 bits */
 
@@ -17,6 +20,10 @@ struct v90mfax {
     t30_t       s;
     fp_tx_t     tx;
     fp_rx_t     rx21, rx;
+#ifdef V90M_FAX_FP34
+    fp34_t      p34;
+    unsigned    modes;          /* what V.8 names beside V.34 */
+#endif
     v90mfax_cfg cfg;
     t30_line    what;
     fp_mode     mode;           /* sent, or the page's listened for */
@@ -31,6 +38,50 @@ struct v90mfax {
 
 /* T.30's CNG 1100 Hz (4.2.3.1), CED 2100 Hz (4.1.1) */
 #define TONE(hz) ((uint32_t)(((uint64_t)(hz) << 32) / 8000u))
+
+#ifdef V90M_FAX_FP34
+static void on_event34(void *user, fp34_event what)
+{
+    v90mfax_t *f = user;
+    switch (what) {
+    case FP34_EV_V8_NONE: t30_v34_event(&f->s, T30_EV_NO_V34, fp34_v8(&f->p34)); break;
+    case FP34_EV_CC_UP:   t30_v34_event(&f->s, T30_EV_CC_UP, fp34_rate(&f->p34)); break;
+    case FP34_EV_PC_UP:   t30_v34_event(&f->s, T30_EV_PC_UP, 0); break;
+    case FP34_EV_PC_DOWN:
+        if (!f->cfg.calling) { f->snr = fp34_snr_db10(&f->p34); f->level = fp34_level(&f->p34); }
+        t30_v34_event(&f->s, T30_EV_PC_DOWN, 0);
+        break;
+    case FP34_EV_RETRAIN: t30_v34_event(&f->s, T30_EV_RETRAIN, 0); break;
+    case FP34_EV_FAILED:  t30_v34_event(&f->s, T30_EV_FAILED, 0); break;
+    default: break;
+    }
+}
+
+/* first: the caller sends CNG and waits a minute; after a DIS that says V.8:
+ * CI, and the far end answers it soon or not at all */
+static void start34(v90mfax_t *f, int ci)
+{
+    static const fp34_cb cb = { t30_cc_get, t30_cc_put, t30_getbit, t30_putbit_page, on_event34 };
+    fp34_cfg c;
+    memset(&c, 0, sizeof c);
+    c.level = f->cfg.tx_level;
+    c.modes = f->modes;
+    c.cng = !ci; c.ci = ci;
+    c.tone_ms = ci ? 8000 : 60000;
+    fp34_init(&f->p34, f->cfg.calling != 0, f->cfg.calling != 0, &c, &cb, f);
+}
+
+static void on_v34(void *user, t30_v34 what, int arg)
+{
+    v90mfax_t *f = user;
+    switch (what) {
+    case T30_V34_PRIMARY: fp34_primary(&f->p34); break;
+    case T30_V34_CONTROL: fp34_control(&f->p34); break;
+    case T30_V34_RATES:   fp34_rates(&f->p34, arg); break;
+    case T30_V34_RETRAIN: fp34_retrain(&f->p34); break;
+    }
+}
+#endif
 
 static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
 {
@@ -55,6 +106,9 @@ static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
         f->dc = f->pw = 0;
         f->loud = 0;
         break;
+#ifdef V90M_FAX_FP34
+    case T30_LINE_V34: start34(f, short_train); break;
+#endif
     default: break;
     }
 }
@@ -115,6 +169,9 @@ int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
             if (!f->sent && fp_tx_done(&f->tx)) { f->sent = 1; t30_sent(&f->s); }
             break;
         case T30_LINE_LISTEN: listen(f, x); break;
+#ifdef V90M_FAX_FP34
+        case T30_LINE_V34: y = fp34_tick(&f->p34, x); break;
+#endif
         default: break;
         }
         tx[i] = y;
@@ -124,17 +181,22 @@ int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
 
 /* ---- the session's callbacks, its page made the API's ---- */
 
+#define KINDS 0x7Fu             /* V90MFAX_K_*, all */
+
 static void page_out(v90mfax_page *q, const t30_page *p)
 {
     memset(q, 0, sizeof *q);
     q->width = p->width; q->xres = p->xres; q->yres = p->yres;
     q->coding = p->coding; q->length_mm = p->length_mm;
+    q->reserved[V90MFAX_PAGE_KIND] = (int)p->kind;
 }
 static int page_in(t30_page *p, const v90mfax_page *q)
 {
-    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_MMR) return 0;
+    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_JPEG) return 0;
     p->width = q->width; p->xres = q->xres; p->yres = q->yres;
     p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
+    /* only a program that knows of JBIG and JPEG writes anything there */
+    p->kind = q->coding > V90MFAX_MMR ? (unsigned)q->reserved[V90MFAX_PAGE_KIND] & KINDS : 0;
     return 1;
 }
 
@@ -223,6 +285,24 @@ static int ends(const char *s, size_t n)
     return n != 0;
 }
 
+/* JBIG and JPEG need ecm (T.30 Table 2 notes 17, 25), taking JPEG 200 dots an
+ * inch as well, V.34 ecm (Annex F) */
+static int codings_ok(const v90mfax_cfg *c)
+{
+    const unsigned jbig = 1u << V90MFAX_JBIG, jpeg = 1u << V90MFAX_JPEG;
+    if (!(c->codings & 1u << V90MFAX_MH) || (c->codings & ~(0x1Fu | V90MFAX_TAKES(KINDS)))) return 0;
+    if ((c->codings & (jbig | jpeg)) && !c->ecm) return 0;
+    return c->calling || !(c->codings & jpeg) || (c->resolutions & V90MFAX_RES_FINE);
+}
+static int rates_ok(const v90mfax_cfg *c)
+{
+    unsigned all = V90MFAX_RATES_ALL;
+#ifdef V90M_FAX_FP34
+    if (c->ecm) all |= V90MFAX_V34;
+#endif
+    return (c->rates & V90MFAX_V27TER) && !(c->rates & ~all);
+}
+
 size_t v90mfax_size(void) { return sizeof(v90mfax_t); }
 
 int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
@@ -230,8 +310,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     t30_cfg c;
     t30_pump pump;
     if (!f || !cfg || cfg->size != sizeof *cfg) return V90MFAX_EINVAL;
-    if (cfg->tx_level < 1 || cfg->tx_level > LEVEL_MAX || !(cfg->rates & V90MFAX_V27TER)
-        || (cfg->rates & ~V90MFAX_RATES_ALL) || !(cfg->codings & 1u << V90MFAX_MH) || cfg->codings > 7
+    if (cfg->tx_level < 1 || cfg->tx_level > LEVEL_MAX || !rates_ok(cfg) || !codings_ok(cfg)
         || !ends(cfg->id, sizeof cfg->id)
         || (cfg->max_width != 1728 && cfg->max_width != 2048 && cfg->max_width != 2432)
         || (cfg->calling && (!cfg->next_page || !cfg->read))) return V90MFAX_EINVAL;
@@ -245,7 +324,8 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     if (cfg->rates & V90MFAX_V29) c.modes |= 1u << FP_V29_7200 | 1u << FP_V29_9600;
     if (cfg->rates & V90MFAX_V17)
         c.modes |= 1u << FP_V17_7200 | 1u << FP_V17_9600 | 1u << FP_V17_12000 | 1u << FP_V17_14400;
-    c.codings = cfg->codings;           /* the same numbers: the check below */
+    c.codings = cfg->codings & 0x1Fu;   /* the same numbers: the check below */
+    c.kinds = cfg->codings >> 8 & KINDS;
     c.ecm = cfg->ecm != 0;
     c.max_width = cfg->max_width;
     c.resolutions = T30_RES_STD | cfg->resolutions;
@@ -257,10 +337,19 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     c.rewind = cfg->rewind ? cb_rewind : NULL;
     c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended;
     pump.user = f; pump.line = on_line; pump.v34 = NULL;
+#ifdef V90M_FAX_FP34
+    pump.v34 = on_v34;
+    f->modes = c.modes;
+    c.v34 = (cfg->rates & V90MFAX_V34) != 0;
+#endif
     return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR
     && T30_RES_FINE == V90MFAX_RES_FINE && T30_RES_SFINE == V90MFAX_RES_SFINE && T30_RES_300 == V90MFAX_RES_300
+    && (int)T30_JBIG == V90MFAX_JBIG && (int)T30_JPEG == V90MFAX_JPEG && T30_RES_100 == V90MFAX_RES_100
+    && T30_K_COLOUR == V90MFAX_K_COLOUR && T30_K_12BIT == V90MFAX_K_12BIT && T30_K_FULL == V90MFAX_K_FULL
+    && T30_K_ILLUM == V90MFAX_K_ILLUM && T30_K_GAMUT == V90MFAX_K_GAMUT && T30_K_TABLES == V90MFAX_K_TABLES
+    && T30_K_L0 == V90MFAX_K_L0
     && T30_RES_400 == V90MFAX_RES_400 && V90MFAX_MAX_WIDTH == T4_MAX_WIDTH && V90MFAX_ROW_MAX >= T4_ENC_MAX ? 1 : -1];
 
 v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err)

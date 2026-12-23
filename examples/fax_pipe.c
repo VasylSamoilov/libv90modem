@@ -2,17 +2,22 @@
  * little-endian, what is heard), 160 out (what is said), and so on until the
  * call is over. Whatever carries a call can be put around it.
  *
- *   fax_pipe [options] send PAGE.pbm ...   we placed the call
- *   fax_pipe [options] receive DIR         we were called: DIR/page-1.pbm ...
+ *   fax_pipe [options] send PAGE ...   we placed the call
+ *   fax_pipe [options] receive DIR     we were called: DIR/page-1.pbm ...
  *
  *   -s        the pages are in standard resolution (fine unless given)
  *   -n        no error correction
- *   -r N      rates: 1 V.27ter, 2 V.29, 4 V.17, added up (7)
+ *   -r N      rates: 1 V.27ter, 2 V.29, 4 V.17, 8 V.34 (Super G3), added up (7)
  *   -c N      coding: 0 MH, 1 MR, 2 MMR, what is offered up to it (2)
+ *   -b        receiving: JBIG is taken, as DIR/page-1.jbg ...
+ *   -j        receiving: JPEG, grey and colour, as DIR/page-1.jpg ...
  *   -t        talker echo protection
  *   -i TEXT   our number
  *
- * Pages are P4 PBM files 1728, 2048 or 2432 pixels wide. */
+ * Pages are P4 PBM files 1728, 2048 or 2432 pixels wide. JBIG files (T.85's
+ * profile, those widths) and JPEG files are sent as they are, and only if the
+ * far end takes them so. The JPEG ones are fax's own (T.4 Annex E: L*a*b*,
+ * with a G3FAX marker), not a camera's; so are those received. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +25,8 @@
 
 typedef struct {
     char **file; int files, at;         /* sending: `at` is the page we are at, -1 before the first */
-    int yres, coding;
+    int yres, coding;                   /* of the PBM files */
+    int as_is;                          /* this page is a JBIG or JPEG file */
     FILE *in; int width, height, y, done;
     v90mfax_enc_t *enc;
     uint8_t buf[V90MFAX_ROW_MAX]; int have, pos;
@@ -53,15 +59,77 @@ static FILE *open_pbm(const char *name, int *w, int *h)
     return NULL;
 }
 
+static int get2(FILE *f) { int a = getc(f), b = getc(f); return a == EOF || b == EOF ? -1 : a << 8 | b; }
+
+/* A fax JPEG's parameters, from its G3FAX and frame markers */
+static int jpeg_params(FILE *f, v90mfax_page *p)
+{
+    int dpi = 0, kind = 0;
+    if (get2(f) != 0xFFD8) return 0;
+    for (;;) {
+        int m = get2(f), len = get2(f), i;
+        long next = ftell(f) + len - 2;
+        if (m < 0xFF01 || len < 2) return 0;
+        if (m == 0xFFE1 && len >= 8) {
+            char id[6];
+            if (fread(id, 1, 6, f) == 6 && !memcmp(id, "G3FAX", 5)) {
+                if (id[5] == 0) { get2(f); dpi = get2(f); }
+                if (id[5] == 1) kind |= V90MFAX_K_GAMUT;
+                if (id[5] == 2) kind |= V90MFAX_K_ILLUM;
+            }
+        } else if (m == 0xFFC0 || m == 0xFFC1) {
+            int bits = getc(f), n;
+            get2(f);                    /* the height: 0 when a DNL marker has it */
+            p->width = get2(f);
+            n = getc(f);
+            if (n != 1 && n != 3) return 0;
+            if (n == 3) {
+                kind |= V90MFAX_K_COLOUR;
+                getc(f);
+                i = getc(f);            /* L*'s sampling: 2 by 2, or as a* and b* */
+                if (i == 0x11) kind |= V90MFAX_K_FULL; else if (i != 0x22) return 0;
+            }
+            if (bits == 12) kind |= V90MFAX_K_12BIT; else if (bits != 8) return 0;
+            if (dpi != 100 && dpi != 200 && dpi != 300 && dpi != 400) return 0;
+            p->xres = p->yres = dpi == 100 ? 3937 : dpi == 200 ? 7874 : dpi == 300 ? 11811 : 15748;
+            p->coding = V90MFAX_JPEG;
+            p->reserved[V90MFAX_PAGE_KIND] = kind;
+            return 1;
+        } else if (m == 0xFFDA || m == 0xFFD9) return 0;
+        if (fseek(f, next, SEEK_SET)) return 0;
+    }
+}
+
+/* T.82's header: 20 octets */
+static int jbig_params(FILE *f, int yres, v90mfax_page *p)
+{
+    uint8_t h[20];
+    if (fread(h, 1, sizeof h, f) != sizeof h || h[0] || h[1] || h[2] != 1 || h[4] || h[5]) return 0;
+    p->width = h[6] << 8 | h[7];
+    p->xres = 8031; p->yres = yres;
+    p->coding = V90MFAX_JBIG;
+    if (h[12] || h[13] || h[14] || h[15] != 128) p->reserved[V90MFAX_PAGE_KIND] = V90MFAX_K_L0;
+    return p->width == 1728 || p->width == 2048 || p->width == 2432;
+}
+
 static int page_params(const job *j, int i, v90mfax_page *p)
 {
-    int w, h;
-    FILE *f = i < j->files ? open_pbm(j->file[i], &w, &h) : NULL;
-    if (!f) return 0;
-    fclose(f);
+    int w, h, ok;
+    FILE *f;
+    if (i >= j->files) return 0;
     memset(p, 0, sizeof *p);
-    p->width = w; p->xres = 8031; p->yres = j->yres; p->coding = j->coding;
-    return 1;
+    f = open_pbm(j->file[i], &w, &h);
+    if (f) {
+        fclose(f);
+        p->width = w; p->xres = 8031; p->yres = j->yres; p->coding = j->coding;
+        return 1;
+    }
+    if (!(f = fopen(j->file[i], "rb"))) return 0;
+    w = getc(f);
+    rewind(f);
+    ok = w == 0xFF ? jpeg_params(f, p) : jbig_params(f, j->yres, p);
+    fclose(f);
+    return ok;
 }
 
 /* the page `at` from its first row, in this coding */
@@ -70,11 +138,14 @@ static int begin(job *j, int coding)
     if (j->in) fclose(j->in);
     v90mfax_enc_destroy(j->enc);
     j->enc = NULL;
+    j->done = j->have = j->pos = 0;
+    j->as_is = coding > V90MFAX_MMR;
+    if (j->as_is) return (j->in = fopen(j->file[j->at], "rb")) != NULL;
+    j->coding = coding;
     j->in = open_pbm(j->file[j->at], &j->width, &j->height);
     if (!j->in) return 0;
     j->enc = v90mfax_enc_create(coding, j->width, j->yres);
-    j->coding = coding;
-    j->y = j->done = j->have = j->pos = 0;
+    j->y = 0;
     return j->enc != NULL;
 }
 
@@ -82,8 +153,9 @@ static int next_page(void *u, v90mfax_page *p, const v90mfax_page *want)
 {
     job *j = u;
     if (want) {
-        /* any coding, but the picture is not scaled */
-        if (!page_params(j, j->at, p) || want->width != p->width || want->yres != p->yres) return 0;
+        /* any coding, but the picture is not scaled, and JBIG and JPEG are
+         * not taken apart */
+        if (!page_params(j, j->at, p) || p->coding > V90MFAX_MMR || want->width != p->width || want->yres != p->yres) return 0;
         p->coding = want->coding;
         return begin(j, want->coding);
     }
@@ -93,12 +165,13 @@ static int next_page(void *u, v90mfax_page *p, const v90mfax_page *want)
 }
 
 static int peek_page(void *u, v90mfax_page *p) { job *j = u; return page_params(j, j->at + 1, p); }
-static void rewind_page(void *u) { job *j = u; begin(j, j->coding); }
+static void rewind_page(void *u) { job *j = u; begin(j, j->as_is ? V90MFAX_JBIG : j->coding); }
 
 static int read_page(void *u, uint8_t *out, int max)
 {
     job *j = u;
     int n = 0;
+    if (j->as_is) return j->in ? (int)fread(out, 1, (size_t)max, j->in) : 0;
     while (n < max) {
         if (j->pos < j->have) { out[n++] = j->buf[j->pos++]; continue; }
         if (j->done || !j->enc) break;
@@ -129,22 +202,36 @@ static void header(job *j) { fprintf(j->out, "P4\n%d %10ld\n", j->out_width, j->
 static void page_begin(void *u, const v90mfax_page *p)
 {
     job *j = u;
-    snprintf(j->name, sizeof j->name, "%s/page-%d.pbm", j->dir, j->good + 1);
+    snprintf(j->name, sizeof j->name, "%s/page-%d.%s", j->dir, j->good + 1,
+             p->coding == V90MFAX_JPEG ? "jpg" : p->coding == V90MFAX_JBIG ? "jbg" : "pbm");
     j->out = fopen(j->name, "wb");
     j->rows = 0; j->out_width = p->width;
+    fprintf(stderr, "page %d begins: %d wide, %d rows a metre, coding %d", j->good + 1, p->width, p->yres, p->coding);
+    if (p->coding > V90MFAX_MMR) fprintf(stderr, " kind 0x%02x", (unsigned)p->reserved[V90MFAX_PAGE_KIND]);
+    fprintf(stderr, "\n");
+    if (p->coding > V90MFAX_MMR) return;
     if (j->out) header(j);              /* the height is put right at the end */
     j->dec = v90mfax_dec_create(p->coding, p->width, row_in, j);
-    fprintf(stderr, "page %d begins: %d wide, %d rows a metre, coding %d\n", j->good + 1, p->width, p->yres, p->coding);
 }
 
-static void write_page(void *u, const uint8_t *b, int n) { job *j = u; if (j->dec) v90mfax_dec_write(j->dec, b, (size_t)n); }
+static void write_page(void *u, const uint8_t *b, int n)
+{
+    job *j = u;
+    if (j->dec) v90mfax_dec_write(j->dec, b, (size_t)n);
+    else if (j->out) fwrite(b, 1, (size_t)n, j->out);
+}
 
 static void page_end(void *u, int good, long rows, long bad)
 {
     job *j = u;
     long decoded, wrong = 0;
     (void)rows; (void)bad;
-    if (!j->dec) return;
+    if (!j->dec) {
+        if (j->out) { fclose(j->out); j->out = NULL; }
+        fprintf(stderr, "page %d ends: %s\n", j->good + 1, good ? "good" : "not good");
+        if (good) j->good++;
+        return;
+    }
     decoded = v90mfax_dec_end(j->dec, &wrong);
     v90mfax_dec_destroy(j->dec);
     j->dec = NULL;
@@ -163,6 +250,7 @@ int main(int argc, char **argv)
     v90mfax_t *f;
     job j;
     int i, k, err, after = 0;
+    unsigned more = 0;
     uint8_t oct[320];
     int16_t x[160];
     memset(&j, 0, sizeof j);
@@ -173,12 +261,15 @@ int main(int argc, char **argv)
         if (o == 's') j.yres = 3850;
         else if (o == 'n') c.ecm = 0;
         else if (o == 't') c.tep = 1;
+        else if (o == 'b') more |= 1u << V90MFAX_JBIG | V90MFAX_TAKES(V90MFAX_K_L0);
+        else if (o == 'j') more |= 1u << V90MFAX_JPEG | V90MFAX_TAKES(V90MFAX_K_COLOUR | V90MFAX_K_12BIT | V90MFAX_K_FULL
+                                                                     | V90MFAX_K_ILLUM | V90MFAX_K_GAMUT);
         else if (o == 'r' && i + 1 < argc) c.rates = (unsigned)atoi(argv[++i]);
         else if (o == 'c' && i + 1 < argc) j.coding = atoi(argv[++i]);
         else if (o == 'i' && i + 1 < argc) { strncpy(c.id, argv[++i], sizeof c.id - 1); c.id[sizeof c.id - 1] = 0; }
         else { fprintf(stderr, "fax_pipe: option %s?\n", argv[i]); return 2; }
     }
-    if (argc - i < 2 || j.coding < 0 || j.coding > 2) { fprintf(stderr, "fax_pipe [options] send PAGE.pbm ... | receive DIR\n"); return 2; }
+    if (argc - i < 2 || j.coding < 0 || j.coding > 2) { fprintf(stderr, "fax_pipe [options] send PAGE ... | receive DIR\n"); return 2; }
     if (!c.ecm && j.coding == V90MFAX_MMR) j.coding = V90MFAX_MR;
     c.codings = (2u << j.coding) - 1;
     c.user = &j;
@@ -187,10 +278,12 @@ int main(int argc, char **argv)
         c.calling = 1;
         j.file = argv + i + 1; j.files = argc - i - 1;
         for (k = 0; k < j.files; k++)
-            if (!page_params(&j, k, &p)) { fprintf(stderr, "fax_pipe: %s is no P4 PBM of a fax's width\n", j.file[k]); return 2; }
+            if (!page_params(&j, k, &p)) { fprintf(stderr, "fax_pipe: %s is no P4 PBM, JBIG or fax JPEG of a fax's width\n", j.file[k]); return 2; }
         c.next_page = next_page; c.peek_page = peek_page; c.read = read_page; c.rewind = rewind_page;
     } else {
         j.dir = argv[i + 1];
+        c.codings |= more;
+        if (more >> V90MFAX_JPEG & 1u) c.resolutions |= V90MFAX_RES_100 | V90MFAX_RES_300 | V90MFAX_RES_400;
         c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
     }
     f = v90mfax_create(&c, &err);

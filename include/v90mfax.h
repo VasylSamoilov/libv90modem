@@ -1,6 +1,8 @@
 /* libv90mfax: a fax machine in software, both ways: Group 3 (T.30) with
  * V.27ter, V.29 and V.17, 2400 to 14400 bit/s, MH, MR and MMR pages (T.4,
- * T.6) and error correction (T.30 Annex A). It comes with libv90modem and
+ * T.6) and error correction (T.30 Annex A); on request Super G3 (V.34, to
+ * 33600 bit/s, T.30 Annex F), JBIG pages (T.85) and grey and colour ones
+ * (JPEG, T.4 Annex E). It comes with libv90modem and
  * needs nothing of it; a program can link both.
  * SPDX-License-Identifier: GPL-2.0-only
  *
@@ -14,9 +16,9 @@
  * taken down by the program: v90mfax_run from the moment it is answered,
  * hang up when v90mfax_ended says so.
  *
- * Pages cross the API as coded octets (MH, MR or MMR, the first bit on the
- * line in an octet's lowest bit) with their parameters. The coder below turns
- * them into rows of pixels and back.
+ * Pages cross the API as coded octets (the first bit on the line in an
+ * octet's lowest bit; JBIG and JPEG as in a file) with their parameters. The
+ * coder below turns MH, MR and MMR into rows of pixels and back.
  *
  * Callbacks are only made from inside v90mfax_run, on its thread. They may
  * call v90mfax_stop and v90mfax_get_status, nothing else on that object. */
@@ -32,7 +34,14 @@ extern "C" {
 #define V90MFAX_EINVAL -1       /* a NULL argument or a value out of range */
 #define V90MFAX_ENOMEM -2       /* too little memory */
 
-typedef enum { V90MFAX_MH = 0, V90MFAX_MR = 1, V90MFAX_MMR = 2 } v90mfax_coding;
+typedef enum {
+    V90MFAX_MH = 0, V90MFAX_MR = 1, V90MFAX_MMR = 2,
+    /* offered and given to the program only when v90mfax_cfg.codings has
+     * them; with ecm only */
+    V90MFAX_JBIG = 3,           /* T.82 as T.85 has it: one plane, sequential */
+    V90MFAX_JPEG = 4            /* T.81 as T.4 Annex E has it: L*a*b* or L* alone, with its G3FAX markers. An
+                                   ordinary JPEG file (JFIF, YCbCr) is not one */
+} v90mfax_coding;
 
 /* a page's parameters */
 typedef struct {
@@ -41,19 +50,33 @@ typedef struct {
                                    11811 by 11811 (300 dots an inch); 16063 by 15400 (400) */
     int coding;                 /* v90mfax_coding */
     int length_mm;              /* the paper: 297 (A4), 364 (B4), 0: no limit */
-    int reserved[4];            /* 0 */
+    int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, for JBIG and JPEG; the others 0 */
 } v90mfax_page;
+/* A JPEG page has a square resolution: 8031 by 7700 or 7874 by 7874 (200 dots
+ * an inch), 11811 by 11811, 16063 by 15400 or 15748 by 15748, or 3937 by 3937
+ * (100 dots, 864, 1024 or 1216 wide) */
+#define V90MFAX_PAGE_KIND 0     /* index in v90mfax_page.reserved */
+#define V90MFAX_K_COLOUR 0x01   /* JPEG: L*a*b*; without it grey, L* alone */
+#define V90MFAX_K_12BIT  0x02   /* JPEG: 12 bits a component, not 8 */
+#define V90MFAX_K_FULL   0x04   /* JPEG in colour: a* and b* for every pixel, not one for 2 by 2 */
+#define V90MFAX_K_ILLUM  0x08   /* JPEG: another illuminant than D50 */
+#define V90MFAX_K_GAMUT  0x10   /* JPEG: another gamut range than T.42's */
+#define V90MFAX_K_TABLES 0x20   /* JPEG: its Huffman tables are T.81's K.3 to K.6; the far end is told, no more */
+#define V90MFAX_K_L0     0x40   /* JBIG: stripes of another height than 128 */
 
 /* rates offered, v90mfax_cfg.rates */
 #define V90MFAX_V27TER  0x01u   /* 2400, 4800: every machine has them */
 #define V90MFAX_V29     0x02u   /* 7200, 9600 */
 #define V90MFAX_V17     0x04u   /* 7200 to 14400 */
-#define V90MFAX_RATES_ALL 0x07u
+#define V90MFAX_RATES_ALL 0x07u /* these three */
+#define V90MFAX_V34     0x08u   /* 2400 to 33600, Super G3: tried first, the others when the far end has none.
+                                   With ecm only. V90MFAX_EINVAL where the library was built without it */
 /* resolutions we can take, v90mfax_cfg.resolutions; standard always is */
 #define V90MFAX_RES_FINE  0x02u
 #define V90MFAX_RES_SFINE 0x04u
 #define V90MFAX_RES_300   0x08u
 #define V90MFAX_RES_400   0x10u
+#define V90MFAX_RES_100   0x20u /* JPEG only */
 
 typedef enum {                  /* how the call ended */
     V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; both sides said goodbye */
@@ -75,7 +98,11 @@ typedef struct {
     int      calling;           /* 1: we placed the call and send our pages; 0: we were called and
                                    receive (T.30's polling, the other way round, is not there yet) */
     unsigned rates;             /* V90MFAX_V*, V27TER among them */
-    unsigned codings;           /* 1u << V90MFAX_MH, always, _MR, _MMR (with ecm only) */
+    unsigned codings;           /* 1u << V90MFAX_MH, always, _MR, _MMR (with ecm only), _JBIG, _JPEG (these are
+                                   refused without ecm). Sending: what the program can make of a page when the
+                                   far end cannot take it as it is. Receiving: what is taken, and with
+                                   V90MFAX_TAKES(V90MFAX_K_* added up) which kinds of JBIG and JPEG; JPEG
+                                   needs V90MFAX_RES_FINE, and without V90MFAX_K_COLOUR only grey is taken */
     int      ecm;               /* error correction, when the far end has it too */
     int      max_width;         /* 1728, 2048 or 2432 */
     unsigned resolutions;       /* V90MFAX_RES_* */
@@ -107,9 +134,12 @@ typedef struct {
     void   (*ended)(void *user, v90mfax_end why);
 } v90mfax_cfg;
 
+#define V90MFAX_TAKES(kinds) ((unsigned)(kinds) << 8)   /* in v90mfax_cfg.codings */
+
 typedef struct v90mfax v90mfax_t;
 
-/* everything offered, with error correction, tx_level 3000; called, receiving */
+/* everything in black and white and up to V.17 offered, with error correction,
+ * tx_level 3000; called, receiving */
 void v90mfax_cfg_default(v90mfax_cfg *cfg);
 v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err);    /* NULL, and *err (when given) says why */
 void v90mfax_destroy(v90mfax_t *f);
