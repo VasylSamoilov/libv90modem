@@ -174,6 +174,8 @@ static double rrc(double t)     /* 5.4's square root raised cosine is ours to ch
     return (sin(pi * t * (1 - a)) + 4 * a * t * cos(pi * t * (1 + a))) / (pi * t * d);
 }
 
+static void t_alt(int part);
+
 static void t_pph(int part)
 {
     static fp34_cctx_t t;
@@ -215,6 +217,20 @@ static void t_pph(int part)
         { double c = sqrt((cr * cr + ci * ci) / (er * e)); if (c > best) best = c; }
     }
     CHECK(best > 0.97);
+    t_alt(part);
+}
+
+/* ALT before E and before MPh, in symbols (40/3 samples each): 24, 16 */
+static void t_alt(int part)
+{
+    static fp34_cctx_t t;
+    int n, k, alt = 0;
+    fp34_cctx_init(&t, part, 2800, none, NULL);
+    for (k = 0; k < 2; k++, alt = 0) {
+        fp34_cctx_start(&t, 0, k ? CCT_PPH : CCT_SH, k ? CCT_MPH : CCT_E, 1);
+        for (n = 0; n < MS(200); n++) { (void)fp34_cctx_tick(&t); alt += t.sig == CCT_ALT; }
+        CHECK_NEAR(alt * 3 / 40.0, k ? 16 : 24, 0.2);
+    }
 }
 
 /* ---- V.8 ---- */
@@ -318,7 +334,7 @@ static void t_ci(int part)
     call_t k;
     uint32_t s = 5;
     int32_t n;
-    int i, ms = 20000;
+    int i, up, ms = 20000;
 #ifdef TEST_SHORT
     ms = 4000;
 #endif
@@ -328,6 +344,26 @@ static void t_ci(int part)
             CHECK_EQ_I(ci_count(NULL, &ftx, ms, 256, 5, 1), 0);
         }
         CHECK_EQ_I(ci_count(NULL, NULL, ms, 256, 1000, 2), 0);
+        fbit = 0;               /* flags */
+        fp_tx_init(&ftx, FP_V21, 0, 0, 3000, flag_bit, NULL);
+        CHECK_EQ_I(ci_count(NULL, &ftx, ms, 256, 5, 3), 0);
+        fp34_ci_init(&d);       /* CNG; then something like speech: pitch pulses through two moving formants, in syllables */
+        for (n = 0, up = 0; n < MS(ms); n++) up += fp34_ci_tick(&d, (int16_t)(n % MS(3500) < MS(500) ? lrint(4000 * sin(2 * 3.14159265358979 * 1100 * n / 8000)) : 0));
+        CHECK_EQ_I(up, 0);
+        fp34_ci_init(&d);
+        { double y1[2] = { 0, 0 }, y2[2] = { 0, 0 }, ph = 0;
+          for (n = 0, up = 0; n < MS(ms); n++) {
+              double tt = n / 8000.0, x, y = 0, env = sin(2 * 3.14159265358979 * 1.9 * tt);
+              ph += (120 + 30 * sin(2 * 3.14159265358979 * 0.7 * tt)) / 8000;
+              x = ph >= 1 ? 1 : 0; ph -= x;
+              for (i = 0; i < 2; i++) {
+                  double f = i ? 1300 + 600 * sin(2 * 3.14159265358979 * 1.3 * tt) : 550 + 250 * sin(2 * 3.14159265358979 * 2.1 * tt);
+                  double v = x + 2 * 0.97 * cos(2 * 3.14159265358979 * f / 8000) * y1[i] - 0.97 * 0.97 * y2[i];
+                  y2[i] = y1[i]; y1[i] = v; y += v;
+              }
+              up += fp34_ci_tick(&d, (int16_t)lrint(env > 0 ? 5000 * env * y : 0));
+          } }
+        CHECK_EQ_I(up, 0);
         return;
     }
     for (i = 0; i < 8; i++) {   /* call functions 0 to 7: fax is 4 and 5. Four bursts in 5.2 s, one count each */
@@ -345,7 +381,7 @@ static void t_ci(int part)
     }
     for (i = 0; i < 4; i++) {   /* DIS answered with CI: the pump starts there, and it is a V.34 call */
         int16_t a = 0, c = 0;
-        int up = 0;
+        up = 0;
         plain(&k, i & 1); K = &k;
         k.cfg.cng = 0; k.cfg.ci = 1;
         memset(&A, 0, sizeof A); memset(&C, 0, sizeof C); A.lf = 1; C.lf = 5;
