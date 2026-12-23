@@ -872,6 +872,22 @@ static void after_block(t30_t *s, int q, int resp)
     respond(s, resp, q == F_EOM || q == F_EOP ? CAR_CMD : CAR_NONE);
 }
 
+/* The numbers of a block that is there: do they go on from the last one's? If
+ * not, the sender took an answer of ours for another block's, and what is
+ * between them is lost */
+static void count_block(t30_t *s, int page, int block)
+{
+    int first;
+    if (s->open && s->opc >= 0 && page != s->opc) {
+        close_page(s, 0, -1, 0);
+        s->missing = 1;
+    }
+    first = !s->open;
+    open_page(s);
+    if (first ? s->bc0 >= 0 && block != s->bc0 : s->conf && block != (uint8_t)(s->cbc + 1)) s->hole = 1;
+    if (first && s->bc0 < 0) s->bc0 = (int16_t)block;
+}
+
 /* PPS (A.4.3): fif is FCF2, page, block, frames - 1 */
 static void pps(t30_t *s, const uint8_t *fif, int n)
 {
@@ -899,6 +915,7 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
         respond(s, F_PPR, CAR_NONE);
         return;
     }
+    count_block(s, fif[1], fif[2]);
     give_block(s);
     s->conf = 1;
     s->cpc = fif[1];
@@ -1636,7 +1653,7 @@ int t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump)
     s->end = T30_RUNNING;
     s->carry = -1;
     s->short_fn = -1;
-    s->ppc = s->opc = -1;
+    s->ppc = s->opc = s->bc0 = -1;
     return 0;
 }
 

@@ -94,6 +94,7 @@ struct t30 {
     uint8_t  owed;              /* OWED_: the last page was not taken; what of it */
     uint8_t  missing;           /* a page is, or may be, for the rest of the call */
     int16_t  ppc, opc;          /* PPS's page counter: of the page under way, of the last one begun; -1 none */
+    int16_t  bc0;               /* the number that the call's first page began its blocks with, -1 none */
     uint32_t zrun, zmax;        /* TCF */
     uint8_t  oct, noct;
     uint8_t  fbuf[T30_FCD_MAX];

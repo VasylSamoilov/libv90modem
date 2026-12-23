@@ -3085,7 +3085,8 @@ static void z_tick(void)
         Z.k = Z.brief = 0;
         Z.plan = 0;
         if (Z.q) { Z.pc++; Z.bc = 0; } else Z.bc++;
-    }
+    } else if (Z.was_id >= 0 && Z.s->conf && (Z.s->cpc << 8 | Z.s->cbc) != Z.was_id)
+        Z.was_id = -1;                  /* behind a hole nothing is given of a block, but it is the last one now */
     if (eor && Z.s->resp == F_ERR && (Z.s->st == ZS_GAP || Z.s->st == ZS_TAIL) && Z.serial > Z.since) {   /* a block given up of which it did not know the size */
         Z.gap = 1;
         Z.since = Z.serial;
@@ -3534,6 +3535,25 @@ static void test_given_up(void)
     h_receiver(1, gu_ecm, 4);
     CHECK(gu_block(1, F_MPS, 255, 0) && gu_block(1, F_EOP, 0, 0), "255, 0");
     gu_is("00", 2, T30_OK, "page 256");
+
+    /* a block's number left out, or a page's in the middle of one: a sender
+     * that took an answer for another block's. What is there is not whole */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0) && gu_block(1, F_MPS, 0, 2) && gu_block(1, F_EOP, 1, 0), "blocks 0 and 2, page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "block 1 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(1, F_EOP, 1, 1), "page 2 from its second block");
+    gu_is("00", 1, T30_PAGE_REJECTED, "block 0 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0) && gu_block(1, 0, 1, 0) && gu_block(1, F_EOP, 1, 1), "a block of page 1, then page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "the rest of page 1 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 255) && gu_block(1, F_EOP, 0, 0), "block 255, 0");
+    gu_is("0", 1, T30_OK, "block 256");
+    /* the last block once more is no other */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_EOP, 0, 0) && gu_block(1, F_EOP, 0, 0) && H.ndata == 3 * 256, "a page twice");
+    gu_is("0", 1, T30_OK, "a page twice");
 
     /* without ECM: refused with more to come, it may be that page or the next */
     h_receiver(0, gu_plain, 3);
