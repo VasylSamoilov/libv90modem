@@ -1,1 +1,1 @@
-test_fp34: 1373 checks, 0 failures
+test_fp34: 1379 checks, 0 failures

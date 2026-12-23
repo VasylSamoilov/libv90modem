@@ -144,6 +144,13 @@ page 5 begins: 1728 wide, 7700 rows a metre, coding 2
 page 5 ends: good, 2400 rows, 0 of them bad
 too much: time
   over after 31 s, 5 pages, ends 8 and 10
+ without end, a limit of octets, on page 2
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+page 1 ends: good, 2400 rows, 0 of them bad
+page 2 begins: 1728 wide, 7700 rows a metre, coding 2
+too much: octets in a page
+page 2 ends: not good, 22528 rows, 0 of them bad
+  over after 62 s, 1 pages, ends 8 and 10
  pages given up
 page 1 begins: 1728 wide, 7700 rows a metre, coding 2
 page 1 ends: not good, 0 rows, 0 of them bad
@@ -176,4 +183,4 @@ page 3 ends: good, 700 rows, 0 of them bad
   V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.3, rewound 0
   V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.6, rewound 0
   V.34, CM unheard            25 s, 28800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
-test_v90mfax: 34600 checks, 0 failures
+test_v90mfax: 34624 checks, 0 failures

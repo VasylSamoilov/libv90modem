@@ -2,7 +2,7 @@
 
 The owner asked on 2026-12-23 for "an audit refactor and optimize on the
 latest code". It read what was new since audit 3 (audit-0.9.8.md): the fax
-library, 0.9.9 and 0.9.10. Base 50bd8025. All of it is simulation on x86-64;
+library, 0.9.9 and 0.9.10. Base 50bd8025, put on efa3861e at the end. All of it is simulation on x86-64;
 nothing was run or counted on ARM.
 
 ## Findings
@@ -64,6 +64,9 @@ cost-v92c one recipe. A deleted source leaves the archives.
   first of one block; a page repeated after two lost answers is called the
   next one; HDLC goes out bit by bit (some 10 % of a V.34 sender).
 - V.32bis has no line in test/golden/costs.txt.
+- test/golden/abi-fax-arm.txt was worked out by hand from the reserved
+  members (no ARM compiler here): `make abi-record-arm` says whether it is
+  right.
 - `fax/t45.c` is still in no library.
 - `v90m_phase2_t` aside, nothing in the modem's API grew since 0.9.0:
   the open question of 0.8.32 is settled by the explicit SONAME and check-abi.

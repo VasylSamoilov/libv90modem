@@ -1,18 +1,18 @@
   a dead line is noticed after 60 s at most
-  600 calls with anything: the longest 1800 s; ends 144 0 1 121 76 1 39 120 55 19 0 24 0
-  600 calls with anything: the longest 1800 s; ends 163 0 0 107 71 1 32 117 49 34 0 26 0
-  600 calls with anything: the longest 1800 s; ends 143 0 0 100 78 1 41 130 53 26 0 28 0
-  600 calls with anything: the longest 1800 s; ends 144 0 0 109 74 1 41 127 57 20 0 27 0
-  600 calls with anything: the longest 1800 s; ends 145 0 0 115 73 0 44 127 46 27 0 23 0
-  V.34 over a line that drops out: 259 of 300 calls went well
-  1500 calls with anything over V.34: the longest 1089 s; ends 532 0 0 2 154 0 40 108 408 254 0 2 0
+  600 calls with anything: the longest 1800 s; ends 136 0 0 119 73 2 40 115 60 27 0 28 0
+  600 calls with anything: the longest 1800 s; ends 157 0 0 108 64 0 44 125 48 34 0 20 0
+  600 calls with anything: the longest 1800 s; ends 156 0 0 121 59 0 41 112 59 28 0 24 0
+  600 calls with anything: the longest 1800 s; ends 147 0 0 101 70 2 39 128 61 23 0 29 0
+  600 calls with anything: the longest 1800 s; ends 149 0 0 104 82 0 36 111 61 25 0 32 0
+  V.34 over a line that drops out: 267 of 300 calls went well
+  1500 calls with anything over V.34: the longest 962 s; ends 502 0 0 0 165 0 46 109 378 297 0 3 0
   615600 pages against a DIS: 184632 had no way, asked 6 times at most
-  2000 hostile calls: 503 pages good, 513 not, 1693 blocks, 1741 pages sent; over 201 s after the last word at most; ends 411 0 2 332 384 6 286 133 0 316 110 7 13
-  pages begun, by coding: 741 70 7 71 53 40 34; given to send: 1934 15 26 16 510 476 395
-  2000 hostile calls: 584 pages good, 531 not, 1758 blocks, 1754 pages sent; over 342 s after the last word at most; ends 421 0 1 339 347 10 285 141 1 351 91 6 7
-  pages begun, by coding: 744 112 11 60 67 48 73; given to send: 1935 23 15 19 521 438 373
-  2000 hostile calls: 561 pages good, 523 not, 1772 blocks, 1717 pages sent; over 342 s after the last word at most; ends 434 0 4 343 356 6 293 135 0 317 99 3 10
-  pages begun, by coding: 708 129 15 104 44 45 39; given to send: 1896 13 18 17 548 429 414
-  2000 hostile calls: 491 pages good, 456 not, 1531 blocks, 1754 pages sent; over 342 s after the last word at most; ends 455 0 1 326 401 6 294 131 0 289 83 6 8
-  pages begun, by coding: 645 96 3 63 34 53 53; given to send: 1923 18 17 12 592 426 403
-test_t30: 6550397 checks, 0 failures
+  2000 hostile calls: 425 pages good, 574 not, 1499 blocks, 1673 pages sent; over 201 s after the last word at most; ends 441 0 4 330 363 6 280 150 0 316 102 2 6
+  pages begun, by coding: 709 120 3 89 25 36 17; given to send: 1793 24 19 8 540 476 405
+  2000 hostile calls: 433 pages good, 592 not, 1481 blocks, 1676 pages sent; over 342 s after the last word at most; ends 421 0 3 344 349 5 293 150 1 329 99 2 4
+  pages begun, by coding: 714 152 2 63 33 36 25; given to send: 1862 21 13 11 533 417 388
+  2000 hostile calls: 411 pages good, 600 not, 1500 blocks, 1651 pages sent; over 201 s after the last word at most; ends 404 0 2 352 388 6 276 144 0 320 89 8 11
+  pages begun, by coding: 727 87 10 90 28 47 22; given to send: 1870 21 19 11 507 428 410
+  2000 hostile calls: 458 pages good, 609 not, 1533 blocks, 1782 pages sent; over 342 s after the last word at most; ends 429 0 0 345 372 3 272 163 0 302 104 4 6
+  pages begun, by coding: 761 110 1 55 51 59 30; given to send: 1915 19 28 18 554 504 431
+test_t30: 6894981 checks, 0 failures
