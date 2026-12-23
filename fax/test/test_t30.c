@@ -2517,7 +2517,7 @@ static void test_v34_by_hand(void)
     g_new(0, 0); g_run(10); g_ev(T30_EV_NO_V34, 0);
     for (i = 0; i < 3000 && t30_ended(G.s) == T30_RUNNING; i++) {
         g_run(20);
-        if (G.line == T30_LINE_SEND) t30_sent(G.s);
+        if (G.line == T30_LINE_SEND) { while (t30_getbit(G.s) >= 0) { } t30_sent(G.s); }
         if (G.line == T30_LINE_LISTEN) t30_rx_ci(G.s);
         if (G.line == T30_LINE_V34) g_ev(T30_EV_NO_V34, 0);
     }

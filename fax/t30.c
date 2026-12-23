@@ -331,7 +331,9 @@ int t30_getbit(void *user)
     return bit;
 }
 
-void t30_sent(t30_t *s) { if (s->st == ST_TX) s->ev |= EV_SENT; }
+/* Before all was taken nothing can have been sent, and over V.34 the bits
+ * themselves say it: a PPS must never count a block of no frames */
+void t30_sent(t30_t *s) { if (s->st == ST_TX && !s->sg && (s->tend || s->stop)) s->ev |= EV_SENT; }
 
 /* Annex F: flags whenever there is no frame (F.3.1.4) */
 int t30_cc_get(void *user)
@@ -700,7 +702,7 @@ void t30_rx_state(t30_t *s, fp_mode mode, fp_rxstate st)
         }
         return;
     }
-    if (s->st != ST_LISTEN || mode != (fp_mode)s->mode || st == (fp_rxstate)s->pst) return;
+    if (s->st != ST_LISTEN || mode == FP_NONE || mode != (fp_mode)s->mode || st == (fp_rxstate)s->pst) return;
     if (s->wait != W_TCF && s->wait != W_CMD) return;
     if (st == FP_RX_TRAIN) {
         s->at = s->now + MS(TRAIN_MS);
@@ -1167,7 +1169,7 @@ static void page_bad(t30_t *s, int next)
 static void ppr(t30_t *s, const uint8_t *fif, int n)
 {
     int k, left = 0, slower = 0;
-    if (n < 32) return;
+    if (n < 32 || !s->nframes) return;  /* no PPS goes without a frame before it */
     memcpy(s->map, fif, 32);
     for (k = 0; k < s->nframes; k++) left += have(s, k);
     if (!left) {                        /* none that we have: the last one, then PPS again */
