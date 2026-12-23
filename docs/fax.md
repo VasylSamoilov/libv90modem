@@ -71,14 +71,17 @@ the call goes on.
 
 ## Limits
 
-- Tried on simulated lines only, against our own machine and against
-  BinModem 6.7.0's, run as a program: V.17 at 14400 and V.29 at 9600 bit/s,
-  both directions, with and without error correction. No real fax machine
-  or modem yet.
+- Tried on a real line with one modem, a U.S. Robotics 56K with its own
+  T.30 (Class 2.0): V.17 at 14400, V.29 at 9600 and V.27ter at 4800 and
+  2400 bit/s, both directions, MH, without error correction, which it does
+  not have. Error correction has met only our own machine and BinModem
+  6.7.0's, on simulated lines (V.17 and V.29, both directions). So have MR
+  (received from BinModem) and MMR (both directions). No fax machine proper
+  has been tried yet.
 - V.27ter does not work with BinModem 6.7.0. The scrambler's guard against
-  repeating patterns (V.27ter, 9 and Figure I-2) is in ours, and BinModem's
-  signal reads as if it had none; with ours taken out all three calls tried
-  went through.
+  repeating patterns (V.27ter, 9 and Figure I-2) is in ours and in the U.S.
+  Robotics modem's, and BinModem's signal reads as if it had none; with ours
+  taken out all three calls tried with it went through.
 - Not there: polling (the called machine sends), subaddresses and passwords
   (SUB, SEP, PWD), colour and grey, JBIG, Super G3 (V.34 half duplex),
   T.38, V.33 and Group 1 and 2.

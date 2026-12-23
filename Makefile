@@ -299,17 +299,26 @@ ABI_ARM_ARCH := $(shell $(ARM_CC) -dumpmachine 2>/dev/null | cut -d- -f1)
 # Compare other targets when they have a reference. Do not require
 # Python on unrecorded targets. Build the common probe source only once.
 abi_enabled = $(or $(filter arm x86_64,$(1)),$(wildcard test/golden/abi-$(1).txt))
-.PHONY: check-abi abi-record check-abi-arm abi-record-arm .abi-force
+.PHONY: check-abi check-abi-fax abi-record check-abi-arm check-abi-fax-arm abi-record-arm .abi-force
 $(BUILD)/abi-probe.c: include/v90modem.h tools/abi.py
 	@mkdir -p $(BUILD)
 	python3 -I tools/abi.py probe include/v90modem.h > $@.tmp && mv $@.tmp $@
+$(BUILD)/abi-fax-probe.c: include/v90mfax.h tools/abi.py
+	@mkdir -p $(BUILD)
+	python3 -I tools/abi.py probe include/v90mfax.h > $@.tmp && mv $@.tmp $@
 # Always use the requested compiler, flags and SOVER, even on a warm build.
 $(BUILD)/abi.txt: $(BUILD)/abi-probe.c .abi-force
 	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-probe $<
 	{ echo "soname $(SOVER)"; $(BUILD)/abi-probe; } > $@
+$(BUILD)/abi-fax.txt: $(BUILD)/abi-fax-probe.c .abi-force
+	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-fax-probe $<
+	{ echo "soname $(SOVER)"; $(BUILD)/abi-fax-probe; } > $@
 $(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c .abi-force
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-probe.arm $<
 	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-probe.arm; } > $@
+$(BUILD)/abi-fax-arm.txt: $(BUILD)/abi-fax-probe.c .abi-force
+	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-fax-probe.arm $<
+	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-fax-probe.arm; } > $@
 abi_check = g=test/golden/abi-$(1).txt; \
 	 if [ -z "$(1)" ]; then echo "abi: cannot identify compiler target"; exit 1; fi; \
 	 if [ -z "$<" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
@@ -317,12 +326,20 @@ abi_check = g=test/golden/abi-$(1).txt; \
 	 python3 -I tools/abi.py compare $$g $< && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(1), .so.$(SOVER))"
 check-abi: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi.txt)
 	@$(call abi_check,$(ABI_ARCH),abi-record)
+check-abi: check-abi-fax
+check-abi-fax: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi-fax.txt)
+	@$(call abi_check,fax-$(ABI_ARCH),abi-record)
 check-abi-arm: $(if $(call abi_enabled,$(ABI_ARM_ARCH)),$(BUILD)/abi-arm.txt)
 	@$(call abi_check,$(ABI_ARM_ARCH),abi-record-arm)
-abi-record: $(BUILD)/abi.txt
+check-abi-arm: check-abi-fax-arm
+check-abi-fax-arm: $(if $(call abi_enabled,$(ABI_ARM_ARCH)),$(BUILD)/abi-fax-arm.txt)
+	@$(call abi_check,fax-$(ABI_ARM_ARCH),abi-record-arm)
+abi-record: $(BUILD)/abi.txt $(BUILD)/abi-fax.txt
 	cp $(BUILD)/abi.txt test/golden/abi-$(ABI_ARCH).txt
-abi-record-arm: $(BUILD)/abi-arm.txt
+	cp $(BUILD)/abi-fax.txt test/golden/abi-fax-$(ABI_ARCH).txt
+abi-record-arm: $(BUILD)/abi-arm.txt $(BUILD)/abi-fax-arm.txt
 	cp $(BUILD)/abi-arm.txt test/golden/abi-$(ABI_ARM_ARCH).txt
+	cp $(BUILD)/abi-fax-arm.txt test/golden/abi-fax-$(ABI_ARM_ARCH).txt
 # one version: the Makefile's VERSION (the .so, the .pc) is the header's
 # V90M_VERSION_MAJOR.MINOR.PATCH, which v90m_version() is made from; and
 # the documentation places that name the version in force:

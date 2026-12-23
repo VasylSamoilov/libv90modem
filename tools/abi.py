@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The public ABI of include/v90modem.h, as a manifest a check can compare.
+"""The public ABI of include/v90modem.h, and of include/v90mfax.h, each as a
+manifest a check can compare.
 
   tools/abi.py probe HEADER > probe.c
       a C program that, built with the target's compiler and run on the
@@ -7,8 +8,8 @@
       and union's size and alignment, each struct member's offset and size,
       every enumerator's value (under its type's name, or alone when the
       enum is no typedef), the integer value of every object-like
-      V90M_* macro, and the name of every v90m_* function the header
-      declares. Leaves out what changes on purpose with each version: the
+      V90M_* (V90MFAX_*) macro, and the name of every v90m_* (v90mfax_*)
+      function the header declares. Leaves out what changes on purpose with each version: the
       V90M_VERSION_* numbers and the V90M_*_MEM_SIZE upper bounds (the init
       functions check the length they are given).
 
@@ -112,7 +113,7 @@ def enumerators(body):
     return re.findall(r'(?:^|,)\s*(\w+)', body)
 
 
-SKIP_DEFINE = re.compile(r'^V90M_(VERSION_\w+|\w*MEM_SIZE)$')
+SKIP_DEFINE = re.compile(r'^V90M(?:FAX)?_(VERSION_\w+|\w*MEM_SIZE)$')
 
 
 def probe(path):
@@ -137,12 +138,12 @@ def probe(path):
     for body in loose_enums(text):
         for e in enumerators(body):
             out.append('    printf("enum %s %%lld\\n", (long long)%s);' % (e, e))
-    for name, val in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(V90M_\w+)[ \t]+(\S[^\n]*)$', text, flags=re.M):
+    for name, val in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(V90M(?:FAX)?_\w+)[ \t]+(\S[^\n]*)$', text, flags=re.M):
         if SKIP_DEFINE.match(name) or '"' in val:
             continue
         out.append('    printf("define %s %%lld\\n", (long long)(%s));' % (name, name))
     funcs = set()
-    for decl in re.findall(r'[^;{}#]*?\b(v90m_\w+)\s*\([^;{}]*\)\s*;', text):
+    for decl in re.findall(r'[^;{}#]*?\b(v90m(?:fax)?_\w+)\s*\([^;{}]*\)\s*;', text):
         funcs.add(decl)
     for f in sorted(funcs):
         out.append('    printf("func %s\\n"); (void)%s;' % (f, f))
