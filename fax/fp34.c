@@ -323,13 +323,12 @@ static void pc_over(fp34_t *p)
 static void judge(fp34_t *p)
 {
     const fp34_pcrx_t *r = &p->u.run.pc.rx;
-    int n;
-    if (!r->got_data || r->dmse <= 0 || (!r->slow && !r->b1_bad)) return;
+    int n = fp34_fit(p);
+    if (!n || (!r->slow && !r->b1_bad)) return;
     /* (a slip of the stream spoils a block at any rate: only the error seen
      * at its beginning counts) */
-    n = v34up_rate_n(v34up_snr_db10(r->dmse) + FP34_NEARER_DB10, p2_sr[p->line.sr]) * 2400;
     if (n >= p->rate) return;
-    p->max = n < 2400 ? 2400 : n;
+    p->max = n;
     p->want_mph = 1;
 }
 
@@ -619,5 +618,13 @@ int fp34_cc_rate(const fp34_t *p) { return p->cc_rate; }
 int fp34_snr_db10(const fp34_t *p)
 {
     return p->source || p->state < ST_TRAIN || p->state == ST_OVER || !p->rate ? -1 : fp34_pcrx_snr_db10(&p->u.run.pc.rx);
+}
+int fp34_fit(const fp34_t *p)
+{
+    const fp34_pcrx_t *r = &p->u.run.pc.rx;
+    int n;
+    if (p->source || p->state != ST_PC || !r->got_data || r->dmse <= 0) return 0;
+    n = v34up_rate_n(v34up_snr_db10(r->dmse) + FP34_NEARER_DB10, p2_sr[p->line.sr]) * 2400;
+    return n < 2400 ? 2400 : n;
 }
 int fp34_level(const fp34_t *p) { return (int)isqrt_s64(p->level2); }

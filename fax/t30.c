@@ -55,6 +55,9 @@ enum { ST_NEW, ST_CED, ST_CNG, ST_GAP, ST_TX, ST_LISTEN, ST_TAIL, ST_END, ST_V8 
 enum { W_DIS, W_REDIS, W_RESP, W_CMD, W_TCF };
 enum { J_CED, J_LISTEN, J_DIS, J_DCS, J_TCF, J_PAGE, J_CMD, J_RESP, J_CRP, J_DCN, J_V8, J_END };
 enum { SG_NO, SG_START, SG_UP };
+/* a page that was not taken: nothing; the sender left it with a DCS; refused
+ * with RTN; the same, and it was the document's last */
+enum { OWED_NONE, OWED_LEFT, OWED_REFUSED, OWED_LAST };
 /* carrier: what was heard since our last response, and so what may come */
 enum {
     CAR_NONE,                   /* nothing: a page, or a command */
@@ -380,9 +383,11 @@ static void start_v34(t30_t *s, int ci)
 }
 
 /* the call is over and nobody said so */
+/* the last page is confirmed, but are all there? */
+static int well(const t30_t *s) { return s->missing ? T30_PAGE_LOST : T30_OK; }
 static int gone(const t30_t *s)
 {
-    return s->done ? T30_OK : s->rejected ? T30_PAGE_REJECTED : T30_LOST;
+    return s->done ? well(s) : s->rejected ? T30_PAGE_REJECTED : T30_LOST;
 }
 
 /* a block's longest time, its headers and stuffed zeros, ms */
@@ -617,11 +622,31 @@ void t30_cc_put(void *user, int bit)
 
 static void no_row(void *user, const uint8_t *row, int bad) { (void)user; (void)row; (void)bad; }
 
+/* Is it the page that was not taken, once more, or the one after it? With ECM
+ * the page counter says so (Figure A.1 note 1), without it nothing does */
+static int which_page(t30_t *s)
+{
+    int owed = s->owed, step = s->ppc >= 0 && s->opc >= 0 ? (s->ppc - s->opc) & 255 : -1;
+    s->owed = OWED_NONE;
+    s->opc = s->ppc;
+    if (owed == OWED_LAST) return T30_AGAIN;
+    if (owed == OWED_NONE) {
+        /* numbers left out are pages we never heard of; a step back is a
+         * sender that counts from 0 again */
+        if (step > 1 && step < 128) s->missing = 1;
+        return T30_NEXT;
+    }
+    if (owed == OWED_LEFT && step == 0) return T30_AGAIN;
+    s->missing = 1;
+    return owed == OWED_LEFT && step > 0 ? T30_NEXT : T30_PERHAPS;
+}
+
 static void open_page(t30_t *s)
 {
     if (s->open) return;
     s->open = 1;
     s->broken = s->ended_ok = s->hole = 0;
+    s->page.again = which_page(s);
     s->noct = s->oct = 0;
     s->rlen = 0;
     if (!s->ecm) t4_dec_init(&s->u.dec, s->page.coding, s->page.width, no_row, NULL);
@@ -789,6 +814,7 @@ static void post_message(t30_t *s, int q)
         respond(s, s->resp, s->next);
         return;
     }
+    if (!s->open && s->owed) s->missing = 1;            /* two pages in a row, and none of the second came */
     resp = judge_page(s);
     if (resp == F_RTP && q == F_EOP) resp = F_MCF;      /* there is no next page */
     s->lastq = (uint8_t)q;
@@ -796,6 +822,8 @@ static void post_message(t30_t *s, int q)
     s->eom = q == F_EOM;
     s->done = q == F_EOP && resp == F_MCF;
     s->rejected = resp == F_RTN;
+    /* after EOP there is no other page that could come */
+    if (s->rejected) s->owed = q == F_EOP ? OWED_LAST : OWED_REFUSED;
     respond(s, resp, resp == F_MCF && q == F_MPS ? CAR_NONE : CAR_CMD);
 }
 
@@ -847,6 +875,7 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
     }
     /* After a PPR some count only the frames sent again: the largest count
      * is the block's */
+    s->ppc = fif[1];
     if (fif[3] + 1 > s->nframes) s->nframes = (int16_t)(fif[3] + 1);
     for (k = s->nframes; k < 256; k++) if (have(s, k)) s->nframes = (int16_t)(k + 1);
     if (s->short_fn >= 0 && s->short_fn != s->nframes - 1) {
@@ -867,7 +896,9 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
     if (q) {
         s->rejected = s->hole;
         if (!s->hole) s->pages++;
+        else s->missing = 1;            /* a block was given up, and the sender goes on */
         close_page(s, !s->hole, -1, 0);
+        s->ppc = -1;
     }
     after_block(s, q, F_MCF);
 }
@@ -885,7 +916,9 @@ static void eor(t30_t *s, const uint8_t *fif, int n)
     } else if (s->resp != F_ERR) return;        /* nothing is asked for: no response to it */
     if (q) {
         s->rejected = s->rejected || s->hole;
+        s->missing = 1;                 /* A.4.3: it is the next page that comes */
         close_page(s, 0, -1, 0);
+        s->ppc = -1;
     }
     s->conf = 0;
     after_block(s, q, F_ERR);
@@ -896,6 +929,7 @@ static void got_dcs(t30_t *s, const uint8_t *fif, int n)
     t30_page p;
     int mode, ecm, is64;
     if (n < 3) return;                  /* Table 2 note 5: 24 bits at least */
+    if (s->open) s->owed = OWED_LEFT;
     close_page(s, 0, s->ecm ? -1 : 0, 0);       /* a page that the sender left */
     if (!t30_get_dcs(fif, n, &s->cfg, &p, &mode, &ecm, &is64)) {
         hang(s, T30_INCOMPATIBLE);
@@ -908,6 +942,7 @@ static void got_dcs(t30_t *s, const uint8_t *fif, int n)
     s->have_dcs = 1;
     s->eom = s->done = s->lastq_ok = s->conf = s->longnext = s->rejected = 0;
     s->crps = s->t2s = 0;
+    s->ppc = -1;
     new_block(s);
     if (s->sg) {
         /* F.3.2.1: ECM always, no TCF, never FTT. Note 33: the rate's bits say nothing */
@@ -1285,7 +1320,7 @@ static void got_frame(t30_t *s)
     s->bad = 0;
     if (fcf == F_DCN) {
         /* no page is good because of a DCN; one that was confirmed stays so */
-        finish(s, s->cfg.sending ? T30_FAR_DISCONNECT : s->done ? T30_OK :
+        finish(s, s->cfg.sending ? T30_FAR_DISCONNECT : s->done ? well(s) :
                   s->rejected ? T30_PAGE_REJECTED : T30_FAR_DISCONNECT);
         return;
     }
@@ -1316,6 +1351,22 @@ static void sent(t30_t *s)
 }
 
 /* the page's signal ended, or could not be trained on */
+/* The recipient, too, may ask for less when the control channel starts again
+ * (F.3.4.2): when an eighth of the frames was bad. When next to none was good
+ * small steps would use up the sender's patience, so a third is taken off;
+ * but not when the line's error was right for the rate: then it was a slip,
+ * which spoils a block at any. fit: what that error is right for, 0 not known */
+static void too_fast(t30_t *s, int fit)
+{
+    int good = s->pgood, bad = s->pbad, to = s->rate34;
+    s->pgood = s->pbad = 0;
+    if (bad < 4 || bad * 8 < good + bad) return;
+    if (good * 8 <= bad && fit < s->rate34) to = to * 2 / 3 / 2400 * 2400;
+    else to -= bad > good ? 4800 : 2400;
+    if (fit && fit < to) to = fit;
+    lower(s, s->rate34 - to);
+}
+
 static void page_over(t30_t *s, int failed)
 {
     if (s->wait == W_TCF) {
@@ -1335,10 +1386,6 @@ static void page_over(t30_t *s, int failed)
         }
         s->carrier = s->open && s->ended_ok && !s->broken ? CAR_DONE : CAR_BROKEN;
     }
-    /* The recipient, too, may ask for less when the control channel starts
-     * again (F.3.4.2): when an eighth of the frames was bad */
-    if (s->sg && s->pbad >= 4 && s->pbad * 8 >= s->pgood + s->pbad) lower(s, s->pbad > s->pgood ? 4800 : 2400);
-    s->pgood = s->pbad = 0;
     listen(s, W_CMD);
 }
 
@@ -1403,6 +1450,9 @@ static void v34_events(t30_t *s)
 void t30_v34_event(t30_t *s, t30_v34_ev what, int arg)
 {
     if (!s->sg || s->st == ST_END) return;
+    /* at once: a tick later the control channel has begun without it */
+    if ((what == T30_EV_PC_DOWN || what == T30_EV_RETRAIN) && !s->cfg.sending && s->st == ST_LISTEN && s->pst == FP_RX_DATA)
+        too_fast(s, what == T30_EV_PC_DOWN ? arg : 0);
     s->ccup = what == T30_EV_CC_UP;
     if (what == T30_EV_NO_V34) s->v8_done = arg != 0;
     if (what == T30_EV_CC_UP) {
@@ -1479,7 +1529,7 @@ static void timeout(t30_t *s)
         else go(s, J_DIS, 0);
         return;
     }
-    if (s->done) { finish(s, T30_OK); return; }         /* confirmed; only the DCN is missing */
+    if (s->done) { finish(s, well(s)); return; }        /* confirmed; only the DCN is missing */
     /* Figure 5-2b gives up here without ECM, and asks once more with it. A
      * command that was lost twice comes after 10 s, so T2 has three turns */
     if (s->carrier != CAR_BROKEN && ++s->t2s < TRIES) { listen(s, W_CMD); return; }
@@ -1496,7 +1546,7 @@ static void events(t30_t *s)
         if ((ev & EV_SENT) && s->st == ST_TX) sent(s);
         if ((ev & EV_MUTE) && s->ccup && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE))) {
             /* F.3.1.5. After the last page it is the far end that has gone */
-            if (s->done) { finish(s, T30_OK); return; }
+            if (s->done) { finish(s, well(s)); return; }
             s->ccup = 0;
             s->pump.v34(s->pump.user, T30_V34_RETRAIN, 0);
             cc_lost(s);
@@ -1565,6 +1615,7 @@ int t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump)
     s->end = T30_RUNNING;
     s->carry = -1;
     s->short_fn = -1;
+    s->ppc = s->opc = -1;
     return 0;
 }
 

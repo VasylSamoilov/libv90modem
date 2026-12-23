@@ -49,7 +49,7 @@ static void on_event34(void *user, fp34_event what)
     case FP34_EV_PC_UP:   t30_v34_event(&f->s, T30_EV_PC_UP, 0); break;
     case FP34_EV_PC_DOWN:
         if (!f->cfg.calling) { f->snr = fp34_snr_db10(&f->p34); f->level = fp34_level(&f->p34); }
-        t30_v34_event(&f->s, T30_EV_PC_DOWN, 0);
+        t30_v34_event(&f->s, T30_EV_PC_DOWN, fp34_fit(&f->p34));
         break;
     case FP34_EV_RETRAIN: t30_v34_event(&f->s, T30_EV_RETRAIN, 0); break;
     case FP34_EV_FAILED:  t30_v34_event(&f->s, T30_EV_FAILED, 0); break;
@@ -189,12 +189,14 @@ static void page_out(v90mfax_page *q, const t30_page *p)
     q->width = p->width; q->xres = p->xres; q->yres = p->yres;
     q->coding = p->coding; q->length_mm = p->length_mm;
     q->reserved[V90MFAX_PAGE_KIND] = (int)p->kind;
+    q->reserved[V90MFAX_PAGE_AGAIN] = p->again;
 }
 static int page_in(t30_page *p, const v90mfax_page *q)
 {
     if (q->coding < V90MFAX_MH || q->coding > V90MFAX_T44) return 0;
     p->width = q->width; p->xres = q->xres; p->yres = q->yres;
     p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
+    p->again = T30_NEXT;
     /* only a program that knows of JBIG and on writes anything there */
     p->kind = q->coding > V90MFAX_MMR ? (unsigned)q->reserved[V90MFAX_PAGE_KIND] & KINDS : 0;
     return 1;
@@ -254,6 +256,7 @@ static v90mfax_end end_of(t30_end e)
     case T30_FAR_DISCONNECT: return V90MFAX_FAR_DISCONNECT;
     case T30_LOST:           return V90MFAX_LOST;
     case T30_OUR_STOP:       return V90MFAX_STOPPED;
+    case T30_PAGE_LOST:      return V90MFAX_PAGE_LOST;
     default:                 return V90MFAX_PROTOCOL;
     }
 }

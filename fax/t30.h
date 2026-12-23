@@ -71,11 +71,18 @@ typedef struct {
     t4_coding coding;
     int length_mm;              /* 297 (A4), 364 (B4), 0 unlimited */
     unsigned kind;              /* T30_K_* */
+    int again;                  /* page_begin only: T30_NEXT and on */
 } t30_page;
+/* which page it is that begins */
+#define T30_NEXT    0           /* the next one */
+#define T30_AGAIN   1           /* the last one once more, from its beginning */
+#define T30_PERHAPS 2           /* the last one was not taken, and T.30 does not say if this is it: after
+                                   RTN a sender may repeat the page or go on */
 
 typedef enum {                  /* how it ended */
     T30_OK = 0, T30_RUNNING, T30_NO_ANSWER, T30_NOT_FAX, T30_INCOMPATIBLE, T30_TRAIN_FAILED,
-    T30_NO_REPLY, T30_PAGE_REJECTED, T30_FAR_DISCONNECT, T30_LOST, T30_OUR_STOP, T30_PROTOCOL
+    T30_NO_REPLY, T30_PAGE_REJECTED, T30_FAR_DISCONNECT, T30_LOST, T30_OUR_STOP, T30_PROTOCOL,
+    T30_PAGE_LOST               /* receiving: as T30_OK, but a page is missing or may be */
 } t30_end;
 
 typedef struct {
@@ -106,8 +113,8 @@ typedef struct {
     /* the page asked for again from its beginning. NULL: it cannot be */
     void (*rewind)(void *user);
     /* receiving: the page begins, its coded octets in order, its end (good:
-     * confirmed to the far end; bad_rows without ECM). A page that was not
-     * good may come again, as a new one. rows is -1 with ECM: not counted.
+     * confirmed to the far end; bad_rows without ECM). After one that was
+     * not good, page_begin's `again` says what comes. rows is -1 with ECM: not counted.
      * Without ECM bad_rows is what was noticed, there may be more: T.4 has no
      * check, and only a page with ECM is proven whole */
     void (*page_begin)(void *user, const t30_page *p);
@@ -141,7 +148,9 @@ void t30_cc_put(void *s, int bit);
 typedef enum {
     T30_EV_NO_V34,          /* go on in V.21. arg: 1 the far end has V.8, without V.34 fax; 0 no V.8 heard */
     T30_EV_CC_UP,           /* the control channel runs, both ways. arg: the primary channel's bit/s */
-    T30_EV_PC_UP, T30_EV_PC_DOWN,
+    T30_EV_PC_UP,
+    T30_EV_PC_DOWN,         /* arg, receiving: the bit/s that the line's error was right for, 0 not known.
+                               T30_V34_RATES may come from inside the event, and holds for the block after it */
     T30_EV_RETRAIN,         /* the channel in use is lost: CC_UP comes, or FAILED */
     T30_EV_FAILED
 } t30_v34_ev;

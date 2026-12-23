@@ -38,10 +38,11 @@ typedef struct {                /* one call */
     int cut_at[2], cut_n[2];    /* silence instead of the signal: [0] towards the caller, in samples */
     int slip_at[2], slip_n[2];  /* the delay changes by so much */
     int rates_at, rates, retrain_at, control_at, by_source;
+    int down_rates;             /* the recipient asks for it inside its first PC_DOWN */
 } call_t;
 
 static side_t A, C;             /* answers, calls */
-static struct { uint8_t sent[MAXB], got[MAXB]; int n, nb, ok, bad, asked; int32_t now; uint32_t lf; } S;
+static struct { uint8_t sent[MAXB], got[MAXB]; int n, nb, ok, bad, asked, rate[8]; int32_t now; uint32_t lf; } S;
 static const call_t *K;
 static int16_t dl[2][4000];
 static int di[2], dd[2];
@@ -89,9 +90,11 @@ static void event(void *u, fp34_event e)
         if (!s->source) { s->ng = 0; return; }
         S.nb = fp34_rate(&s->p) / 5 > NB ? fp34_rate(&s->p) / 5 : NB;   /* 200 ms */
         for (i = 0; i < S.nb; i++) S.sent[i] = (uint8_t)(rnd(&S.lf) & 1);
+        if (s->blocks < 8) S.rate[s->blocks] = fp34_rate(&s->p);
         S.n = 0; s->blocks++;
     } else if (e == FP34_EV_PC_DOWN && !s->source) {
         for (i = 0; i < S.nb; i++) bad += i >= s->ng || S.got[i] != S.sent[i];
+        if (K->down_rates && S.ok + S.bad == 0) CHECK_EQ_I(fp34_rates(&s->p, K->down_rates), 0);
         if (bad) S.bad++; else S.ok++;
         s->ng = 0;
     } else if (e == FP34_EV_FAILED || e == FP34_EV_V8_NONE) s->dead = 1;
@@ -514,6 +517,15 @@ static void t_requests(int part)
     }
 }
 
+/* a ceiling asked for as the block ends holds for the very next one: the
+ * session lowers the rate there, and a block more at the old one is lost */
+static void t_down(int part)
+{
+    call_t k;
+    plain(&k, part); k.blocks = 3; k.down_rates = 9600; run(&k);
+    CHECK_EQ_I(trouble(), 0); CHECK(S.rate[0] > 9600); CHECK_EQ_I(S.rate[1], 9600); CHECK_EQ_I(S.rate[2], 9600);
+}
+
 int main(int argc, char **argv)
 {
     static const struct { void (*f)(int part); int part; } c[] = {
@@ -521,6 +533,7 @@ int main(int argc, char **argv)
         { t_rates, 0 }, { t_rates, 1 }, { t_rates, 2 }, { t_rates, 3 }, { t_rates, 4 }, { t_rates, 5 },
         { t_lines, 0 }, { t_lines, 1 }, { t_packets, 0 }, { t_packets, 1 }, { t_packets, 2 }, { t_packets, 3 },
         { t_long, 0 }, { t_long, 1 }, { t_requests, 0 }, { t_requests, 1 }, { t_requests, 2 }, { t_requests, 3 },
+        { t_down, 0 }, { t_down, 1 },
     };
     int n = (int)(sizeof c / sizeof *c), only = t_case_arg(argc, argv, n), k;
     for (k = 1; k <= n; k++) if (T_CASE(only, k)) c[k - 1].f(c[k - 1].part);

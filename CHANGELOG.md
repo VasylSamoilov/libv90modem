@@ -33,6 +33,10 @@ this library's own answering modem, never against a real modem or server.
   (colour in layers, Annex H), when the program asks for them, in the session
   and in `v90mfax_pic_*`. No other maker's machine has read them from us:
   docs/fax.md, "Which coding for colour".
+- Fax: a page that the far end gives up is never passed over in silence. The
+  call then ends in `V90MFAX_PAGE_LOST`, and `page_begin` tells for each page
+  whether it is the next one or the last one again
+  (`reserved[V90MFAX_PAGE_AGAIN]`): docs/fax.md, "A page that was not good".
 - `examples/fax_pipe.c`: a fax machine on standard input and output, with
   PBM, PGM and PPM files.
 
