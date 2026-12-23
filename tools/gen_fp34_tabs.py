@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate fax/fp34_tabs.h: the V.34 pulse and pre-emphasis filters at 2743
 (19200 / 7) and 2800 symbols/s, which modem/v34mod_tabs.h does not have, from
-the same design (the functions of tools/gen_v34mod_tabs.py).
+the same design (the functions of tools/gen_v34mod_tabs.py); and half of PP.
 Run: python3 tools/gen_fp34_tabs.py > fax/fp34_tabs.h"""
-import math, os
+import cmath, math, os
 
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, "gen_v34mod_tabs.py")).read()
@@ -49,5 +49,16 @@ for name, S, a, b in RATES:
     out.append("static const int16_t fp34_pre_gain_%d[10][2] = {" % name)
     out += rows(gains)
     out.append("};")
+# PP's upper half band: PP(i), 48 symbols a period (10.1.3.6, 10-2), at 4096 sqrt 2
+def pp(i):
+    k, I = i // 4, i % 4
+    return cmath.exp(1j * math.pi / 6 * ((k * I + (4 if k % 3 == 1 else 0)) % 12))
+P = [sum(pp(i) * cmath.exp(-2j * math.pi * i * f / 48) for i in range(48)) / 48 for f in range(48)]
+u = [sum((0.5 if f in (0, 24) else 1.0) * P[f] * cmath.exp(2j * math.pi * i * f / 48) for f in range(25)) for i in range(48)]
+out.append("/* the part of PP above the carrier (and half of what is on it and at the edge);")
+out.append(" * V34MOD_REF's units, one period */")
+out.append("static const int16_t fp34_pp_hi[48][2] = {")
+out += rows([[round(4096 * math.sqrt(2) * v.real), round(4096 * math.sqrt(2) * v.imag)] for v in u])
+out.append("};")
 out.append("#endif")
 print("\n".join(out))

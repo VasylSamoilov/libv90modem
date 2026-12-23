@@ -140,11 +140,17 @@ static inline int fp34_pctx_done(const fp34_pctx_t *t) { return t->sig == PCT_OF
 
 enum { PCR_OFF, PCR_WAIT_S, PCR_TRAIN, PCR_TRAINED, PCR_SRES, PCR_PP, PCR_DATA };
 typedef struct {
-    int      mode, trn_syms, quiet;
+    int      mode, trn_syms;
     int      sr, car_num, car_den;
-    uint8_t  poly, slow, b1_bad;
-    int32_t  n;
-    int64_t  err; int32_t nerr;         /* the last of TRN's error */
+    uint8_t  poly, armed, fell;         /* fell: the block was entered by the clock */
+    uint8_t  slow, b1_bad, got_data;    /* the block's error over the rate's limit; B1 not
+                                           passed; PP and B1 have gone by */
+    int32_t  quiet;                     /* PCR_DATA: symbols of silence so far */
+    int32_t  fast, loud;                /* PCR_WAIT_S: power, and the tone's */
+    int64_t  ur, ui, vr, vi;            /* PP against its upper and its lower half */
+    int32_t  n, late;                   /* symbols of PP; samples since S's end was seen */
+    int32_t  kcr[QRX_NTAP], kci[QRX_NTAP], kfreq, kt, kmse;     /* what each block starts from */
+    int64_t  kpw;
     sdet_t   sdet;
     sres_t   sres;
     v34up_t  up;
@@ -152,7 +158,7 @@ typedef struct {
     void     (*put)(void *user, int bit); void *user;
 } fp34_pcrx_t;
 void    fp34_pcrx_init(fp34_pcrx_t *r, const fp34_line *l, int src_calling, void (*put)(void *, int), void *user);
-void    fp34_pcrx_wait(fp34_pcrx_t *r);         /* S of phase 3 */
+void    fp34_pcrx_wait(fp34_pcrx_t *r, int level);         /* S of phase 3 */
 void    fp34_pcrx_block(fp34_pcrx_t *r, const v34_cfg_t *c);    /* S of a block */
 void    fp34_pcrx_tick(fp34_pcrx_t *r, int16_t x);
 int     fp34_pcrx_snr_db10(const fp34_pcrx_t *r);
