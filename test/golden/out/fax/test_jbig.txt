@@ -1,0 +1,16 @@
+the arithmetic coder
+T.82 7.2.2, 1: 317384 octets, 974a3721
+T.82 7.2.2, 2: 317132 octets, 85a62c00
+T.82 7.2.2, 3: 253653 octets, 9fbb0726
+round trips, white: 2134b736
+round trips, black: 374d8443
+round trips, noise: 708f029a
+round trips, text: a96b0a27
+round trips, halftone: d6258713
+text, 300 rows of 4864: 21695 octets, two lines 22375, with TP 16736
+halftone: 2130 octets, with the adaptive pixel 1380: 6ea6b2df
+another writer's: 250 250 250 250 250 250
+broken 0: 5155 whole, 2271 bad data, 637 unsupported, 938 short, 238 given up
+broken 1: 6331 whole, 3240 bad data, 230 unsupported, 1012 short, 344 given up
+lies
+test_jbig: 154616 checks, 0 failures
