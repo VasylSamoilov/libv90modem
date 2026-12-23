@@ -82,9 +82,19 @@ static void on_v34(void *user, t30_v34 what, int arg)
     }
 }
 
+/* what the page's receiver says of its signal, as of the last sample of data.
+ * It costs as much as the equaliser: when it is asked for, or about to go */
+static void signal_of(const v90mfax_t *f, int *snr, int *level)
+{
+    *snr = f->snr; *level = f->level;
+    if (f->what != T30_LINE_LISTEN || f->mode == FP_NONE || f->st != FP_RX_DATA) return;
+    *snr = fp_rx_snr_db10(&f->rx); *level = fp_rx_level(&f->rx);
+}
+
 static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
 {
     v90mfax_t *f = user;
+    signal_of(f, &f->snr, &f->level);
     f->what = what;
     f->mode = mode;
     switch (what) {
@@ -123,7 +133,7 @@ static void missed(v90mfax_t *f, int16_t x)
     d = (d < 0 ? -d : d) >> 1;                      /* 15 bits: the square fits */
     f->pw += (int32_t)((uint32_t)(d * d) >> 7) - (f->pw >> 7);
     if (f->loud < 0 || !f->level) return;
-    if (f->st21 != FP_RX_WAIT || f->st != FP_RX_WAIT) { f->loud = 0; return; }
+    if (f->st21 != FP_RX_WAIT) { f->loud = 0; return; }
     if (f->pw > (lim * lim) >> 2) f->loud++;
     else if (f->loud) f->loud--;
     if (f->loud < 1920) return;
@@ -131,7 +141,7 @@ static void missed(v90mfax_t *f, int16_t x)
     t30_rx_missed(&f->s);
 }
 
-static void listen(v90mfax_t *f, int16_t x)
+static void listen21(v90mfax_t *f, int16_t x)
 {
     fp_rxstate st = fp_rx_tick(&f->rx21, x);
     if (st != f->st21) t30_rx_state(&f->s, FP_V21, f->st21 = st);
@@ -141,14 +151,23 @@ static void listen(v90mfax_t *f, int16_t x)
         fp_rx_init(&f->rx21, FP_V21, 0, 0, t30_putbit_v21, &f->s);
         f->st21 = FP_RX_WAIT;
     }
+}
+
+static void listen(v90mfax_t *f, int16_t x)
+{
+    fp_rxstate st;
+    /* while a page's bits come there is no V.21, and both receivers begin anew
+     * when its signal has gone */
+    if (f->mode == FP_NONE || f->st != FP_RX_DATA) listen21(f, x);
     if (f->mode == FP_NONE && !f->cfg.calling && (f->cfg.rates & V90MFAX_V34) && fp34_ci_tick(&f->ci, x)) t30_rx_ci(&f->s);
     if (f->mode == FP_NONE) return;
-    missed(f, x);
     st = f->st;
+    if (st == FP_RX_WAIT) missed(f, x);             /* it begins anew with each LISTEN */
     if (st == FP_RX_LOST || st == FP_RX_FAILED) return;
     st = fp_rx_tick(&f->rx, x);
-    if (st == FP_RX_DATA) { f->snr = fp_rx_snr_db10(&f->rx); f->level = fp_rx_level(&f->rx); }
-    if (st != f->st) t30_rx_state(&f->s, f->mode, f->st = st);
+    if (st == f->st) return;
+    signal_of(f, &f->snr, &f->level);               /* a signal that ends changes them no more */
+    t30_rx_state(&f->s, f->mode, f->st = st);
 }
 
 int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
@@ -382,8 +401,7 @@ int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
     st->bitrate = t30_bitrate(&f->s);
     st->ecm = t30_ecm(&f->s);
     st->pages = t30_pages(&f->s);
-    st->snr_db10 = f->snr;
-    st->rx_level = f->level;
+    signal_of(f, &st->snr_db10, &st->rx_level);
     memcpy(st->far_id, t30_far_id(&f->s), sizeof st->far_id);       /* 21 as well */
     return V90MFAX_OK;
 }
