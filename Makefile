@@ -230,17 +230,18 @@ $(BUILD)/pic/%.o: %.c
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
 # with a program's symbols. Renamed, not made local: some targets' code
 # cannot reach a local symbol the way it reaches a global one.
-$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
+# ($(BUILD)/src.lists, the lists of sources: below, at T_LIBS)
+$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
 	$(LD) -r -o $(BUILD)/$(NAME).o $(LIB_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/$(NAME).o > $(BUILD)/$(NAME).map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/$(NAME).o
-$(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile
+$(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
 	$(LD) -r -o $(BUILD)/libv90mfax.o $(FAX_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/libv90mfax.o v90mfax > $(BUILD)/libv90mfax.map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/libv90mfax.map $(BUILD)/libv90mfax.o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/libv90mfax.o
-$(FAX_SHARED): $(FAX_PIC) Makefile
+$(FAX_SHARED): $(FAX_PIC) Makefile $(BUILD)/src.lists
 	$(CC) -shared -Wl,-soname,libv90mfax.so.$(SOVER) -o $@ $(FAX_PIC)
 	ln -sf libv90mfax.so.$(VERSION) $(BUILD)/libv90mfax.so.$(SOVER)
 	ln -sf libv90mfax.so.$(SOVER) $(BUILD)/libv90mfax.so
@@ -392,7 +393,7 @@ check-fixed:
 	@if [ -z "$(FIXED_CC)" ] || ! command -v "$(FIXED_CC)" >/dev/null 2>&1; then echo "check-fixed: no armv5 compiler (FIXED_CC=$(FIXED_CC))"; exit 1; fi
 	@$(MAKE) -s $(if $(findstring jobserver,$(MAKEFLAGS)),,-j16) fixed-objs
 	@tools/check-fixed.sh $(FIXED_NM) $(BUILD)/fixed $(FIXED_OBJ)
-$(SHARED): $(PIC_OBJ) Makefile
+$(SHARED): $(PIC_OBJ) Makefile $(BUILD)/src.lists
 	$(CC) -shared -Wl,-soname,$(NAME).so.$(SOVER) -o $@ $(PIC_OBJ) $(LDLIBS)
 	ln -sf $(NAME).so.$(VERSION) $(BUILD)/$(NAME).so.$(SOVER)
 	ln -sf $(NAME).so.$(SOVER) $(BUILD)/$(NAME).so
@@ -404,7 +405,7 @@ $(BUILD)/pc.vars: .pc-force
 $(PCFILE): $(NAME).pc.in Makefile $(BUILD)/pc.vars
 	@mkdir -p $(BUILD)
 	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCDIR@|$(INCDIR)|' -e 's|@VERSION@|$(VERSION)|' $< > $@
-$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile
+$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(LIB_OBJ) $(SIM_OBJ)
 
 install: lib $(BUILD)/v90m-replay
@@ -443,9 +444,9 @@ $(BUILD)/tobj/%.o: %.c
 $(BUILD)/arm/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(ARM_CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
-$(BUILD)/libtest.a: $(T_OBJ)
+$(BUILD)/libtest.a: $(T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(T_OBJ)
-$(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
+$(BUILD)/arm/libtest.a: $(ARM_T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(ARM_AR) rcs $@ $(ARM_T_OBJ)
 # The host's recorders and benches (rec_*, bench_*) link libtest.a too, and
 # the V.42 and API sources compiled once each (libv42test.a, libapitest.a),
@@ -461,10 +462,18 @@ $(BUILD)/tobj42/%.o: %.c
 $(BUILD)/tobjapi/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iinclude -Iapi -c -o $@ $<
-$(BUILD)/libv42test.a: $(V42T_OBJ)
+$(BUILD)/libv42test.a: $(V42T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(V42T_OBJ)
-$(BUILD)/libapitest.a: $(APIT_OBJ)
+$(BUILD)/libapitest.a: $(APIT_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(APIT_OBJ)
+# The source lists are wildcards: with a source deleted no object is newer
+# than the archives that still hold its code. So they depend on the lists
+# themselves too: this file, out of date only while it says others
+SRC_NOW := $(LIB_SRC) $(FAX_SRC) $(T_SRC)
+SRC_WAS := $(shell cat $(BUILD)/src.lists 2>/dev/null)
+$(BUILD)/src.lists: $(if $(filter-out $(SRC_NOW),$(SRC_WAS))$(filter-out $(SRC_WAS),$(SRC_NOW)),.src-force)
+	@mkdir -p $(BUILD); echo '$(SRC_NOW)' > $@
+.PHONY: .src-force
 T_LIBS   := $(BUILD)/libtest.a
 T42_LIBS := $(BUILD)/libv42test.a $(BUILD)/libtest.a
 TAPI_LIBS := $(BUILD)/libapitest.a $(BUILD)/libv42test.a $(BUILD)/libtest.a
