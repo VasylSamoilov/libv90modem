@@ -12,10 +12,11 @@ What it does:
 | Procedure | T.30, Group 3: the caller sends, the called machine receives |
 | Rates | V.27ter 2400 and 4800, V.29 7200 and 9600, V.17 7200 to 14400 bit/s, falling back when the training fails or a page is refused |
 | Pages | MH, MR (T.4) and MMR (T.6); A4, B4 and A3 width; standard, fine and superfine, 300 and 400 dots an inch |
-| Error correction | T.30 Annex A (ECM), 256- and 64-octet frames; MMR, JBIG, JPEG and Super G3 need it |
+| Error correction | T.30 Annex A (ECM), 256- and 64-octet frames; MMR, JBIG, grey, colour and Super G3 need it |
 | On request: Super G3 | T.30 Annex F over V.8 and V.34 half duplex, 2400 to 33600 bit/s; a far end without it gets the rates above |
 | On request: JBIG | T.85, stripes of 128 rows or any height |
 | On request: grey and colour | JPEG (T.4 Annex E): L* or L*a*b*, 8 or 12 bits, 100 to 400 dots an inch |
+| On request, never read by another maker's machine | T.43 (T.4 Annex G): grey and colour without loss; T.44 mode 1 (Annex H): colour in layers |
 
 ## A call
 
@@ -110,7 +111,7 @@ c.codings |= 1u << V90MFAX_JPEG | V90MFAX_TAKES(V90MFAX_K_COLOUR | V90MFAX_K_FUL
 
 Without `V90MFAX_K_COLOUR` only grey is offered. What the far end did not say
 it takes is not sent to it: `next_page` is called with `want`, first as a
-lesser JPEG (grey for colour, 8 bits for 12, one a* and b* for four pixels,
+lesser page of the same coding, or as JPEG for T.43 and T.44 (grey for colour, 8 bits for 12, one a* and b* for four pixels,
 a lower resolution), and if the program returns 0, in the best black and
 white coding that both have among `codings`, down to MH. If it returns 0 to
 all, the call ends in `V90MFAX_INCOMPATIBLE`.
@@ -119,11 +120,47 @@ A fax JPEG is not a camera's: its samples are CIELAB (T.42) and it has a
 `G3FAX` marker. The session does not look into the octets, sending or
 receiving. A page may have zeros after its end (T.4 E.6.1).
 
+### Which coding for colour
+
+**No other maker's machine has ever read a T.43 or T.44 page from us, nor
+have we read one of theirs.** That they are right is said by the texts and by
+our own two ends only, and where the texts leave room a reading was chosen
+(`fax/t43.h` and `fax/t44.h` list them). JPEG has at least met BinModem. So
+take JPEG where a page has to arrive, and the other two between machines that
+you know:
+
+| | for | A4 width, 300 rows of the test's picture |
+|---|---|---|
+| `V90MFAX_JPEG` | photographs, and anything that must arrive | 56 kB |
+| `V90MFAX_T43` | no loss from the coding; with `V90MFAX_K_ONEBIT` drawings in eight colours | 106 kB; 3 kB |
+| `V90MFAX_T44` | letters on or beside pictures; always colour | 34 kB |
+
+A far end that takes T.43 or T.44 takes JPEG as well (T.30 Table 2, notes 25
+and 50), so to receive them ask for JPEG too, and for T.44 with
+`V90MFAX_K_COLOUR`; otherwise `v90mfax_create` gives `V90MFAX_EINVAL`:
+
+```c
+c.codings |= 1u << V90MFAX_JPEG | 1u << V90MFAX_T43 | 1u << V90MFAX_T44
+           | V90MFAX_TAKES(V90MFAX_K_COLOUR | V90MFAX_K_FULL);
+```
+
+A T.44 page names in its kind what it is made of (`V90MFAX_K_MMR`: its masks
+are MMR, `V90MFAX_K_T43`: its layers are T.43); without any it is MH and JPEG.
+What the far end lacks is taken out of `want`. The coder takes plain rows of
+R G B and makes the layers itself: what is nearly black is the mask, in the
+page's full resolution, the rest the background, which `V90MFAX_K_LOW100` and
+`V90MFAX_K_LOW200` make coarser. Dark parts of a photograph (red, green and
+blue all under 48 of 255) become one shade in every 256 rows: a page that is
+only a photograph is better as JPEG.
+
+`V90MFAX_K_PLANES` and `V90MFAX_K_LONG` make the decoder hold a whole page of
+`max_rows`, 12 MB and more: leave them out of `V90MFAX_TAKES` without a need.
+
 ### Their coders
 
 `v90mfax_pic_enc_*` makes such a page of rows of pixels, `v90mfax_pic_dec_*`
-turns it back: sRGB (3 octets a pixel) or grey (1) for JPEG, packed bits as
-for MH for JBIG. Both take the `v90mfax_page` that crosses the API anyway:
+turns it back: sRGB (3 octets a pixel) or grey (1), packed bits as for MH for
+JBIG. Both take the `v90mfax_page` that crosses the API anyway:
 the encoder `next_page`'s own or `want`, the decoder `page_begin`'s.
 
 ```c
@@ -148,7 +185,8 @@ or illuminants; the decoder takes them.
 `fax_pipe send` takes PPM and PGM files, and with `-b` sends PBM ones as
 JBIG. What the far end cannot take it makes anew from the file, as grey, at
 another size, or as black dots. `fax_pipe -b -j receive DIR` keeps the coded
-page and the picture made of it.
+page and the picture made of it. With `-m` it takes T.43 and T.44 too, or
+sends pictures as T.43; with `-k` it sends colour as T.44.
 
 ## With error correction and without
 
@@ -184,13 +222,15 @@ the call goes on.
   taken out all three calls tried with it went through.
 - Not there: polling (the called machine sends), subaddresses and passwords
   (SUB, SEP, PWD), T.38, V.33 and Group 1 and 2. In colour: 600 dots an
-  inch and more, MRC (T.44), T.43 and sYCC.
+  inch and more, sYCC, and T.44's modes 2 to 4.
+- T.43 and T.44 have met our own machine only, on simulated lines.
 - Super G3, JBIG and JPEG, grey and colour, have met BinModem 6.7.0's and
   our own machine, on simulated lines only, never on a real one. Over V.34
   with BinModem 10 of 10 calls of three pages at 9600 to 33600 bit/s, both
   directions, and 16 of 16 with noise on the line went through; so did
   colour, grey, JBIG, documents of several kinds, and the fallback. A change
-  of the V.34 rate in the middle of a call has not been tried with it.
+  of the V.34 rate in the middle of a call was tried with it in calls driven
+  by hand: 9 of 13 failed. The cause is being looked for.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in
   `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.

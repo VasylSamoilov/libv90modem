@@ -2,8 +2,8 @@
  * V.27ter, V.29 and V.17, 2400 to 14400 bit/s, MH, MR and MMR pages (T.4,
  * T.6) and error correction (T.30 Annex A); on request Super G3 (V.34, to
  * 33600 bit/s, T.30 Annex F), JBIG pages (T.85) and grey and colour ones
- * (JPEG, T.4 Annex E). It comes with libv90modem and
- * needs nothing of it; a program can link both.
+ * (JPEG, T.4 Annex E; T.43, Annex G; T.44, Annex H). It comes with
+ * libv90modem and needs nothing of it; a program can link both.
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * The API is NOT stable before version 1.0: any 0.x release may change it.
@@ -17,9 +17,9 @@
  * hang up when v90mfax_ended says so.
  *
  * Pages cross the API as coded octets (the first bit on the line in an
- * octet's lowest bit; JBIG and JPEG as in a file) with their parameters. The
- * coders below turn rows of pixels into MH, MR and MMR (v90mfax_enc_*,
- * v90mfax_dec_*) or JBIG and JPEG (v90mfax_pic_*) and back.
+ * octet's lowest bit; JBIG and those after it as in a file) with their
+ * parameters. The coders below turn rows of pixels into MH, MR and MMR
+ * (v90mfax_enc_*, v90mfax_dec_*) or the others (v90mfax_pic_*) and back.
  *
  * Callbacks are only made from inside v90mfax_run, on its thread. They may
  * call v90mfax_stop and v90mfax_get_status, nothing else on that object. */
@@ -41,8 +41,14 @@ typedef enum {
     /* offered and given to the program only when v90mfax_cfg.codings has
      * them; with ecm only */
     V90MFAX_JBIG = 3,           /* T.82 as T.85 has it: one plane, sequential */
-    V90MFAX_JPEG = 4            /* T.81 as T.4 Annex E has it: L*a*b* or L* alone, with its G3FAX markers. An
+    V90MFAX_JPEG = 4,           /* T.81 as T.4 Annex E has it: L*a*b* or L* alone, with its G3FAX markers. An
                                    ordinary JPEG file (JFIF, YCbCr) is not one */
+    /* NO OTHER MAKER'S MACHINE HAS EVER READ THESE TWO FROM US, or sent them
+     * to us: only the texts and our own two ends say that they are right.
+     * Choose JPEG where a page has to arrive */
+    V90MFAX_T43 = 5,            /* T.43 as T.4 Annex G has it: grey and colour without loss */
+    V90MFAX_T44 = 6             /* T.44 (MRC) mode 1 as T.4 Annex H has it: a colour page in layers, letters
+                                   apart from what is behind them. L*a*b* only */
 } v90mfax_coding;
 
 /* a page's parameters */
@@ -52,19 +58,33 @@ typedef struct {
                                    11811 by 11811 (300 dots an inch); 16063 by 15400 (400) */
     int coding;                 /* v90mfax_coding */
     int length_mm;              /* the paper: 297 (A4), 364 (B4), 0: no limit */
-    int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, for JBIG and JPEG; the others 0 */
+    int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, from JBIG on; the others 0 */
 } v90mfax_page;
-/* A JPEG page has a square resolution: 8031 by 7700 or 7874 by 7874 (200 dots
+/* A JPEG, T.43 or T.44 page has a square resolution: 8031 by 7700 or 7874 by 7874 (200 dots
  * an inch), 11811 by 11811, 16063 by 15400 or 15748 by 15748, or 3937 by 3937
  * (100 dots, 864, 1024 or 1216 wide) */
 #define V90MFAX_PAGE_KIND 0     /* index in v90mfax_page.reserved */
-#define V90MFAX_K_COLOUR 0x01   /* JPEG: L*a*b*; without it grey, L* alone */
+#define V90MFAX_K_COLOUR 0x01   /* JPEG: L*a*b*; without it grey, L* alone. T.43 too; T.44 always has it */
 #define V90MFAX_K_12BIT  0x02   /* JPEG: 12 bits a component, not 8 */
 #define V90MFAX_K_FULL   0x04   /* JPEG in colour: a* and b* for every pixel, not one for 2 by 2 */
 #define V90MFAX_K_ILLUM  0x08   /* JPEG: another illuminant than D50 */
 #define V90MFAX_K_GAMUT  0x10   /* JPEG: another gamut range than T.42's */
 #define V90MFAX_K_TABLES 0x20   /* JPEG: its Huffman tables are T.81's K.3 to K.6; the far end is told, no more */
 #define V90MFAX_K_L0     0x40   /* JBIG: stripes of another height than 128 */
+/* _12BIT, _ILLUM and _GAMUT hold for T.43 as well, and all of the above but
+ * _TABLES for T.44: its layers are pages of these codings */
+#define V90MFAX_K_PLANES 0x80   /* T.43: plane after plane, not stripes of 128 rows */
+#define V90MFAX_K_ONEBIT 0x100  /* T.43 in colour, sending: red, green and blue on or off. Every colour machine
+                                   takes it, so the far end is not told, nor the program there */
+#define V90MFAX_K_LONG   0x200  /* T.44: stripes of more than 256 rows */
+/* T.44: what else than MH, JPEG and the page's own resolution is in it. Not
+ * for V90MFAX_TAKES: to receive, they follow from codings and resolutions */
+#define V90MFAX_K_T43    0x400  /* layers in T.43 */
+#define V90MFAX_K_MR     0x800  /* masks in MR, MMR, JBIG */
+#define V90MFAX_K_MMR    0x1000
+#define V90MFAX_K_JBIG   0x2000
+#define V90MFAX_K_LOW100 0x4000 /* layers of 100 dots an inch, in a page of 200 or more */
+#define V90MFAX_K_LOW200 0x8000 /* of 200, in a page of 400 */
 
 /* rates offered, v90mfax_cfg.rates */
 #define V90MFAX_V27TER  0x01u   /* 2400, 4800: every machine has them */
@@ -78,7 +98,7 @@ typedef struct {
 #define V90MFAX_RES_SFINE 0x04u
 #define V90MFAX_RES_300   0x08u
 #define V90MFAX_RES_400   0x10u
-#define V90MFAX_RES_100   0x20u /* JPEG only */
+#define V90MFAX_RES_100   0x20u /* JPEG, T.43, T.44 only */
 
 typedef enum {                  /* how the call ended */
     V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; both sides said goodbye */
@@ -100,11 +120,12 @@ typedef struct {
     int      calling;           /* 1: we placed the call and send our pages; 0: we were called and
                                    receive (T.30's polling, the other way round, is not there yet) */
     unsigned rates;             /* V90MFAX_V*, V27TER among them */
-    unsigned codings;           /* 1u << V90MFAX_MH, always, _MR, _MMR (with ecm only), _JBIG, _JPEG (these are
+    unsigned codings;           /* 1u << V90MFAX_MH, always, _MR, _MMR (with ecm only), _JBIG and on (these are
                                    refused without ecm). Sending: what the program can make of a page when the
                                    far end cannot take it as it is. Receiving: what is taken, and with
-                                   V90MFAX_TAKES(V90MFAX_K_* added up) which kinds of JBIG and JPEG; JPEG
-                                   needs V90MFAX_RES_FINE, and without V90MFAX_K_COLOUR only grey is taken */
+                                   V90MFAX_TAKES(V90MFAX_K_* added up) which kinds of JBIG and on; JPEG
+                                   needs V90MFAX_RES_FINE, and without V90MFAX_K_COLOUR only grey is taken;
+                                   _T43 and _T44 need _JPEG, _T44 V90MFAX_K_COLOUR */
     int      ecm;               /* error correction, when the far end has it too */
     int      max_width;         /* 1728, 2048 or 2432 */
     unsigned resolutions;       /* V90MFAX_RES_* */
@@ -189,24 +210,37 @@ int  v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets);
  * *bad (when given): of them, the ones that did not decode */
 long v90mfax_dec_end(v90mfax_dec_t *d, long *bad);
 
-/* ---- the coder of JBIG and JPEG pages. A row of a JBIG page is one of the
- * coder above; of a JPEG page sRGB, 3 octets a pixel, R G B, or with
+/* ---- the coder of the other pages. A row of a JBIG page is one of the
+ * coder above; of the others sRGB, 3 octets a pixel, R G B, or with
  * V90MFAX_K_COLOUR not set 1, grey: 0 black, 255 white. The library changes
  * them to L*a*b* and back; also of a page of 12 bits a component a row has 8.
  *
  * Memory, all of it from create: JBIG under 4 kB each way. JPEG: to code 4 kB
  * and at most 26 octets for each pixel of a row, to decode 9 kB and 28; twice
  * that a pixel with V90MFAX_K_12BIT. So 50 and 57 kB for A4 at 200 dots an
- * inch, 130 and 140 kB for the widest page there is ---- */
+ * inch, 130 and 140 kB for the widest page there is. T.43 and T.44
+ * wait for a stripe: in colour, A4 at 200 dots an inch, T.43 has 0.8 MB each
+ * way, T.44 1.7 to code and 1.5 to decode, at most 2.5 and 3 with
+ * V90MFAX_K_T43 and _12BIT; the widest page 3 times that. To decode with
+ * V90MFAX_K_PLANES or _LONG it is the page and not a stripe: 12 MB for A4,
+ * and more as max_rows is more ---- */
 typedef struct v90mfax_pic_enc v90mfax_pic_enc_t;
 /* coded octets, in pieces of any size, from inside create, _row and _end */
 typedef void (*v90mfax_put_fn)(void *user, const uint8_t *data, size_t octets);
-/* p: coding, width, for JPEG the resolution, and the kind: V90MFAX_K_COLOUR,
+/* p: coding, width, but for JBIG the resolution, and the kind: V90MFAX_K_COLOUR,
  * _FULL and _12BIT are done as asked, _TABLES is always so with 8 bits; not
  * had are _L0, _ILLUM and _GAMUT. next_page's `want` can be given as it is.
  * rows: how many there will be, 0 not known yet: some machines may not take
  * such a page. quality, JPEG: 1 to 100; 75 is a good one. NULL: a page that
- * cannot be had, or no memory */
+ * cannot be had, or no memory.
+ * T.43: _ONEBIT with _COLOUR takes each of R, G and B from 128 up as on;
+ * _PLANES wants rows told.
+ * T.44: rows of R G B, and the page is taken apart here. What is nearly black
+ * (R, G and B under 48) is the mask, in one colour for 256 rows; the rest is
+ * the background, left out where it is all one colour. The mask is made in
+ * the best of _JBIG, _MMR, _MR and MH that the kind has; the background
+ * in T.43 with _T43, else in JPEG; of 200 dots an inch with _LOW200, else of
+ * 100 with _LOW100, else the page's. _LONG changes nothing */
 v90mfax_pic_enc_t *v90mfax_pic_enc_create(const v90mfax_page *p, long rows, int quality, v90mfax_put_fn put, void *user);
 void v90mfax_pic_enc_destroy(v90mfax_pic_enc_t *e);
 /* V90MFAX_OK; V90MFAX_EINVAL for a row too many */
@@ -218,7 +252,8 @@ typedef struct v90mfax_pic_dec v90mfax_pic_dec_t;
 /* p: as page_begin has it. Rows are p->width pixels, in colour or grey as p
  * says: a page that turns out otherwise is V90MFAX_EDATA before its first row.
  * max_rows, 1 or more: so is a longer page, since a few octets can stand for
- * any number of rows; at most max_rows are handed on. row's `bad` is always 0.
+ * any number of rows; at most max_rows are handed on. With _PLANES or _LONG
+ * the memory grows with it. row's `bad` is always 0.
  * Whoever sent the page made its octets: they may be anything */
 v90mfax_pic_dec_t *v90mfax_pic_dec_create(const v90mfax_page *p, long max_rows, v90mfax_row_fn row, void *user);
 void v90mfax_pic_dec_destroy(v90mfax_pic_dec_t *d);

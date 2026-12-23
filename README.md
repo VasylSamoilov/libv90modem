@@ -252,7 +252,8 @@ built and why; `docs/history/` keeps the development logs.
   real line it has met one modem, a U.S. Robotics 56K, at up to 14400 bit/s
   in MH without error correction. Super G3 (half-duplex V.34, when the
   program asks for it), JBIG, grey and colour have met BinModem 6.7.0 only,
-  on simulated lines. No fax machine proper has been tried.
+  on simulated lines; T.43 and T.44 pages nobody's machine but our own. No
+  fax machine proper has been tried.
 - V.23 has met no real modem or terminal.
 - V.FC has no far-echo canceller. The answerer can respond to a caller’s
   retrain request. See [V.FC limits](docs/answering.md#vfc).

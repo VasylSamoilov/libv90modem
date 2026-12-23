@@ -15,10 +15,15 @@
   a short page unheard        41 s, 12000 bit/s, ecm 0, pages 3/3 of 3, end 0/0, snr 36.5, rewound 1
   alone, calling 0: end 3 after 40 s
   alone, calling 1: end 2 after 61 s
+  alone with V.34, calling 0: end 3 after 41 s
+  alone with V.34, calling 1: end 2 after 61 s
   a page of coding 4 kind 0x21 arrives as 4 kind 0x21, asked 0 times
   a page of coding 4 kind 0x01 arrives as 4 kind 0x00, asked 1 times
   a page of coding 3 kind 0x00 arrives as 3 kind 0x00, asked 0 times
   a page of coding 4 kind 0x01 arrives as 2 kind 0x00, asked 1 times
+  a page of coding 5 kind 0x01 arrives as 5 kind 0x01, asked 0 times
+  a page of coding 6 kind 0x5401 arrives as 6 kind 0x1401, asked 1 times
+  a page of coding 6 kind 0x1001 arrives as 2 kind 0x00, asked 1 times
   coding 3 kind 0x00, 1728 by 700: 3967 octets, off by 0.0 of 255
   coding 3 kind 0x00, 4864 by 300: 3330 octets, off by 0.0 of 255
   coding 3 kind 0x00, 1728 by 1: 22 octets, off by 0.0 of 255
@@ -29,7 +34,21 @@
   coding 4 kind 0x02, 3648 by 64: 20738 octets, off by 0.7 of 255
   coding 4 kind 0x07, 4864 by 40: 32055 octets, off by 1.1 of 255
   coding 4 kind 0x01, 1728 by 1: 1965 octets, off by 0.0 of 255
-  6000 damaged pages: 728 passed for whole ones, none for longer than allowed
+  coding 5 kind 0x00, 1728 by 300: 25952 octets, off by 0.0 of 255
+  coding 5 kind 0x01, 1728 by 300: 106460 octets, off by 0.4 of 255
+  coding 5 kind 0x01, 1728 by 1: 158 octets, off by 0.0 of 255
+  coding 5 kind 0x101, 1728 by 300: 2840 octets, off by 0.0 of 255
+  coding 5 kind 0x03, 4864 by 40: 91400 octets, off by 0.0 of 255
+  coding 5 kind 0x82, 864 by 300: 33896 octets, off by 0.0 of 255
+  coding 6 kind 0x01, 1728 by 300: 34076 octets, off by 1.6 of 255
+  coding 6 kind 0x1001, 1728 by 1: 134 octets, off by 0.0 of 255
+  coding 6 kind 0x2401, 1728 by 513: 185815 octets, off by 0.4 of 255
+  coding 6 kind 0x5001, 1728 by 511: 25701 octets, off by 3.2 of 255
+  coding 6 kind 0x4803, 2592 by 100: 9955 octets, off by 10.0 of 255
+  coding 6 kind 0x9005, 4864 by 41: 7647 octets, off by 1.1 of 255
+  coding 6 kind 0x1201, 864 by 300: 15970 octets, off by 1.5 of 255
+  letters only, 800 rows: 32655 octets in T.44, 32498 in MMR
+  10500 damaged pages: 2386 passed for whole ones, none for longer than allowed
   24 octets of JBIG for as many rows as there may be: 255 at most with a limit of 5000
  colour to colour
 page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x21
@@ -69,6 +88,26 @@ page 1 ends: good, 500 rows, 0 of them bad
 page 1 begins: 1728 wide, 7700 rows a metre, coding 2
 page 1 ends: good, 500 rows, 0 of them bad
   29 s, arrives as coding 2, P4 1728 by 500, off by 0.000
+ colour as T.43
+page 1 begins: 1728 wide, 7874 rows a metre, coding 5 kind 0x01
+page 1 ends: good, 300 rows, 0 of them bad
+  81 s, arrives as coding 5, P6 1728 by 300, off by 0.000
+ grey as T.43
+page 1 begins: 864 wide, 3937 rows a metre, coding 5 kind 0x00
+page 1 ends: good, 200 rows, 0 of them bad
+  22 s, arrives as coding 5, P5 864 by 200, off by 0.000
+ T.43 to who has JPEG
+page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x01
+page 1 ends: good, 300 rows, 0 of them bad
+  49 s, arrives as coding 4, P6 1728 by 300, off by 0.002
+ colour as T.44
+page 1 begins: 1728 wide, 7874 rows a metre, coding 6 kind 0x1001
+page 1 ends: good, 300 rows, 0 of them bad
+  33 s, arrives as coding 6, P6 1728 by 300, off by 0.002
+ T.44 to black and white
+page 1 begins: 1728 wide, 7874 rows a metre, coding 2
+page 1 ends: good, 300 rows, 0 of them bad
+  37 s, arrives as coding 2, P4 1728 by 300, off by 0.017
  black and white, B4 to A4
 page 1 begins: 1728 wide, 7700 rows a metre, coding 2
 page 1 ends: good, 422 rows, 0 of them bad
@@ -105,4 +144,15 @@ page 5 begins: 1728 wide, 7700 rows a metre, coding 2
 page 5 ends: good, 2400 rows, 0 of them bad
 too much: time
   over after 31 s, 5 pages, ends 8 and 10
-test_v90mfax: 17779 checks, 0 failures
+  V.34                        28 s, 33600 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 36.6, rewound 0
+  V.34, network calls         30 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.3, rewound 0
+  V.34, 300 ms each way       31 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.1, rewound 0
+  V.34, three blocks          47 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.3, rewound 0
+  V.34, a noisy line          47 s, 12000 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 18.2, rewound 0
+  V.34, clicks                76 s, 16800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.3, rewound 0
+  V.34 at the caller only     52 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 37.0, rewound 0
+  V.34 at the called only     54 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 36.9, rewound 0
+  V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.5, rewound 0
+  V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.6, rewound 0
+  V.34, CM unheard            25 s, 28800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
+test_v90mfax: 34578 checks, 0 failures

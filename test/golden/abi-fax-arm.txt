@@ -41,6 +41,8 @@ enum v90mfax_coding.V90MFAX_MR 1
 enum v90mfax_coding.V90MFAX_MMR 2
 enum v90mfax_coding.V90MFAX_JBIG 3
 enum v90mfax_coding.V90MFAX_JPEG 4
+enum v90mfax_coding.V90MFAX_T43 5
+enum v90mfax_coding.V90MFAX_T44 6
 type v90mfax_end size 4
 enum v90mfax_end.V90MFAX_DONE 0
 enum v90mfax_end.V90MFAX_RUNNING 1
@@ -66,6 +68,15 @@ define V90MFAX_K_ILLUM 8
 define V90MFAX_K_GAMUT 16
 define V90MFAX_K_TABLES 32
 define V90MFAX_K_L0 64
+define V90MFAX_K_PLANES 128
+define V90MFAX_K_ONEBIT 256
+define V90MFAX_K_LONG 512
+define V90MFAX_K_T43 1024
+define V90MFAX_K_MR 2048
+define V90MFAX_K_MMR 4096
+define V90MFAX_K_JBIG 8192
+define V90MFAX_K_LOW100 16384
+define V90MFAX_K_LOW200 32768
 define V90MFAX_V27TER 1
 define V90MFAX_V29 2
 define V90MFAX_V17 4
