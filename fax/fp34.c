@@ -151,7 +151,7 @@ static void cc_listen(fp34_t *p)
 
 static void interrupted(fp34_t *p)
 {
-    int up = p->cc_up || p->pc_up;
+    int up = p->cc_up || p->pc_up || p->state == ST_LEAVE;      /* (the recipient has let go of cc_up there) */
     p->cc_up = p->pc_up = 0;
     if (up) event(p, FP34_EV_RETRAIN);
 }
@@ -385,7 +385,7 @@ static void start_tick(fp34_t *p, int16_t x)
         event(p, FP34_EV_CC_UP);
         if (p->state != ST_START) return;
     }
-    if (p->tx_up && p->rx_up) { p->state = ST_CC; p->t = 0; p->want_mph = p->new_max; p->new_max = 0; p->tries = p->redo = p->full = 0; return; }
+    if (p->tx_up && p->rx_up) { p->state = ST_CC; p->t = 0; p->quiet = 0; p->want_mph = p->new_max; p->new_max = 0; p->tries = p->redo = p->full = 0; return; }
     if (p->t > STALL) ac_retrain(p);
 }
 
@@ -398,7 +398,11 @@ static void cc_tick(fp34_t *p, int16_t x)
         p->state = ST_LEAVE; p->t = 0; p->quiet = 0;
         p->u.run.cctx.sig = CCT_ONES; p->u.run.cctx.n = 0;
         p->cc_up = 0;
+        return;
     }
+    /* a control channel is never silent: the far end is not in it */
+    p->quiet = fp34_ccrx_silent(&p->u.run.ccrx) ? p->quiet + 1 : 0;
+    if (p->quiet > STALL) ac_retrain(p);
 }
 
 static void leave_tick(fp34_t *p, int16_t x)

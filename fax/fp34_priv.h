@@ -151,7 +151,7 @@ typedef struct {
     int32_t  fast, loud;                /* PCR_WAIT_S: power, and the tone's */
     int64_t  ur, ui, vr, vi;            /* PP against its upper and its lower half */
     int32_t  n, late;                   /* symbols of PP; samples since S's end was seen */
-    int32_t  kcr[QRX_NTAP], kci[QRX_NTAP], kfreq, kt, kmse, dmse;     /* what each block starts from */
+    int32_t  kcr[QRX_NTAP], kci[QRX_NTAP], kfreq, kt, kmse, dmse, smse, nmse;     /* what each block starts from */
     int64_t  kpw;
     sdet_t   sdet;
     sres_t   sres;

@@ -164,7 +164,7 @@ void fp34_pcrx_block(fp34_pcrx_t *r, const v34_cfg_t *c)
     r->up.zpw = 0;
     sres_init(&r->sres);
     sdet_init(&r->sdet, r->sr, r->car_num, r->car_den);
-    r->late = 0; r->slow = 0; r->b1_bad = 0; r->quiet = 0; r->dmse = 0; r->got_data = 0; r->n = 0;
+    r->late = 0; r->slow = 0; r->b1_bad = 0; r->quiet = 0; r->dmse = r->smse = r->nmse = 0; r->got_data = 0; r->n = 0;
     r->mode = PCR_SRES;
 }
 
@@ -306,6 +306,7 @@ void fp34_pcrx_tick(fp34_pcrx_t *r, int16_t x)
         r->quiet = 0;
         ev = v34up_data(u, 0, 1);
         if (++r->n == 400) r->dmse = u->rx.mse;         /* the line's own error */
+        if (r->n % 400 == 0) { r->smse = r->nmse; r->nmse = u->rx.mse; }
         if (ev == V34UP_SLOW) r->slow = 1;
         else if (ev == V34UP_B1_BAD) { r->b1_bad = 1; u->rx_ready = 1; }    /* the frames' own FCS judge it */
         return;
@@ -317,6 +318,7 @@ void fp34_pcrx_tick(fp34_pcrx_t *r, int16_t x)
 
 int fp34_pcrx_snr_db10(const fp34_pcrx_t *r)
 {
-    int32_t m = r->mode == PCR_DATA && r->up.mse_m > 0 ? v34up_mse_mean(&r->up) : r->kmse;
+    /* some hundred symbols old: the error as the block dies away is not the line's */
+    int32_t m = r->mode == PCR_DATA && r->smse > 0 ? r->smse : r->kmse;
     return m > 0 ? (int)v34up_snr_db10(m) : -1;
 }
