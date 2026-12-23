@@ -71,6 +71,9 @@ a callback, too) when it is too much:
   octets can be any number of them. `v90mfax_pic_dec_create` takes the limit;
   for MH, MR and MMR count them in the row callback.
 
+After the stop ignore what `write` still brings; `page_end` comes with `good`
+0 for the page under way. `fax_pipe` does all of it (`enough()`, option `-l`).
+
 **A few octets of a picture can be seconds of work,** and all of it is done
 inside `v90mfax_pic_dec_write`. Measured on one x86 server core, pages made to
 cost the most, 4864 wide and 6600 rows:
@@ -85,9 +88,6 @@ cost the most, 4864 wide and 6600 rows:
 So a server that takes T.43 or T.44 keeps the octets, decodes them after
 `page_end` or in another thread, and gives `v90mfax_pic_dec_create` no more
 rows than its pages have. MH, MR and MMR are done in no time.
-
-After the stop ignore what `write` still brings; `page_end` comes with `good`
-0 for the page under way. `fax_pipe` does all of it (`enough()`, option `-l`).
 
 The same holds for sending: `read` must come to its end.
 
