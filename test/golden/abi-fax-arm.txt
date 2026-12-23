@@ -57,6 +57,7 @@ enum v90mfax_end.V90MFAX_PROTOCOL 11
 define V90MFAX_OK 0
 define V90MFAX_EINVAL -1
 define V90MFAX_ENOMEM -2
+define V90MFAX_EDATA -3
 define V90MFAX_PAGE_KIND 0
 define V90MFAX_K_COLOUR 1
 define V90MFAX_K_12BIT 2
@@ -91,6 +92,14 @@ func v90mfax_enc_row
 func v90mfax_ended
 func v90mfax_get_status
 func v90mfax_init
+func v90mfax_pic_dec_create
+func v90mfax_pic_dec_destroy
+func v90mfax_pic_dec_end
+func v90mfax_pic_dec_write
+func v90mfax_pic_enc_create
+func v90mfax_pic_enc_destroy
+func v90mfax_pic_enc_end
+func v90mfax_pic_enc_row
 func v90mfax_run
 func v90mfax_size
 func v90mfax_stop

@@ -12,6 +12,12 @@
 #include "test.h"
 #include "v32line.h"
 #include "../../include/v90mfax.h"
+/* the example, called as a program would be; what it tells goes to our output */
+#undef stderr
+#define stderr stdout
+#define main fax_pipe_main
+#include "../../examples/fax_pipe.c"
+#undef main
 
 #define MAXPAGES 4
 #define MAXOCT   600000
@@ -190,6 +196,8 @@ static const kase K[] = {
 #define STOPPED   (NCASE + 2)
 #define ARGS      (NCASE + 3)
 #define COLOUR    (NCASE + 4)
+#define CODER     (NCASE + 5)
+#define PIPES     (NCASE + 6)
 #ifdef V90M_FAX_FP34            /* the library has its V.34 pump */
 #define V34 (V90MFAX_RATES_ALL | V90MFAX_V34)
 static const kase K34[] = {
@@ -207,7 +215,7 @@ static const kase K34[] = {
 #else
 #define N34 0
 #endif
-#define LAST      (COLOUR + N34)
+#define LAST      (PIPES + N34)
 
 typedef struct { v90mfax_t *f; const kase *k; long t; } caller;
 static double peer(void *u, double rx)
@@ -461,6 +469,398 @@ static void colour(void)
     }
 }
 
+/* ---- the coders of JBIG and JPEG pages ---- */
+
+typedef struct { uint8_t *b; size_t n, room; } octs;
+static void put_octs(void *u, const uint8_t *d, size_t n)
+{
+    octs *o = u;
+    if (o->n + n > o->room) { o->room = 2 * o->room + n; o->b = realloc(o->b, o->room); }
+    memcpy(o->b + o->n, d, n);
+    o->n += n;
+}
+/* a picture: soft slopes of all colours, and black letters on white */
+static void paint(uint8_t *row, int width, int y, int rgb)
+{
+    int x;
+    for (x = 0; x < width; x++) {
+        int c[3];
+        if (y % 64 < 16) c[0] = c[1] = c[2] = (x / 12 * 7 + y / 6) % 5 == 0 ? 0 : 255;
+        else { c[0] = x * 255 / width; c[1] = 255 - (x + 2 * y) % 512 / 2; c[2] = 60 + y % 128; if (c[1] < 0) c[1] = 0; }
+        if (rgb) { row[3*x] = (uint8_t)c[0]; row[3*x+1] = (uint8_t)c[1]; row[3*x+2] = (uint8_t)c[2]; }
+        else row[x] = (uint8_t)((77 * c[0] + 150 * c[1] + 29 * c[2]) >> 8);
+    }
+}
+typedef struct { int width, kind, jbig; long rows, off; unsigned sum; double diff; } pic_check;
+static void pic_row_fn(void *u, const uint8_t *row, int bad)
+{
+    pic_check *c = u;
+    static uint8_t want[3 * V90MFAX_MAX_WIDTH];
+    int i, n = c->jbig ? (c->width + 7) / 8 : c->width * (c->kind & V90MFAX_K_COLOUR ? 3 : 1);
+    if (c->jbig) draw(want, c->width, 1, (int)c->rows, F); else paint(want, c->width, (int)c->rows, c->kind & V90MFAX_K_COLOUR);
+    c->off += bad;
+    for (i = 0; i < n; i++) { c->diff += abs(row[i] - want[i]); c->off += row[i] != want[i]; c->sum += row[i]; }
+    c->rows++;
+}
+static v90mfax_page pic_page(int coding, int width, int res, int kind)
+{
+    v90mfax_page p;
+    memset(&p, 0, sizeof p);
+    p.coding = coding; p.width = width; p.xres = p.yres = res;
+    p.reserved[V90MFAX_PAGE_KIND] = kind;
+    return p;
+}
+static octs pic_code(const v90mfax_page *p, int rows, int told, int quality)
+{
+    static uint8_t row[3 * V90MFAX_MAX_WIDTH];
+    octs o = { NULL, 0, 0 };
+    v90mfax_pic_enc_t *e = v90mfax_pic_enc_create(p, told, quality, put_octs, &o);
+    int y;
+    CHECK(e != NULL);
+    for (y = 0; e && y < rows; y++) {
+        if (p->coding == V90MFAX_JBIG) draw(row, p->width, 1, y, F); else paint(row, p->width, y, p->reserved[0] & V90MFAX_K_COLOUR);
+        CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_OK);
+    }
+    CHECK_EQ_I(v90mfax_pic_enc_end(e), V90MFAX_OK);
+    v90mfax_pic_enc_destroy(e);
+    return o;
+}
+/* what the decoder says at the end; never anything but these three on the way */
+static int pic_decode(const v90mfax_page *p, const uint8_t *b, size_t n, size_t piece, long max, pic_check *c)
+{
+    v90mfax_pic_dec_t *d = v90mfax_pic_dec_create(p, max, pic_row_fn, c);
+    size_t at;
+    long rows = -1;
+    int r = 0, end;
+    memset(c, 0, sizeof *c);
+    c->width = p->width; c->kind = p->reserved[0]; c->jbig = p->coding == V90MFAX_JBIG;
+    CHECK(d != NULL);
+    for (at = 0; at < n; at += piece) {
+        int was = r;
+        r = v90mfax_pic_dec_write(d, b + at, n - at < piece ? n - at : piece);
+        if ((r != 0 && r != 1 && r != V90MFAX_EDATA) || (was && r != was)) { CHECK(!"a decoder's answer"); break; }
+    }
+    end = v90mfax_pic_dec_end(d, &rows);
+    if (rows != c->rows || c->rows > max || (r == 1) > (end == V90MFAX_OK) || (r < 0 && !end)) CHECK(!"a decoder's end");
+    v90mfax_pic_dec_destroy(d);
+    return end;
+}
+
+static void coder(void)
+{
+    static const struct { int coding, width, res, kind, rows; double off; } g[] = {
+        { V90MFAX_JBIG, 1728, 7874, 0, 700, 0 }, { V90MFAX_JBIG, 4864, 7874, 0, 300, 0 }, { V90MFAX_JBIG, 1728, 7874, 0, 1, 0 },
+        { V90MFAX_JPEG, 1728, 7874, 0, 300, 2.5 }, { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR, 300, 6 },
+        { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR | V90MFAX_K_FULL | V90MFAX_K_TABLES, 301, 6 },
+        { V90MFAX_JPEG, 864, 3937, V90MFAX_K_COLOUR | V90MFAX_K_12BIT, 97, 6 }, { V90MFAX_JPEG, 3648, 11811, V90MFAX_K_12BIT, 64, 2.5 },
+        { V90MFAX_JPEG, 4864, 15748, V90MFAX_K_COLOUR | V90MFAX_K_FULL | V90MFAX_K_12BIT, 40, 6 }, { V90MFAX_JPEG, 1728, 7874, V90MFAX_K_COLOUR, 1, 6 } };
+    static uint8_t row[3 * V90MFAX_MAX_WIDTH];
+    pic_check c;
+    octs o = { NULL, 0, 0 };
+    v90mfax_pic_enc_t *e;
+    v90mfax_page p;
+    unsigned k, i;
+    long tries = 0, whole = 0;
+    for (k = 0; k < sizeof g / sizeof *g; k++) for (i = 0; i < 2; i++) {
+        const int n = g[k].width * (g[k].kind & V90MFAX_K_COLOUR ? 3 : 1);
+        p = pic_page(g[k].coding, g[k].width, g[k].res, g[k].kind);
+        o = pic_code(&p, g[k].rows, i ? 0 : g[k].rows, 75);     /* the height told, and not */
+        CHECK_EQ_I(pic_decode(&p, o.b, o.n, i ? 1 : 1000, g[k].rows, &c), V90MFAX_OK);
+        CHECK_EQ_I(c.rows, g[k].rows);
+        if (c.jbig) CHECK_EQ_I(c.off, 0); else CHECK(c.diff / n / g[k].rows < g[k].off);
+        if (!i) printf("  coding %d kind 0x%02x, %d by %d: %lu octets, off by %.1f of 255\n", g[k].coding, (unsigned)g[k].kind, g[k].width, g[k].rows,
+                       (unsigned long)o.n, c.jbig ? 0.0 : c.diff / n / g[k].rows);
+        /* zeros after its end are nothing (T.4 E.6.1; the last frame's fill) */
+        memset(row, 0, 300); put_octs(&o, row, 300);
+        CHECK_EQ_I(pic_decode(&p, o.b, o.n, 77, 30000, &c), V90MFAX_OK); CHECK_EQ_I(c.rows, g[k].rows);
+        /* a row more than is allowed; cut short; another page than was said */
+        if (g[k].rows > 1) { CHECK_EQ_I(pic_decode(&p, o.b, o.n, 5000, g[k].rows - 1, &c), V90MFAX_EDATA); CHECK(c.rows < g[k].rows); }
+        CHECK_EQ_I(pic_decode(&p, o.b, (o.n - 300) / 2, 5000, 30000, &c), V90MFAX_EDATA);
+        CHECK_EQ_I(pic_decode(&p, o.b, 0, 1, 30000, &c), V90MFAX_EDATA);
+        {
+            v90mfax_page q = p;
+            q.width = p.width == 1728 ? 1216 : 1728;
+            CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
+            q.width = V90MFAX_MAX_WIDTH - 1;
+            CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
+            q = p; q.reserved[0] ^= V90MFAX_K_COLOUR;
+            if (!c.jbig) { CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0); }
+            q = p; q.coding = V90MFAX_JBIG + V90MFAX_JPEG - p.coding;
+            CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
+        }
+        free(o.b);
+    }
+    /* damage: octets changed, cut out, put in; and nothing but noise */
+    for (k = 0; k < 4; k++) {
+        const uint32_t seed = 12345 + k;
+        uint32_t h = seed;
+        octs d;
+        int n;
+        p = pic_page(k ? V90MFAX_JPEG : V90MFAX_JBIG, 1728, 7874, k == 2 ? V90MFAX_K_COLOUR : k == 3 ? V90MFAX_K_COLOUR | V90MFAX_K_12BIT : 0);
+        o = pic_code(&p, 48, k & 1 ? 0 : 48, 50);
+        d.room = o.n + 64; d.b = malloc(d.room);
+#ifdef TEST_SHORT
+        for (n = 0; n < 60; n++) {
+#else
+        for (n = 0; n < 1500; n++) {
+#endif
+            int m;
+#define RND(x) (h = h * 1103515245u + 12345u, (h >> 8) % (uint32_t)(x))
+            memcpy(d.b, o.b, d.n = o.n);
+            for (m = (int)RND(4); m >= 0; m--) {
+                size_t at = RND(2) ? RND(d.n) : RND(d.n < 700 ? d.n : 700);      /* the headers more often */
+                switch (RND(4)) {
+                case 0: d.b[at] = (uint8_t)RND(256); break;
+                case 1: d.b[at] ^= (uint8_t)(1u << RND(8)); break;
+                case 2: memmove(d.b + at, d.b + at + 1, d.n - at - 1); if (d.n > 2) d.n--; break;
+                default: if (d.n < d.room) { memmove(d.b + at + 1, d.b + at, d.n - at); d.b[at] = (uint8_t)(RND(2) ? 255 : RND(256)); d.n++; }
+                }
+            }
+            if (n % 10 == 0) for (m = 20; m < (int)d.n; m++) d.b[m] = (uint8_t)RND(256);
+            whole += pic_decode(&p, d.b, d.n, 1 + RND(3000), 100, &c) == V90MFAX_OK;
+            tries++;
+            CHECK(c.rows <= 100);
+        }
+        free(o.b); free(d.b);
+    }
+    printf("  %ld damaged pages: %ld passed for whole ones, none for longer than allowed\n", tries, whole);
+    /* a few octets that say four thousand million white rows, and one stripe */
+    {
+        static const uint8_t bomb[] = { 0, 0, 1, 0, 0, 0, 6, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 32, 0, 0, 8, 0, 0, 0xFF, 2 };
+        uint8_t b[sizeof bomb];
+        long most = 0;
+        p = pic_page(V90MFAX_JBIG, 1728, 7874, V90MFAX_K_L0);
+        for (k = 0; k < 64; k++) {
+            memcpy(b, bomb, sizeof b);
+            if (k & 1) b[8] = b[9] = b[10] = 0;         /* 255 rows, no more */
+            if (k & 2) b[12] = b[13] = b[14] = 0;
+            b[18] = (uint8_t)(k & 4 ? 32 : 0);          /* VLENGTH */
+            b[19] = (uint8_t)(k & 8 ? 8 : 0x48);
+            b[20] = (uint8_t)(k & 16 ? 0x80 : 0); b[21] = (uint8_t)(k & 32 ? 0 : 0x55);
+            pic_decode(&p, b, sizeof b, sizeof b, 5000, &c);
+            CHECK(c.rows <= 5000);
+            if (c.rows > most) most = c.rows;
+        }
+        printf("  24 octets of JBIG for as many rows as there may be: %ld at most with a limit of 5000\n", most);
+    }
+    /* what cannot be had */
+    p = pic_page(V90MFAX_JPEG, 1728, 7874, 0);
+    memset(&o, 0, sizeof o);
+#define NONE(q, rows, quality) CHECK(!v90mfax_pic_enc_create(q, rows, quality, put_octs, &o))
+    NONE(NULL, 10, 75); NONE(&p, -1, 75); NONE(&p, 65536, 75); NONE(&p, 10, 0); NONE(&p, 10, 101);
+    CHECK(!v90mfax_pic_enc_create(&p, 10, 75, NULL, NULL));
+    CHECK(!v90mfax_pic_dec_create(&p, 0, NULL, NULL)); CHECK(!v90mfax_pic_dec_create(NULL, 10, NULL, NULL));
+    p.reserved[0] = V90MFAX_K_ILLUM; NONE(&p, 10, 75); p.reserved[0] = V90MFAX_K_GAMUT; NONE(&p, 10, 75); p.reserved[0] = 0;
+    p.yres = 3850; NONE(&p, 10, 75); p.yres = 7874;
+    p.width = V90MFAX_MAX_WIDTH + 1; NONE(&p, 10, 75); CHECK(!v90mfax_pic_dec_create(&p, 10, NULL, NULL)); p.width = 0; NONE(&p, 10, 75); p.width = 1728;
+    p.coding = V90MFAX_MMR; NONE(&p, 10, 75); CHECK(!v90mfax_pic_dec_create(&p, 10, NULL, NULL));
+    p.coding = V90MFAX_JBIG; p.reserved[0] = V90MFAX_K_L0; NONE(&p, 10, 75);
+    CHECK_EQ_I(o.n, 0);
+    /* rows too few, too many, none */
+    for (k = 0; k < 2; k++) {
+        p = pic_page(k ? V90MFAX_JPEG : V90MFAX_JBIG, 1728, 7874, 0);
+        memset(row, 255, sizeof row);
+        e = v90mfax_pic_enc_create(&p, 2, 75, put_octs, &o);
+        CHECK_EQ_I(v90mfax_pic_enc_row(e, NULL), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_OK);
+        CHECK_EQ_I(v90mfax_pic_enc_end(e), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_OK);
+        CHECK_EQ_I(v90mfax_pic_enc_row(e, row), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_enc_end(e), V90MFAX_OK);
+        v90mfax_pic_enc_destroy(e);
+        e = v90mfax_pic_enc_create(&p, 0, 75, put_octs, &o);
+        CHECK_EQ_I(v90mfax_pic_enc_end(e), V90MFAX_EINVAL);
+        v90mfax_pic_enc_destroy(e);
+    }
+    free(o.b);
+    CHECK_EQ_I(v90mfax_pic_enc_row(NULL, row), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_enc_end(NULL), V90MFAX_EINVAL);
+    CHECK_EQ_I(v90mfax_pic_dec_write(NULL, row, 1), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_pic_dec_end(NULL, NULL), V90MFAX_EINVAL);
+    v90mfax_pic_enc_destroy(NULL); v90mfax_pic_dec_destroy(NULL);
+}
+
+/* ---- whole calls of examples/fax_pipe.c with itself, without a line ---- */
+
+static char here[700];                  /* this program's path: its files go beside it */
+static void beside(char *name, size_t n, const char *what) { snprintf(name, n, "%s-%s", here, what); }
+
+/* a P4, P5 or P6 file of paint()'s or draw()'s picture */
+static void write_pnm(const char *name, int type, int width, int rows)
+{
+    static uint8_t row[3 * V90MFAX_MAX_WIDTH];
+    FILE *f = fopen(name, "wb");
+    int y;
+    CHECK(f != NULL);
+    if (!f) return;
+    fprintf(f, type == 4 ? "P%d\n%d %d\n" : "P%d\n%d %d\n255\n", type, width, rows);
+    for (y = 0; y < rows; y++) {
+        if (type == 4) draw(row, width, 1, y, F); else paint(row, width, y, type == 6);
+        fwrite(row, 1, (size_t)(type == 4 ? (width + 7) / 8 : type == 6 ? 3 * width : width), f);
+    }
+    fclose(f);
+}
+/* the two sides' samples straight to each other, until both are done */
+static long pipe_call(v90mfax_t *a, v90mfax_t *b, job *r)
+{
+    int16_t x[160] = { 0 }, y[160] = { 0 }, z[160];
+    long t, over = 0;
+    for (t = 0; t < 50 * 900 && over < 25; t++) {
+        v90mfax_run(a, y, z, 160); v90mfax_run(b, x, y, 160);
+        memcpy(x, z, sizeof x);
+        passed(r, t * 20);
+        over += v90mfax_ended(a) != V90MFAX_RUNNING && v90mfax_ended(b) != V90MFAX_RUNNING;
+    }
+    return t / 50;
+}
+/* lightness of 0 to 1 over squares of the picture: how far off, on average.
+ * Black and white dots count as the grey they stand for */
+static double likeness(const char *a, const char *b)
+{
+    static double s[2][64][64], n[2][64][64];
+    const char *name[2];
+    double d = 0;
+    int k, x, y;
+    name[0] = a; name[1] = b;
+    memset(s, 0, sizeof s); memset(n, 0, sizeof n);
+    for (k = 0; k < 2; k++) {
+        static uint8_t row[3 * V90MFAX_MAX_WIDTH];
+        picture p;
+        if (!picture_open(&p, name[k])) return 9;
+        for (y = 0; y < p.height; y++) {
+            if (fread(row, 1, (size_t)(p.type == 4 ? (p.width + 7) / 8 : p.type == 6 ? 3 * p.width : p.width), p.f) == 0) { fclose(p.f); return 9; }
+            for (x = 0; x < p.width; x++) {
+                double v = p.type == 4 ? !(row[x >> 3] >> (7 - (x & 7)) & 1) : p.type == 5 ? row[x] / 255.0
+                         : (77 * row[3*x] + 150 * row[3*x+1] + 29 * row[3*x+2]) / 65280.0;
+                int i = (int)((long)y * 64 / p.height), m = (int)((long)x * 64 / p.width);
+                s[k][i][m] += v; n[k][i][m]++;
+            }
+        }
+        fclose(p.f);
+    }
+    for (y = 0; y < 64; y++) for (x = 0; x < 64; x++) {
+        double e = s[0][y][x] / n[0][y][x] - s[1][y][x] / n[1][y][x];
+        d += e < 0 ? -e : e;
+    }
+    return d / 4096;
+}
+
+/* a sender without end: a page of nothing but 1 bits, rows like the one above
+ * in MMR, or pages one after the other */
+static int more_pages;
+static int endless_next(void *u, v90mfax_page *p, const v90mfax_page *want)
+{
+    int *n = u;
+    if (want || (*n && !more_pages)) return 0;
+    ++*n;
+    memset(p, 0, sizeof *p);
+    p->width = 1728; p->xres = 8031; p->yres = 7700; p->coding = V90MFAX_MMR;
+    return 1;
+}
+static int endless_peek(void *u, v90mfax_page *p) { int n = 0; (void)u; return more_pages && endless_next(&n, p, NULL); }
+static int left_octets;
+static int endless_read(void *u, uint8_t *b, int max)
+{
+    (void)u;
+    if (more_pages) { if (left_octets <= 0) { left_octets = 300; return 0; } if (max > left_octets) max = left_octets; left_octets -= max; }
+    memset(b, 255, (size_t)max);
+    return max;
+}
+
+static void pipes(void)
+{
+    enum { NO_ECM = 1, STD = 2 };
+    static const struct { const char *what; int type, width, rows, jbig, rjbig, rjpeg, grey, how, coding, gtype, gwidth, grows; double off; } g[] = {
+        /*                                     file                -b, theirs, JPEG, only grey       arrives as                           */
+        { "colour to colour",                  6, 1728, 300,       0, 0, 1, 0, 0,        V90MFAX_JPEG, 6, 1728, 300, 0.02 },
+        { "colour to grey",                    6, 1728, 300,       0, 0, 1, 1, 0,        V90MFAX_JPEG, 5, 1728, 300, 0.02 },
+        { "colour to black and white",         6, 1728, 300,       0, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 300, 0.05 },
+        { "colour to JBIG",                    6, 1728, 300,       0, 1, 0, 0, 0,        V90MFAX_JBIG, 4, 1728, 300, 0.05 },
+        { "colour, A3 at 300, to an old one",  6, 3648, 400,       0, 0, 0, 0, NO_ECM | STD, V90MFAX_MH, 4, 1728, 91, 0.10 },
+        { "colour at 100 to black and white",  6, 864, 150,        0, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 300, 0.05 },
+        { "grey to grey",                      5, 1728, 300,       0, 0, 1, 1, 0,        V90MFAX_JPEG, 5, 1728, 300, 0.02 },
+        { "black and white, JBIG",             4, 1728, 500,       1, 1, 0, 0, 0,        V90MFAX_JBIG, 4, 1728, 500, 0 },
+        { "black and white, no JBIG there",    4, 1728, 500,       1, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 500, 0 },
+        { "black and white, B4 to A4",         4, 2048, 500,       0, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 422, 0.08 },
+    };
+    static const char *const ext[] = { "pbm", "pgm", "ppm" };
+    char in[800], stem[800], name[900], *files[2];
+    unsigned k;
+    beside(in, sizeof in, "in.pnm"); beside(stem, sizeof stem, "page-");
+    files[0] = in; files[1] = in;
+    for (k = 0; k < sizeof g / sizeof *g; k++) {
+        job *a = malloc(sizeof *a), *b = malloc(sizeof *b);
+        v90mfax_cfg ca, cb;
+        long t;
+        double off;
+        picture p;
+        printf(" %s\n", g[k].what);
+        write_pnm(in, g[k].type, g[k].width, g[k].rows);
+        job_init(a); job_init(b);
+        v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
+        a->file = files; a->files = k == 0 ? 2 : 1;             /* twice the same: MPS */
+        if (g[k].jbig) a->coding = V90MFAX_JBIG;
+        b->stem = stem;
+        if (g[k].how & NO_ECM) cb.ecm = 0;
+        if (g[k].how & STD) cb.resolutions = 0;
+        set_sender(a, &ca); set_receiver(b, &cb, g[k].rjbig, g[k].rjpeg);
+        if (g[k].grey) cb.codings &= ~V90MFAX_TAKES(V90MFAX_K_COLOUR);
+        a->fax = v90mfax_create(&ca, NULL); b->fax = v90mfax_create(&cb, NULL);
+        CHECK(a->fax && b->fax);
+        t = pipe_call(a->fax, b->fax, b);
+        CHECK_EQ_I(v90mfax_ended(a->fax), V90MFAX_DONE); CHECK_EQ_I(v90mfax_ended(b->fax), V90MFAX_DONE);
+        CHECK_EQ_I(b->good, a->files); CHECK_EQ_I(a->form.coding, g[k].coding);
+        snprintf(name, sizeof name, "%s%d.%s", stem, b->good, ext[g[k].gtype - 4]);
+        CHECK(picture_open(&p, name));
+        if (p.f) { fclose(p.f); CHECK_EQ_I(p.type, g[k].gtype); CHECK_EQ_I(p.width, g[k].gwidth); CHECK_EQ_I(p.height, g[k].grows); }
+        off = likeness(in, name);
+        CHECK(off <= g[k].off);
+        printf("  %ld s, arrives as coding %d, P%d %d by %d, off by %.3f\n", t, a->form.coding, p.type, p.width, p.height, off);
+        if (g[k].coding > V90MFAX_MMR) {        /* and what was kept is what was sent */
+            FILE *f;
+            int c, i = 0, wrong = 0, n = 0;
+            uint8_t o;
+            snprintf(name, sizeof name, "%s%d.%s", stem, b->good, g[k].coding == V90MFAX_JPEG ? "jpg" : "jbg");
+            f = fopen(name, "rb");
+            CHECK(f != NULL && begin(a));
+            while (doc_read(a, &o, 1) == 1) { c = f ? getc(f) : EOF; wrong += c != o; n++; }
+            while (f && getc(f) != EOF) i++;
+            CHECK_EQ_I(wrong, 0); CHECK(n > 100 && i < 256);
+            if (f) fclose(f);
+        }
+        v90mfax_destroy(a->fax); v90mfax_destroy(b->fax);
+        doc_close(a); free(a->buf); free(a); free(b);
+    }
+    /* the limits of who receives: each ends the call soon */
+    for (k = 0; k < 4; k++) {
+        static const char *const what[] = { "octets", "rows", "pages", "time" };
+        job *b = malloc(sizeof *b);
+        v90mfax_cfg ca, cb;
+        v90mfax_t *a;
+        int n = 0;
+        long t;
+        job_init(b);
+        b->stem = stem;
+        if (k == 0) b->max_octets = 3000;
+        if (k == 2) b->max_pages = 3;
+        if (k == 3) b->max_ms = 30000;
+        more_pages = k >= 2; left_octets = 300;
+        v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
+        ca.calling = 1; ca.user = &n; ca.next_page = endless_next; ca.peek_page = endless_peek; ca.read = endless_read;
+        set_receiver(b, &cb, 0, 0);
+        printf(" without end, a limit of %s\n", what[k]);
+        a = v90mfax_create(&ca, NULL); b->fax = v90mfax_create(&cb, NULL);
+        CHECK(a && b->fax);
+        t = pipe_call(a, b->fax, b);
+        printf("  over after %ld s, %d pages, ends %d and %d\n", t, b->good, v90mfax_ended(a), v90mfax_ended(b->fax));
+        CHECK(t < 200); CHECK_EQ_I(b->stopping, 1); CHECK_EQ_I(v90mfax_ended(b->fax), V90MFAX_STOPPED);
+        CHECK(b->rows_in <= MAX_ROWS && b->good <= 3 + 300 * (k == 3));
+        CHECK(!b->dec && !b->out);
+        v90mfax_destroy(a); v90mfax_destroy(b->fax); free(b);
+    }
+    remove(in);
+    for (k = 1; k < 30; k++) {
+        static const char *const all[] = { "pbm", "pgm", "ppm", "jpg", "jbg" };
+        int i;
+        for (i = 0; i < 5; i++) { snprintf(name, sizeof name, "%s%u.%s", stem, k, all[i]); remove(name); }
+    }
+}
+
 int main(int argc, char **argv)
 {
     int i, one = 0;
@@ -477,8 +877,11 @@ int main(int argc, char **argv)
     if (!one || one == STOPPED) stopped();
     if (!one || one == ARGS) args();
     if (!one || one == COLOUR) colour();
+    snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
+    if (!one || one == CODER) coder();
+    if (!one || one == PIPES) pipes();
 #ifdef V90M_FAX_FP34
-    for (i = 0; i < N34; i++) if (!one || one == COLOUR + 1 + i) fax_case(&K34[i]);
+    for (i = 0; i < N34; i++) if (!one || one == PIPES + 1 + i) fax_case(&K34[i]);
 #endif
     printf("test_v90mfax: %d checks, %d failures\n", t_checks, t_fails);
     return t_fails != 0;

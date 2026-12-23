@@ -1,5 +1,5 @@
 /* The public API (include/v90mfax.h): T.30's session (t30.h), the signals
- * (fpump.h) and the page coder (t4.h) put together. The only file here that
+ * (fpump.h) and the page coders (t4.h, jbig.h, jpeg.h) put together. The only file here that
  * allocates. */
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +9,8 @@
 #include "../modem/sintab.h"
 #include "fpump.h"
 #include "t4.h"
+#include "jbig.h"
+#include "jpeg.h"
 #include "t30.h"
 #ifdef V90M_FAX_FP34
 #include "fp34.h"
@@ -429,4 +431,145 @@ long v90mfax_dec_end(v90mfax_dec_t *d, long *bad)
     rows = t4_dec_end(&d->d);
     if (bad) *bad = t4_dec_bad(&d->d);
     return rows;
+}
+
+/* ---- JBIG and JPEG pages ---- */
+
+/* the struct, then the JPEG coder's work, aligned as malloc's is */
+#define ROUND(n) (((n) + 15) / 16 * 16)
+
+/* dots an inch of JPEG's resolutions; 0: none of them */
+static int page_dpi(const v90mfax_page *p)
+{
+    const int x = p->xres, y = p->yres;
+    return x == 3937 && y == 3937 ? 100 : (x == 7874 && y == 7874) || (x == 8031 && y == 7700) ? 200
+         : x == 11811 && y == 11811 ? 300 : (x == 15748 && y == 15748) || (x == 16063 && y == 15400) ? 400 : 0;
+}
+static int pic_ok(const v90mfax_page *p)
+{
+    return p && (p->coding == V90MFAX_JBIG || p->coding == V90MFAX_JPEG) && p->width >= 1 && p->width <= V90MFAX_MAX_WIDTH;
+}
+
+struct v90mfax_pic_enc {
+    int  jpeg;
+    long rows, y;
+    union { jbig_enc_t jbig; jpeg_enc_t jpeg; } u;
+};
+
+v90mfax_pic_enc_t *v90mfax_pic_enc_create(const v90mfax_page *p, long rows, int quality, v90mfax_put_fn put, void *user)
+{
+    v90mfax_pic_enc_t *e;
+    jpeg_cfg c;
+    size_t work = 0;
+    int kind, r;
+    if (!pic_ok(p) || !put || rows < 0 || rows > 0x7fffffff) return NULL;
+    kind = p->reserved[V90MFAX_PAGE_KIND];
+    memset(&c, 0, sizeof c);
+    if (p->coding == V90MFAX_JPEG) {
+        if (rows > 65535 || (kind & (V90MFAX_K_ILLUM | V90MFAX_K_GAMUT)) || !(c.res = page_dpi(p))) return NULL;
+        c.space = JPEG_LAB;
+        c.width = p->width; c.height = (int)rows;
+        c.colour = (kind & V90MFAX_K_COLOUR) != 0;
+        c.bits = kind & V90MFAX_K_12BIT ? 12 : 8;
+        c.subsample = c.colour && !(kind & V90MFAX_K_FULL);
+        c.quality = quality;
+        if (!(work = jpeg_enc_work(&c))) return NULL;
+    } else if (kind & V90MFAX_K_L0) return NULL;
+    if (!(e = malloc(ROUND(sizeof *e) + work))) return NULL;
+    e->jpeg = p->coding == V90MFAX_JPEG;
+    e->rows = rows;
+    e->y = 0;
+    if (e->jpeg) r = jpeg_enc_init(&e->u.jpeg, &c, (uint8_t *)e + ROUND(sizeof *e), work, put, user);
+    else {
+        jbig_cfg b;
+        memset(&b, 0, sizeof b);
+        b.width = p->width; b.height = rows;
+        b.tp = 1;
+        b.mx = 32;                      /* dithered pictures repeat within that */
+        r = jbig_enc_init(&e->u.jbig, &b, put, user);
+    }
+    if (r) { free(e); return NULL; }
+    return e;
+}
+void v90mfax_pic_enc_destroy(v90mfax_pic_enc_t *e) { free(e); }
+int v90mfax_pic_enc_row(v90mfax_pic_enc_t *e, const uint8_t *row)
+{
+    if (!e || !row || (e->jpeg ? jpeg_enc_row(&e->u.jpeg, row) : jbig_enc_row(&e->u.jbig, row))) return V90MFAX_EINVAL;
+    e->y++;
+    return V90MFAX_OK;
+}
+int v90mfax_pic_enc_end(v90mfax_pic_enc_t *e)
+{
+    if (!e || (e->rows && e->y != e->rows)) return V90MFAX_EINVAL;
+    return (e->jpeg ? jpeg_enc_end(&e->u.jpeg) : jbig_enc_end(&e->u.jbig)) ? V90MFAX_EINVAL : V90MFAX_OK;
+}
+
+struct v90mfax_pic_dec {
+    int  jpeg, width, colour;
+    int  err;                           /* it is not the page it was said to be, or too long */
+    long max_rows, rows;
+    v90mfax_row_fn row;
+    void *user;
+    union { jbig_dec_t jbig; jpeg_dec_t jpeg; } u;
+};
+
+/* The program has room for the page it was told of: another is stopped here,
+ * before its first row */
+static void pic_row(void *user, const uint8_t *row)
+{
+    v90mfax_pic_dec_t *d = user;
+    const int same = d->jpeg ? jpeg_dec_info(&d->u.jpeg)->width == d->width && !jpeg_dec_info(&d->u.jpeg)->colour == !d->colour
+                             : jbig_dec_info(&d->u.jbig)->width == d->width;
+    if (!same || d->rows >= d->max_rows) d->err = 1;
+    if (d->err) return;
+    d->rows++;
+    if (d->row) d->row(d->user, row, 0);
+}
+
+v90mfax_pic_dec_t *v90mfax_pic_dec_create(const v90mfax_page *p, long max_rows, v90mfax_row_fn row, void *user)
+{
+    v90mfax_pic_dec_t *d;
+    size_t work = 0;
+    int kind, r;
+    if (!pic_ok(p) || max_rows < 1 || max_rows > 0x7fffffff) return NULL;
+    kind = p->reserved[V90MFAX_PAGE_KIND];
+    if (p->coding == V90MFAX_JPEG) work = jpeg_dec_work(p->width, kind & V90MFAX_K_12BIT ? 12 : 8);
+    if (!(d = malloc(ROUND(sizeof *d) + work))) return NULL;
+    d->jpeg = p->coding == V90MFAX_JPEG;
+    d->width = p->width;
+    d->colour = (kind & V90MFAX_K_COLOUR) != 0;
+    d->err = 0;
+    d->max_rows = max_rows;
+    d->rows = 0;
+    d->row = row; d->user = user;
+    r = d->jpeg ? jpeg_dec_init(&d->u.jpeg, JPEG_LAB, (uint8_t *)d + ROUND(sizeof *d), work, pic_row, d)
+                : jbig_dec_init(&d->u.jbig, max_rows, pic_row, d);
+    if (r) { free(d); return NULL; }
+    return d;
+}
+void v90mfax_pic_dec_destroy(v90mfax_pic_dec_t *d) { free(d); }
+int v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octets)
+{
+    int r = 0;
+    if (!d || (octets && !data)) return V90MFAX_EINVAL;
+    /* in small pieces, so that a page already refused costs no more time */
+    do {
+        size_t n = octets > 256 ? 256 : octets;
+        if (d->err) return V90MFAX_EDATA;
+        r = d->jpeg ? jpeg_dec_data(&d->u.jpeg, data, n) : jbig_dec_data(&d->u.jbig, data, n);
+        if (d->jpeg && jpeg_dec_info(&d->u.jpeg)->height > d->max_rows) d->err = 1;
+        if (r < 0) d->err = 1;
+        if (n) data += n;
+        octets -= n;
+    } while (octets && !r);
+    return d->err ? V90MFAX_EDATA : r;
+}
+int v90mfax_pic_dec_end(v90mfax_pic_dec_t *d, long *rows)
+{
+    int r;
+    if (!d) return V90MFAX_EINVAL;
+    r = d->err ? 1 : d->jpeg ? jpeg_dec_end(&d->u.jpeg) : jbig_dec_end(&d->u.jbig);
+    if (r) d->err = 1;                  /* and pic_row() may have set it */
+    if (rows) *rows = d->rows;
+    return d->err ? V90MFAX_EDATA : V90MFAX_OK;
 }
