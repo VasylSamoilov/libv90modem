@@ -39,12 +39,14 @@ typedef enum {
 
 typedef struct {
     fp34_p2state state;
-    uint8_t    calling, source, law, got0, resend, had_tone, tries;
+    uint8_t    calling, source, got0, resend, had_tone;
     int        level, max_rate;
     unsigned   sr_mask;
     int32_t    now, t, t_all;
-    int32_t    act_at, tone_since, probe_from;
-    int64_t    tone_pw;     /* the far tone's power before its reversal */
+    int32_t    act_at;      /* source: our reversal is due then; 0: none */
+    int32_t    tone_since, own_from, probe_from;
+    uint32_t   bph; int32_t bre, bim; int bn;   /* the far tone's power, 5 ms at a time, */
+    int64_t    bpw[6], tone_pw;                 /* ... newest first; before its reversal */
     int        tone_blocks, probing;
     dpsktx_t   tx;
     dpskrx_t   rx;
