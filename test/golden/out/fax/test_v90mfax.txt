@@ -19,4 +19,90 @@
   a page of coding 4 kind 0x01 arrives as 4 kind 0x00, asked 1 times
   a page of coding 3 kind 0x00 arrives as 3 kind 0x00, asked 0 times
   a page of coding 4 kind 0x01 arrives as 2 kind 0x00, asked 1 times
-test_v90mfax: 528 checks, 0 failures
+  coding 3 kind 0x00, 1728 by 700: 3967 octets, off by 0.0 of 255
+  coding 3 kind 0x00, 4864 by 300: 3330 octets, off by 0.0 of 255
+  coding 3 kind 0x00, 1728 by 1: 22 octets, off by 0.0 of 255
+  coding 4 kind 0x00, 1728 by 300: 46880 octets, off by 0.8 of 255
+  coding 4 kind 0x01, 1728 by 300: 56360 octets, off by 1.9 of 255
+  coding 4 kind 0x25, 1728 by 301: 75932 octets, off by 1.4 of 255
+  coding 4 kind 0x03, 864 by 97: 10931 octets, off by 1.4 of 255
+  coding 4 kind 0x02, 3648 by 64: 20738 octets, off by 0.7 of 255
+  coding 4 kind 0x07, 4864 by 40: 32055 octets, off by 1.1 of 255
+  coding 4 kind 0x01, 1728 by 1: 1965 octets, off by 0.0 of 255
+  6000 damaged pages: 728 passed for whole ones, none for longer than allowed
+  24 octets of JBIG for as many rows as there may be: 255 at most with a limit of 5000
+ colour to colour
+page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x21
+page 1 ends: good, 300 rows, 0 of them bad
+page 2 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x21
+page 2 ends: good, 300 rows, 0 of them bad
+  85 s, arrives as coding 4, P6 1728 by 300, off by 0.002
+ colour to grey
+page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x20
+page 1 ends: good, 300 rows, 0 of them bad
+  43 s, arrives as coding 4, P5 1728 by 300, off by 0.002
+ colour to black and white
+page 1 begins: 1728 wide, 7874 rows a metre, coding 2
+page 1 ends: good, 300 rows, 0 of them bad
+  37 s, arrives as coding 2, P4 1728 by 300, off by 0.017
+ colour to JBIG
+page 1 begins: 1728 wide, 7874 rows a metre, coding 3 kind 0x00
+page 1 ends: good, 300 rows, 0 of them bad
+  26 s, arrives as coding 3, P4 1728 by 300, off by 0.017
+ colour, A3 at 300, to an old one
+page 1 begins: 1728 wide, 3850 rows a metre, coding 0
+page 1 ends: good, 91 rows, 0 of them bad
+  23 s, arrives as coding 0, P4 1728 by 91, off by 0.076
+ colour at 100 to black and white
+page 1 begins: 1728 wide, 7874 rows a metre, coding 2
+page 1 ends: good, 300 rows, 0 of them bad
+  35 s, arrives as coding 2, P4 1728 by 300, off by 0.025
+ grey to grey
+page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x20
+page 1 ends: good, 300 rows, 0 of them bad
+  43 s, arrives as coding 4, P5 1728 by 300, off by 0.001
+ black and white, JBIG
+page 1 begins: 1728 wide, 7700 rows a metre, coding 3 kind 0x00
+page 1 ends: good, 500 rows, 0 of them bad
+  17 s, arrives as coding 3, P4 1728 by 500, off by 0.000
+ black and white, no JBIG there
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+page 1 ends: good, 500 rows, 0 of them bad
+  29 s, arrives as coding 2, P4 1728 by 500, off by 0.000
+ black and white, B4 to A4
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+page 1 ends: good, 422 rows, 0 of them bad
+  26 s, arrives as coding 2, P4 1728 by 422, off by 0.010
+ without end, a limit of octets
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+too much: octets in a page
+page 1 ends: not good, 22528 rows, 0 of them bad
+  over after 59 s, 0 pages, ends 8 and 10
+ without end, a limit of rows
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+too much: rows in a page
+page 1 ends: not good, 30000 rows, 0 of them bad
+  over after 59 s, 0 pages, ends 8 and 10
+ without end, a limit of pages
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+page 1 ends: good, 2400 rows, 0 of them bad
+page 2 begins: 1728 wide, 7700 rows a metre, coding 2
+page 2 ends: good, 2400 rows, 0 of them bad
+page 3 begins: 1728 wide, 7700 rows a metre, coding 2
+page 3 ends: good, 2400 rows, 0 of them bad
+too much: pages
+  over after 24 s, 3 pages, ends 8 and 10
+ without end, a limit of time
+page 1 begins: 1728 wide, 7700 rows a metre, coding 2
+page 1 ends: good, 2400 rows, 0 of them bad
+page 2 begins: 1728 wide, 7700 rows a metre, coding 2
+page 2 ends: good, 2400 rows, 0 of them bad
+page 3 begins: 1728 wide, 7700 rows a metre, coding 2
+page 3 ends: good, 2400 rows, 0 of them bad
+page 4 begins: 1728 wide, 7700 rows a metre, coding 2
+page 4 ends: good, 2400 rows, 0 of them bad
+page 5 begins: 1728 wide, 7700 rows a metre, coding 2
+page 5 ends: good, 2400 rows, 0 of them bad
+too much: time
+  over after 31 s, 5 pages, ends 8 and 10
+test_v90mfax: 17779 checks, 0 failures

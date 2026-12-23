@@ -18,8 +18,13 @@ this library's own answering modem, never against a real modem or server.
   On bench calls with a U.S. Robotics 56K modem every page came over exactly
   at 14400, 9600, 4800 and 2400 bit/s in both directions, without ECM, which
   that modem does not have; ECM has been tried only on simulated lines. Not
-  there yet: Super G3 (V.34), colour, polling, T.38.
-- `examples/fax_pipe.c`: a fax machine on standard input and output.
+  there yet: Super G3 (V.34), polling, T.38.
+- Fax: JBIG pages, and grey and colour ones (JPEG, T.4 Annex E), when the
+  program asks for them (`v90mfax_cfg.codings`), with their coders,
+  `v90mfax_pic_enc_*` and `v90mfax_pic_dec_*`. A server must set limits of
+  its own to what it receives: docs/fax.md, "Set your own limits".
+- `examples/fax_pipe.c`: a fax machine on standard input and output, with
+  PBM, PGM and PPM files.
 
 ## 0.9.10 (2026-12-22)
 

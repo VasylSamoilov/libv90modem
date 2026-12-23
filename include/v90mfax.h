@@ -18,7 +18,8 @@
  *
  * Pages cross the API as coded octets (the first bit on the line in an
  * octet's lowest bit; JBIG and JPEG as in a file) with their parameters. The
- * coder below turns MH, MR and MMR into rows of pixels and back.
+ * coders below turn rows of pixels into MH, MR and MMR (v90mfax_enc_*,
+ * v90mfax_dec_*) or JBIG and JPEG (v90mfax_pic_*) and back.
  *
  * Callbacks are only made from inside v90mfax_run, on its thread. They may
  * call v90mfax_stop and v90mfax_get_status, nothing else on that object. */
@@ -33,6 +34,7 @@ extern "C" {
 #define V90MFAX_OK      0
 #define V90MFAX_EINVAL -1       /* a NULL argument or a value out of range */
 #define V90MFAX_ENOMEM -2       /* too little memory */
+#define V90MFAX_EDATA  -3       /* v90mfax_pic_dec_*: not such a page, broken, cut short or too long */
 
 typedef enum {
     V90MFAX_MH = 0, V90MFAX_MR = 1, V90MFAX_MMR = 2,
@@ -186,6 +188,46 @@ int  v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets);
 /* no more octets: the last row is handed on. Returns how many rows there were;
  * *bad (when given): of them, the ones that did not decode */
 long v90mfax_dec_end(v90mfax_dec_t *d, long *bad);
+
+/* ---- the coder of JBIG and JPEG pages. A row of a JBIG page is one of the
+ * coder above; of a JPEG page sRGB, 3 octets a pixel, R G B, or with
+ * V90MFAX_K_COLOUR not set 1, grey: 0 black, 255 white. The library changes
+ * them to L*a*b* and back; also of a page of 12 bits a component a row has 8.
+ *
+ * Memory, all of it from create: JBIG under 4 kB each way. JPEG: to code 4 kB
+ * and at most 26 octets for each pixel of a row, to decode 9 kB and 28; twice
+ * that a pixel with V90MFAX_K_12BIT. So 50 and 57 kB for A4 at 200 dots an
+ * inch, 130 and 140 kB for the widest page there is ---- */
+typedef struct v90mfax_pic_enc v90mfax_pic_enc_t;
+/* coded octets, in pieces of any size, from inside create, _row and _end */
+typedef void (*v90mfax_put_fn)(void *user, const uint8_t *data, size_t octets);
+/* p: coding, width, for JPEG the resolution, and the kind: V90MFAX_K_COLOUR,
+ * _FULL and _12BIT are done as asked, _TABLES is always so with 8 bits; not
+ * had are _L0, _ILLUM and _GAMUT. next_page's `want` can be given as it is.
+ * rows: how many there will be, 0 not known yet: some machines may not take
+ * such a page. quality, JPEG: 1 to 100; 75 is a good one. NULL: a page that
+ * cannot be had, or no memory */
+v90mfax_pic_enc_t *v90mfax_pic_enc_create(const v90mfax_page *p, long rows, int quality, v90mfax_put_fn put, void *user);
+void v90mfax_pic_enc_destroy(v90mfax_pic_enc_t *e);
+/* V90MFAX_OK; V90MFAX_EINVAL for a row too many */
+int  v90mfax_pic_enc_row(v90mfax_pic_enc_t *e, const uint8_t *row);
+/* the page's end; V90MFAX_EINVAL: there were not as many rows as was said */
+int  v90mfax_pic_enc_end(v90mfax_pic_enc_t *e);
+
+typedef struct v90mfax_pic_dec v90mfax_pic_dec_t;
+/* p: as page_begin has it. Rows are p->width pixels, in colour or grey as p
+ * says: a page that turns out otherwise is V90MFAX_EDATA before its first row.
+ * max_rows, 1 or more: so is a longer page, since a few octets can stand for
+ * any number of rows; at most max_rows are handed on. row's `bad` is always 0.
+ * Whoever sent the page made its octets: they may be anything */
+v90mfax_pic_dec_t *v90mfax_pic_dec_create(const v90mfax_page *p, long max_rows, v90mfax_row_fn row, void *user);
+void v90mfax_pic_dec_destroy(v90mfax_pic_dec_t *d);
+/* 1: the page is whole, what follows is ignored; 0: not yet; V90MFAX_EDATA,
+ * from then on always */
+int  v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octets);
+/* no more octets; the last rows may come only now. V90MFAX_OK: the page is
+ * whole. *rows (when given): how many were handed on */
+int  v90mfax_pic_dec_end(v90mfax_pic_dec_t *d, long *rows);
 
 #ifdef __cplusplus
 }

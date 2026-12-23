@@ -13,7 +13,8 @@ LIB_SRC := $(patsubst fax/%,%,$(filter fax/%,$(FAX_SRC))) $(addprefix ../,$(filt
 LIB_HDR := $(wildcard *.h ../include/v90mfax.h ../modem/*.h ../v32/*.h ../v34/v34.h ../v42/v42_hdlc.h)
 # test side (double allowed)
 SIM_SRC := ../sim/v32line.c ../sim/channel.c ../sim/noise.c ../sim/filt.c ../sim/resamp.c ../sim/g711.c
-SIM_HDR := $(wildcard ../sim/*.h) ../test/test.h
+# test_v90mfax has the example in it
+SIM_HDR := $(wildcard ../sim/*.h) ../test/test.h ../examples/fax_pipe.c
 TESTS   := test_t4 test_jpeg test_jbig test_fpump test_t30 test_v90mfax
 
 .PHONY: all test test-arm clean build-tests build-tests-arm print-tests print-tests-arm

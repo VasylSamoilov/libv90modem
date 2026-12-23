@@ -45,13 +45,35 @@ v90mfax_destroy(f);
 
 To send, set `calling` and give `next_page`, `peek_page`, `read` and
 `rewind`. [`examples/fax_pipe.c`](../examples/fax_pipe.c) does both, with
-PBM files, on standard input and output.
+PBM, PGM and PPM files, on standard input and output.
 
 Pages cross the API as coded octets. `v90mfax_enc_*` makes them from rows of
 pixels, `v90mfax_dec_*` turns them back. The far end may not take a page as
 it is: `next_page` is then called with `want`, the form it can take. Another
 coding is only a matter of encoding the rows again; another width or
 resolution means scaling the picture, and a program that does not returns 0.
+When grey has to become black and white, take a screen of clustered dots as
+`fax_pipe` does: MMR makes three times as many octets of finely scattered ones.
+
+## Set your own limits
+
+**The far end decides how much it sends.** With error correction or Super G3
+every block that arrives counts as progress, so a page without end, or a
+document without end, goes on until the library's own limit of 12 hours a
+call. A server must bound what it takes itself, and call `v90mfax_stop` (from
+a callback, too) when it is too much:
+
+- octets a page, counted in `write`;
+- pages a call, counted in `page_begin`;
+- the call's time, counted in samples;
+- rows a page, when it decodes: in MMR one bit can be a row, in JBIG a few
+  octets can be any number of them. `v90mfax_pic_dec_create` takes the limit;
+  for MH, MR and MMR count them in the row callback.
+
+After the stop ignore what `write` still brings; `page_end` comes with `good`
+0 for the page under way. `fax_pipe` does all of it (`enough()`, option `-l`).
+
+The same holds for sending: `read` must come to its end.
 
 ## Super G3
 
@@ -95,9 +117,38 @@ all, the call ends in `V90MFAX_INCOMPATIBLE`.
 
 A fax JPEG is not a camera's: its samples are CIELAB (T.42) and it has a
 `G3FAX` marker. The session does not look into the octets, sending or
-receiving. A JPEG page may have zeros after its end marker (T.4 E.6.1).
-`fax_pipe -b -j receive DIR` stores both kinds as they come, and
-`fax_pipe send` takes such files beside PBM ones.
+receiving. A page may have zeros after its end (T.4 E.6.1).
+
+### Their coders
+
+`v90mfax_pic_enc_*` makes such a page of rows of pixels, `v90mfax_pic_dec_*`
+turns it back: sRGB (3 octets a pixel) or grey (1) for JPEG, packed bits as
+for MH for JBIG. Both take the `v90mfax_page` that crosses the API anyway:
+the encoder `next_page`'s own or `want`, the decoder `page_begin`'s.
+
+```c
+v90mfax_pic_enc_t *e = v90mfax_pic_enc_create(want, rows, 75, put, &me);
+for (y = 0; y < rows; y++) v90mfax_pic_enc_row(e, row(y));
+v90mfax_pic_enc_end(e);                         /* put() has had all of it */
+
+v90mfax_pic_dec_t *d = v90mfax_pic_dec_create(p, MAX_ROWS, got_row, &me);
+v90mfax_pic_dec_write(d, buf, n);               /* 1: whole, V90MFAX_EDATA: broken */
+if (v90mfax_pic_dec_end(d, &rows) != V90MFAX_OK) not_whole();
+```
+
+The decoder may be given anything: a page of another width than the far end
+announced, colour for grey, or more rows than allowed is `V90MFAX_EDATA`.
+That says nothing about the call: `page_end` was still `good`, since the
+octets are the ones that were sent. Keep them beside the picture.
+
+Colours outside T.42's gamut range become the nearest there is: a pure sRGB
+blue comes out violet, magenta paler. The encoder does not make other ranges
+or illuminants; the decoder takes them.
+
+`fax_pipe send` takes PPM and PGM files, and with `-b` sends PBM ones as
+JBIG. What the far end cannot take it makes anew from the file, as grey, at
+another size, or as black dots. `fax_pipe -b -j receive DIR` keeps the coded
+page and the picture made of it.
 
 ## With error correction and without
 
@@ -134,8 +185,9 @@ the call goes on.
 - Not there: polling (the called machine sends), subaddresses and passwords
   (SUB, SEP, PWD), T.38, V.33 and Group 1 and 2. In colour: 600 dots an
   inch and more, MRC (T.44), T.43 and sYCC.
-- Super G3, JBIG and JPEG have met only our own machine so far, and that on
-  simulated lines.
+- Super G3 has met only our own machine so far, on simulated lines. JBIG and
+  JPEG, grey and colour, have met BinModem 6.7.0's as well, both directions,
+  over V.17 with error correction, on simulated lines.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in
   `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.
