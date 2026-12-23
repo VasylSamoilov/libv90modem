@@ -362,7 +362,6 @@ static void trips_case(int which)
     int n, i, times = which ? PART(60, 5) : PART(40, 6);
     uint32_t sum = SUM0;
     printf("round trips: %s\n", name[which]);
-    for (i = 0; i < 768; i++) pal[i] = (uint8_t)(i * 31);
     for (n = 0; n < times; n++) {
         t44_cfg c;
         int stripes = 1 + rnd(3), k, y0 = 0, ycc = n % 4 == 3, i2;
@@ -861,7 +860,8 @@ static void lies_case(void)
 
 int main(int argc, char **argv)
 {
-    int only = t_case_arg(argc, argv, 9);
+    int i, only = t_case_arg(argc, argv, 9);
+    for (i = 0; i < 768; i++) pal[i] = (uint8_t)(i * 31);              /* here, for a case run alone too */
     if (T_CASE(only, 1)) { seed = 1; hand_case(); }
     if (T_CASE(only, 2)) { seed = 2; trips_case(0); }
     if (T_CASE(only, 3)) { seed = 3; trips_case(1); }
