@@ -15,4 +15,4 @@
   pages begun, by coding: 708 129 15 104 44 45 39; given to send: 1896 13 18 17 548 429 414
   2000 hostile calls: 491 pages good, 456 not, 1531 blocks, 1754 pages sent; over 342 s after the last word at most; ends 455 0 1 326 401 6 294 131 0 289 83 6 8
   pages begun, by coding: 645 96 3 63 34 53 53; given to send: 1923 18 17 12 592 426 403
-test_t30: 6550351 checks, 0 failures
+test_t30: 6550397 checks, 0 failures
