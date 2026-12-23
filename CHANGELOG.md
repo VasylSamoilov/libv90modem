@@ -8,7 +8,11 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.0 (2026-12-23)
+
+Programs built against 0.9.x keep working: the shared library is still
+`libv90modem.so.0.9`, and the modem's public header has no change but the
+version. The minor number is for the new library, `libv90mfax`.
 
 - Fax, in a library of its own beside the modem's: `libv90mfax`,
   `include/v90mfax.h`, [docs/fax.md](docs/fax.md). Group 3, calling and
@@ -52,6 +56,16 @@ this library's own answering modem, never against a real modem or server.
   V.90 answering passed on garbage for up to 24 s, V.34 ended the call. In
   simulation 33 of 80 calls with bursts of 10 to 500 ms ended in 0.9.10, 18 in
   0.9.8, and none does now.
+  On the bench (HT802 answering a U.S. Robotics 56K, one call each) V.32bis,
+  V.34 and V.90 kept the call and the data through noise of 15, 100 and
+  500 ms and silences of 1 and 2 s; the 500 ms one on V.90 fell into the
+  retrain of the one before. As in 0.9.10, 15 ms can still cost a
+  renegotiation or a retrain, and V.34 may then receive at 12000 bit/s for
+  some 15 s. Known: in simulation 1 of 8 answered V.32bis calls stayed up
+  without data after 100 ms of it, in 0.9.10 too.
+  K56flex is helped only against clicks that leave its receiver in step: we
+  cannot ask its client for a retrain, and noise of 15 to 500 ms in place of
+  the signal ended all 40 simulated calls, as in 0.9.10.
 - V.42 (LAPM): a second break that comes before the program has asked for the
   first (`v90m_ec_get_break`) is no longer lost or misplaced: the far end sends
   it again. A program that leaves a break unread for some 11 s makes the far
@@ -61,7 +75,9 @@ this library's own answering modem, never against a real modem or server.
 - V.42 (LAPM): with a receive window over 63 frames a lost frame is asked for
   at once again (0.9.9 waited for the far end's timer).
 - V.32bis takes 13 % fewer instructions a call, V.92 answering 4 %, V.34 1 %
-  (x86, whole recorded calls; not counted on ARM). The outputs are the same.
+  (x86, whole recorded calls). The outputs are the same. On ARM (ARMv5, data
+  mode) nothing is gained: V.92 is as before, V.34 takes 0.3 % more, V.90
+  1.0 %; V.32bis was not counted.
 
 ## 0.9.10 (2026-12-22)
 

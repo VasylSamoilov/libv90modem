@@ -102,7 +102,7 @@
 # test peer and may use double; it is never installed.
 
 NAME     := libv90modem
-VERSION  := 0.9.10
+VERSION  := 0.10.0
 # Change this explicitly when the public ABI breaks. A release number
 # alone must never authorize a new layout in the ABI checks.
 SOVER    := 0.9
