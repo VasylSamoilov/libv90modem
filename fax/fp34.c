@@ -324,10 +324,13 @@ static void judge(fp34_t *p)
 {
     const fp34_pcrx_t *r = &p->u.run.pc.rx;
     int n;
-    if (!r->got_data || r->dmse <= 0 || (!r->slow && !r->b1_bad)) return;
-    /* (a slip of the stream spoils a block at any rate: only the error seen
-     * at its beginning counts) */
-    n = v34up_rate_n(v34up_snr_db10(r->dmse) + FP34_NEARER_DB10, p2_sr[p->line.sr]) * 2400;
+    if (!r->got_data) n = p->rate - 2400;       /* its beginning was never heard: one step, no error to go by */
+    else {
+        /* (a slip of the stream spoils a block at any rate: only the error
+         * seen at its beginning counts) */
+        if (r->dmse <= 0 || (!r->slow && !r->b1_bad)) return;
+        n = v34up_rate_n(v34up_snr_db10(r->dmse) + FP34_NEARER_DB10, p2_sr[p->line.sr]) * 2400;
+    }
     if (n >= p->rate) return;
     p->max = n < 2400 ? 2400 : n;
     p->want_mph = 1;
@@ -455,7 +458,9 @@ static void leave_tick(fp34_t *p, int16_t x)
         } else if (p->t > STALL) ac_retrain(p);
     } else {
         if (t->sig == CCT_ONES && t->n >= 4) { t->sig = CCT_OFF; t->n = 0; }
-        if (t->sig == CCT_OFF && p->quiet >= FP34_MS(20)) {
+        /* noise can fill the silence before the block: it has begun all the
+         * same, and its end is waited for as any other's */
+        if (t->sig == CCT_OFF && (p->quiet >= FP34_MS(20) || p->t > FP34_MS(1000))) {
             p->state = ST_PC; p->t = 0; p->quiet = 0; p->listen = 0; p->done = 0;
             fp34_pcrx_block(&p->u.run.pc.rx, &c);
         } else if (p->t > STALL) ac_retrain(p);
