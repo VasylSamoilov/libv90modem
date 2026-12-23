@@ -29,6 +29,10 @@ this library's own answering modem, never against a real modem or server.
   `v90mfax_pic_enc_*` and `v90mfax_pic_dec_*`. A server must set limits of
   its own to what it receives: docs/fax.md, "Set your own limits". Tried
   with BinModem 6.7.0 on simulated lines only.
+- Fax: T.43 pages (grey and colour without loss, T.4 Annex G) and T.44 mode 1
+  (colour in layers, Annex H), when the program asks for them, in the session
+  and in `v90mfax_pic_*`. No other maker's machine has read them from us:
+  docs/fax.md, "Which coding for colour".
 - `examples/fax_pipe.c`: a fax machine on standard input and output, with
   PBM, PGM and PPM files.
 
