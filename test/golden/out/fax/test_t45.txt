@@ -1,0 +1,6 @@
+by hand
+round trips
+  the streams: 2b16f457
+broken streams
+  noise: 18025 errors, 871 unfinished, 1104 whole
+test_t45: 213411 checks, 0 failures
