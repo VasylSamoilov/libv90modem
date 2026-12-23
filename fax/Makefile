@@ -15,7 +15,7 @@ LIB_HDR := $(wildcard *.h ../include/v90mfax.h ../modem/*.h ../v32/*.h ../v34/v3
 SIM_SRC := ../sim/v32line.c ../sim/channel.c ../sim/noise.c ../sim/filt.c ../sim/resamp.c ../sim/g711.c
 # test_v90mfax has the example in it
 SIM_HDR := $(wildcard ../sim/*.h) ../test/test.h ../examples/fax_pipe.c
-TESTS   := test_t4 test_jpeg test_jbig test_fpump test_fp34 test_t30 test_v90mfax
+TESTS   := test_t4 test_jpeg test_jbig test_t45 test_t43 test_t44 test_fpump test_fp34 test_t30 test_v90mfax
 
 .PHONY: all test test-arm clean build-tests build-tests-arm print-tests print-tests-arm
 all: test
@@ -65,7 +65,7 @@ print-tests:
 	@for t in $(TESTS); do echo $(abspath $(BUILD))/$$t; done
 # for ARM each case is a run of its own (arm_test_fpump:N, as the top
 # Makefile's SPLIT_TESTS)
-SPLIT := test_jpeg test_jbig test_fpump test_fp34 test_t30 test_v90mfax
+SPLIT := test_jpeg test_jbig test_t45 test_t43 test_t44 test_fpump test_fp34 test_t30 test_v90mfax
 print-tests-arm:
 	@for t in $(TESTS); do p=$(abspath $(BUILD))/arm_$$t; \
 	 case " $(SPLIT) " in \

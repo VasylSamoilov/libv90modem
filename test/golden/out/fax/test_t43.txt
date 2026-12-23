@@ -1,0 +1,22 @@
+by hand
+round trips: one bit a colour, palettes
+  the streams: 54f36f3c
+round trips: grey
+  the streams: 9779d3ba
+round trips: CIELAB
+  the streams: d6fd5090
+round trips: large palettes, wide rows
+  the streams: 9c1e659b
+another writer
+  the streams: f11c552b
+colours
+  5 5 5 bits: off by 62 at the most, grey by 4
+  7 6 6 bits: off by 41 at the most, grey by 1
+  8 8 8 bits: off by 11 at the most, grey by 0
+  10 10 10 bits: off by 3 at the most, grey by 0
+  12 12 12 bits: off by 1 at the most, grey by 0
+broken streams: cut short
+broken streams: octets changed
+  whole 990, no memory 141, broken 4066, not taken 518, cut short 283, given up 2
+lies
+test_t43: 87011 checks, 0 failures

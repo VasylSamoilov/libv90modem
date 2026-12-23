@@ -32,6 +32,10 @@ typedef struct {
 void jbig_ac_open(jbig_ac_dec *d);      /* takes 3 octets */
 int  jbig_ac_read(jbig_ac_dec *d, uint8_t *cx);         /* 2 at the most */
 
+/* For a caller with several planes (t43.c), which knows that no NEWLEN comes
+ * for the rows so far: those that wait for one are handed on. 0 or an error */
+int  jbig_dec_sure(jbig_dec_t *d);
+
 /* rows with room for the pixels around them: 128 at the left */
 #define JBIG_LEFT 16
 typedef uint8_t jbig_line[JBIG_LEFT + T4_ROW_OCTETS + 2];

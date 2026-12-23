@@ -618,13 +618,19 @@ int jbig_dec_data(jbig_dec_t *d, const uint8_t *data, size_t octets)
     return d->state == ST_ERR ? d->err : d->state == ST_DONE;
 }
 
-int jbig_dec_end(jbig_dec_t *d)
+int jbig_dec_sure(jbig_dec_t *d)
 {
     if (d->state < ST_DONE && d->waiting) {
         int r = stripe_over(d);
         if (r) { d->state = ST_ERR; d->err = r; }
     }
-    return d->state == ST_DONE ? 0 : d->state == ST_ERR ? d->err : JBIG_ETRUNC;
+    return d->state == ST_ERR ? d->err : 0;
+}
+
+int jbig_dec_end(jbig_dec_t *d)
+{
+    int r = jbig_dec_sure(d);
+    return r ? r : d->state == ST_DONE ? 0 : JBIG_ETRUNC;
 }
 
 const jbig_info *jbig_dec_info(const jbig_dec_t *d) { return &d->info; }
