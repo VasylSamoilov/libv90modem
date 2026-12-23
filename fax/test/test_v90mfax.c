@@ -172,6 +172,7 @@ typedef struct {
 
 #define N -200                  /* no noise */
 #define F 7700
+#define DEAF_MS 5000            /* longer than ANSam, and gone before the DIS */
 static const kase K[] = {
     /* name                      dir ecm  rates           coding      pg yres  width rows noise near far ppm foff dly mu a lp rate end */
     { "14400 ECM MMR",             1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 14400, 0, 0, 0, 0 },
@@ -210,20 +211,25 @@ static const kase K34[] = {
     { "V.34, clicks",              1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 900, -60, 20, 20, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0 },
     { "V.34 at the caller only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
     { "V.34 at the called only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
+    /* V.8 fails at first, and the DIS says that it is there: CI, and V.34 after all (T.30 6.1.4) */
+    { "V.34, ANSam unheard",       1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
+    { "V.34, ANSam unheard, network calls", 0, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
+    { "V.34, CM unheard",          1, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
 };
 #define N34 (int)(sizeof K34 / sizeof K34[0])
+enum { ONLY_CALLER = 6, ONLY_CALLED, DEAF_CALLER, DEAF_CALLED = DEAF_CALLER + 2 };
 #else
 #define N34 0
 #endif
 #define LAST      (PIPES + N34)
 
-typedef struct { v90mfax_t *f; const kase *k; long t; } caller;
+typedef struct { v90mfax_t *f; int deaf; } caller;
 static double peer(void *u, double rx)
 {
     caller *c = u;
     int16_t x = (int16_t)(rx > 32767 ? 32767 : rx < -32768 ? -32768 : rx), y;
+    if (c->deaf) x = 0;
     v90mfax_run(c->f, &x, &y, 1);
-    c->t++;
     return y;
 }
 
@@ -249,6 +255,7 @@ static void fax_case(const kase *k)
     int i, err, ecm = k->ecm_a && k->ecm_c, fell;
     int16_t ax = 0, ay = 0, last = 0;
     long t, over = 0, hidden = 0;
+    int deaf = 0;               /* until the first DIS: 1 the caller, 2 the called side */
     for (i = 0; i < k->pages; i++) {
         pg[i].width = k->width; pg[i].rows = k->rows; pg[i].coding = k->coding;
         pg[i].yres = k->yres; pg[i].xres = 8031;
@@ -270,11 +277,13 @@ static void fax_case(const kase *k)
     ca.page_begin = cc.page_begin = page_begin; ca.write = cc.write = write_page;
     ca.page_end = cc.page_end = page_end; ca.ended = cc.ended = ended;
 #ifdef V90M_FAX_FP34
-    if (k >= K34 + N34 - 2 && k < K34 + N34) (k == K34 + N34 - 1 ? &cc : &ca)->rates = V90MFAX_RATES_ALL;
+    if (k == K34 + ONLY_CALLER) ca.rates = V90MFAX_RATES_ALL;
+    if (k == K34 + ONLY_CALLED) cc.rates = V90MFAX_RATES_ALL;
+    if (k >= K34 + DEAF_CALLER && k < K34 + N34) deaf = k == K34 + DEAF_CALLED ? 2 : 1;
 #endif
     a = v90mfax_create(&ca, &err); CHECK(a && err == V90MFAX_OK);
     c.f = v90mfax_create(&cc, &err); CHECK(c.f && err == V90MFAX_OK);
-    c.k = k; c.t = 0;
+    c.deaf = 0;
     sa.size = sizeof sa; sc.size = sizeof sc;
     sa.bitrate = 0;
     /* on until both are done, and a second more: nothing may follow */
@@ -284,6 +293,12 @@ static void fax_case(const kase *k)
         if (k->slip && t % (8000L * k->slip) == 0) in = last;
         else last = in;
         if (k->hide && tx->at == 1 && hidden < 5600) { in = (int16_t)((t * 7919) % 6000 - 3000); hidden++; }
+        if (deaf) {
+            const int on = t < DEAF_MS * 8;
+            /* `in` is what the subscriber hears, c what the network's end does */
+            if (on && (deaf == 1) == !k->caller_sends) in = 0;
+            c.deaf = on && (deaf == 1) == k->caller_sends;
+        }
         v90mfax_run(a, &in, &ay, 1);
         ax = v32line_tick(l, ay, peer, &c);
         if (k->slip && t % (8000L * k->slip) == 4000) { v90mfax_run(a, &ax, &ay, 1); }
