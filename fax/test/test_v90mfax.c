@@ -190,7 +190,24 @@ static const kase K[] = {
 #define STOPPED   (NCASE + 2)
 #define ARGS      (NCASE + 3)
 #define COLOUR    (NCASE + 4)
-#define LAST      COLOUR
+#ifdef V90M_FAX_FP34            /* the library has its V.34 pump */
+#define V34 (V90MFAX_RATES_ALL | V90MFAX_V34)
+static const kase K34[] = {
+    /* name                      dir ecm  rates  coding      pg yres  width rows noise near far ppm foff dly mu a lp rate end; one side only */
+    { "V.34",                      1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 31200, 0, 0, 0, 0 },
+    { "V.34, network calls",       0, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, -60, 20, 20, 50, 1, 400, 1,0,1, 24000, 0, 0, 0, 0 },
+    { "V.34, 300 ms each way",     1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 2400, 0,1,1, 24000, 0, 0, 0, 0 },
+    { "V.34, three blocks",        1, 1, 1, V34, V90MFAX_MH, 1, 15400, 1728, 2600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
+    { "V.34, a noisy line",        1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -38, 20, 20, 20, 0, 400, 1,0,0, 2400, 0, 0, 0, 0 },
+    { "V.34, clicks",              1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 900, -60, 20, 20, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0 },
+    { "V.34 at the caller only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
+    { "V.34 at the called only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
+};
+#define N34 (int)(sizeof K34 / sizeof K34[0])
+#else
+#define N34 0
+#endif
+#define LAST      (COLOUR + N34)
 
 typedef struct { v90mfax_t *f; const kase *k; long t; } caller;
 static double peer(void *u, double rx)
@@ -244,6 +261,9 @@ static void fax_case(const kase *k)
     ca.read = cc.read = read_page; ca.rewind = cc.rewind = rewind_page;
     ca.page_begin = cc.page_begin = page_begin; ca.write = cc.write = write_page;
     ca.page_end = cc.page_end = page_end; ca.ended = cc.ended = ended;
+#ifdef V90M_FAX_FP34
+    if (k >= K34 + N34 - 2 && k < K34 + N34) (k == K34 + N34 - 1 ? &cc : &ca)->rates = V90MFAX_RATES_ALL;
+#endif
     a = v90mfax_create(&ca, &err); CHECK(a && err == V90MFAX_OK);
     c.f = v90mfax_create(&cc, &err); CHECK(c.f && err == V90MFAX_OK);
     c.k = k; c.t = 0;
@@ -296,8 +316,9 @@ static void fax_case(const kase *k)
 /* one machine alone, over silence: it gives up */
 static void none_home(void)
 {
-    int calling;
-    for (calling = 0; calling < 2; calling++) {
+    int k;
+    for (k = 0; k < (N34 ? 4 : 2); k++) {
+        const int calling = k & 1;
         v90mfax_cfg c;
         static const doc_page one = { 1728, 10, 8031, 7700, V90MFAX_MH };
         side *s = side_new(&one, 1);
@@ -305,11 +326,12 @@ static void none_home(void)
         int16_t x[160], y[160];
         long t;
         v90mfax_cfg_default(&c); c.calling = calling; c.user = s; c.ended = ended;
+        if (k > 1) c.rates |= V90MFAX_V34;
         c.next_page = next_page; c.read = read_page;
         memset(x, 0, sizeof x);
         f = v90mfax_create(&c, NULL);
         for (t = 0; t < 50 * 180 && f && v90mfax_ended(f) == V90MFAX_RUNNING; t++) v90mfax_run(f, x, y, 160);
-        printf("  alone, calling %d: end %d after %ld s\n", calling, v90mfax_ended(f), t / 50);
+        printf(k > 1 ? "  alone with V.34, calling %d: end %d after %ld s\n" : "  alone, calling %d: end %d after %ld s\n", calling, v90mfax_ended(f), t / 50);
         CHECK(v90mfax_ended(f) == V90MFAX_NO_ANSWER || v90mfax_ended(f) == V90MFAX_NOT_FAX || v90mfax_ended(f) == V90MFAX_LOST
               || v90mfax_ended(f) == V90MFAX_NO_REPLY);
         CHECK_EQ_I(s->ended, 1);
@@ -455,6 +477,9 @@ int main(int argc, char **argv)
     if (!one || one == STOPPED) stopped();
     if (!one || one == ARGS) args();
     if (!one || one == COLOUR) colour();
+#ifdef V90M_FAX_FP34
+    for (i = 0; i < N34; i++) if (!one || one == COLOUR + 1 + i) fax_case(&K34[i]);
+#endif
     printf("test_v90mfax: %d checks, %d failures\n", t_checks, t_fails);
     return t_fails != 0;
 }
