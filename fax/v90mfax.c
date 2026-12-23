@@ -632,6 +632,16 @@ static int pic_same(const v90mfax_pic_dec_t *d)
     default:           return t44_dec_info(d->u.t44)->width == d->width;
     }
 }
+/* its header was read as far as the width and, but for T.44's, the colour */
+static int pic_known(const v90mfax_pic_dec_t *d)
+{
+    switch (d->coding) {
+    case V90MFAX_JBIG: return jbig_dec_info(d->u.jbig)->width > 0;
+    case V90MFAX_JPEG: return jpeg_dec_info(d->u.jpeg)->width > 0;
+    case V90MFAX_T43:  return t43_dec_info(d->u.t43)->width > 0;
+    default:           return t44_dec_info(d->u.t44)->width > 0;
+    }
+}
 static void pic_row(void *user, const uint8_t *row)
 {
     v90mfax_pic_dec_t *d = user;
@@ -699,9 +709,10 @@ int v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octe
 {
     int r = 0;
     if (!d || (octets && !data)) return V90MFAX_EINVAL;
-    /* in small pieces, so that a page already refused costs no more time */
+    /* In small pieces, so that a page already refused costs no more time, and
+     * one by one up to its width: in JBIG two octets more can be all its rows */
     do {
-        size_t n = octets > 256 ? 256 : octets;
+        size_t n = !octets ? 0 : !pic_known(d) ? 1 : octets > 256 ? 256 : octets;
         if (d->err) return V90MFAX_EDATA;
         switch (d->coding) {
         case V90MFAX_JBIG: r = jbig_dec_data(d->u.jbig, data, n); break;
@@ -712,7 +723,7 @@ int v90mfax_pic_dec_write(v90mfax_pic_dec_t *d, const uint8_t *data, size_t octe
         case V90MFAX_T43:  r = t43_dec_data(d->u.t43, data, n); break;
         default:           r = t44_dec_data(d->u.t44, data, n);
         }
-        if (r < 0) d->err = 1;
+        if (r < 0 || (pic_known(d) && !pic_same(d))) d->err = 1;
         if (n) data += n;
         octets -= n;
     } while (octets && !r);

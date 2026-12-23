@@ -670,6 +670,11 @@ static void coder(void)
             CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
             q.width = V90MFAX_MAX_WIDTH - 1;
             CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0);
+            if (p.coding == V90MFAX_JBIG) {     /* at the end of its 20 octets of header: two more can be 30000 rows to decode */
+                v90mfax_pic_dec_t *d = v90mfax_pic_dec_create(&q, 30000, pic_row_fn, &c);
+                CHECK_EQ_I(v90mfax_pic_dec_write(d, o.b, 20), V90MFAX_EDATA);
+                v90mfax_pic_dec_destroy(d);
+            }
             q = p; q.reserved[0] ^= V90MFAX_K_COLOUR;
             if (p.coding == V90MFAX_JPEG || p.coding == V90MFAX_T43) { CHECK_EQ_I(pic_decode(&q, o.b, o.n, 5000, 30000, &c), V90MFAX_EDATA); CHECK_EQ_I(c.rows, 0); }
             q = p; q.coding = p.coding == V90MFAX_T44 ? V90MFAX_JBIG : p.coding + 1;

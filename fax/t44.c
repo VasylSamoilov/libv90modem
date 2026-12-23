@@ -424,7 +424,10 @@ static int mask_data(t44_dec_t *d, const uint8_t *data, size_t n)
     int r = 0;
     d->left -= (uint32_t)n;
     if (d->info.mask == T44_JBIG) {
-        r = from_jbig(jbig_dec_data(&d->u.jbig, data, n));
+        /* one by one up to the width: two octets more can be all the rows */
+        for (; n && !jbig_dec_info(&d->u.jbig)->width && !r; n--) r = from_jbig(jbig_dec_data(&d->u.jbig, data++, 1));
+        if (!r && n && jbig_dec_info(&d->u.jbig)->width != d->info.width) return T44_EDATA;
+        if (!r) r = from_jbig(jbig_dec_data(&d->u.jbig, data, n));
     } else {
         while (n && !d->fault) {
             uint8_t o[64];
