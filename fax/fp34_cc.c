@@ -94,7 +94,9 @@ static void tx_symbol(fp34_cctx_t *t, int32_t *re, int32_t *im)
         return;
     case CCT_ALT:               /* 0, 1, 0, 1 ... */
         pt = v34_tmod_put(&t->mod, 2);
-        if (n >= 15 && t->go) tx_go(t, (fp34_cctsig)t->after);
+        /* 16T to 120T. Before E 24T: BinModem's source often misses an E that
+         * comes after 16T, on a line without delay after a change of rates */
+        if (n >= (t->after == CCT_E ? 23 : 15) && t->go) tx_go(t, (fp34_cctsig)t->after);
         break;
     case CCT_MPH:
         pt = v34_tmod_put(&t->mod, (unsigned)(t->mphbits[2 * n] | t->mphbits[2 * n + 1] << 1));
