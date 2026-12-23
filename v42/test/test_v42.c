@@ -1577,6 +1577,20 @@ static void test_break(void)
     CHECK(run_until_done(10000) >= 0);
     check_flow(&ab);
 
+    /* a second one before the program has asked for the first: both come */
+    CHECK_EQ_I(v42ec_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 5), 0);
+    run(300);
+    CHECK_EQ_I(v42ec_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 6), 0);
+    run(300);
+    CHECK_EQ_I(v42ec_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 7), -1);  /* (6 is not acknowledged) */
+    CHECK_EQ_I(v42ec_get_break(&B, &opt, &len), 1); CHECK_EQ_I(len, 5);
+    run(3000);
+    CHECK_EQ_I(v42ec_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 7), 0);
+    CHECK_EQ_I(v42ec_get_break(&B, &opt, &len), 1); CHECK_EQ_I(len, 6);
+    run(3000);
+    CHECK_EQ_I(v42ec_get_break(&B, &opt, &len), 1); CHECK_EQ_I(len, 7);
+    CHECK(both(V42EC_CONNECTED));
+
     /* destructive: data in transit both ways is thrown away, the link and
      * the compressors carry on in step afterwards (V.42 bis 5.6) */
     flow_fill(&ab, 6000, F_TEXT); flow_fill(&ba, 6000, F_TEXT);

@@ -127,6 +127,7 @@ int  v42ec__lr_partly_in(const v42ec_t *e);
 void v42ec__mnp_pick(v42ec_t *e, const uint8_t *f, int len, int fr);
 void v42ec__mnp_sync(v42ec_t *e);
 void v42ec__mnp_brk_up(v42ec_t *e);
+void v42ec__m5_restart(v42ec_t *e);
 void v42ec__mnp_next(v42ec_t *e);
 /* v42_mnp.c: the HST link */
 int  v42ec__hst_hunting(const v42ec_t *e);

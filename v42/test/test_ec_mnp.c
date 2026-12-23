@@ -624,6 +624,40 @@ static void breaks(void)
            ok && up.h_out == up.h_in ? "delivered" : "LOST");
 }
 
+/* MNP5: our destructive break while the decoder still holds most of a run that
+ * the full ring had no room for: none of it comes after the break */
+static void break_mnp5(void)
+{
+    mnp_peer_cfg pc = peer_cfg(3);
+    static uint8_t in[20000], z[4000], buf[4000];
+    mnp5_t enc;
+    size_t zl = 0;
+    int i, n, ready;
+    long old = 0;
+    pc.param9 = 1;
+    rig_init(&R, SRC_PEER, 1, 1, &pc);
+    R.e.mnp5_enabled = 1;
+    for (i = 0; i < 5000 && v42ec_state(&R.e) != V42EC_CONNECTED; i++) rig_ms(&R);
+    CHECK_EQ_I(R.e.comp_alg, V42EC_COMP_MNP5);
+    memset(in, 'A', sizeof in);
+    mnp5_init(&enc);
+    CHECK_EQ_I(mnp5_encode(&enc, in, sizeof in, z, sizeof z, &zl), sizeof in);
+    while (!mnp5_flush(&enc, z, sizeof z, &zl)) { }
+    CHECK_EQ_I(mnppeer_write(&R.p, z, (int)zl), (int)zl);
+    rig_run(&R, 3000);
+    ready = v42ec_read_avail(&R.e);
+    CHECK(ready > 1000 && ready < 20000);
+    CHECK_EQ_I(v42ec_send_break(&R.e, V42_BRK_DESTRUCTIVE_EXPEDITED, 0), 0);
+    CHECK_EQ_I(v42ec_read_avail(&R.e), 0);
+    for (i = 0; i < 3000; i++) {
+        rig_ms(&R);
+        while ((n = v42ec_read(&R.e, buf, sizeof buf)) > 0) old += n;
+    }
+    CHECK_EQ_I(old, 0);
+    CHECK_EQ_I(v42ec_state(&R.e), V42EC_CONNECTED);
+    printf("breaks: ours on an MNP5 link that holds more than the ring: %ld old octets after it\n", old);
+}
+
 /* the user does not read: the endpoint goes busy (credit 0), nothing is
  * lost, everything arrives once it reads */
 static void busy(void)
@@ -987,6 +1021,7 @@ int main(void)
     lr_off();
     status();
     breaks();
+    break_mnp5();
     busy();
     peer_busy();
     release_mode2();
