@@ -174,6 +174,13 @@ unsigned fp34_ratemask(int sr, int max, int c1664);
  * and a frame that fails is sent again: this much nearer the limit */
 #define FP34_NEARER_DB10 30
 
+struct fp34_ci {
+    v21demod_t dem; arx_t u;
+    int32_t since;              /* samples since the last CI */
+    uint8_t sync, n;            /* its zero octet was the last character; a CI came before */
+    uint8_t last;               /* that one's call function */
+};
+
 struct fp34 {
     fp34_cfg cfg;
     fp34_cb  cb;
@@ -185,6 +192,7 @@ struct fp34 {
     uint8_t  first;                     /* the start right after phase 3, no PPh heard yet */
     uint8_t  want_mph, new_max;         /* our parameters have changed: MPh at the next start */
     uint8_t  tries, redo, full;         /* the recoveries used up */
+    uint8_t  v8;                        /* a CM or JM came */
     uint8_t  bad, done;                 /* no rate in common; recipient: the block is over */
     int32_t  t, ac_wait, quiet, listen;
     int32_t  pw, ref_pw;                /* received power, some ms; the primary channel's */
