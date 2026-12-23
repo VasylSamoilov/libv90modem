@@ -1387,6 +1387,7 @@ static int h_peek(void *u, t30_page *p)
     *p = q;
     return 1;
 }
+static int h_peek_more(void *u, t30_page *p) { (void)u; { int one = 1; return h_peek(&one, p); } }
 static void h_rewind(void *u) { (void)u; raw_pos = 0; }
 static int h_left;
 static t30_cfg h_sender(int pages)
@@ -1560,6 +1561,12 @@ static void test_by_hand(void)
     h_say(F_DCS | 0x80, dis_ecm, 4); while (H.pos < H.nbits) h_tick();
     h_tick();
     CHECK(H.s->have_dcs, "DCS after a signal without a frame");
+
+    /* peek_page spoke of a page, the far end was told of it (MPS), and
+     * next_page has none: the document did not go out whole */
+    c = h_sender(1); c.peek_page = h_peek_more; h_init(&c); h_upto_page(dis_plain, 3);
+    CHECK(h_until(F_MPS, 60), "MPS"); h_say(F_MCF, NULL, 0);
+    h_finish(10, T30_PAGE_LOST, "a page less than was said"); CHECK(t30_pages(H.s) == 1, "pages");
 
     /* what t30_init refuses */
     {

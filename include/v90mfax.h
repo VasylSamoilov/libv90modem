@@ -120,7 +120,8 @@ typedef enum {                  /* how the call ended */
     V90MFAX_STOPPED,            /* v90mfax_stop */
     V90MFAX_PROTOCOL,           /* it did what T.30 does not allow */
     V90MFAX_PAGE_LOST           /* receiving: the far end finished in order, but gave a page up, or may
-                                   have (V90MFAX_MAYBE_SAME): the document is not known to be whole */
+                                   have (V90MFAX_MAYBE_SAME): the document is not known to be whole.
+                                   Sending: next_page did not give the page that peek_page spoke of */
 } v90mfax_end;
 
 typedef struct {

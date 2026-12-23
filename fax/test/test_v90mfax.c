@@ -375,6 +375,44 @@ static void stopped(void)
     v90mfax_destroy(f);
 }
 
+/* A page that is none, from next_page or already from peek_page, is no end of
+ * the document: the call does not say V90MFAX_DONE */
+static int odd_at;
+static int odd_next(void *u, v90mfax_page *p, const v90mfax_page *want)
+{
+    if (!next_page(u, p, want)) return 0;
+    if (((side *)u)->at == odd_at) p->coding = 9;
+    return 1;
+}
+static int odd_peek(void *u, v90mfax_page *p)
+{
+    if (!peek_page(u, p)) return 0;
+    if (((side *)u)->at + 1 == odd_at) p->coding = 9;
+    return 1;
+}
+static void odd_page(void)
+{
+    static const doc_page two[2] = { { 1728, 40, 8031, 3850, V90MFAX_MH }, { 1728, 40, 8031, 3850, V90MFAX_MH } };
+    for (odd_at = 0; odd_at < 2; odd_at++) {
+        side *a = side_new(two, 2), *b = side_new(two, 2);
+        v90mfax_cfg c;
+        v90mfax_t *f, *g;
+        v90mfax_status st;
+        int16_t x[80], y[80];
+        int t;
+        v90mfax_cfg_default(&c); c.calling = 1; c.user = a;
+        c.next_page = odd_next; c.peek_page = odd_peek; c.read = read_page; c.rewind = rewind_page;
+        f = v90mfax_create(&c, NULL);
+        v90mfax_cfg_default(&c); c.user = b; c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
+        g = v90mfax_create(&c, NULL);
+        memset(y, 0, sizeof y);
+        for (t = 0; t < 100 * 90 && v90mfax_ended(f) == V90MFAX_RUNNING; t++) { v90mfax_run(f, y, x, 80); v90mfax_run(g, x, y, 80); }
+        st.size = sizeof st; v90mfax_get_status(f, &st);
+        CHECK_EQ_I(v90mfax_ended(f), V90MFAX_INCOMPATIBLE); CHECK_EQ_I(st.pages, odd_at);
+        v90mfax_destroy(f); v90mfax_destroy(g); side_free(a); side_free(b);
+    }
+}
+
 static void args(void)
 {
     v90mfax_cfg c;
@@ -1026,7 +1064,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) args();
+    if (!one || one == ARGS) { args(); odd_page(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();

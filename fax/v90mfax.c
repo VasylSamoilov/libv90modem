@@ -191,31 +191,36 @@ static void page_out(v90mfax_page *q, const t30_page *p)
     q->reserved[V90MFAX_PAGE_KIND] = (int)p->kind;
     q->reserved[V90MFAX_PAGE_AGAIN] = p->again;
 }
-static int page_in(t30_page *p, const v90mfax_page *q)
+static void page_in(t30_page *p, const v90mfax_page *q)
 {
-    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_T44) return 0;
+    if (q->coding < V90MFAX_MH || q->coding > V90MFAX_T44) { p->width = -1; return; }
     p->width = q->width; p->xres = q->xres; p->yres = q->yres;
     p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
     p->again = T30_NEXT;
     /* only a program that knows of JBIG and on writes anything there */
     p->kind = q->coding > V90MFAX_MMR ? (unsigned)q->reserved[V90MFAX_PAGE_KIND] & KINDS : 0;
-    return 1;
 }
 
+/* A page with a coding that is none gets a width that no far end takes:
+ * V90MFAX_INCOMPATIBLE. It must not look like the document's end */
 static int cb_next(void *user, t30_page *p, const t30_page *want)
 {
     v90mfax_t *f = user;
     v90mfax_page q, w;
     memset(&q, 0, sizeof q);
     if (want) page_out(&w, want);
-    return f->cfg.next_page(f->cfg.user, &q, want ? &w : NULL) ? page_in(p, &q) : 0;
+    if (!f->cfg.next_page(f->cfg.user, &q, want ? &w : NULL)) return 0;
+    page_in(p, &q);
+    return 1;
 }
 static int cb_peek(void *user, t30_page *p)
 {
     v90mfax_t *f = user;
     v90mfax_page q;
     memset(&q, 0, sizeof q);
-    return f->cfg.peek_page(f->cfg.user, &q) ? page_in(p, &q) : 0;
+    if (!f->cfg.peek_page(f->cfg.user, &q)) return 0;
+    page_in(p, &q);
+    return 1;
 }
 static int cb_read(void *user, uint8_t *buf, int max)
 {

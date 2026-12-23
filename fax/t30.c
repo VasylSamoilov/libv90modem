@@ -1222,7 +1222,8 @@ static void page_good(t30_t *s, int next)
     s->pc++;
     s->progress = s->now;
     s->losses = 0;
-    if (s->q == F_EOP || !take_page(s)) { hang(s, T30_OK); return; }
+    if (s->q == F_EOP) { hang(s, T30_OK); return; }
+    if (!take_page(s)) { hang(s, T30_PAGE_LOST); return; }      /* peek_page had one, and the far end was told */
     if (s->q == F_EOM || next == NEXT_PHASE_B) { phase_b(s); return; }
     if (next == NEXT_TRAIN) { start_dcs(s); return; }
     memcpy(f, s->dcs, sizeof f);
