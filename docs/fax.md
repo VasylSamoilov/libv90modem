@@ -203,8 +203,10 @@ takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in
 MH, 70 in MR. It costs time, about a third more for a page of text. Leave MH
 out of what `next_page` can give (return 0) and MR is sent.
 
-A page for which `page_end` said `good` 1 has been confirmed to the far end:
-store it before the call goes on.
+A page for which `page_end` says `good` 1 is confirmed to the far end as soon as
+`page_end` returns: store it there. If that fails, call `v90mfax_stop` in
+`page_end`: the far end then gets no confirmation, and knows that the page did not
+arrive. A stop at any later time lets a confirmation that is under way go out first.
 
 ## A page that was not good
 

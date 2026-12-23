@@ -93,7 +93,13 @@ static void close_page(t30_t *s, int good, long rows, long bad)
 {
     if (!s->open) return;
     s->open = 0;
+    if (s->stop) good = 0;              /* in write: it may have kept no more of it */
+    if (good) s->pages++;
     if (s->cfg.page_end) s->cfg.page_end(s->cfg.user, good, rows, bad);
+    /* a stop in there: the program cannot keep the page, and the far end is
+     * not to believe that it did */
+    if (good && s->stop) s->pages--;
+    s->told = good && !s->stop;
 }
 
 static void finish(t30_t *s, int why)
@@ -320,11 +326,23 @@ static int page_bit(t30_t *s)
     return bit;
 }
 
+/* The answer that the program was told of (page_end: good) goes out even when
+ * the program stops after that: the far end would send the page again. A
+ * block's MCF in the middle of a page is cut: after it our DCN would go out
+ * under the next block, unheard */
+static int confirming(const t30_t *s)
+{
+    return s->told && s->job == J_RESP && (s->resp == F_MCF || s->resp == F_RTP) && (!s->sg || s->ccup) &&
+           (s->st == ST_GAP || s->st == ST_TAIL || s->st == ST_TX);
+}
+/* a stop ends what is being sent */
+static int cut_off(const t30_t *s) { return s->stop && s->job != J_DCN && !confirming(s); }
+
 int t30_getbit(void *user)
 {
     t30_t *s = user;
     int bit;
-    if (s->st != ST_TX || s->tend || (s->stop && s->job != J_DCN)) return -1;
+    if (s->st != ST_TX || s->tend || cut_off(s)) return -1;
     if (s->job == J_TCF) {
         bit = s->tzeros ? 0 : -1;       /* 5.3.6.1.3: 1.5 s of zeros */
         if (s->tzeros) s->tzeros--;
@@ -349,7 +367,7 @@ int t30_cc_get(void *user)
 {
     t30_t *s = user;
     if (s->ccup && s->st == ST_TX && s->job != J_PAGE && !s->tend) {
-        int bit = s->stop && s->job != J_DCN ? -1 : hdlc_bit(s);
+        int bit = cut_off(s) ? -1 : hdlc_bit(s);
         if (bit >= 0) return bit;
         s->tend = 1;
         s->ev |= EV_SENT;
@@ -652,7 +670,7 @@ static void open_page(t30_t *s)
 {
     if (s->open) return;
     s->open = 1;
-    s->broken = s->ended_ok = s->hole = 0;
+    s->broken = s->ended_ok = s->hole = s->told = 0;
     s->page.again = which_page(s);
     s->noct = s->oct = 0;
     s->rlen = 0;
@@ -801,7 +819,6 @@ static int judge_page(t30_t *s)
     }
     close_page(s, resp != F_RTN, rows, bad);
     if (resp != F_RTN) {
-        s->pages++;
         s->progress = s->now;
         s->losses = 0;
     }
@@ -924,8 +941,7 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
     s->losses = 0;
     if (q) {
         s->rejected = s->hole;
-        if (!s->hole) s->pages++;
-        else s->missing = 1;            /* a block was given up, and the sender goes on */
+        if (s->hole) s->missing = 1;            /* a block was given up, and the sender goes on */
         close_page(s, !s->hole, -1, 0);
         s->ppc = -1;
     }
@@ -1580,7 +1596,7 @@ static void events(t30_t *s)
     s->ev = 0;
     if (s->sg) {
         /* a frame may come while one goes out, and both end at once */
-        if ((ev & EV_FRAME) && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE && s->job != J_DCN))) got_frame(s);
+        if ((ev & EV_FRAME) && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE && s->job != J_DCN && !s->stop))) got_frame(s);
         if ((ev & EV_SENT) && s->st == ST_TX) sent(s);
         if ((ev & EV_MUTE) && s->ccup && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE))) {
             /* F.3.1.5. After the last page it is the far end that has gone */
@@ -1607,7 +1623,7 @@ void t30_tick(t30_t *s)
 {
     if (s->st == ST_END) return;
     s->now++;
-    if (s->stop == 1) {
+    if (s->stop == 1 && !confirming(s)) {
         /* what is being sent ends first: t30_getbit gives no more */
         s->stop = 2;
         s->why = T30_OUR_STOP;

@@ -153,8 +153,9 @@ typedef struct {
     int    (*read)(void *user, uint8_t *buf, int max);
     /* the page has to be sent again from its beginning. NULL: it cannot be */
     void   (*rewind)(void *user);
-    /* Receiving: a page begins; its coded octets; its end. good: we confirmed
-     * it to the far end. With ecm its octets are then exactly the ones sent,
+    /* Receiving: a page begins; its coded octets; its end. good: we confirm it
+     * to the far end when page_end returns, unless v90mfax_stop was called in
+     * it (the page could not be stored); a later stop lets the answer out first. With ecm its octets are then exactly the ones sent,
      * and rows is -1, not counted. Without, T.4 has no check: bad_rows are
      * the ones that did not decode, and others may be wrong. What comes
      * after a page that was not good, page_begin tells: V90MFAX_PAGE_AGAIN */

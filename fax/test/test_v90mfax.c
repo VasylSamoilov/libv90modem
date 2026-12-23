@@ -830,23 +830,22 @@ static double likeness(const char *a, const char *b)
 }
 
 /* a sender without end: a page of nothing but 1 bits, rows like the one above
- * in MMR, or pages one after the other */
-static int more_pages;
+ * in MMR, or pages one after the other, or a short page and then such a one */
+static int npages, nshort;      /* how many pages there are; how many of them are short */
 static int endless_next(void *u, v90mfax_page *p, const v90mfax_page *want)
 {
     int *n = u;
-    if (want || (*n && !more_pages)) return 0;
+    if (want || *n == npages) return 0;
     ++*n;
     memset(p, 0, sizeof *p);
     p->width = 1728; p->xres = 8031; p->yres = 7700; p->coding = V90MFAX_MMR;
     return 1;
 }
-static int endless_peek(void *u, v90mfax_page *p) { int n = 0; (void)u; return more_pages && endless_next(&n, p, NULL); }
-static int left_octets;
+static int endless_peek(void *u, v90mfax_page *p) { int n = *(int *)u; return endless_next(&n, p, NULL); }
+static int left_octets;         /* of a short page */
 static int endless_read(void *u, uint8_t *b, int max)
 {
-    (void)u;
-    if (more_pages) { if (left_octets <= 0) { left_octets = 300; return 0; } if (max > left_octets) max = left_octets; left_octets -= max; }
+    if (*(int *)u <= nshort) { if (left_octets <= 0) { left_octets = 300; return 0; } if (max > left_octets) max = left_octets; left_octets -= max; }
     memset(b, 255, (size_t)max);
     return max;
 }
@@ -976,8 +975,8 @@ static void pipes(void)
         doc_close(a); free(a->buf); free(a); free(b);
     }
     /* the limits of who receives: each ends the call soon */
-    for (k = 0; k < 4; k++) {
-        static const char *const what[] = { "octets", "rows", "pages", "time" };
+    for (k = 0; k < 5; k++) {
+        static const char *const what[] = { "octets", "rows", "pages", "time", "octets, on page 2" };
         job *b = malloc(sizeof *b);
         v90mfax_cfg ca, cb;
         v90mfax_t *a;
@@ -985,10 +984,10 @@ static void pipes(void)
         long t;
         job_init(b);
         b->stem = stem;
-        if (k == 0) b->max_octets = 3000;
+        if (k == 0 || k == 4) b->max_octets = 3000;
         if (k == 2) b->max_pages = 3;
         if (k == 3) b->max_ms = 30000;
-        more_pages = k >= 2; left_octets = 300;
+        npages = k < 2 ? 1 : k < 4 ? 1000 : 2; nshort = k < 2 ? 0 : k < 4 ? 1000 : 1; left_octets = 300;
         v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
         ca.calling = 1; ca.user = &n; ca.next_page = endless_next; ca.peek_page = endless_peek; ca.read = endless_read;
         set_receiver(b, &cb, 0, 0, 0);
@@ -997,7 +996,8 @@ static void pipes(void)
         CHECK(a && b->fax);
         t = pipe_call(a, b->fax, b);
         printf("  over after %ld s, %d pages, ends %d and %d\n", t, b->good, v90mfax_ended(a), v90mfax_ended(b->fax));
-        CHECK(t < 200); CHECK_EQ_I(b->stopping, 1); CHECK_EQ_I(v90mfax_ended(b->fax), V90MFAX_STOPPED);
+        /* told at once, not left to ask three times for an answer */
+        CHECK(t < 90); CHECK_EQ_I(v90mfax_ended(a), V90MFAX_FAR_DISCONNECT); CHECK_EQ_I(b->stopping, 1); CHECK_EQ_I(v90mfax_ended(b->fax), V90MFAX_STOPPED);
         CHECK(b->rows_in <= MAX_ROWS && b->good <= 3 + 300 * (k == 3));
         CHECK(!b->dec && !b->out);
         v90mfax_destroy(a); v90mfax_destroy(b->fax); free(b);

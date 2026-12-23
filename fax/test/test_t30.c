@@ -1290,6 +1290,8 @@ static void h_line(void *u, t30_line what, fp_mode mode, int sh)
     } else if (what == T30_LINE_SEND) H.fcf = -1;
 }
 static void h_end(void *u, int good, long rows, long bad) { (void)u; (void)rows; (void)bad; H.got_any++; H.got_good += good; }
+static void h_end_stop(void *u, int good, long rows, long bad) { h_end(u, good, rows, bad); if (good) t30_stop(H.s); }
+static void h_write_stop(void *u, const uint8_t *b, int n) { (void)u; (void)b; (void)n; t30_stop(H.s); }
 static void h_begin(void *u, const t30_page *p) { (void)u; if (H.begun < 16) H.again[H.begun] = p->again; H.begun++; }
 static void h_write(void *u, const uint8_t *b, int n)
 {
@@ -1755,6 +1757,34 @@ static void test_receiver(void)
         CHECK(h_post(F_PPS, F_EOP, 0, 0, 2) == F_PPR, "PPR");
         CHECK(H.mode == FP_V17_12000 && H.sh == 1, "after the page: mode %d short %d", H.mode, H.sh);
     }
+
+    /* The program was told that a page is good, and stops the call a little
+     * later: MCF goes out before DCN. Not so when it stops in page_end, where
+     * it says that it cannot keep the page, nor when the page's end is still
+     * to be judged */
+    for (i = 0; i < 6; i++) {
+        t30_end e;
+        h_receiver(i & 1, i & 1 ? ecm : plain, i & 1 ? 4 : 3);
+        if (i < 2) H.s->cfg.page_end = h_end_stop;
+        if (i & 1) { h_flags(20); h_fcd(0, 256); h_rcp(); } else h_rows(30, i < 4);
+        h_signal();
+        H.sends = 0; H.fcf = 0;
+        if (i & 1) { static const uint8_t f[4] = { 0x4F, 0, 0, 0 }; h_cmd(F_PPS, f, 4); } else h_cmd(F_MPS, NULL, 0);
+        if (i >= 2) { h_run(i < 4 ? 500 : 60); t30_stop(H.s); }
+        n = 0;
+        { long end = H.now + 8 * 4000; while (H.now < end && t30_ended(H.s) == T30_RUNNING) { h_tick(); if (H.fcf == F_MCF && H.over && H.over - H.t0 > 1150 * 8) n = 1; } }
+        e = t30_ended(H.s);
+        CHECK(e == T30_OUR_STOP && H.fcf == F_DCN && n == (i >= 2 && H.got_good == 1) && t30_pages(H.s) == n,
+              "stop %d: ended %d, %d good, MCF %d, counted %d", i, e, H.got_good, n, t30_pages(H.s));
+    }
+
+    /* a stop in write: the program may have kept nothing after it, and the
+     * page is not good (docs/fax.md) */
+    h_receiver(1, ecm, 4);
+    H.s->cfg.write = h_write_stop;
+    h_flags(20); h_fcd(0, 256); h_rcp(); h_signal();
+    h_post(F_PPS, F_EOP, 0, 0, 1);
+    CHECK(H.fcf == F_DCN && H.got_any == 1 && !H.got_good && !t30_pages(H.s), "stop in write: %02x, %d good", H.fcf, H.got_good);
 
     /* DCS for ever: 30 minutes */
     h_receiver(0, plain, 3);
