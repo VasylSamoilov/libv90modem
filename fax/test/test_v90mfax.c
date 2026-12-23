@@ -199,7 +199,6 @@ static const kase K[] = {
 #define COLOUR    (NCASE + 4)
 #define CODER     (NCASE + 5)
 #define PIPES     (NCASE + 6)
-#ifdef V90M_FAX_FP34            /* the library has its V.34 pump */
 #define V34 (V90MFAX_RATES_ALL | V90MFAX_V34)
 static const kase K34[] = {
     /* name                      dir ecm  rates  coding      pg yres  width rows noise near far ppm foff dly mu a lp rate end; one side only */
@@ -218,9 +217,6 @@ static const kase K34[] = {
 };
 #define N34 (int)(sizeof K34 / sizeof K34[0])
 enum { ONLY_CALLER = 6, ONLY_CALLED, DEAF_CALLER, DEAF_CALLED = DEAF_CALLER + 2 };
-#else
-#define N34 0
-#endif
 #define LAST      (PIPES + N34)
 
 typedef struct { v90mfax_t *f; int deaf; } caller;
@@ -276,11 +272,9 @@ static void fax_case(const kase *k)
     ca.read = cc.read = read_page; ca.rewind = cc.rewind = rewind_page;
     ca.page_begin = cc.page_begin = page_begin; ca.write = cc.write = write_page;
     ca.page_end = cc.page_end = page_end; ca.ended = cc.ended = ended;
-#ifdef V90M_FAX_FP34
     if (k == K34 + ONLY_CALLER) ca.rates = V90MFAX_RATES_ALL;
     if (k == K34 + ONLY_CALLED) cc.rates = V90MFAX_RATES_ALL;
     if (k >= K34 + DEAF_CALLER && k < K34 + N34) deaf = k == K34 + DEAF_CALLED ? 2 : 1;
-#endif
     a = v90mfax_create(&ca, &err); CHECK(a && err == V90MFAX_OK);
     c.f = v90mfax_create(&cc, &err); CHECK(c.f && err == V90MFAX_OK);
     c.deaf = 0;
@@ -895,9 +889,7 @@ int main(int argc, char **argv)
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();
     if (!one || one == PIPES) pipes();
-#ifdef V90M_FAX_FP34
     for (i = 0; i < N34; i++) if (!one || one == PIPES + 1 + i) fax_case(&K34[i]);
-#endif
     printf("test_v90mfax: %d checks, %d failures\n", t_checks, t_fails);
     return t_fails != 0;
 }

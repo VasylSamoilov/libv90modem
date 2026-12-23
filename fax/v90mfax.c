@@ -12,9 +12,7 @@
 #include "jbig.h"
 #include "jpeg.h"
 #include "t30.h"
-#ifdef V90M_FAX_FP34
 #include "fp34.h"
-#endif
 
 #define LEVEL_MAX 11000         /* V.17's peaks still fit 16 bits */
 
@@ -22,11 +20,9 @@ struct v90mfax {
     t30_t       s;
     fp_tx_t     tx;
     fp_rx_t     rx21, rx;
-#ifdef V90M_FAX_FP34
     fp34_t      p34;
     unsigned    modes;          /* what V.8 names beside V.34 */
     fp34_ci_t   ci;             /* called: the caller asks for V.8 after our DIS */
-#endif
     v90mfax_cfg cfg;
     t30_line    what;
     fp_mode     mode;           /* sent, or the page's listened for */
@@ -42,7 +38,6 @@ struct v90mfax {
 /* T.30's CNG 1100 Hz (4.2.3.1), CED 2100 Hz (4.1.1) */
 #define TONE(hz) ((uint32_t)(((uint64_t)(hz) << 32) / 8000u))
 
-#ifdef V90M_FAX_FP34
 static void on_event34(void *user, fp34_event what)
 {
     v90mfax_t *f = user;
@@ -84,7 +79,6 @@ static void on_v34(void *user, t30_v34 what, int arg)
     case T30_V34_RETRAIN: fp34_retrain(&f->p34); break;
     }
 }
-#endif
 
 static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
 {
@@ -108,13 +102,9 @@ static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
         }
         f->dc = f->pw = 0;
         f->loud = 0;
-#ifdef V90M_FAX_FP34
         fp34_ci_init(&f->ci);
-#endif
         break;
-#ifdef V90M_FAX_FP34
     case T30_LINE_V34: start34(f, short_train); break;
-#endif
     default: break;
     }
 }
@@ -149,9 +139,7 @@ static void listen(v90mfax_t *f, int16_t x)
         fp_rx_init(&f->rx21, FP_V21, 0, 0, t30_putbit_v21, &f->s);
         f->st21 = FP_RX_WAIT;
     }
-#ifdef V90M_FAX_FP34
     if (f->mode == FP_NONE && !f->cfg.calling && (f->cfg.rates & V90MFAX_V34) && fp34_ci_tick(&f->ci, x)) t30_rx_ci(&f->s);
-#endif
     if (f->mode == FP_NONE) return;
     missed(f, x);
     st = f->st;
@@ -178,9 +166,7 @@ int v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n)
             if (!f->sent && fp_tx_done(&f->tx)) { f->sent = 1; t30_sent(&f->s); }
             break;
         case T30_LINE_LISTEN: listen(f, x); break;
-#ifdef V90M_FAX_FP34
         case T30_LINE_V34: y = fp34_tick(&f->p34, x); break;
-#endif
         default: break;
         }
         tx[i] = y;
@@ -306,9 +292,7 @@ static int codings_ok(const v90mfax_cfg *c)
 static int rates_ok(const v90mfax_cfg *c)
 {
     unsigned all = V90MFAX_RATES_ALL;
-#ifdef V90M_FAX_FP34
     if (c->ecm) all |= V90MFAX_V34;
-#endif
     return (c->rates & V90MFAX_V27TER) && !(c->rates & ~all);
 }
 
@@ -345,12 +329,9 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     c.read = cfg->read ? cb_read : NULL;
     c.rewind = cfg->rewind ? cb_rewind : NULL;
     c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended;
-    pump.user = f; pump.line = on_line; pump.v34 = NULL;
-#ifdef V90M_FAX_FP34
-    pump.v34 = on_v34;
+    pump.user = f; pump.line = on_line; pump.v34 = on_v34;
     f->modes = c.modes;
     c.v34 = (cfg->rates & V90MFAX_V34) != 0;
-#endif
     return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR
