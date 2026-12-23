@@ -72,7 +72,7 @@ typedef struct {
 #define V90MFAX_V17     0x04u   /* 7200 to 14400 */
 #define V90MFAX_RATES_ALL 0x07u /* these three */
 #define V90MFAX_V34     0x08u   /* 2400 to 33600, Super G3: tried first, the others when the far end has none.
-                                   With ecm only. V90MFAX_EINVAL where the library was built without it */
+                                   Off unless asked for; with ecm only, else V90MFAX_EINVAL */
 /* resolutions we can take, v90mfax_cfg.resolutions; standard always is */
 #define V90MFAX_RES_FINE  0x02u
 #define V90MFAX_RES_SFINE 0x04u

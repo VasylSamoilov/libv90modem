@@ -248,9 +248,12 @@ built and why; `docs/history/` keeps the development logs.
   never answered a real Rockwell or Lucent client, so the training lengths, the tables for
   Lucent clients and the client's renegotiation are assumptions
   ([docs/limits.md](docs/limits.md)).
-- Fax is a library of its own, libv90mfax, still without Super G3
-  (half-duplex V.34) and colour ([docs/fax.md](docs/fax.md)). V.23 has met no
-  real modem or terminal.
+- Fax is a library of its own, libv90mfax ([docs/fax.md](docs/fax.md)). On a
+  real line it has met one modem, a U.S. Robotics 56K, at up to 14400 bit/s
+  in MH without error correction. Super G3 (half-duplex V.34, when the
+  program asks for it), JBIG, grey and colour have met BinModem 6.7.0 only,
+  on simulated lines. No fax machine proper has been tried.
+- V.23 has met no real modem or terminal.
 - V.FC has no far-echo canceller. The answerer can respond to a caller’s
   retrain request. See [V.FC limits](docs/answering.md#vfc).
 

@@ -77,8 +77,8 @@ The same holds for sending: `read` must come to its end.
 
 ## Super G3
 
-Add `V90MFAX_V34` to `rates` (with `ecm`; `V90MFAX_EINVAL` where the library
-was built without its V.34 pump). The call then begins with V.8: the called
+It is off until the program asks for it: add `V90MFAX_V34` to `rates`, with
+`ecm` (without it: `V90MFAX_EINVAL`). The call then begins with V.8: the called
 side answers with ANSam, and when both have V.34 fax everything up to the end
 goes over it. When the far end has no V.8, or has it without V.34 fax, the
 call goes on as without the option. A far end that is found to have V.8 only
@@ -185,9 +185,12 @@ the call goes on.
 - Not there: polling (the called machine sends), subaddresses and passwords
   (SUB, SEP, PWD), T.38, V.33 and Group 1 and 2. In colour: 600 dots an
   inch and more, MRC (T.44), T.43 and sYCC.
-- Super G3 has met only our own machine so far, on simulated lines. JBIG and
-  JPEG, grey and colour, have met BinModem 6.7.0's as well, both directions,
-  over V.17 with error correction, on simulated lines.
+- Super G3, JBIG and JPEG, grey and colour, have met BinModem 6.7.0's and
+  our own machine, on simulated lines only, never on a real one. Over V.34
+  with BinModem 10 of 10 calls of three pages at 9600 to 33600 bit/s, both
+  directions, and 16 of 16 with noise on the line went through; so did
+  colour, grey, JBIG, documents of several kinds, and the fallback. A change
+  of the V.34 rate in the middle of a call has not been tried with it.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in
   `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.

@@ -18,11 +18,17 @@ this library's own answering modem, never against a real modem or server.
   On bench calls with a U.S. Robotics 56K modem every page came over exactly
   at 14400, 9600, 4800 and 2400 bit/s in both directions, without ECM, which
   that modem does not have; ECM has been tried only on simulated lines. Not
-  there yet: Super G3 (V.34), polling, T.38.
+  there yet: polling, T.38.
+- Fax: Super G3 (T.30 Annex F, half-duplex V.34, 2400 to 33600 bit/s) when
+  the program asks for it: `V90MFAX_V34` in `v90mfax_cfg.rates`, off by
+  default, with ECM only. A far end without it gets the other rates. Tried
+  with BinModem 6.7.0 on simulated lines only, both directions; never on a
+  real line.
 - Fax: JBIG pages, and grey and colour ones (JPEG, T.4 Annex E), when the
   program asks for them (`v90mfax_cfg.codings`), with their coders,
   `v90mfax_pic_enc_*` and `v90mfax_pic_dec_*`. A server must set limits of
-  its own to what it receives: docs/fax.md, "Set your own limits".
+  its own to what it receives: docs/fax.md, "Set your own limits". Tried
+  with BinModem 6.7.0 on simulated lines only.
 - `examples/fax_pipe.c`: a fax machine on standard input and output, with
   PBM, PGM and PPM files.
 
