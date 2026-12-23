@@ -1737,6 +1737,14 @@ static void test_receiver(void)
     h_run(2500);
     CHECK(H.fcf == 0, "damaged DCS: %02x", H.fcf);
 
+    /* CRP when nothing was answered to this DCS yet: no frame of FCF 0, and
+     * not the answer to the page before */
+    h_receiver(1, ecm, 4);
+    h_flags(20); h_fcd(0, 256); h_rcp(); h_signal();
+    CHECK(h_post(F_PPS, F_EOM, 0, 0, 1) == F_MCF, "MCF: %02x", H.fcf);
+    h_cmd(F_DCS, ecm, 4); H.fcf = 0; H.sends = 0; h_cmd(F_CRP, NULL, 0); h_run(2000);
+    CHECK(H.sends == 0, "CRP after a DCS: %02x", H.fcf);
+
     /* a signal that is cut off in a frame, then one of flags alone: no
      * command was damaged, and nothing is kept from one to the other */
     h_receiver(0, plain, 3);

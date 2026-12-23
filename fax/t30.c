@@ -986,7 +986,7 @@ static void got_dcs(t30_t *s, const uint8_t *fif, int n)
     s->is64 = (uint8_t)is64;
     s->have_dcs = 1;
     s->eom = s->done = s->lastq_ok = s->conf = s->longnext = s->rejected = 0;
-    s->crps = s->t2s = 0;
+    s->crps = s->t2s = s->resp = 0;         /* nothing is answered to this one yet */
     s->ppc = -1;
     new_block(s);
     if (s->sg) {
@@ -1037,7 +1037,7 @@ static void command(t30_t *s, int fcf, const uint8_t *fif, int n)
             if (!reached(s->now, s->phase_end)) go_after(s, J_DIS);
             return;
         }
-        if (s->crps < TRIES) { s->crps++; go_after(s, J_RESP); }
+        if (s->resp && s->crps < TRIES) { s->crps++; go_after(s, J_RESP); }
         return;
     default: return;    /* our own DIS heard again, options we do not have */
     }
