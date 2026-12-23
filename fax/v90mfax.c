@@ -25,6 +25,7 @@ struct v90mfax {
 #ifdef V90M_FAX_FP34
     fp34_t      p34;
     unsigned    modes;          /* what V.8 names beside V.34 */
+    fp34_ci_t   ci;             /* called: the caller asks for V.8 after our DIS */
 #endif
     v90mfax_cfg cfg;
     t30_line    what;
@@ -107,6 +108,9 @@ static void on_line(void *user, t30_line what, fp_mode mode, int short_train)
         }
         f->dc = f->pw = 0;
         f->loud = 0;
+#ifdef V90M_FAX_FP34
+        fp34_ci_init(&f->ci);
+#endif
         break;
 #ifdef V90M_FAX_FP34
     case T30_LINE_V34: start34(f, short_train); break;
@@ -145,6 +149,9 @@ static void listen(v90mfax_t *f, int16_t x)
         fp_rx_init(&f->rx21, FP_V21, 0, 0, t30_putbit_v21, &f->s);
         f->st21 = FP_RX_WAIT;
     }
+#ifdef V90M_FAX_FP34
+    if (f->mode == FP_NONE && !f->cfg.calling && (f->cfg.rates & V90MFAX_V34) && fp34_ci_tick(&f->ci, x)) t30_rx_ci(&f->s);
+#endif
     if (f->mode == FP_NONE) return;
     missed(f, x);
     st = f->st;
