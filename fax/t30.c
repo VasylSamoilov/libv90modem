@@ -57,7 +57,7 @@ enum { J_CED, J_LISTEN, J_DIS, J_DCS, J_TCF, J_PAGE, J_CMD, J_RESP, J_CRP, J_DCN
 enum { SG_NO, SG_START, SG_UP };
 /* a page that was not taken: nothing; the sender left it with a DCS; refused
  * with RTN; the same, and it was the document's last */
-enum { OWED_NONE, OWED_LEFT, OWED_REFUSED, OWED_LAST };
+enum { OWED_NONE, OWED_LEFT, OWED_REFUSED, OWED_LAST, OWED_UNHEARD };  /* the last: refused, and never begun */
 /* carrier: what was heard since our last response, and so what may come */
 enum {
     CAR_NONE,                   /* nothing: a page, or a command */
@@ -630,6 +630,7 @@ static int which_page(t30_t *s)
     s->owed = OWED_NONE;
     s->opc = s->ppc;
     if (owed == OWED_LAST) return T30_AGAIN;
+    if (owed == OWED_UNHEARD) return T30_NEXT;  /* what the program has is the page before it */
     if (owed == OWED_NONE) {
         /* numbers left out are pages we never heard of; a step back is a
          * sender that counts from 0 again */
@@ -803,7 +804,7 @@ static int judge_page(t30_t *s)
 
 static void post_message(t30_t *s, int q)
 {
-    int resp;
+    int resp, heard = s->open;
     uint32_t since = s->now - s->cmd_t;
     if (!s->have_dcs || s->ecm) return;     /* 5.3.6.1.6 note 1 */
     s->cmd_t = s->now;
@@ -814,7 +815,6 @@ static void post_message(t30_t *s, int q)
         respond(s, s->resp, s->next);
         return;
     }
-    if (!s->open && s->owed) s->missing = 1;            /* two pages in a row, and none of the second came */
     resp = judge_page(s);
     if (resp == F_RTP && q == F_EOP) resp = F_MCF;      /* there is no next page */
     s->lastq = (uint8_t)q;
@@ -823,7 +823,13 @@ static void post_message(t30_t *s, int q)
     s->done = q == F_EOP && resp == F_MCF;
     s->rejected = resp == F_RTN;
     /* after EOP there is no other page that could come */
-    if (s->rejected) s->owed = q == F_EOP ? OWED_LAST : OWED_REFUSED;
+    if (s->rejected && heard) s->owed = q == F_EOP ? OWED_LAST : OWED_REFUSED;
+    else if (s->rejected && !(q == F_EOP && (s->owed == OWED_LAST || s->owed == OWED_UNHEARD))) {
+        /* a page of which nothing came: with more to follow, or after another
+         * that was owed, one may be gone for good */
+        if (q != F_EOP || s->owed) s->missing = 1;
+        if (q == F_EOP || s->owed != OWED_REFUSED) s->owed = OWED_UNHEARD;
+    }
     respond(s, resp, resp == F_MCF && q == F_MPS ? CAR_NONE : CAR_CMD);
 }
 

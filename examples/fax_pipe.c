@@ -369,7 +369,7 @@ static void got_begin(void *u, const v90mfax_page *p)
         else if (again == V90MFAX_MAYBE_SAME) fprintf(stderr, "page %d was refused: the next is that one again, or it is lost\n", j->number);
         else fprintf(stderr, "page %d was given up by the far end: what there is of it is kept\n", j->number);
     }
-    if (again != V90MFAX_SAME_PAGE || !j->number) j->number++;
+    if (again != V90MFAX_SAME_PAGE || !j->number || j->taken) j->number++;
     j->taken = 0;
     fprintf(stderr, "page %d begins: %d wide, %d rows a metre, coding %d", j->number, p->width, p->yres, p->coding);
     if (p->coding > V90MFAX_MMR) fprintf(stderr, " kind 0x%02x", (unsigned)kind);

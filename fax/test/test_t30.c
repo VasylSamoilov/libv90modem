@@ -3508,7 +3508,31 @@ static void test_given_up(void)
     CHECK(h_post(F_MPS, 0, 0, 0, 1) == F_RTN, "nothing heard"); gu_dcs(0);
     CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "nothing again"); gu_dcs(0);
     CHECK(gu_rows(1, F_EOP), "MCF");
-    gu_is("1", 1, T30_PAGE_LOST, "two pages unheard");
+    gu_is("0", 1, T30_PAGE_LOST, "two pages unheard");
+    /* such a page was never begun: when it comes it is a new one, and never
+     * takes the place of the one before it */
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(1, F_MPS), "MCF"); gu_dcs(0);
+    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "the last one unheard"); gu_dcs(0);
+    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "and again"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("00", 2, T30_OK, "good, then the last one unheard");
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(1, F_MPS), "MCF"); gu_dcs(0);
+    CHECK(h_post(F_MPS, 0, 0, 0, 1) == F_RTN, "one unheard"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("00", 2, T30_PAGE_LOST, "good, then one unheard");
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(0, F_MPS), "RTN"); gu_dcs(0);
+    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "the last one unheard"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("00", 1, T30_PAGE_LOST, "refused, then the last one unheard");
+    /* begun once, then not heard at all, then there: nothing is missing */
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(1, F_MPS) && gu_rows(0, F_EOP), "MCF, RTN"); gu_dcs(0);
+    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "unheard"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("001", 2, T30_OK, "the last one refused, unheard, good");
     h_receiver(0, gu_plain, 3);
     CHECK(gu_rows(0, F_EOP), "RTN");
     gu_is("0", 0, T30_PAGE_REJECTED, "RTN, and gone");
