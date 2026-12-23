@@ -54,9 +54,9 @@ int  t30_get_rate(const uint8_t *fif);                  /* DCS and CTC, bits 11 
  * there is none */
 int  t30_slower(unsigned modes, int mode);
 
-/* the page as the far end's DIS allows it, as near to p as can be */
-/* A page that has to change goes to no coding among `no`, 1u << t4_coding:
- * JPEG that the far end cannot take becomes a lesser JPEG, or black and white */
+/* The page as the far end's DIS allows it, as near to p as can be: p itself
+ * if it can go as it is. A page that has to change in any way gets no coding
+ * among `no`, 1u << t4_coding: with its own among them, a lesser one */
 int  t30_fit(const t30_cfg *c, const t30_page *p, const uint8_t *dis, int n, int ecm, unsigned no, t30_page *w);
 int  t30_same(const t30_page *a, const t30_page *b);
 int  t30_put_dcs(uint8_t *fif, const t30_page *p, int mode, int ecm, int is64, const uint8_t *dis, int n);

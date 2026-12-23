@@ -974,7 +974,7 @@ static void make_dcs(t30_t *s)
 static int best_form(const t30_t *s, const t30_page *p, t30_page *w)
 {
     if (!t30_fit(&s->cfg, p, s->fdis, s->fdis_n, s->ecm, s->no, w)) return 0;
-    if (!s->ecm && !s->no_mh && w->coding == T4_MR && (s->cfg.codings >> T4_MH & 1u)) w->coding = T4_MH;
+    if (!s->ecm && w->coding == T4_MR && (s->cfg.codings & ~(unsigned)s->no) >> T4_MH & 1u) w->coding = T4_MH;
     return 1;
 }
 
@@ -988,20 +988,28 @@ static int ask_page(t30_t *s, const t30_page *w)
 }
 
 /* The page as the far end can take it: asked for again if that is not how it
- * is. 0: there is no such way */
+ * is, each coding once at most, so that this ends whatever the far end says
+ * and the program answers. 0: there is no such way */
 static int fit_page(t30_t *s)
 {
-    t30_page w, m;
+    uint8_t old = s->no;        /* refused for the pages before: tried last */
+    int asked = 0;
+    t30_page w;
     for (;;) {
-        if (!best_form(s, &s->page, &w)) return 0;
-        if (t30_same(&w, &s->page) || ask_page(s, &w)) return 1;
-        if (s->page.coding < T30_JBIG || w.coding == T4_MH) break;
-        s->no |= (uint8_t)(1u << w.coding);     /* a lesser one, down to MH */
+        int way = best_form(s, &s->page, &w), same = way && t30_same(&w, &s->page);
+        if (same && !asked) return 1;
+        if (way && !(s->no >> w.coding & 1u)) {
+            if (ask_page(s, &w)) return 1;
+            /* its own form after all (MH was only our wish), from its
+             * beginning: asking may have moved the program */
+            if (same && s->cfg.rewind) { s->cfg.rewind(s->cfg.user); return 1; }
+            asked = 1;
+            s->no |= (uint8_t)(1u << w.coding);
+        } else if (old) {
+            s->no &= (uint8_t)~old;
+            old = 0;
+        } else return 0;
     }
-    if (s->ecm || s->no_mh || w.coding != T4_MH) return 0;
-    /* MH was only our wish: MR then, if that is what the far end can take */
-    s->no_mh = 1;
-    return best_form(s, &s->page, &m) && m.coding == T4_MR && ask_page(s, &m);
 }
 
 static void fresh_page(t30_t *s)

@@ -2622,8 +2622,124 @@ static void test_v34_fuzz(int calls)
     free(G.s); G.s = NULL;
 }
 
+/* A page that the far end cannot take as it is: every coding and shape of a
+ * page against every shape and coding of a DIS, with programs that take
+ * nothing else, MH only, or all. It goes as the DIS allows, or the call ends
+ * for want of a way, and the program is asked for each coding once at most */
+enum { ASK_NONE, ASK_MH, ASK_ALL, NASK };
+static struct { t30_page doc; int takes, asked; } A;
+static int a_next(void *u, t30_page *p, const t30_page *w)
+{
+    (void)u;
+    if (!w) { *p = A.doc; return 1; }
+    /* the limit: a session that asks for ever fails, it does not hang */
+    if (++A.asked <= 50 && (A.takes == ASK_NONE || (A.takes == ASK_MH && w->coding != T4_MH))) return 0;
+    *p = *w;
+    return 1;
+}
+static const struct { int x, y, w[3], bit; } a_shape[] = {
+    {  8031,  3850, { 1728, 2048, 2432 },  0 }, {  8031,  7700, { 1728, 2048, 2432 }, 15 },
+    {  8031, 15400, { 1728, 2048, 2432 }, 41 }, { 11811, 11811, { 2592, 3072, 3648 }, 42 },
+    { 16063, 15400, { 3456, 4096, 4864 }, 43 }, {  7874,  7874, { 1728, 2048, 2432 }, 15 },
+    { 15748, 15748, { 3456, 4096, 4864 }, 43 }, {  3937,  3937, {  864, 1024, 1216 }, 98 } };
+/* Table 2: may p go to who sent this DIS? */
+static int a_allowed(const t30_page *p, const uint8_t *d, int n, int ecm)
+{
+    int i, k, jpeg = p->coding == T30_JPEG, most = t30_bit(d, n, 18) ? 2 : t30_bit(d, n, 17) ? 1 : 0;
+    for (i = 0; i < 8; i++) if (a_shape[i].x == p->xres && a_shape[i].y == p->yres) break;
+    if (i == 8 || (a_shape[i].bit && !t30_bit(d, n, a_shape[i].bit))) return 0;
+    for (k = 0; k < 3; k++) if (a_shape[i].w[k] == p->width) break;
+    if (k > most) return 0;
+    if (jpeg && (a_shape[i].bit == 42 || a_shape[i].bit == 43) && !t30_bit(d, n, 97)) return 0;
+    if (jpeg != (i == 7) && (i == 7 || i == 0 || i == 2)) return 0;
+    switch ((int)p->coding) {
+    case T4_MH:    return 1;
+    case T4_MR:    return t30_bit(d, n, 16);
+    case T4_MMR:   return ecm && t30_bit(d, n, 31);
+    case T30_JBIG: return ecm && t30_bit(d, n, 78) && (!(p->kind & T30_K_L0) || t30_bit(d, n, 79));
+    default:       return ecm && t30_bit(d, n, 68) && t30_bit(d, n, 15) && (!(p->kind & T30_K_COLOUR) || t30_bit(d, n, 69))
+                       && (!(p->kind & T30_K_FULL) || t30_bit(d, n, 73));
+    }
+}
+static void a_set(uint8_t *d, int b) { d[(b - 1) >> 3] |= (uint8_t)(1 << ((b - 1) & 7)); }
+static void test_ask(void)
+{
+    static const struct { int coding; unsigned kind; } pg[] = {
+        { T4_MH, 0 }, { T4_MR, 0 }, { T4_MMR, 0 }, { T30_JBIG, 0 }, { T30_JBIG, T30_K_L0 },
+        { T30_JPEG, 0 }, { T30_JPEG, T30_K_COLOUR | T30_K_FULL } };
+    /* the codings of a DIS: without ECM, then with it */
+    static const int cods[][7] = { { 0 }, { 16 }, { 27 }, { 27, 16, 31 }, { 27, 78 }, { 27, 78, 79 }, { 27, 16, 31, 78 },
+        { 27, 16, 31, 78, 79 }, { 27, 16, 68, 69 }, { 27, 16, 31, 68, 78 }, { 27, 16, 31, 68, 69, 73, 78 } };
+    static const int rbit[] = { 15, 41, 42, 43 };
+    t30_cfg c = base_cfg(1);
+    t30_t *was = malloc(sizeof *was);
+    long calls = 0, none = 0;
+    int most = 0, cd, sz, rs, cl, i, n, ip, sh, wd, k;
+    c.next_page = a_next; c.peek_page = NULL; c.read = raw_read; c.rewind = h_rewind; c.ended = NULL;
+    c.codings = 31; c.ecm = 1;
+    raw_n = 600;
+    h_init(&c);
+    while (H.now < 8000 * 5) h_tick();
+    memcpy(was, H.s, sizeof *was);
+    for (cd = 0; cd < (int)(sizeof cods / sizeof *cods); cd++) for (sz = 0; sz < 3; sz++) for (rs = 0; rs < 16; rs++) for (cl = 0; cl < 2; cl++) {
+        uint8_t d[16];
+        const int ecm = cods[cd][0] == 27;
+        memset(d, 0, sizeof d);
+        d[1] = 0x2E; d[2] = 0x70;
+        for (i = 0; i < 7; i++) if (cods[cd][i]) a_set(d, cods[cd][i]);
+        if (sz) a_set(d, 16 + sz);
+        for (i = 0; i < 4; i++) if (rs >> i & 1) a_set(d, rbit[i]);
+        if (cl) { a_set(d, 97); a_set(d, 98); }
+        n = 13;
+        for (i = 2; i < n - 1; i++) d[i] |= 0x80;       /* there is an octet more */
+        h_say(F_DIS, d, n);
+        for (ip = 0; ip < 7; ip++) for (sh = 0; sh < 8; sh++) for (wd = 0; wd < 3; wd++) for (k = 0; k < NASK; k++) {
+            const int jpeg = pg[ip].coding == T30_JPEG;
+            int fits, went;
+            if (jpeg ? sh == 0 || sh == 2 : sh == 7 || cl) continue;    /* no such page; or the same again */
+            memcpy(H.s, was, sizeof *was);
+            /* what the program had not of the page before is no matter */
+            if (calls & 1) H.s->no = (uint8_t)rn(32);
+            A.doc.width = a_shape[sh].w[wd]; A.doc.xres = a_shape[sh].x; A.doc.yres = a_shape[sh].y;
+            A.doc.coding = (t4_coding)pg[ip].coding; A.doc.kind = pg[ip].kind; A.doc.length_mm = 297;
+            A.takes = k; A.asked = 0;
+            for (i = 0; i < H.nbits; i++) t30_putbit_v21(H.s, H.bits[i]);
+            for (i = 0; i < 8000 && !H.s->dcs_n && H.s->why != T30_INCOMPATIBLE; i++) t30_tick(H.s);
+            fits = a_allowed(&A.doc, d, n, ecm);
+            went = H.s->dcs_n != 0;
+            calls++; none += !went;
+            if (A.asked > most) most = A.asked;
+            CHECK(A.asked <= 5, "coding %d kind %x %dx%d w %d, DIS %d %d %x %d, program %d: asked %d times",
+                  pg[ip].coding, pg[ip].kind, a_shape[sh].x, a_shape[sh].y, A.doc.width, cd, sz, rs, cl, k, A.asked);
+            CHECK(went == (fits || k != ASK_NONE) && (went || H.s->why == T30_INCOMPATIBLE),
+                  "coding %d kind %x %dx%d w %d, DIS %d %d %x %d, program %d: went %d, fits %d, why %d",
+                  pg[ip].coding, pg[ip].kind, a_shape[sh].x, a_shape[sh].y, A.doc.width, cd, sz, rs, cl, k, went, fits, H.s->why);
+            /* (without ECM MH is wished for before MR) */
+            if (fits && (ecm || pg[ip].coding != T4_MR))
+                CHECK(!A.asked && t30_same(&H.s->page, &A.doc), "coding %d kind %x w %d, DIS %d %d %x %d: it fits, asked %d times",
+                      pg[ip].coding, pg[ip].kind, A.doc.width, cd, sz, rs, cl, A.asked);
+            if (went) CHECK(a_allowed(&H.s->page, d, n, ecm) && (k == ASK_ALL || t30_same(&H.s->page, &A.doc) || (k == ASK_MH && H.s->page.coding == T4_MH)),
+                  "coding %d kind %x w %d, DIS %d %d %x %d, program %d: went as %d kind %x %dx%d w %d", pg[ip].coding, pg[ip].kind, A.doc.width,
+                  cd, sz, rs, cl, k, H.s->page.coding, H.s->page.kind, H.s->page.xres, H.s->page.yres, H.s->page.width);
+        }
+    }
+    free(was);
+    printf("  %ld pages against a DIS: %ld had no way, asked %d times at most\n", calls, none, most);
+    /* and one of them to its end: JBIG, B4, to who has JBIG and A4 only */
+    for (k = 0; k < 2; k++) {
+        static const t30_page q = { 2048, 8031, 7700, T30_JBIG, 297, 0 };
+        uint8_t d[10] = { 0, 0x2E, 0xF0, 0x84, 0x80, 0x80, 0x80, 0x80, 0x80, 0x20 };
+        h_init(&c);
+        A.doc = q; A.takes = k ? ASK_MH : ASK_NONE; A.asked = 0;
+        while (H.now < 8000 * 5) h_tick();
+        h_say(F_DIS, d, 10);
+        if (k) CHECK(h_until(-1, 20) && H.s->page.coding == T4_MH && H.s->page.width == 1728, "JBIG goes as MH");
+        else h_finish(30, T30_INCOMPATIBLE, "JBIG refused");
+    }
+}
+
 /* each case from its own seed, so that it is the same alone */
-enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NCASES = NOLD + 7 };
+enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NCASES = NOLD + 8 };
 static void run_case(int k)
 {
     int i;
@@ -2652,6 +2768,7 @@ static void run_case(int k)
     case NOLD + 5: test_kinds(); break;
     case NOLD + 6: test_colour(); break;
     case NOLD + 7: test_v34_fuzz(FUZZ_CALLS / 2); break;
+    case NOLD + 8: test_ask(); break;
     default: test_fuzz(FUZZ_CALLS / NFUZZ); break;
     }
 }

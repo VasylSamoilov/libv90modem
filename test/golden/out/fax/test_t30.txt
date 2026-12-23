@@ -6,4 +6,5 @@
   600 calls with anything: the longest 1800 s; ends 145 0 0 115 73 0 44 127 46 27 0 23
   V.34 over a line that drops out: 259 of 300 calls went well
   1500 calls with anything over V.34: the longest 1089 s; ends 532 0 0 2 154 0 40 108 408 254 0 2
-test_t30: 1153970 checks, 0 failures
+  280368 pages against a DIS: 80304 had no way, asked 5 times at most
+test_t30: 1952785 checks, 0 failures

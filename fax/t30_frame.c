@@ -336,15 +336,7 @@ int t30_fit(const t30_cfg *c, const t30_page *p, const uint8_t *dis, int n, int 
     if (t30_bit(dis, n, 16)) cod |= 1u << T4_MR;
     if (ecm && t30_bit(dis, n, 31)) cod |= 1u << T4_MMR;
     if (ecm && t30_bit(dis, n, 78)) cod |= 1u << T30_JBIG;
-    /* JBIG with an L0 that it has not: done again, or in another coding */
-    if (p->coding == T30_JBIG && kind_of(p) && !t30_bit(dis, n, 79) && (no >> T30_JBIG & 1u)) cod &= ~(1u << T30_JBIG);
-    if (!(cod >> p->coding & 1u)) {
-        cod &= c->codings & ~no;
-        if (!cod) return 0;
-        w->coding = cod >> T30_JBIG & 1u ? T30_JBIG : cod >> T4_MMR & 1u ? T4_MMR : cod >> T4_MR & 1u ? T4_MR : T4_MH;
-    }
-    w->kind = kind_of(w);
-    if (p->coding != T30_JBIG || !t30_bit(dis, n, 79)) w->kind = 0;
+    w->kind = p->coding == T30_JBIG && t30_bit(dis, n, 79) ? kind_of(p) : 0;
 
     while (res_tab[r].bit && !t30_bit(dis, n, res_tab[r].bit))
         r = res_tab[r].bit == 43 ? R_300 : res_tab[r].bit == 42 || res_tab[r].bit == 41 ? R_FINE : R_STD;
@@ -352,6 +344,15 @@ int t30_fit(const t30_cfg *c, const t30_page *p, const uint8_t *dis, int n, int 
     w->xres = res_tab[r].x;
     w->yres = res_tab[r].y;
     w->width = width_tab[res_tab[r].size][size];
+
+    /* the page's own coding: always as it is; with another size, resolution
+     * or L0 only as long as it is not among `no`, then a lesser one */
+    if (cod >> p->coding & 1u && (t30_same(p, w) || !(no >> p->coding & 1u))) return 1;
+    if (no >> p->coding & 1u) cod &= (1u << p->coding) - 1u;
+    cod &= c->codings & ~no;
+    if (!cod) return 0;
+    w->coding = cod >> T30_JBIG & 1u ? T30_JBIG : cod >> T4_MMR & 1u ? T4_MMR : cod >> T4_MR & 1u ? T4_MR : T4_MH;
+    w->kind = 0;
     return 1;
 }
 

@@ -74,8 +74,7 @@ struct t30 {
     uint8_t  cmd, q;            /* the command waited on, the post-message command of the page */
     uint8_t  tries, rr, rr_tries, odd;
     uint8_t  page_tries, low_tries;
-    uint8_t  no_mh;             /* the program has no MH of its MR pages */
-    uint8_t  no;                /* 1u << t4_coding: nor these of its JPEG and JBIG pages */
+    uint8_t  no;                /* 1u << t4_coding: what the program could not make of its pages */
     uint8_t  retx, longnext, rcp, ppr, ctcs;
     uint8_t  eof, over;         /* read() said 0; no more in the page than the block holds */
     int16_t  carry;             /* an octet read ahead, -1 none */
