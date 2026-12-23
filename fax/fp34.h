@@ -94,7 +94,9 @@ int  fp34_rates(fp34_t *p, int max);
 /* The control channel brings nothing sensible (F.3.1.5): retrain it. RETRAIN,
  * then CC_UP. The ceiling of fp34_rates() goes out with it at once */
 int  fp34_retrain(fp34_t *p);
-/* Silence from the next sample on, no more callbacks */
+/* Silence from the next sample on, no more callbacks. Call it once DCN is sent
+ * or heard: a control channel silent for 3 s is retrained (RETRAIN), and a far
+ * end that has hung up then ends in FAILED about half a minute later */
 void fp34_stop(fp34_t *p);
 
 /* 0 until known */
