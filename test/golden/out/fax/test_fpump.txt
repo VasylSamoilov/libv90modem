@@ -1,0 +1,33 @@
+  V.27 2400  long : 4141 symbols demodulated
+  V.27 2400  short: 3089 symbols demodulated
+  V.27 4800  long : 4144 symbols demodulated
+  V.27 4800  short: 3092 symbols demodulated
+  V.29 7200  long : 3560 symbols demodulated
+  V.29 9600  long : 3560 symbols demodulated
+  V.17 7200  long : 6376 symbols demodulated
+  V.17 7200  short: 3374 symbols demodulated
+  V.17 9600  long : 6376 symbols demodulated
+  V.17 9600  short: 3374 symbols demodulated
+  V.17 12000 long : 6376 symbols demodulated
+  V.17 12000 short: 3374 symbols demodulated
+  V.17 14400 long : 6376 symbols demodulated
+  V.17 14400 short: 3374 symbols demodulated
+  V.27 2400  5.5 dB: 169 of 60000 6.5 dB: 16 of 60000 7.5 dB: 4 of 120000 8.5 dB: 0 of 120000
+  V.27 4800  12.0 dB: 90 of 60000 13.0 dB: 24 of 60000 14.0 dB: 0 of 120000 15.0 dB: 0 of 120000
+  V.29 7200  12.5 dB: 238 of 60000 13.5 dB: 16 of 60000 14.5 dB: 0 of 120000 15.5 dB: 0 of 120000
+  V.29 9600  16.0 dB: 174 of 60000 17.0 dB: 41 of 60000 18.0 dB: 6 of 120000 19.0 dB: 3 of 120000
+  V.17 7200  11.0 dB: 0 of 60000 12.0 dB: 0 of 60000 13.0 dB: 0 of 120000 14.0 dB: 0 of 120000
+  V.17 9600  14.0 dB: 29 of 60000 15.0 dB: 0 of 60000 16.0 dB: 0 of 120000 17.0 dB: 0 of 120000
+  V.17 12000 17.0 dB: 63 of 60000 18.0 dB: 0 of 60000 19.0 dB: 0 of 120000 20.0 dB: 0 of 120000
+  V.17 14400 20.0 dB: 0 of 60000 21.0 dB: 0 of 60000 22.0 dB: 0 of 120000 23.0 dB: 0 of 120000
+  V.21       4 dB: 0 of 8989 (state 3) 6 dB: 0 of 9004 (state 3) 8 dB: 0 of 8972 (state 3) 12 dB: 0 of 8982 (state 3)
+  V.21       received as V.21 .. V.17 14400 (. waits, F failed): =........
+  V.27 2400  received as V.21 .. V.17 14400 (. waits, F failed): .=.......
+  V.27 4800  received as V.21 .. V.17 14400 (. waits, F failed): ..=......
+  V.29 7200  received as V.21 .. V.17 14400 (. waits, F failed): ...=F....
+  V.29 9600  received as V.21 .. V.17 14400 (. waits, F failed): ...F=....
+  V.17 7200  received as V.21 .. V.17 14400 (. waits, F failed): .....=FFF
+  V.17 9600  received as V.21 .. V.17 14400 (. waits, F failed): .....F=FF
+  V.17 12000 received as V.21 .. V.17 14400 (. waits, F failed): .....FF=F
+  V.17 14400 received as V.21 .. V.17 14400 (. waits, F failed): .....FFF=
+test_fpump: 272978 checks, 0 failures

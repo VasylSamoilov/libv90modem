@@ -1,0 +1,18 @@
+  14400 ECM MMR               66 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 42.5, rewound 0
+  14400 ECM, network calls    66 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.3, rewound 0
+  14400 no ECM MH             66 s, 14400 bit/s, ecm 0, pages 2/2 of 2, end 0/0, snr 36.4, rewound 0
+  14400 no ECM MR             33 s, 14400 bit/s, ecm 0, pages 1/1 of 1, end 0/0, snr 35.4, rewound 0
+  9600 V.29 ECM MR            41 s,  9600 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 34.1, rewound 0
+  9600 V.29 no ECM            53 s,  9600 bit/s, ecm 0, pages 2/2 of 2, end 0/0, snr 36.6, rewound 0
+  4800 V.27ter ECM            53 s,  4800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 26.0, rewound 0
+  4800 V.27ter no ECM         41 s,  4800 bit/s, ecm 0, pages 1/1 of 1, end 0/0, snr 34.1, rewound 0
+  a noisy line falls back     63 s,  7200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 14.3, rewound 0
+  clicks, ECM mends them      72 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 33.6, rewound 0
+  slips, ECM mends them       56 s, 12000 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 36.4, rewound 0
+  300 ms each way             51 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 33.6, rewound 0
+  MMR has to become MH        31 s, 14400 bit/s, ecm 0, pages 1/1 of 1, end 0/0, snr 36.8, rewound 0
+  large page, three blocks   103 s, 14400 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.5, rewound 0
+  a short page unheard        41 s, 12000 bit/s, ecm 0, pages 3/3 of 3, end 0/0, snr 36.5, rewound 1
+  alone, calling 0: end 3 after 40 s
+  alone, calling 1: end 2 after 61 s
+test_v90mfax: 474 checks, 0 failures

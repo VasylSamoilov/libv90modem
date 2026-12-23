@@ -1,0 +1,7 @@
+  a dead line is noticed after 60 s at most
+  600 calls with anything: the longest 1800 s; ends 144 0 1 121 76 1 39 120 55 19 0 24
+  600 calls with anything: the longest 1800 s; ends 163 0 0 107 71 1 32 117 49 34 0 26
+  600 calls with anything: the longest 1800 s; ends 143 0 0 100 78 1 41 130 53 26 0 28
+  600 calls with anything: the longest 1800 s; ends 144 0 0 109 74 1 41 127 57 20 0 27
+  600 calls with anything: the longest 1800 s; ends 145 0 0 115 73 0 44 127 46 27 0 23
+test_t30: 404407 checks, 0 failures
