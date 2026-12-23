@@ -70,4 +70,36 @@ said to be so, colour above all.
 - V.17's short train is used only after a good long one, as T.30 5.3.6 has it.
 - G.711 pass-through only; echo of our own pages is kept out by T.30's turns:
   a receiver is deaf while its side sends, and for 75 ms after.
-- Stage 1 is released by itself; the later ones follow.
+- Stages 1 to 3 are released together (the owner, 2026-12-23); stage 4 follows.
+
+## Stages 2 and 3: the parts (2026-12-23)
+The owner wants normal fax, Super G3 and colour in one release.
+
+| part | file | does |
+|---|---|---|
+| V.34 fax pump | `fax/fp34.h` | V.8 for fax, V.34 clause 12: phase 2 to 4, control channel, primary channel, resynchronisation |
+| session | `fax/t30.h` | T.30 Annex F over that pump; Annex E's and T.85's negotiation; the call falls back to V.21 when the far end has no V.8 |
+| colour coding | `fax/jpeg.h`, `fax/jbig.h` | rows of samples to and from T.81 baseline with T.42's CIELAB; T.82 with T.85's profile |
+
+**fp34**, one object for both directions, 8000 samples a second:
+- `fp34_init(p, calling, source, cfg, cb, user)`; `int16_t fp34_tick(p, int16_t x)`.
+- Callbacks: control channel `cc_get`, `cc_put`; primary channel `pc_get`
+  (-1: the block is over, turn off), `pc_put`; `event(user, what)`.
+- Events: V8_NONE (the far end has no V.8 or no V.34 fax: go on with V.21),
+  CC_UP, PC_UP, PC_DOWN, RETRAIN, FAILED.
+- Requests: `fp34_primary(p)` (source: control channel off, resynchronise,
+  send the primary channel), `fp34_control(p)` (back to the control channel),
+  `fp34_rates(p, max)` (new MPh), `fp34_stop(p)`.
+- The recipient follows the source by itself and says so with events.
+
+**Session.** Annex F has ECM always, no TCF, no CFR after training and no
+V.21 once V.34 is up. A far end without it gets today's session unchanged.
+
+**Coding.** `v90mfax_coding` grows by JBIG and JPEG; a page grows by its
+colour kind, bits a component and subsampling, in `reserved`, so no struct
+changes size. Coded data still crosses the API as it is; the coders are for
+who has or wants samples. JPEG and JBIG need ECM.
+
+**Order.** JPEG, JBIG, then T.43, T.44 and T.45. BinModem has Super G3, JPEG and
+JBIG to test against; what it does not have is tested against ourselves only, and
+the documentation says so.
