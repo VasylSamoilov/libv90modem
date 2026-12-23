@@ -166,6 +166,9 @@ def main():
     lin = [(v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4) for v in range(256)]
     print('\n/* sRGB to linear light, 65535 for 1 */')
     table('jpeg_linear', [round(v * 65535) for v in lin], 'uint16_t', '[256]', 12)
+    print('\n/* and near the way back: the last value whose light is no more than 128 times the index */')
+    light = [round(v * 65535) for v in lin]
+    table('jpeg_gamma', [max(i for i in range(255) if light[i] <= 128 * k) for k in range(512)], 'uint8_t', '[512]')
     print('\n/* the cube root of 1/8 to 1 in steps of 1/256: 32768 to 65536, less 32768 */')
     table('jpeg_cbrt', [round(((32 + i) / 256) ** (1 / 3) * 65536) - 32768 for i in range(225)], 'uint16_t', '[225]', 12)
     print('\n/* linear sRGB to X/Xn, Y/Yn, Z/Zn under D50, 16384 for 1 */')

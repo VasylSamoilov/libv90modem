@@ -78,6 +78,16 @@ static void back_row(t44p_t *e, int y, const uint8_t base[3])
     const int w = e->cfg.width, f = e->cfg.factor;
     int x, i, j, k, first = -1;
     uint8_t *o = e->line;
+    if (f == 1) {                       /* each square is a pixel */
+        const uint8_t *p = e->rows + 3 * (size_t)y * (size_t)w;
+        for (x = 0; x < w && is_dark(p + 3 * x); x++) ;
+        if (x < w) base = p + 3 * x;    /* the first ones take the colour to their right */
+        for (x = 0; x < w; x++, p += 3, o += 3) {
+            if (!is_dark(p)) base = p;
+            o[0] = base[0]; o[1] = base[1]; o[2] = base[2];
+        }
+        return;
+    }
     for (x = 0; x < w; x += f, o += 3) {
         long sum[3] = { 0, 0, 0 }, n = 0;
         for (j = y * f; j < (y + 1) * f && j < e->n; j++) for (i = x; i < x + f && i < w; i++) {
@@ -109,7 +119,7 @@ static int stripe_out(t44p_t *e)
     for (i = 0; i < all; i++, p += 3) {
         if (is_dark(p)) { for (k = 0; k < 3; k++) sum[k] += p[k]; dark++; }
         else if (!light) light = p;
-        else if (memcmp(p, light, 3)) back = 1;
+        else if (!back) back = p[0] != light[0] || p[1] != light[1] || p[2] != light[2];
     }
     parts(&e->cfg, e->n, back, &s, &jpeg, &t43);
     for (k = 0; k < 3; k++) {

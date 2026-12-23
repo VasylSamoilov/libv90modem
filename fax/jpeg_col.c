@@ -40,14 +40,12 @@ static int clamp(int32_t v, int max) { return v < 0 ? 0 : v > max ? max : (int)v
 /* the sRGB value nearest to v in linear light */
 static uint8_t gamma8(int32_t v)
 {
-    int lo = 0, hi = 255;
+    int lo;
     if (v <= 0) return 0;
     if (v >= 65535) return 255;
-    while (hi - lo > 1) {               /* jpeg_linear[lo] <= v < jpeg_linear[hi] */
-        int m = (lo + hi) >> 1;
-        if (jpeg_linear[m] <= v) lo = m; else hi = m;
-    }
-    return (uint8_t)(v - jpeg_linear[lo] < jpeg_linear[hi] - v ? lo : hi);
+    lo = jpeg_gamma[v >> 7];
+    while (jpeg_linear[lo+1] <= v) lo++;                /* jpeg_linear[lo] <= v < jpeg_linear[lo+1] */
+    return (uint8_t)(lo + (v - jpeg_linear[lo] >= jpeg_linear[lo+1] - v));
 }
 
 /* the matrix for an illuminant; 0: not one that T.4 knows */
