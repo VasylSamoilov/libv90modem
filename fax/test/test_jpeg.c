@@ -137,6 +137,116 @@ static void compare(size_t n, int wide, int *worst, long *mean100)
 
 static const int16_t t42[6] = { 0, 100, 128, 170, 96, 200 };
 
+/* L*, a*, b* of an sRGB colour under D50, in floating point */
+static void lab_ref(const uint8_t *p, double lab[3])
+{
+    static const double m[9] = { 0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169, 0.0139322, 0.0971045, 0.7141733 };
+    static const double w[3] = { 0.96422, 1, 0.82521 };
+    double l[3], f[3];
+    int i;
+    for (i = 0; i < 3; i++) l[i] = p[i] / 255.0 <= 0.04045 ? p[i] / 255.0 / 12.92 : pow((p[i] / 255.0 + 0.055) / 1.055, 2.4);
+    for (i = 0; i < 3; i++) {
+        double t = (m[3*i] * l[0] + m[3*i+1] * l[1] + m[3*i+2] * l[2]) / w[i];
+        f[i] = t > 0.008856 ? pow(t, 1 / 3.0) : 7.787 * t + 16 / 116.0;
+    }
+    lab[0] = 116 * f[1] - 16; lab[1] = 500 * (f[0] - f[1]); lab[2] = 200 * (f[1] - f[2]);
+}
+
+/* from one colour to another: degrees of hue, and how far in L*a*b* */
+static double turned(const double *a, const double *b)
+{
+    double d = fabs(atan2(b[2], b[1]) - atan2(a[2], a[1])) * 180 / 3.14159265358979323846;
+    return d > 180 ? 360 - d : d;
+}
+static double far(const double *a, const double *b)
+{
+    double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    return sqrt(x * x + y * y + z * z);
+}
+
+/* All of sRGB into T.42's gamut. The offset is added after the rounding, so
+ * other offsets, with which nothing is cut, give the steps as they would be:
+ * inside the range the codes must be exactly these */
+static void gamut_case(void)
+{
+    jpeg_col_t in, out, all[4];
+    int bits, i, r, g, b, step = PART(5, 15);
+    for (bits = 8; bits <= 12; bits += 4) {
+        int top = (1 << bits) - 1, sh = bits - 8;
+        long cut = 0;
+        double hue = 0, dist = 0, alone = 0, hue_alone = 0;
+        for (i = 0; i < 4; i++) {
+            int16_t gam[6];
+            memcpy(gam, t42, sizeof gam);
+            gam[2] = i & 1 ? 230 : 20;
+            gam[4] = i & 2 ? 230 : 20;
+            jpeg_col_init(&all[i], JPEG_LAB, 1, bits, gam, jpeg_illum[0], 0);
+        }
+        jpeg_col_init(&in, JPEG_LAB, 1, bits, t42, jpeg_illum[0], 0);
+        jpeg_col_init(&out, JPEG_LAB, 1, bits, t42, jpeg_illum[0], 1);
+        for (r = 0; r < 256; r += step) for (g = 0; g < 256; g += step) for (b = 0; b < 256; b += step) {
+            uint8_t p[3], q[3];
+            double lab[3], got_lab[3];
+            int n[3], u[3], k;
+            p[0] = (uint8_t)r; p[1] = (uint8_t)g; p[2] = (uint8_t)b;
+            lab_ref(p, lab);
+            k = (lab[1] < 0) | (lab[2] < 0) << 1;
+            jpeg_col_in(&all[k], p, u);
+            CHECK(u[1] > 0 && u[1] < top && u[2] > 0 && u[2] < top);
+            u[1] += (128 - (k & 1 ? 230 : 20)) * (1 << sh);
+            u[2] += (96 - (k & 2 ? 230 : 20)) * (1 << sh);
+            jpeg_col_in(&in, p, n);
+            CHECK_EQ_I(n[0], u[0]);
+            if (u[1] >= 0 && u[1] <= top && u[2] >= 0 && u[2] <= top) {
+                CHECK(n[1] == u[1] && n[2] == u[2]);
+                continue;
+            }
+            cut++;
+            CHECK(n[1] == 0 || n[1] == top || n[2] == 0 || n[2] == top);        /* no paler than it must be */
+            jpeg_col_out(&out, n, q);
+            lab_ref(q, got_lab);
+            hue += turned(lab, got_lab);
+            CHECK(turned(lab, got_lab) < 1);
+            dist += far(lab, got_lab);
+            for (i = 1; i < 3; i++) n[i] = u[i] < 0 ? 0 : u[i] > top ? top : u[i];
+            jpeg_col_out(&out, n, q);
+            lab_ref(q, got_lab);
+            hue_alone += turned(lab, got_lab);
+            alone += far(lab, got_lab);
+        }
+        CHECK(cut > 0);
+        CHECK(hue < hue_alone / 10);
+        CHECK(dist < alone * 4 / 3);
+        printf("  %d bits: %ld colours cut\n", bits, cut);
+    }
+    /* a narrow one that cuts both at once: the hue holds there too */
+    for (r = 0; r < 256; r += 51) for (g = 0; g < 256; g += 51) for (b = 0; b < 256; b += 51) {
+        static const int16_t narrow[6] = { 0, 100, 128, 60, 128, 40 };
+        uint8_t p[3];
+        double lab[3], coded[3];
+        int n[3];
+        p[0] = (uint8_t)r; p[1] = (uint8_t)g; p[2] = (uint8_t)b;
+        lab_ref(p, lab);
+        if (fabs(lab[1]) < 31 || fabs(lab[2]) < 21) continue;
+        jpeg_col_init(&in, JPEG_LAB, 1, 12, narrow, jpeg_illum[0], 0);
+        jpeg_col_in(&in, p, n);
+        coded[0] = 0; coded[1] = (n[1] - 2048) * 60 / 4095.0; coded[2] = (n[2] - 2048) * 40 / 4095.0;
+        CHECK(turned(lab, coded) < 0.3);
+    }
+    /* any gamut a page may be given, white or not in it */
+    for (i = 0; i < PART(20000, 2000); i++) {
+        int16_t gam[6];
+        uint8_t p[3];
+        int k, n[3];
+        bits = i & 1 ? 12 : 8;
+        for (k = 0; k < 6; k++) { int v = rnd(65536); gam[k] = (int16_t)(k & 1 ? 1 + v / 2 % (i % 3 ? 300 : 32767) : i % 3 ? v % 300 - 20 : v - 32768); }
+        for (k = 0; k < 3; k++) p[k] = (uint8_t)rnd(256);
+        jpeg_col_init(&in, JPEG_LAB, 1, bits, gam, jpeg_illum[0], 0);
+        jpeg_col_in(&in, p, n);
+        for (k = 0; k < 3; k++) CHECK(n[k] >= 0 && n[k] < 1 << bits);
+    }
+}
+
 static void colour_case(void)
 {
     static const int16_t own[6] = { 10, 110, 120, 240, 115, 260 };      /* wider than T.42's */
@@ -825,7 +935,7 @@ static void lies_case(void)
 int main(int argc, char **argv)
 {
     int only = t_case_arg(argc, argv, 12);
-    if (T_CASE(only, 1)) { seed = 1; colour_case(); }
+    if (T_CASE(only, 1)) { seed = 1; colour_case(); gamut_case(); }
     if (T_CASE(only, 2)) { seed = 2; dct_case(); }
     if (T_CASE(only, 3)) { seed = 3; sizes_case(0); }
     if (T_CASE(only, 4)) { seed = 4; sizes_case(1); }

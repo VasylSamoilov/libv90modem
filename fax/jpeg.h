@@ -7,7 +7,9 @@
  *   JPEG_RAW            the coded components as they are: 3 octets a pixel, or
  *                       1; with 12 bits 2 octets each, the high one first
  * L*, a* and b* are T.42's; sRGB is under D65, so the white point is moved
- * (Bradford) to the page's own, and white stays white.
+ * (Bradford) to the page's own, and white stays white. To send, a colour that
+ * the gamut does not hold gets paler and keeps its hue: with T.42's, strong
+ * blues, violets and magentas.
  *
  * Memory: about 4 kB for jpeg_enc_t and 9 kB for jpeg_dec_t, and `work`,
  * from the caller, aligned as malloc's is. For colour at T4_MAX_WIDTH (4864)

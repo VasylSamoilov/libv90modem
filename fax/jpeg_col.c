@@ -105,11 +105,30 @@ int jpeg_col_octets(const jpeg_col_t *c)
     return (c->colour ? 3 : 1) * (c->space == JPEG_RAW && c->bits > 8 ? 2 : 1);
 }
 
-/* v in Q16 to steps */
-static int steps(const jpeg_col_t *c, int i, int32_t v)
+/* v in Q16 to steps, which may lie outside the range */
+static int32_t steps(const jpeg_col_t *c, int i, int32_t v)
 {
-    int32_t n = (int32_t)(((int64_t)v * c->mul[i] + ((int64_t)1 << 31)) >> 32);
-    return clamp(n + c->off[i], (1 << c->bits) - 1);
+    return (int32_t)(((int64_t)v * c->mul[i] + ((int64_t)1 << 31)) >> 32) + c->off[i];
+}
+
+/* a* and b*, v[1] and v[2], for a colour that the range does not hold: T.42's
+ * own ends at a b* of -75, and sRGB's blue is at -112. Cut off alone, one of
+ * them turns the hue (blue to violet); so both shrink by what the worse one
+ * needs, and the colour is paler. L* stays: moving it measured worse */
+static void paler(const jpeg_col_t *c, int32_t v[3])
+{
+    int i, max = (1 << c->bits) - 1;
+    int64_t s = 65536;
+    for (i = 1; i < 3; i++) if (c->off[i] < 0 || c->off[i] > max) return;   /* not even grey is in it */
+    for (i = 1; i < 3; i++) {
+        int32_t n = steps(c, i, v[i]);
+        int64_t part;
+        if (n >= 0 && n <= max) continue;
+        /* half a step at the least is below the line, so it is not 0 */
+        part = (int64_t)((n < 0 ? 0 : max) - c->off[i]) * ((int64_t)1 << 32) / ((int64_t)v[i] * c->mul[i] / 65536);
+        if (part < s) s = part;
+    }
+    for (i = 1; i < 3; i++) v[i] = (int32_t)((v[i] * s + 32768) >> 16);
 }
 
 void jpeg_col_in(const jpeg_col_t *c, const uint8_t *px, int n[3])
@@ -126,16 +145,23 @@ void jpeg_col_in(const jpeg_col_t *c, const uint8_t *px, int n[3])
         n[1] = clamp((-11056 * r - 21712 * g + 32768 * b + (128l << 16) + 32768) >> 16, 255);
         n[2] = clamp((32768 * r - 27440 * g - 5328 * b + (128l << 16) + 32768) >> 16, 255);
     } else if (!c->colour) {
-        n[0] = steps(c, 0, 116 * lab_f((uint32_t)jpeg_linear[px[0]] << 14) - (16l << 16));
+        n[0] = clamp(steps(c, 0, 116 * lab_f((uint32_t)jpeg_linear[px[0]] << 14) - (16l << 16)), (1 << c->bits) - 1);
     } else {
         uint32_t r = jpeg_linear[px[0]], g = jpeg_linear[px[1]], b = jpeg_linear[px[2]];
         const int16_t *m = jpeg_to_d50;
-        int32_t f[3];
+        int32_t f[3], v[3];
+        int max = (1 << c->bits) - 1;
         for (i = 0; i < 3; i++, m += 3)
             f[i] = lab_f(r * (uint32_t)m[0] + g * (uint32_t)m[1] + b * (uint32_t)m[2]);
-        n[0] = steps(c, 0, 116 * f[1] - (16l << 16));
-        n[1] = steps(c, 1, 500 * (f[0] - f[1]));
-        n[2] = steps(c, 2, 200 * (f[1] - f[2]));
+        v[0] = 116 * f[1] - (16l << 16);
+        v[1] = 500 * (f[0] - f[1]);
+        v[2] = 200 * (f[1] - f[2]);
+        for (i = 0; i < 3; i++) n[i] = steps(c, i, v[i]);
+        if (n[1] < 0 || n[1] > max || n[2] < 0 || n[2] > max) {
+            paler(c, v);
+            for (i = 1; i < 3; i++) n[i] = steps(c, i, v[i]);
+        }
+        for (i = 0; i < 3; i++) n[i] = clamp(n[i], max);
     }
 }
 
