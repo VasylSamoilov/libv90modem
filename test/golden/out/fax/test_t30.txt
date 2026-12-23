@@ -7,4 +7,8 @@
   V.34 over a line that drops out: 259 of 300 calls went well
   1500 calls with anything over V.34: the longest 1089 s; ends 532 0 0 2 154 0 40 108 408 254 0 2
   280368 pages against a DIS: 80304 had no way, asked 5 times at most
-test_t30: 1952785 checks, 0 failures
+  2000 hostile calls: 893 pages good, 857 not, 3192 blocks, 2012 pages sent; over 342 s after the last word at most; ends 511 0 1 368 75 3 303 172 0 439 121 7
+  2000 hostile calls: 889 pages good, 795 not, 2925 blocks, 1906 pages sent; over 342 s after the last word at most; ends 514 0 4 338 99 8 304 185 0 433 111 4
+  2000 hostile calls: 868 pages good, 817 not, 3178 blocks, 1907 pages sent; over 342 s after the last word at most; ends 524 0 3 349 81 3 299 177 1 440 119 4
+  2000 hostile calls: 817 pages good, 826 not, 2819 blocks, 2076 pages sent; over 201 s after the last word at most; ends 534 0 4 344 95 3 308 162 1 436 110 3
+test_t30: 4034956 checks, 0 failures

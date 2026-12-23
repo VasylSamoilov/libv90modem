@@ -20,6 +20,9 @@
 #ifndef FUZZ_CALLS
 #define FUZZ_CALLS (SOME(3000) / SHORT_STEP(2))
 #endif
+#ifndef HOSTILE_CALLS
+#define HOSTILE_CALLS SOME(8000)
+#endif
 
 #undef CHECK
 #define CHECK(c, ...) do { t_checks++; if (!(c)) { if (t_fails++ < 60) { \
@@ -2738,8 +2741,441 @@ static void test_ask(void)
     }
 }
 
+/* A far end that means harm: frames with a good FCS and any FCF and FIF, of
+ * any length, in any state, again and out of order; blocks with any numbers,
+ * lengths and counts; the pump's events at any moment. Then nothing more
+ * comes. What the program is told is held against what was sent: the frames
+ * of the block, or the bits of the page, as they went in */
+/* The longest wait is for a V.34 pump that says nothing itself: HOLD_MS twice
+ * and a block at 2400 bit/s. For a far end that starts V.34 anew each time
+ * and never says a word it is PROGRESS_MS */
+enum { Z_END_S = 345, Z_MUTE_S = 1802 };
+enum { ZS_GAP = 3, ZS_LISTEN = 5, ZS_TAIL = 6, ZW_REDIS = 1, ZW_CMD = 3, ZW_TCF = 4, ZE_FRAME = 2 };     /* t30.c's */
+static struct {
+    t30_t *s;
+    int v34, sending, tick, sent, want;         /* want: the V.34 pump's job */
+    t30_line line; int mode;
+    long now;
+    int open, ended, good, over, confirms;
+    /* with ECM: the last frame of each number that the session took */
+    struct { uint32_t serial; int len; uint8_t d[256]; } f[256];
+    uint32_t serial, since;     /* since: the last one before this block */
+    int k, brief, gap;          /* given to the program: the next number, a short one was, one is missing */
+    int count, cmd, eor;        /* of the last PPS; the last command; it is an EOR of this moment */
+    int id, was_id;             /* page and block of the last PPS, of the last block given */
+    int plan, last, pc, bc, q;  /* the far end's own idea of its block */
+    /* without: the page's bits, packed */
+    uint8_t bits[40000]; long nbits, given; int pieces;
+    uint8_t ring[8][300]; int rlen[8], rk;      /* frames said before */
+    uint8_t *doc[2]; int ndoc[2];               /* a page in MH and in MR */
+} Z;
+static struct { int good, bad, blocks, pages; } ZT;
+
+static void z_line(void *u, t30_line what, fp_mode m, int sh)
+{
+    (void)u; (void)sh;
+    CHECK(Z.tick && !Z.ended, "line %d in the tick %d, ended %d", what, Z.tick, Z.ended);
+    Z.line = what; Z.mode = m; Z.sent = 0; Z.want = what == T30_LINE_V34 ? 9 : 0;
+}
+static void z_v34(void *u, t30_v34 what, int arg)
+{
+    (void)u; (void)arg;
+    CHECK(Z.tick && !Z.ended, "a request in the tick %d, ended %d", Z.tick, Z.ended);
+    if (what != T30_V34_RATES) Z.want = 1 + (int)what;
+}
+static void z_begin(void *u, const t30_page *p)
+{
+    (void)u; (void)p;
+    CHECK(!Z.open && !Z.ended, "page_begin: open %d, ended %d", Z.open, Z.ended);
+    Z.open = 1;
+    Z.k = Z.brief = Z.gap = 0;
+    Z.nbits = Z.given = 0; Z.pieces = 0;
+}
+static void z_write(void *u, const uint8_t *b, int n)
+{
+    int k = Z.k;
+    (void)u;
+    CHECK(Z.open && !Z.ended && n > 0, "write: open %d, ended %d, %d octets", Z.open, Z.ended, n);
+    if (rn(5000) == 0) t30_stop(Z.s);
+    if (!Z.s->ecm) {
+        if (Z.pieces > 1) return;       /* never good */
+        CHECK((Z.given + n) * 8 <= Z.nbits + 7 && !memcmp(b, Z.bits + Z.given, (size_t)n), "other bits than were sent");
+        Z.given += n;
+        return;
+    }
+    while (k < 256 && !(Z.f[k].serial > Z.since && Z.f[k].len == n && !memcmp(Z.f[k].d, b, (size_t)n))) k++;
+    CHECK(k < 256, "%d octets after frame %d that no frame had", n, Z.k - 1);
+    if (k != Z.k || Z.brief) Z.gap = 1;
+    if (n < (Z.s->is64 ? 64 : 256)) Z.brief = 1;
+    Z.k = k + 1;
+}
+static void z_block(void)               /* a block was given: all of it? */
+{
+    if (Z.k < Z.count || Z.cmd != F_PPS) Z.gap = 1;
+}
+static void z_end(void *u, int good, long rows, long bad)
+{
+    (void)u; (void)rows; (void)bad;
+    CHECK(Z.open && !Z.ended, "page_end: open %d, ended %d", Z.open, Z.ended);
+    if (good && Z.s->ecm) {
+        z_block();
+        CHECK(!Z.gap, "good, but a frame is missing: %d given of %d", Z.k, Z.count);
+    } else if (good) CHECK(Z.pieces == 1 && Z.given > 0, "good in %d pieces, %ld octets", Z.pieces, Z.given);
+    Z.open = 0;
+    Z.good += good;
+    if (good) ZT.good++; else ZT.bad++;
+}
+static void z_ended(void *u, t30_end why)
+{
+    (void)u; (void)why;
+    CHECK(!Z.ended && !Z.open, "ended: %d before, open %d", Z.ended, Z.open);
+    Z.ended++;
+}
+static int z_read(void *u, uint8_t *b, int max)
+{
+    CHECK(!Z.ended && max > 0, "read after the end");
+    return raw_read(u, b, max);
+}
+
+/* one sample; what the session says goes out at once */
+static void z_tick(void)
+{
+    int i, eor = Z.eor && Z.s->st != ZS_GAP && Z.s->st != ZS_TAIL;
+    Z.tick = 1; t30_tick(Z.s); Z.tick = 0;
+    Z.now++;
+    Z.eor = 0;
+    if (Z.k) {                          /* the next one is the far end's next block */
+        z_block();
+        if (Z.cmd == F_PPS) {           /* our MCF was lost: not twice to the program */
+            CHECK(Z.id != Z.was_id, "page %d, block %d given twice", Z.id >> 8, Z.id & 255);
+            Z.was_id = Z.id;
+        }
+        ZT.blocks++;
+        Z.since = Z.serial;
+        Z.k = Z.brief = 0;
+        Z.plan = 0;
+        if (Z.q) { Z.pc++; Z.bc = 0; } else Z.bc++;
+    }
+    if (eor && Z.s->resp == F_ERR && (Z.s->st == ZS_GAP || Z.s->st == ZS_TAIL) && Z.serial > Z.since) {   /* a block given up of which it did not know the size */
+        Z.gap = 1;
+        Z.since = Z.serial;
+    }
+    if (Z.line == T30_LINE_SEND && !Z.sent)
+        for (i = 0; i < 4000; i++) if (t30_getbit(Z.s) < 0) { Z.sent = 1; t30_sent(Z.s); break; }
+    if (Z.line == T30_LINE_V34) for (i = 0; i < 4; i++) (void)t30_cc_get(Z.s);
+}
+static void z_run(long n) { while (n-- > 0 && !Z.ended) z_tick(); }
+
+/* the V.34 pump does what it was asked for */
+static void z_pump(void)
+{
+    int i, want = Z.want;
+    Z.want = 0;
+    if (!want || Z.line != T30_LINE_V34) return;
+    if (want == 9 && rn(5) == 0) { t30_v34_event(Z.s, T30_EV_NO_V34, (int)rn(2)); return; }
+    if (want == 1 + T30_V34_PRIMARY) {
+        t30_v34_event(Z.s, T30_EV_PC_UP, 0);
+        for (i = 0; i < 700000 && t30_getbit(Z.s) >= 0; i++) { }
+        t30_v34_event(Z.s, T30_EV_PC_DOWN, 0);
+        if (rn(2)) z_tick();
+    }
+    t30_v34_event(Z.s, T30_EV_CC_UP, 2400 * (1 + (int)rn(14)));
+}
+
+/* the session takes page bits now */
+static int z_page_on(void) { return Z.s->st == ZS_LISTEN && Z.s->pst == FP_RX_DATA && Z.s->wait == ZW_CMD; }
+
+static void z_state(fp_mode m, fp_rxstate st)
+{
+    int was = Z.s->pst;
+    t30_rx_state(Z.s, m, st);
+    if (Z.s->pst != was && z_page_on()) Z.pieces++;
+}
+
+static void z_bit(int page, int b)
+{
+    if (page) {
+        if (z_page_on() && !Z.s->ecm && Z.pieces == 1 && Z.nbits < (long)sizeof Z.bits * 8) {
+            uint8_t *o = Z.bits + (Z.nbits >> 3);
+            if (!(Z.nbits & 7)) *o = 0;
+            *o = (uint8_t)(*o | b << (Z.nbits & 7));
+            Z.nbits++;
+        }
+        t30_putbit_page(Z.s, b);
+    } else if (Z.line == T30_LINE_V34) t30_cc_put(Z.s, b);
+    else t30_putbit_v21(Z.s, b);
+}
+static void z_octets(int page, const uint8_t *o, int n, int stuff)
+{
+    int i, k, ones = 0;
+    for (i = 0; i < n; i++) for (k = 0; k < 8; k++) {
+        int b = o[i] >> k & 1;
+        z_bit(page, b);
+        ones = b && stuff ? ones + 1 : 0;
+        if (ones == 5) { z_bit(page, 0); ones = 0; }
+    }
+}
+/* o has room for the FCS */
+static void z_frame(int page, uint8_t *o, int n)
+{
+    static const uint8_t flags[3] = { 0x7E, 0x7E, 0x7E };
+    int f = ~v42_fcs16(V42_FCS16_INIT, o, (size_t)n) & 0xFFFF;
+    o[n] = (uint8_t)f; o[n+1] = (uint8_t)(f >> 8);
+    z_octets(page, flags, page ? 1 : 3, 0);
+    z_octets(page, o, n + 2, 1);
+    z_octets(page, flags, 1, 0);
+}
+
+/* a frame of the page: the session takes the last good one of a number */
+static void z_fcd(int no, int len)
+{
+    uint8_t o[300];
+    int i, fs = Z.s->is64 ? 64 : 256, takes = z_page_on() && Z.s->ecm;
+    o[0] = 0xFF; o[1] = rn(200) ? W_CTL : (uint8_t)rnd(); o[2] = W_FCD; o[3] = (uint8_t)no;
+    for (i = 0; i < len; i++) o[4 + i] = (uint8_t)rnd();
+    if (takes && len >= 1 && len <= fs && (o[1] & 0xEF) == W_CTL) {
+        Z.f[o[3]].serial = ++Z.serial;
+        Z.f[o[3]].len = len;
+        memcpy(Z.f[o[3]].d, o + 4, (size_t)len);
+    }
+    z_frame(1, o, 4 + len);
+}
+
+/* a page's signal begins and ends */
+static void z_signal(int on)
+{
+    if (Z.line == T30_LINE_V34) {
+        t30_v34_event(Z.s, on ? T30_EV_PC_UP : T30_EV_PC_DOWN, 0);
+        if (on) return;
+        if (rn(3)) z_tick();
+        if (rn(20)) { t30_v34_event(Z.s, T30_EV_CC_UP, 2400 * (1 + (int)rn(14))); Z.want = 0; }
+        return;
+    }
+    if (on) {
+        if (rn(30)) z_state((fp_mode)Z.mode, FP_RX_TRAIN);
+        if (rn(30) == 0) z_run(rn(3000));
+        z_state((fp_mode)Z.mode, FP_RX_DATA);
+    } else z_state((fp_mode)Z.mode, FP_RX_LOST);
+}
+
+static void z_block_out(void)
+{
+    int fs = Z.s->is64 ? 64 : 256, i, back = rn(8) == 0, rough = rn(3) == 0;
+    if (!Z.plan) {
+        Z.plan = rn(12) ? 1 + (int)rn(12) : 256;
+        Z.last = rn(3) ? 1 + (int)rn((uint32_t)fs) : fs;
+        if (Z.plan == 256 && rn(2)) Z.last = fs;
+    }
+    z_signal(1);
+    for (i = 0; i < Z.plan; i++) {
+        int no = back ? Z.plan - 1 - i : i;
+        if ((Z.s->map[no >> 3] >> (no & 7) & 1) && rn(4)) continue;
+        if (rough && rn(12) == 0) continue;
+        if (rough && rn(12) == 0) { int any = (int)rn(256); z_fcd(any, (int)rn(280)); }
+        z_fcd(no, no == Z.plan - 1 ? Z.last : fs);
+        if (rough && rn(12) == 0) { int any = (int)rn((uint32_t)Z.plan); z_fcd(any, rn(2) ? fs : (int)rn(280)); }
+    }
+    for (i = (int)rn(5); i > 0; i--) { uint8_t o[8] = { 0xFF, W_CTL, W_RCP }; z_frame(1, o, 3); }
+    if (rn(20) == 0) z_run(rn(4000));
+    z_signal(0);
+}
+
+/* a page without ECM, some bits of it wrong */
+static void z_rows_out(void)
+{
+    int mr = Z.s->page.coding == T4_MR, from = 0, i, n = Z.ndoc[mr], wrong = rn(3) == 0, k;
+    if (rn(6) == 0) n = (int)rn((uint32_t)n);
+    if (rn(20) == 0) from = (int)rn((uint32_t)n + 1);
+    z_signal(1);
+    for (i = from; i < n; i++) for (k = 0; k < 8; k++) {
+        int b = Z.doc[mr][i] >> k & 1;
+        if (wrong && rn(3000) == 0) b ^= 1;
+        z_bit(1, b);
+    }
+    if (rn(20)) z_signal(0);
+}
+
+static void z_tcf(void)
+{
+    int i, n = t30_rate(Z.s->mode) * 3 / 2;
+    z_signal(1);
+    for (i = 0; i < n; i++) z_bit(1, rn(100000) == 0);
+    z_signal(0);
+}
+
+/* what would be right just now, FIF in f; its length */
+static int z_right(uint8_t *f, int *fcf)
+{
+    static const int post[] = { F_MCF, F_MCF, F_MCF, F_RTP, F_RTN, F_PIP, F_PIN };
+    const t30_t *s = Z.s;
+    int i;
+    memset(f, 0, 32);
+    if (Z.sending) {
+        if (s->wait <= ZW_REDIS) {
+            *fcf = F_DIS;
+            f[1] = 0x2E; f[2] = 0xF0; f[3] = rn(3) ? 4 : 0; f[0] = rn(2) ? 0x20 : 0;
+            return 4;
+        }
+        *fcf = s->cmd == F_DCS ? (rn(5) ? F_CFR : F_FTT) : s->cmd == F_CTC ? F_CTR : s->cmd == F_EOR ? F_ERR : post[rn(7)];
+        if (s->cmd == F_PPS && rn(3) == 0) {
+            *fcf = rn(6) ? F_PPR : F_RNR;
+            for (i = 0; i < 32; i++) f[i] = (uint8_t)(rn(3) ? 0 : rnd() & rnd());
+            return *fcf == F_PPR ? 32 : 0;
+        }
+        return 0;
+    }
+    if (!s->have_dcs || rn(40) == 0) {
+        *fcf = F_DCS;
+        do f[1] = (uint8_t)(0x02 | rn(16) << 2); while (t30_get_rate(f) == FP_NONE);
+        if (rn(3) == 0) f[1] |= 0x80;
+        if (s->sg) f[1] = 0x02;
+        f[2] = 0x70;
+        if (s->sg || rn(2)) { f[2] = 0xF0; f[3] = rn(2) ? 0x04 : 0x0C; }
+        return 4;
+    }
+    if (s->ecm) {
+        static const int q[] = { F_EOP, F_MPS, F_EOM };
+        *fcf = rn(12) ? F_PPS : F_EOR;
+        Z.q = rn(3) ? 0 : q[rn(3)];
+        f[0] = Z.q ? t30_rev8((uint8_t)(Z.q | 0x80)) : 0;
+        if (*fcf == F_EOR) return 1;
+        f[1] = (uint8_t)Z.pc; f[2] = (uint8_t)Z.bc; f[3] = (uint8_t)(Z.plan ? Z.plan - 1 : 0);
+        return 4;
+    }
+    *fcf = rn(2) ? F_MPS : rn(2) ? F_EOM : F_EOP;
+    return 0;
+}
+
+/* a frame on V.21 or the control channel */
+static void z_say(void)
+{
+    static const int fcfs[] = { F_DIS, F_CSI, F_NSF, F_DCS, F_TSI, F_CTC, F_CFR, F_FTT, F_CTR, F_EOM, F_MPS, F_EOP, F_EOS,
+        F_PEOM, F_PMPS, F_PEOP, F_PPS, F_EOR, F_RR, F_MCF, F_RTN, F_RTP, F_PIN, F_PIP, F_RNR, F_ERR, F_PPR, F_DCN, F_CRP };
+    uint8_t o[300];
+    int i, n, fcf, how = (int)rn(20), heard;
+    if (how == 0 && Z.rlen[i = (int)rn(8)]) { n = Z.rlen[i]; memcpy(o, Z.ring[i], (size_t)n); }
+    else {
+        n = 3 + z_right(o + 3, &fcf);
+        if (how == 1) {                 /* anything at all; DCN ends it, so seldom */
+            do fcf = rn(3) ? fcfs[rn(sizeof fcfs / sizeof *fcfs)] : (int)rn(128); while (fcf == F_DCN && rn(20));
+            n = 3 + (int)rn(rn(3) ? 40 : 290);
+            for (i = 3; i < n; i++) o[i] = (uint8_t)(rn(3) ? rnd() : 0);
+        }
+        o[0] = 0xFF; o[1] = rn(2) ? W_CTL : W_CTL | 0x10; o[2] = t30_rev8((uint8_t)(fcf | (rn(2) ? 0x80 : 0)));
+        if (how == 2) n = 3 + (int)rn((uint32_t)n - 2);
+        if (how == 3) { int m = n + (int)rn(290 - (uint32_t)n); while (n < m) o[n++] = (uint8_t)rnd(); }
+        if (how == 4 && n > 3) for (i = 1 + (int)rn(4); i > 0; i--) { uint8_t *at = o + 3 + rn((uint32_t)n - 3); *at = (uint8_t)rnd(); }
+        if (how == 5 && n > 3) { uint8_t *at = o + 3 + rn((uint32_t)n - 3); *at ^= (uint8_t)(1 << rn(8)); }
+        if (how == 6 && rn(4) == 0) { uint8_t *at = o + rn(3); *at ^= (uint8_t)(1 << rn(8)); }
+        Z.rk = (Z.rk + 1) & 7;
+        Z.rlen[Z.rk] = n; memcpy(Z.ring[Z.rk], o, (size_t)n);
+    }
+    fcf = n >= 3 ? t30_rev8(o[2]) & 0x7F : 0;
+    /* the session has one place for a frame until its tick */
+    heard = (!(Z.s->ev & ZE_FRAME) || Z.line == T30_LINE_V34) && n <= T30_V21_MAX - 2 && o[0] == 0xFF && (o[1] & 0xEF) == W_CTL;
+    if (heard && fcf == F_PPS && n >= 7 && t30_q(o[3]) >= 0) { Z.count = o[6] + 1; Z.id = o[4] << 8 | o[5]; Z.cmd = fcf; }
+    if (fcf == F_DCS || fcf == F_EOR) Z.was_id = -1;        /* the counters may begin again */
+    if (heard && fcf == F_EOR && n >= 4 && t30_q(o[3]) >= 0) { Z.cmd = fcf; Z.eor = 1; }
+    if (fcf == F_MCF || fcf == F_RTP || fcf == F_PIP) Z.confirms++;
+    z_frame(0, o, n);
+    if (rn(8)) z_tick();
+    if (Z.line != T30_LINE_V34 && rn(3)) z_state(FP_V21, FP_RX_LOST);
+}
+
+/* the pump says anything */
+static void z_event(void)
+{
+    const uint32_t what = rn(6);
+    int i, a = (int)rn(12), b = (int)rn(14);    /* one draw after the other: the compilers differ inside a call */
+    switch (what) {
+    case 0: t30_rx_missed(Z.s); break;
+    case 1: t30_rx_ci(Z.s); break;
+    case 2: t30_sent(Z.s); break;
+    case 3: z_state(a < 9 ? (fp_mode)Z.mode : (fp_mode)rn(10), (fp_rxstate)(b % 5)); break;
+    case 4: t30_v34_event(Z.s, a ? (t30_v34_ev)(T30_EV_CC_UP + rn(4)) : (t30_v34_ev)rn(6), 2400 * (1 + b)); break;
+    default: for (i = (int)rn(3000); i > 0; i--) z_bit(a & 1, rnd() >> 9 & 1);
+    }
+    if (rn(2)) z_tick();
+}
+
+static void z_act(void)
+{
+    uint32_t r = rn(100);
+    const t30_t *s = Z.s;
+    if (r < 5) z_event();
+    else if (Z.want && r < 90) z_pump();
+    else if (!Z.sending && s->st == ZS_LISTEN && s->wait == ZW_TCF && r < 92) z_tcf();
+    else if (!Z.sending && s->st == ZS_LISTEN && s->wait == ZW_CMD && s->have_dcs && s->carrier <= 1 && r < (s->carrier ? 30 : 90)) {
+        if (s->ecm) z_block_out(); else z_rows_out();
+    } else z_say();
+}
+
+static void test_hostile(int calls)
+{
+    static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0 }, 30, 6, 20 } };
+    t30_t *s = malloc(sizeof *s);
+    int n, i, ends[12] = { 0 };
+    long worst = 0;
+    uint8_t *doc[2];
+    int ndoc[2];
+    for (i = 0; i < 2; i++) ndoc[i] = coded(&pages[i], &pages[i].p, &doc[i]);
+    memset(&ZT, 0, sizeof ZT);
+    for (n = 0; n < calls; n++) {
+        t30_pump p = { NULL, z_line, z_v34 };
+        int sending = n & 1, steps = 1 + (int)rn(rn(3) ? 60 : 400), how, mute;
+        t30_cfg c = sending ? h_sender(1 + (int)rn(6)) : base_cfg(0);
+        long quiet;
+        memset(&Z, 0, sizeof Z);
+        memset(s, 0xA5, sizeof *s);
+        Z.s = s; Z.was_id = -1;
+        for (i = 0; i < 2; i++) { Z.doc[i] = doc[i]; Z.ndoc[i] = ndoc[i]; }
+        Z.sending = sending;
+        c.v34 = n >> 1 & 1;
+        c.ecm = c.v34 || rn(3) ? 1 + (int)rn(2) : 0;
+        c.codings = 31; c.kinds = rn(128); c.resolutions = 63; c.ended = z_ended;
+        if (sending) { c.read = z_read; raw_n = 1 + (int)rn(rn(5) ? 3000 : sizeof raw_doc); }
+        else { c.page_begin = z_begin; c.write = z_write; c.page_end = z_end; }
+        CHECK(t30_init(s, &c, &p) == 0, "init");
+        for (i = 0; i < steps && !Z.ended; i++) {
+            z_run(rn(4) ? rn(1200) : rn(30) ? rn(20) : rn(60000));
+            if (rn(1000) == 0) t30_stop(s);
+            z_act();
+        }
+        /* Nothing more comes. The pumps know that no signal is there: V.34's
+         * gives up, or goes on trying, or says nothing itself */
+        how = (int)rn(3);
+        mute = how == 1 && Z.line == T30_LINE_V34;
+        if (Z.line != T30_LINE_V34) { z_state((fp_mode)Z.mode, FP_RX_LOST); z_state(FP_V21, FP_RX_LOST); }
+        else if (how == 0) t30_v34_event(s, T30_EV_FAILED, 0);
+        else if (how == 1) t30_v34_event(s, T30_EV_RETRAIN, 0);
+        for (quiet = Z.now; !Z.ended && Z.now - quiet < 8000L * 3600; ) {
+            z_tick();
+            if (Z.line == T30_LINE_V34 && how == 1) { if (Z.want && !(Z.now & 1023)) z_pump(); z_bit(0, 1); }
+        }
+        quiet = Z.now - quiet;
+        CHECK(Z.ended && quiet < 8000L * (mute ? Z_MUTE_S : Z_END_S), "call %d (sending %d, V.34 %d, %d) goes on %ld s after the far end: st %d wait %d job %d",
+              n, sending, c.v34, how, quiet / 8000, s->st, s->wait, s->job);
+        if (!mute && quiet > worst) worst = quiet;
+        CHECK(!Z.open, "call %d: a page without its end", n);
+        if (sending) CHECK(t30_pages(s) <= Z.confirms, "call %d: %d pages, %d confirmed", n, t30_pages(s), Z.confirms);
+        else CHECK(t30_pages(s) == Z.good, "call %d: %d pages, %d good", n, t30_pages(s), Z.good);
+        ZT.pages += sending ? t30_pages(s) : 0;
+        ends[t30_ended(s)]++;
+        /* and whatever comes now changes nothing */
+        for (i = 0; i < 6; i++) { z_say(); z_event(); z_tick(); }
+        CHECK(Z.ended == 1, "call %d ended %d times", n, Z.ended);
+    }
+    CHECK(ZT.good > calls / 20 && ZT.pages > calls / 20 && ZT.blocks > calls / 20, "they got nowhere: %d and %d pages, %d blocks", ZT.good, ZT.pages, ZT.blocks);
+    printf("  %d hostile calls: %d pages good, %d not, %d blocks, %d pages sent; over %ld s after the last word at most; ends",
+           calls, ZT.good, ZT.bad, ZT.blocks, ZT.pages, worst / 8000);
+    for (i = 0; i < 12; i++) printf(" %d", ends[i]);
+    printf("\n");
+    Z.s = NULL;
+    free(s); free(doc[0]); free(doc[1]);
+}
+
 /* each case from its own seed, so that it is the same alone */
-enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NCASES = NOLD + 8 };
+enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NHOSTILE = 4, NCASES = NOLD + 8 + NHOSTILE };
 static void run_case(int k)
 {
     int i;
@@ -2769,7 +3205,7 @@ static void run_case(int k)
     case NOLD + 6: test_colour(); break;
     case NOLD + 7: test_v34_fuzz(FUZZ_CALLS / 2); break;
     case NOLD + 8: test_ask(); break;
-    default: test_fuzz(FUZZ_CALLS / NFUZZ); break;
+    default: if (k > NOLD) test_hostile(HOSTILE_CALLS / NHOSTILE); else test_fuzz(FUZZ_CALLS / NFUZZ); break;
     }
 }
 
