@@ -1,0 +1,106 @@
+/* A loud disturbance in data mode, and the line there all the while: a click
+ * or burst of some ms on it. Two of this library's
+ * modems (test/callpair.h) on a quiet line, one end hears it 2 s into data
+ * mode. The call goes on: at once, by a renegotiation or by a retrain, and
+ * its data is free of errors again at the end.
+ *
+ * A receiver that is told a silence by the level (0.9.9, 0.9.10) must not
+ * take this for one. The burst put up the level the line was measured
+ * against, so that the line itself was 12 dB under it (modem/linegone.h,
+ * and V.32bis calling), and good calls ended. */
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include "v90modem.h"
+#include "test.h"
+#include "callpair.h"
+#include "../sim/noise.h"
+#include "../../modem/linegone.h"
+
+enum { ANSWERER, CALLER };
+typedef struct {
+    const char *name;
+    unsigned mods;
+    v90m_conn conn;
+    int hears, ms, rms;         /* rms 0: a square wave at full scale */
+} case_t;
+static const case_t CASES[] = {
+    { "V.32bis", V90M_MOD_V32BIS, V90M_CONN_V32BIS, ANSWERER, 20, 0 },
+    { "V.32bis", V90M_MOD_V32BIS, V90M_CONN_V32BIS, CALLER, 20, 0 },
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, ANSWERER, 20, 0 },
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, CALLER, 20, 0 },
+    { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, ANSWERER, 20, 0 },
+    { "x2", V90M_MOD_X2 | V90M_MOD_V34, V90M_CONN_X2, ANSWERER, 20, 0 },
+    { "K56flex", V90M_MOD_K56 | V90M_MOD_V34, V90M_CONN_K56FLEX, ANSWERER, 20, 0 },
+};
+#define NCASES ((int)(sizeof CASES / sizeof CASES[0]))
+
+static int hears;
+static cpair_t p;
+/* the line 12 dB down: where there is room above it for a disturbance */
+static int step(double add)
+{
+    int r = cp_step(&p);
+    int16_t *x = hears == CALLER ? &p.b_rx : &p.a_rx;
+    *x = cp_clip(*x * 0.25 + add);
+    return r;
+}
+
+static void one(const case_t *c)
+{
+    bearer_cfg bc;
+    rng_t r;
+    cp_end_t *e = c->hears == CALLER ? &p.b : &p.a;
+    cp_ber_t t0, tail;
+    v90m_stats s;
+    long k0, k, end;
+    bearer_cfg_clear(&bc);
+    bc.echo_b = 0.1; bc.echo_b_delay = 24;
+    rng_seed(&r, 7);
+    hears = c->hears;
+    if (cp_init(&p, c->mods, c->mods, c->conn, &bc)) { CHECK(0); return; }
+    while (p.t_data < 0 && p.k < 8000L * 40 && step(0)) ;
+    if (p.t_data < 0) { printf("  %s: no data mode\n", c->name); CHECK(0); cp_free(&p); return; }
+    for (k0 = p.k + 16000; p.k < k0; ) step(0);
+    for (k = 0; k < c->ms * 8L; k++) step(c->rms ? c->rms * rng_gauss(&r) : (k / 4) & 1 ? 30000 : -30000);
+    /* a call given up as silent ends after 2.7 s; V.32bis takes 6 s to agree
+     * on another rate, a retrain is over in 14 */
+    for (end = p.k + 8000L * 18; p.k < end && step(0); ) ;
+    t0 = cp_ber(e);
+    for (end = p.k + 8000L * 2; p.k < end && step(0); ) ;
+    tail = cp_ber_since(e, t0);
+    v90m_get_stats(e->m, &s);
+    printf("  %-7s the %s hears %3d ms: ended %d and %d, %s; last 2 s %ld bits, %ld wrong\n", c->name,
+           c->hears == CALLER ? "caller" : "answerer", c->ms, (int)p.a.s.end, (int)p.b.s.end,
+           s.retrains ? "retrained" : s.renegotiations ? "renegotiated" : "carried on", tail.bits, tail.errs + tail.unlocked);
+    CHECK_EQ_I(p.a.s.end, V90M_END_NONE); CHECK_EQ_I(p.b.s.end, V90M_END_NONE);
+    CHECK(tail.bits > 0 && !tail.errs && !tail.unlocked && !tail.losses);
+    cp_free(&p);
+}
+
+/* linegone() alone, over a line of noise at rms: its measure stays the line's
+ * after 60 s, a silence is told, and a burst is none */
+static void level(int rms)
+{
+    linegone_t g;
+    rng_t r;
+    long i, silent = 0;
+    memset(&g, 0, sizeof g);
+    rng_seed(&r, (unsigned)rms);
+    for (i = 0; i < 8000L * 60; i++) silent += linegone(&g, (int16_t)(rms * rng_gauss(&r)), 1);
+    CHECK_EQ_I(silent, 0);
+    CHECK(g.ref > rms * rms / 2 && g.ref < rms * rms * 3 / 2);
+    for (i = 0; i < 160; i++) silent += linegone(&g, i & 4 ? 32767 : -32768, 1);
+    for (i = 0; i < 16000; i++) silent += linegone(&g, (int16_t)(rms * rng_gauss(&r)), 1);
+    CHECK_EQ_I(silent, 0);
+    for (i = 0; i < 1600; i++) silent += linegone(&g, 0, 1);
+    CHECK(silent > 1600 - (LINEGONE_MS + 60) * 8);
+}
+
+int main(int argc, char **argv)
+{
+    int only = t_case_arg(argc, argv, NCASES + 1), k;
+    for (k = 1; k <= NCASES; k++) if (T_CASE(only, k)) one(&CASES[k - 1]);
+    if (T_CASE(only, NCASES + 1)) { level(150); level(1000); level(6000); }
+    T_REPORT("burst");
+}

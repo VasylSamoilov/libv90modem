@@ -235,7 +235,14 @@ void v32c_rx_control(v32_t *m)
          * the canceller leaves of our echo (a far echo whose carrier has
          * shifted) can be above the fixed threshold */
         m->carrier = r->pw_raw * 3 > CD_OFF && r->pw_raw * 16 > m->pw_data;
-        if (m->carrier) { m->lost_run = 0; m->pw_data += (r->pw_raw - m->pw_data) >> 10; }
+        if (m->carrier) {
+            /* down as the line falls, up by e in 1 s at most: a loud burst
+             * is not the level data came in at (modem/linegone.h) */
+            int64_t d = r->pw_raw - m->pw_data;
+            if (m->pw_data == 0) m->pw_data = r->pw_raw;
+            else m->pw_data += (d > m->pw_data >> 3 ? m->pw_data >> 3 : d) >> 10;
+            m->lost_run = 0;
+        }
         else if (v32_silent(m)) break;
         /* the rate, a retrain or the end, for the line: the policy (v32_rn.c) */
         v32rn_watch(m);

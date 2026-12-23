@@ -207,7 +207,7 @@ SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcal
 HST_PARTS := 1 2 3 4 5 6
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
-API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
+API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_burst test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
 SUBS     := v34 v90 v92 v42 v32 vfc fax
 
 .PHONY: test-x2-courier test-k56-sm56 test-fixtures replay-extra test-examples all lib dev install uninstall clean check check-arm check-ubsan test test-arm test-all test-times test-api test-interop examples bench-v90 bench-v34 bench-v90a bench-v90c bench-v92c replay
@@ -527,7 +527,7 @@ API_INC := $(EXTRA_CPPFLAGS) -Iinclude -Itest -Isim -Imodem -Iv90 -Iv92 -Iv34
 # upstream through sim/resamp (and, built with V92D_B1U_REJECT, the bench's
 # switch: check-b1u-reject); test_ec_silence: a retrain when the far end
 # answers no LAPM poll, our caller and answerer in each modulation
-API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_bearer test_call_pcm test_phase2 test_vfc_api test_v92_b1u test_ec_silence
+API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_burst test_bearer test_call_pcm test_phase2 test_vfc_api test_v92_b1u test_ec_silence
 $(addprefix $(BUILD)/api_,$(API_DEV_TESTS)): $(BUILD)/api_%: test/api/%.c $(DEV) $(LIB_HDR) $(HDRS)
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
 # the HST answering branch against sim/hstcall and the legacy callers,
