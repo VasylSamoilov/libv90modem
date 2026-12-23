@@ -203,9 +203,36 @@ takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in
 MH, 70 in MR. It costs time, about a third more for a page of text. Leave MH
 out of what `next_page` can give (return 0) and MR is sent.
 
-A page for which `page_end` said `good` 0 may come again as a new one. A
-page for which it said 1 has been confirmed to the far end: store it before
-the call goes on.
+A page for which `page_end` said `good` 1 has been confirmed to the far end:
+store it before the call goes on.
+
+## A page that was not good
+
+The far end decides what comes after it, and `page_begin` says it for the
+next page, in `reserved[V90MFAX_PAGE_AGAIN]`:
+
+- `V90MFAX_NEXT_PAGE`: the next one. If the last was not good, the far end has
+  given it up; what you have of it is all there will be.
+- `V90MFAX_SAME_PAGE`: the last one once more, from its beginning. It takes
+  the other's place.
+- `V90MFAX_MAYBE_SAME`: one or the other. Without error correction we refuse a
+  page (RTN), and T.30 leaves it to the sender to repeat it or to go on; there
+  is no page number to tell. Only after the document's last page is it sure to
+  be the same. Keep both.
+
+A call in which a page was given up, or may have been, ends in
+`V90MFAX_PAGE_LOST`, not in `V90MFAX_DONE`, though the far end said goodbye in
+order. So `V90MFAX_DONE` alone means that the document is whole, also for a
+program that does not look at `reserved`. After an RTN the receiver gets
+`V90MFAX_PAGE_LOST` even when the page did come again: look at the pages. When
+the last page itself is not taken the end is `V90MFAX_PAGE_REJECTED`.
+
+Sending, we never go on after a page that the far end does not take: the call
+ends in `V90MFAX_PAGE_REJECTED`, and `v90mfax_status.pages` is how many it
+confirmed.
+
+`fax_pipe` numbers its files so: a given-up page keeps its own, and the
+`RESULT` line says `page lost`, with exit code 1.
 
 ## Limits
 
@@ -228,9 +255,10 @@ the call goes on.
   our own machine, on simulated lines only, never on a real one. Over V.34
   with BinModem 10 of 10 calls of three pages at 9600 to 33600 bit/s, both
   directions, and 16 of 16 with noise on the line went through; so did
-  colour, grey, JBIG, documents of several kinds, and the fallback. A change
-  of the V.34 rate in the middle of a call was tried with it in calls driven
-  by hand: 9 of 13 failed. The cause is being looked for.
+  colour, grey, JBIG, documents of several kinds, and the fallback. The
+  V.34 rate changes in the middle of a call with it too: with 35 s of noise in
+  a call of three pages 10 of 12 went through. In the other two BinModem hung
+  up while it waited for a page, which we report as `V90MFAX_FAR_DISCONNECT`.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in
   `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.

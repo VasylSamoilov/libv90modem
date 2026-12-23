@@ -58,12 +58,18 @@ typedef struct {
                                    11811 by 11811 (300 dots an inch); 16063 by 15400 (400) */
     int coding;                 /* v90mfax_coding */
     int length_mm;              /* the paper: 297 (A4), 364 (B4), 0: no limit */
-    int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, from JBIG on; the others 0 */
+    int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, from JBIG on; [V90MFAX_PAGE_AGAIN]:
+                                   receiving, which page this is; the others 0 */
 } v90mfax_page;
 /* A JPEG, T.43 or T.44 page has a square resolution: 8031 by 7700 or 7874 by 7874 (200 dots
  * an inch), 11811 by 11811, 16063 by 15400 or 15748 by 15748, or 3937 by 3937
  * (100 dots, 864, 1024 or 1216 wide) */
 #define V90MFAX_PAGE_KIND 0     /* index in v90mfax_page.reserved */
+#define V90MFAX_PAGE_AGAIN 1    /* the same, page_begin: */
+#define V90MFAX_NEXT_PAGE   0   /* the next one, whether the last was good or was given up */
+#define V90MFAX_SAME_PAGE   1   /* the last one once more, from its beginning: it takes the other's place */
+#define V90MFAX_MAYBE_SAME  2   /* the last one was refused, and this is that page again or the one after it:
+                                   without ecm the far end does not say. Keep both */
 #define V90MFAX_K_COLOUR 0x01   /* JPEG: L*a*b*; without it grey, L* alone. T.43 too; T.44 always has it */
 #define V90MFAX_K_12BIT  0x02   /* JPEG: 12 bits a component, not 8 */
 #define V90MFAX_K_FULL   0x04   /* JPEG in colour: a* and b* for every pixel, not one for 2 by 2 */
@@ -101,7 +107,7 @@ typedef struct {
 #define V90MFAX_RES_100   0x20u /* JPEG, T.43, T.44 only */
 
 typedef enum {                  /* how the call ended */
-    V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; both sides said goodbye */
+    V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; no page is missing */
     V90MFAX_RUNNING,
     V90MFAX_NO_ANSWER,          /* calling: nobody there */
     V90MFAX_NOT_FAX,            /* somebody, but no fax */
@@ -112,7 +118,9 @@ typedef enum {                  /* how the call ended */
     V90MFAX_FAR_DISCONNECT,     /* it hung up in the middle */
     V90MFAX_LOST,               /* nothing more came */
     V90MFAX_STOPPED,            /* v90mfax_stop */
-    V90MFAX_PROTOCOL            /* it did what T.30 does not allow */
+    V90MFAX_PROTOCOL,           /* it did what T.30 does not allow */
+    V90MFAX_PAGE_LOST           /* receiving: the far end finished in order, but gave a page up, or may
+                                   have (V90MFAX_MAYBE_SAME): the document is not known to be whole */
 } v90mfax_end;
 
 typedef struct {
@@ -148,8 +156,8 @@ typedef struct {
     /* Receiving: a page begins; its coded octets; its end. good: we confirmed
      * it to the far end. With ecm its octets are then exactly the ones sent,
      * and rows is -1, not counted. Without, T.4 has no check: bad_rows are
-     * the ones that did not decode, and others may be wrong. A page that was
-     * not good may come again, as a new one */
+     * the ones that did not decode, and others may be wrong. What comes
+     * after a page that was not good, page_begin tells: V90MFAX_PAGE_AGAIN */
     void   (*page_begin)(void *user, const v90mfax_page *p);
     void   (*write)(void *user, const uint8_t *buf, int n);
     void   (*page_end)(void *user, int good, long rows, long bad_rows);

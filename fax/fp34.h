@@ -109,6 +109,8 @@ int  fp34_rate(const fp34_t *p);        /* primary channel, bit/s */
 int  fp34_sym_rate(const fp34_t *p);    /* its symbol rate: 2400 .. 3429 */
 int  fp34_cc_rate(const fp34_t *p);     /* control channel, bit/s */
 int  fp34_snr_db10(const fp34_t *p);    /* recipient, primary channel: 0.1 dB; -1 none */
+int  fp34_fit(const fp34_t *p);         /* recipient, at PC_DOWN: the bit/s that the error seen at the block's
+                                           beginning is right for; 0 not known */
 int  fp34_level(const fp34_t *p);       /* the received level, RMS */
 
 /* CI for the answerer that waits for the reply to its DIS (T.30 6.1.4), beside

@@ -302,6 +302,9 @@ static void fax_case(const kase *k)
     fell = sa.bitrate;
     printf("  %-26s %3ld s, %5d bit/s, ecm %d, pages %d/%d of %d, end %d/%d, snr %.1f, rewound %d\n", k->name, t / 8000, fell,
            sa.ecm, sc.pages, sa.pages, k->pages, sc.ended, sa.ended, (k->caller_sends ? sa : sc).snr_db10 / 10.0, tx->rewound);
+    /* a page refused without ECM came again, but that it was the same one the
+     * receiver cannot know */
+    if (k->hide && !ecm) { v90mfax_status *r = k->caller_sends ? &sa : &sc; CHECK_EQ_I(r->ended, V90MFAX_PAGE_LOST); r->ended = V90MFAX_DONE; }
     CHECK_EQ_I(sa.ended, k->end); CHECK_EQ_I(sc.ended, k->end);
     CHECK_EQ_I(tx->ended, 1); CHECK_EQ_I(rx->ended, 1);
     CHECK_EQ_I(sa.bitrate, sc.bitrate);
@@ -775,7 +778,9 @@ static void write_pnm(const char *name, int type, int width, int rows)
     }
     fclose(f);
 }
-/* the two sides' samples straight to each other, until both are done */
+/* the two sides' samples straight to each other, until both are done; noise
+ * towards the receiver from second spoil[0] to spoil[1] */
+static int spoil[2];
 static long pipe_call(v90mfax_t *a, v90mfax_t *b, job *r)
 {
     int16_t x[160] = { 0 }, y[160] = { 0 }, z[160];
@@ -783,6 +788,10 @@ static long pipe_call(v90mfax_t *a, v90mfax_t *b, job *r)
     for (t = 0; t < 50 * 900 && over < 25; t++) {
         v90mfax_run(a, y, z, 160); v90mfax_run(b, x, y, 160);
         memcpy(x, z, sizeof x);
+        if (t >= spoil[0] * 50 && t < spoil[1] * 50) {
+            int i;
+            for (i = 0; i < 160; i++) x[i] = (int16_t)((int)((uint32_t)(t * 160 + i) * 2654435761u >> 19) - 4096);
+        }
         passed(r, t * 20);
         over += v90mfax_ended(a) != V90MFAX_RUNNING && v90mfax_ended(b) != V90MFAX_RUNNING;
     }
@@ -840,6 +849,59 @@ static int endless_read(void *u, uint8_t *b, int max)
     if (more_pages) { if (left_octets <= 0) { left_octets = 300; return 0; } if (max > left_octets) max = left_octets; left_octets -= max; }
     memset(b, 255, (size_t)max);
     return max;
+}
+
+static long size_of(const char *name)
+{
+    FILE *f = fopen(name, "rb");
+    long n = -1;
+    if (f && !fseek(f, 0, SEEK_END)) n = ftell(f);
+    if (f) fclose(f);
+    return n;
+}
+
+/* pages that were not taken: numbered by what page_begin says of them, none
+ * written over by another one, and the call is not called done */
+static void given_up(const char *in, const char *stem)
+{
+    static const int again[] = { V90MFAX_NEXT_PAGE, V90MFAX_NEXT_PAGE, V90MFAX_SAME_PAGE, V90MFAX_MAYBE_SAME, V90MFAX_SAME_PAGE };
+    static const int good[] = { 0, 0, 1, 0, 1 }, number[] = { 1, 2, 2, 3, 3 };
+    char name[900], *files[2];
+    job *a = malloc(sizeof *a), *b = malloc(sizeof *b);
+    v90mfax_cfg ca, cb;
+    v90mfax_page p;
+    unsigned i;
+    printf(" pages given up\n");
+    CHECK_EQ_I(sizeof END / sizeof *END, V90MFAX_PAGE_LOST + 1);
+    job_init(b); b->stem = stem;
+    memset(&p, 0, sizeof p);
+    p.width = 1728; p.xres = 8031; p.yres = F; p.coding = V90MFAX_MMR;
+    for (i = 0; i < sizeof again / sizeof *again; i++) {
+        p.reserved[V90MFAX_PAGE_AGAIN] = again[i];
+        got_begin(b, &p); CHECK_EQ_I(b->number, number[i]); got_end(b, good[i], -1, 0);
+        snprintf(name, sizeof name, "%s%d.pbm", stem, number[i]); CHECK(size_of(name) > 0);
+    }
+    CHECK_EQ_I(b->good, 2);
+    /* a whole call without ECM, two pages, noise in the first: refused (RTN), and
+     * our sender sends it again, which the receiver cannot know */
+    files[0] = files[1] = (char *)(size_t)in;
+    job_init(a); job_init(b);
+    v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
+    a->file = files; a->files = 2; b->stem = stem; cb.ecm = 0;
+    set_sender(a, &ca); set_receiver(b, &cb, 0, 0, 0);
+    a->fax = v90mfax_create(&ca, NULL); b->fax = v90mfax_create(&cb, NULL);
+    CHECK(a->fax && b->fax);
+    spoil[0] = 16; spoil[1] = 22;
+    pipe_call(a->fax, b->fax, b);
+    spoil[0] = spoil[1] = 0;
+    CHECK_EQ_I(v90mfax_ended(a->fax), V90MFAX_DONE); CHECK_EQ_I(v90mfax_ended(b->fax), V90MFAX_PAGE_LOST);
+    CHECK_EQ_I(b->good, 2); CHECK_EQ_I(b->number, 3);
+    for (i = 1; i <= 3; i++) {
+        snprintf(name, sizeof name, "%s%u.pbm", stem, i);
+        CHECK(i == 1 ? size_of(name) > 0 : likeness(in, name) < 0.0001);
+    }
+    v90mfax_destroy(a->fax); v90mfax_destroy(b->fax);
+    doc_close(a); free(a->buf); free(a); free(b);
 }
 
 static void pipes(void)
@@ -940,6 +1002,8 @@ static void pipes(void)
         CHECK(!b->dec && !b->out);
         v90mfax_destroy(a); v90mfax_destroy(b->fax); free(b);
     }
+    write_pnm(in, 4, 1728, 700);
+    given_up(in, stem);
     remove(in);
     for (k = 1; k < 30; k++) {
         static const char *const all[] = { "pbm", "pgm", "ppm", "jpg", "jbg", "t43", "t44" };

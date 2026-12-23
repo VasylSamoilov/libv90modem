@@ -34,7 +34,8 @@
  *
  * Received JBIG, JPEG, T.43 and T.44 pages are kept as they came (page-1.jbg,
  * .jpg, .t43, .t44) beside the picture made of them (page-1.pbm, .pgm or
- * .ppm). */
+ * .ppm). A page that the far end gave up keeps its number and what there is of
+ * it; the RESULT line then says "page lost". The exit code is 0 only for "ok". */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +63,7 @@ typedef struct {
     int max_pages; long max_octets, max_ms;
     v90mfax_dec_t *dec; v90mfax_pic_dec_t *pdec;
     FILE *out; char type; long rows_in, octets; int out_octets, out_width, good, stopping;
+    int number, taken; long asks;           /* the page under way; it was good; pages begun */
     char name[1024];
 } job;
 
@@ -349,18 +351,27 @@ static void header(job *j)
 
 static FILE *create(job *j, const char *ext)
 {
-    snprintf(j->name, sizeof j->name, "%s%d.%s", j->stem, j->good + 1, ext);
+    snprintf(j->name, sizeof j->name, "%s%d.%s", j->stem, j->number, ext);
     return fopen(j->name, "wb");
 }
 
 static void got_begin(void *u, const v90mfax_page *p)
 {
     job *j = u;
-    const int kind = p->reserved[V90MFAX_PAGE_KIND];
+    const int kind = p->reserved[V90MFAX_PAGE_KIND], again = p->reserved[V90MFAX_PAGE_AGAIN];
     j->rows_in = j->octets = 0;
-    if (j->good >= j->max_pages) enough(j, "pages");
+    if (j->good >= j->max_pages || ++j->asks > 4 * (long)j->max_pages) enough(j, "pages");
     if (j->stopping) return;
-    fprintf(stderr, "page %d begins: %d wide, %d rows a metre, coding %d", j->good + 1, p->width, p->yres, p->coding);
+    /* a page that was given up keeps its number and its file. Only the same
+     * one once more may take its place */
+    if (j->number && !j->taken) {
+        if (again == V90MFAX_SAME_PAGE) fprintf(stderr, "page %d comes once more\n", j->number);
+        else if (again == V90MFAX_MAYBE_SAME) fprintf(stderr, "page %d was refused: the next is that one again, or it is lost\n", j->number);
+        else fprintf(stderr, "page %d was given up by the far end: what there is of it is kept\n", j->number);
+    }
+    if (again != V90MFAX_SAME_PAGE || !j->number) j->number++;
+    j->taken = 0;
+    fprintf(stderr, "page %d begins: %d wide, %d rows a metre, coding %d", j->number, p->width, p->yres, p->coding);
     if (p->coding > V90MFAX_MMR) fprintf(stderr, " kind 0x%02x", (unsigned)kind);
     fprintf(stderr, "\n");
     if (p->coding > V90MFAX_MMR) {
@@ -398,9 +409,10 @@ static void got_end(void *u, int good, long rows, long bad)
     j->dec = NULL; j->pdec = NULL;
     if (j->raw) { fclose(j->raw); j->raw = NULL; }
     if (j->out) { rewind(j->out); header(j); fclose(j->out); j->out = NULL; }
-    fprintf(stderr, "page %d ends: %s, %ld rows, %ld of them bad%s\n", j->good + 1, good ? "good" : "not good", j->rows_in, wrong,
+    fprintf(stderr, "page %d ends: %s, %ld rows, %ld of them bad%s\n", j->number, good ? "good" : "not good", j->rows_in, wrong,
             broken ? "; its octets are no whole picture" : "");
-    if (good) j->good++;                /* one that was not may come again */
+    j->taken = good;
+    if (good) j->good++;
 }
 
 /* ---- */
@@ -437,7 +449,8 @@ static void set_receiver(job *j, v90mfax_cfg *c, int jbig, int jpeg, int more)
 }
 
 static const char *const END[] = { "ok", "running", "no answer", "not a fax", "incompatible", "training failed", "no reply",
-                                   "page rejected", "far end disconnected", "lost", "stopped", "protocol" };
+                                   "page rejected", "far end disconnected", "lost", "stopped", "protocol",
+                                   "page lost" };
 
 int main(int argc, char **argv)
 {

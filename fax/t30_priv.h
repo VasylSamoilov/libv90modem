@@ -91,6 +91,9 @@ struct t30 {
     uint8_t  resp, next, lastq, lastq_ok, eom, done, rejected, t2s;
     uint8_t  carrier;           /* CAR_: what of a page was heard since the last response */
     uint8_t  open, broken, ended_ok, rcp_seen, hole;
+    uint8_t  owed;              /* OWED_: the last page was not taken; what of it */
+    uint8_t  missing;           /* a page is, or may be, for the rest of the call */
+    int16_t  ppc, opc;          /* PPS's page counter: of the page under way, of the last one begun; -1 none */
     uint32_t zrun, zmax;        /* TCF */
     uint8_t  oct, noct;
     uint8_t  fbuf[T30_FCD_MAX];

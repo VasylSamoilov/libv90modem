@@ -149,6 +149,9 @@ typedef struct {
     long cut;                   /* from then on the line is dead, 0 never */
     uint32_t ber34, bercc;      /* bit errors of the primary and the control channel */
     int  ok34;                  /* over this rate every fourth frame is bad, 0 none */
+    int  bad34;                 /* over this one every frame is, 0 none */
+    int  fit34;                 /* what the pump then says would do, 0 nothing */
+    int  slip34;                /* the primary signal of this number is all bad, and not for its rate */
     int  fades;                 /* the line drops out, one way: about so many seconds apart, 0 never */
     long fade_end[2];
 } call;
@@ -168,7 +171,9 @@ static void vp_rx(term *t, sym_t y);
 static void pump_v34(void *user, t30_v34 what, int arg)
 {
     term *t = user;
-    CHECK(t->what == T30_LINE_V34 && !t->in_call, "a request without the pump, or from within its events");
+    CHECK(t->what == T30_LINE_V34 && (!t->in_call || what == T30_V34_RATES), "a request without the pump, or from within its events");
+    /* the receiver's own, inside PC_DOWN: later it is a block late */
+    CHECK(what != T30_V34_RATES || t != &C.b || t->in_call, "the receiver's rate comes late");
     if (what == T30_V34_RATES) { CHECK(arg >= 2400 && arg % 2400 == 0 && arg <= 33600, "rate %d", arg); t->maxr = arg; }
     else t->asked |= 1 << what;
 }
@@ -394,6 +399,8 @@ static void vp_retrain(term *t)
     vp_to(t, VP_SYNC);
     vp_event(t, T30_EV_RETRAIN, 0);
 }
+/* what the pump says of the line behind C.bad34 */
+static int vp_fit(const term *t) { return C.slip34 ? 33600 : C.fit34 && t->lastr > C.bad34 ? C.fit34 : 0; }
 static void vp_none(term *t, int v8)
 {
     vp_to(t, VP_OVER);
@@ -422,7 +429,7 @@ static sym_t vp_tx(term *t)
     if (t->asked & 1 << T30_V34_RETRAIN) { t->asked = 0; vp_retrain(t); return y; }
     if (t->retrain_at && C.now >= t->retrain_at && (t->vp == VP_CC || t->vp == VP_PC || t->vp == VP_PCRX)) { t->retrain_at = 0; vp_retrain(t); return y; }
     if ((t->asked & 1 << T30_V34_PRIMARY)) { CHECK(t->vp == VP_CC && caller, "primary in state %d", t->vp); vp_to(t, VP_ONES); t->rate = t->lastr; }
-    if ((t->asked & 1 << T30_V34_CONTROL) && t->vp == VP_PCRX) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+    if ((t->asked & 1 << T30_V34_CONTROL) && t->vp == VP_PCRX) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, caller ? 0 : vp_fit(t)); }
     t->asked = 0;
     ms = (C.now - t->vt) / 8;
     y.mode = (uint8_t)t->fax34;
@@ -469,6 +476,7 @@ static sym_t vp_tx(term *t)
                 if (b < 0) { vp_to(t, VP_OFF); return y; }
                 if (C.ber34 && rnd() < C.ber34) b ^= 1;
                 if (C.ok34 && rate > C.ok34 && rn(8000) == 0) b ^= 1;
+                if (((C.bad34 && rate > C.bad34) || (C.slip34 && t->blocks == C.slip34)) && rn(100) == 0) b ^= 1;
             }
             y.bits |= (uint8_t)(b << y.nbits++);
         }
@@ -485,7 +493,7 @@ static sym_t vp_tx(term *t)
         if (ms >= 320) { t->blocks++; vp_to(t, VP_PC); vp_event(t, T30_EV_PC_UP, 0); }
         return y;
     case VP_OFF:
-        if (ms >= 35) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+        if (ms >= 35) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, caller ? 0 : vp_fit(t)); }
         return y;
     default: return y;
     }
@@ -528,7 +536,7 @@ static void vp_rx(term *t, sym_t y)
         if (y.what == Y_PC) {
             t->heard_t = C.now;
             for (i = 0; i < y.nbits; i++) t30_putbit_page(t->s, y.bits >> i & 1);
-        } else if (C.now - t->heard_t > 80) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, 0); }
+        } else if (C.now - t->heard_t > 80) { vp_to(t, VP_SYNC); vp_event(t, T30_EV_PC_DOWN, caller ? 0 : vp_fit(t)); }
         break;
     default: break;
     }
@@ -645,6 +653,8 @@ static int good_pages(int dup, int exact, const char *name)
         ok = 0;
         CHECK(0, "%s: page %d is not document page %d (%d octets, %ld rows)", name, i, k, g->n, g->rows);
     }
+    /* nor may the receiver believe the document whole */
+    CHECK(t30_ended(C.b.s) != T30_OK || k == C.a.ndoc, "%s: received well, %d pages of %d", name, k, C.a.ndoc);
     /* what the sender believes is confirmed must be there */
     CHECK(k >= t30_pages(C.a.s), "%s: %d pages there, the sender counts %d", name, k, t30_pages(C.a.s));
     return ok ? k : -1;
@@ -653,7 +663,7 @@ static void all_well(const char *name, int dup)
 {
     int k = good_pages(dup, 1, name);
     CHECK(k == C.a.ndoc, "%s: %d of %d pages", name, k, C.a.ndoc);
-    CHECK(t30_ended(C.a.s) == T30_OK && t30_ended(C.b.s) == T30_OK, "%s: ended %d %d", name, t30_ended(C.a.s), t30_ended(C.b.s));
+    CHECK(t30_ended(C.a.s) == T30_OK && t30_ended(C.b.s) == (C.b.sent[F_RTN] && t30_ended(C.b.s) != T30_OK ? T30_PAGE_LOST : T30_OK), "%s: ended %d %d", name, t30_ended(C.a.s), t30_ended(C.b.s));
     CHECK(t30_pages(C.a.s) == C.a.ndoc, "%s: sender counts %d", name, t30_pages(C.a.s));
     CHECK(C.b.sh_wrong == 0, "%s: %d trainings of the wrong length", name, C.b.sh_wrong);
     CHECK(C.a.gap_bad == 0 && C.b.gap_bad == 0, "%s: gaps %ld %ld", name, C.a.gap_bad, C.b.gap_bad);
@@ -770,7 +780,7 @@ static void test_bits(void)
             { F_RNR, "0110111" }, { F_ERR, "0111000" }, { F_CTC, "1001000" }, { F_CTR, "0100011" }, { F_FTT, "0100010" },
             { F_CRP, "1011000" }, { F_TSI, "1000010" }, { F_CFR, "0100001" }, { F_MCF, "0110001" }, { F_DCN, "1011111" } };
         uint8_t dis[3] = { 0, 0, 0 }, d[T30_FIF_MAX];
-        t30_page p = { 1728, 8031, 3850, T4_MH, 297, 0 }, q;
+        t30_page p = { 1728, 8031, 3850, T4_MH, 297, 0, 0 }, q;
         t30_cfg c = base_cfg(0);
         unsigned k;
         int m, e, x, n, w;
@@ -934,7 +944,7 @@ static void test_pages(void)
 static uint8_t raw_doc[70000]; static int raw_n, raw_pos, raw_pages;
 static int raw_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
     (void)u;
     if (!w && raw_pages-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1259,7 +1269,7 @@ static struct {
     int  sends, idle;
     uint8_t bits[40000]; int nbits, pos; long bacc;
     int  page;                  /* bits go as a page */
-    int  got_good, got_any;
+    int  got_good, got_any, begun, again[16];
     uint8_t last[64];           /* its last V.21 frame, and what it wrote */
     uint8_t data[70000]; int ndata;
     int  said;                  /* training was told */
@@ -1278,6 +1288,7 @@ static void h_line(void *u, t30_line what, fp_mode mode, int sh)
     } else if (what == T30_LINE_SEND) H.fcf = -1;
 }
 static void h_end(void *u, int good, long rows, long bad) { (void)u; (void)rows; (void)bad; H.got_any++; H.got_good += good; }
+static void h_begin(void *u, const t30_page *p) { (void)u; if (H.begun < 16) H.again[H.begun] = p->again; H.begun++; }
 static void h_write(void *u, const uint8_t *b, int n)
 {
     (void)u;
@@ -1359,7 +1370,7 @@ static void h_finish(int secs, int why, const char *name)
 
 static int h_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
     int *left = u;
     if (!w && (*left)-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1367,7 +1378,7 @@ static int h_next(void *u, t30_page *p, const t30_page *w)
 }
 static int h_peek(void *u, t30_page *p)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
     if (*(int *)u <= 0) return 0;
     *p = q;
     return 1;
@@ -1593,7 +1604,7 @@ static void h_rcp(void)
 static void h_receiver(int ecm, const uint8_t *dcs, int n)
 {
     t30_cfg c = base_cfg(0);
-    c.page_begin = NULL; c.write = h_write; c.page_end = h_end; c.ended = NULL; c.ecm = ecm;
+    c.page_begin = h_begin; c.write = h_write; c.page_end = h_end; c.ended = NULL; c.ecm = ecm;
     h_init(&c);
     CHECK(h_until(F_DIS, 10), "DIS");
     h_cmd(F_DCS, dcs, n);
@@ -1839,7 +1850,7 @@ static void test_fuzz(int calls)
         ends[t30_ended(H.s)]++;
     }
     printf("  %d calls with anything: the longest %.0f s; ends", calls, worst);
-    for (i = 0; i < 12; i++) printf(" %d", ends[i]);
+    for (i = 0; i < 13; i++) printf(" %d", ends[i]);
     printf("\n");
 }
 
@@ -2470,7 +2481,7 @@ static void g_line(void *u, t30_line what, fp_mode m, int sh)
 static void g_v34(void *u, t30_v34 what, int arg)
 {
     (void)u;
-    CHECK(G.tick, "a request outside the tick");
+    CHECK(G.tick || what == T30_V34_RATES, "a request outside the tick");
     if (what == T30_V34_PRIMARY) G.nprimary++;
     if (what == T30_V34_CONTROL) G.ncontrol++;
     if (what == T30_V34_RETRAIN) G.nretrain++;
@@ -2712,7 +2723,7 @@ static void test_v34_fuzz(int calls)
 {
     static const int fcfs[] = { F_DIS, F_CSI, F_NSF, F_DCS, F_TSI, F_CTC, F_CFR, F_FTT, F_CTR, F_EOM, F_MPS, F_EOP, F_PPS,
         F_EOR, F_RR, F_MCF, F_RTN, F_RTP, F_PIN, F_PIP, F_RNR, F_ERR, F_PPR, F_DCN, F_CRP };
-    int n, ends[12] = { 0 };
+    int n, ends[13] = { 0 };
     double worst = 0;
     G.s = malloc(sizeof *G.s);
     for (n = 0; n < calls; n++) {
@@ -2790,7 +2801,7 @@ static void test_v34_fuzz(int calls)
         ends[t30_ended(G.s)]++;
     }
     printf("  %d calls with anything over V.34: the longest %.0f s; ends", calls, worst);
-    for (n = 0; n < 12; n++) printf(" %d", ends[n]);
+    for (n = 0; n < 13; n++) printf(" %d", ends[n]);
     printf("\n");
     free(G.s); G.s = NULL;
 }
@@ -2903,7 +2914,7 @@ static void test_ask(void)
     printf("  %ld pages against a DIS: %ld had no way, asked %d times at most\n", calls, none, most);
     /* and one of them to its end: JBIG, B4, to who has JBIG and A4 only */
     for (k = 0; k < 2; k++) {
-        static const t30_page q = { 2048, 8031, 7700, T30_JBIG, 297, 0 };
+        static const t30_page q = { 2048, 8031, 7700, T30_JBIG, 297, 0, 0 };
         uint8_t d[10] = { 0, 0x2E, 0xF0, 0x84, 0x80, 0x80, 0x80, 0x80, 0x80, 0x20 };
         h_init(&c);
         A.doc = q; A.takes = k ? ASK_MH : ASK_NONE; A.asked = 0;
@@ -3307,7 +3318,7 @@ static void z_act(void)
 static t30_page z_page;
 static int z_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page mh = { 1728, 8031, 3850, T4_MH, 297, 0 };
+    static const t30_page mh = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
     int *left = u;
     if (w && rn(8) == 0) return 0;
     if (!w && (*left)-- <= 0) return 0;
@@ -3325,9 +3336,9 @@ static int z_next(void *u, t30_page *p, const t30_page *w)
 
 static void test_hostile(int calls)
 {
-    static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0 }, 30, 6, 20 } };
+    static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0, 0 }, 30, 6, 20 } };
     t30_t *s = malloc(sizeof *s);
-    int n, i, ends[12] = { 0 };
+    int n, i, ends[13] = { 0 };
     long worst = 0;
     uint8_t *doc[2];
     int ndoc[2];
@@ -3382,7 +3393,7 @@ static void test_hostile(int calls)
     CHECK(ZT.good > calls / 20 && ZT.pages > calls / 20 && ZT.blocks > calls / 20, "they got nowhere: %d and %d pages, %d blocks", ZT.good, ZT.pages, ZT.blocks);
     printf("  %d hostile calls: %d pages good, %d not, %d blocks, %d pages sent; over %ld s after the last word at most; ends",
            calls, ZT.good, ZT.bad, ZT.blocks, ZT.pages, worst / 8000);
-    for (i = 0; i < 12; i++) printf(" %d", ends[i]);
+    for (i = 0; i < 13; i++) printf(" %d", ends[i]);
     printf("\n  pages begun, by coding:");
     for (i = 0; i < 7; i++) { printf(" %d", ZT.came[i]); CHECK(calls < 1000 || (ZT.came[i] && ZT.went[i]), "no page in coding %d", i); }
     printf("; given to send:");
@@ -3393,7 +3404,127 @@ static void test_hostile(int calls)
 }
 
 /* each case from its own seed, so that it is the same alone */
-enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NHOSTILE = 4, NCASES = NOLD + 9 + NHOSTILE };
+/* ------------------------------------------------------------ pages given up */
+
+static const uint8_t gu_ecm[4] = { 0, 0x06, 0xF0, 0x04 }, gu_plain[3] = { 0, 0x06, 0x70 };
+static void gu_dcs(int ecm)
+{
+    if (ecm) h_cmd(F_DCS, gu_ecm, 4); else h_cmd(F_DCS, gu_plain, 3);
+    memset(H.bits, 0, 14400); H.nbits = 14400; h_signal();
+    CHECK(h_until(F_CFR, 5), "CFR");
+}
+/* a page or block of three frames, whole or with the middle one gone */
+static int gu_block(int whole, int q, int page, int block)
+{
+    h_flags(20); h_fcd(0, 256); if (whole) h_fcd(1, 256); h_fcd(2, 256); h_rcp(); h_signal();
+    return h_post(F_PPS, q, page, block, 3) == (whole ? F_MCF : F_PPR);
+}
+static int gu_rows(int whole, int q)
+{
+    h_rows(30, whole); h_signal();
+    return h_post(q, 0, 0, 0, 1) == (whole ? F_MCF : F_RTN);
+}
+/* what page_begin was told, a digit each; how many were good; the call's end */
+static void gu_is(const char *again, int good, int why, const char *name)
+{
+    char got[17];
+    int i;
+    for (i = 0; i < H.begun && i < 16; i++) got[i] = (char)('0' + H.again[i]);
+    got[i] = 0;
+    CHECK(!strcmp(got, again), "%s: pages %s, not %s", name, got, again);
+    CHECK(H.got_good == good && H.got_any == H.begun && t30_pages(H.s) == good, "%s: %d good of %d", name, H.got_good, H.got_any);
+    h_cmd(F_DCN, NULL, 0); h_finish(3, why, name);
+}
+static void test_given_up(void)
+{
+    static const struct { int bad, fit, slip, ppr, rate; } sp[] = {
+        /* (the sender takes a step of its own at the second PPR) */
+        { 14400, 0, 0, 2, 12000 }, { 14400, 12000, 0, 1, 12000 }, { 0, 0, 1, 1, 28800 } };
+    int i;
+    /* EOR-MPS: the next page is another one, and the call is not whole */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(0, F_MPS, 0, 0) && h_post(F_EOR, F_MPS, 0, 0, 1) == F_ERR, "EOR-MPS");
+    CHECK(h_post(F_EOR, F_MPS, 0, 0, 1) == F_ERR, "EOR-MPS again");
+    CHECK(gu_block(1, F_MPS, 1, 0) && gu_block(1, F_EOP, 2, 0), "pages 2 and 3");
+    gu_is("000", 2, T30_PAGE_LOST, "EOR-MPS");
+    /* a training in between changes nothing */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(0, F_MPS, 0, 0) && h_post(F_EOR, F_MPS, 0, 0, 1) == F_ERR, "EOR-MPS");
+    gu_dcs(1);
+    CHECK(gu_block(1, F_EOP, 1, 0), "page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "EOR-MPS, DCS");
+    /* EOR-NULL: a block is given up, the page's rest is there */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(0, 0, 0, 0) && h_post(F_EOR, 0, 0, 0, 1) == F_ERR, "EOR-NULL");
+    CHECK(gu_block(1, F_MPS, 0, 1) && gu_block(1, F_EOP, 1, 0), "the rest, and page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "EOR-NULL");
+    /* a page with a block confirmed, then given up */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0) && gu_block(0, F_MPS, 0, 1) && h_post(F_EOR, F_MPS, 0, 0, 1) == F_ERR, "PPS-NULL, EOR-MPS");
+    CHECK(gu_block(1, F_EOP, 1, 0), "page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "PPS-NULL, EOR-MPS");
+    /* the document's last page: the call's end says it, as before */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(0, F_EOP, 1, 0) && h_post(F_EOR, F_EOP, 0, 0, 1) == F_ERR, "EOR-EOP");
+    gu_is("00", 1, T30_PAGE_REJECTED, "EOR-EOP");
+    /* left half way with a DCS: the page counter tells what comes */
+    for (i = 0; i < 2; i++) {
+        h_receiver(1, gu_ecm, 4);
+        CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(1, 0, 1, 0), "page 1, and a block of page 2");
+        gu_dcs(1);
+        CHECK(gu_block(1, F_EOP, 1 + i, 0), "page %d", 2 + i);
+        gu_is(i ? "000" : "001", 2, i ? T30_PAGE_LOST : T30_OK, i ? "left for the next" : "left and begun again");
+    }
+    /* and when no counter does, nobody knows */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0), "a block");
+    gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "a page without ECM");
+    gu_is("02", 1, T30_PAGE_LOST, "left, then without ECM");
+    /* a number left out is a page we never heard of; one that begins again is not */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(1, F_EOP, 2, 0), "pages 1 and 3");
+    gu_is("00", 2, T30_PAGE_LOST, "page 2 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(1, F_MPS, 1, 0) && gu_block(1, F_EOP, 0, 0), "0, 1, 0");
+    gu_is("000", 3, T30_OK, "counting from 0 again");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 255, 0) && gu_block(1, F_EOP, 0, 0), "255, 0");
+    gu_is("00", 2, T30_OK, "page 256");
+
+    /* without ECM: refused with more to come, it may be that page or the next */
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(0, F_MPS), "RTN"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "the next");
+    gu_is("02", 1, T30_PAGE_LOST, "RTN to MPS");
+    /* refused when it was the last: only that page can come, twice even */
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(1, F_MPS) && gu_rows(0, F_EOP), "MCF, RTN"); gu_dcs(0);
+    CHECK(gu_rows(0, F_EOP), "RTN again"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("0011", 2, T30_OK, "RTN to EOP");
+    /* a page of which nothing was heard is refused as well, begun or not */
+    h_receiver(0, gu_plain, 3);
+    CHECK(h_post(F_MPS, 0, 0, 0, 1) == F_RTN, "nothing heard"); gu_dcs(0);
+    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN, "nothing again"); gu_dcs(0);
+    CHECK(gu_rows(1, F_EOP), "MCF");
+    gu_is("1", 1, T30_PAGE_LOST, "two pages unheard");
+    h_receiver(0, gu_plain, 3);
+    CHECK(gu_rows(0, F_EOP), "RTN");
+    gu_is("0", 0, T30_PAGE_REJECTED, "RTN, and gone");
+
+    /* the rate, when next to no frame is good: three blocks reach a rate that
+     * works; the pump knows a better one; a slip is one step only */
+    for (i = 0; i < 3; i++) {
+        v34_new(); add_page(1728, 8031, 7700, T4_MMR, 1200, 60); std_page();
+        C.bad34 = sp[i].bad; C.fit34 = sp[i].fit; C.slip34 = sp[i].slip;
+        call_run(3000);
+        v34_well("all frames bad");
+        CHECK(C.b.sent[F_PPR] == sp[i].ppr && t30_bitrate(C.a.s) == sp[i].rate, "way %d: %d PPR, %d bit/s", i, C.b.sent[F_PPR], t30_bitrate(C.a.s));
+    }
+}
+
+enum { NFUZZ = 5, NOLD = 4 + NFUZZ, NHOSTILE = 4, NCASES = NOLD + 10 + NHOSTILE };
 static void run_case(int k)
 {
     int i;
@@ -3423,7 +3554,8 @@ static void run_case(int k)
     case NOLD + 6: test_colour(); break;
     case NOLD + 7: test_v34_fuzz(FUZZ_CALLS / 2); break;
     case NOLD + 8: test_ask(); break;
-    case NCASES: test_mixed(); break;
+    case NCASES - 1: test_mixed(); break;
+    case NCASES: test_given_up(); break;
     default: if (k > NOLD) test_hostile(HOSTILE_CALLS / NHOSTILE); else test_fuzz(FUZZ_CALLS / NFUZZ); break;
     }
 }
