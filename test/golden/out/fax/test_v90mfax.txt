@@ -88,6 +88,26 @@ page 1 ends: good, 500 rows, 0 of them bad
 page 1 begins: 1728 wide, 7700 rows a metre, coding 2
 page 1 ends: good, 500 rows, 0 of them bad
   29 s, arrives as coding 2, P4 1728 by 500, off by 0.000
+ colour as T.43
+page 1 begins: 1728 wide, 7874 rows a metre, coding 5 kind 0x01
+page 1 ends: good, 300 rows, 0 of them bad
+  81 s, arrives as coding 5, P6 1728 by 300, off by 0.000
+ grey as T.43
+page 1 begins: 864 wide, 3937 rows a metre, coding 5 kind 0x00
+page 1 ends: good, 200 rows, 0 of them bad
+  22 s, arrives as coding 5, P5 864 by 200, off by 0.000
+ T.43 to who has JPEG
+page 1 begins: 1728 wide, 7874 rows a metre, coding 4 kind 0x01
+page 1 ends: good, 300 rows, 0 of them bad
+  49 s, arrives as coding 4, P6 1728 by 300, off by 0.002
+ colour as T.44
+page 1 begins: 1728 wide, 7874 rows a metre, coding 6 kind 0x1001
+page 1 ends: good, 300 rows, 0 of them bad
+  33 s, arrives as coding 6, P6 1728 by 300, off by 0.002
+ T.44 to black and white
+page 1 begins: 1728 wide, 7874 rows a metre, coding 2
+page 1 ends: good, 300 rows, 0 of them bad
+  37 s, arrives as coding 2, P4 1728 by 300, off by 0.017
  black and white, B4 to A4
 page 1 begins: 1728 wide, 7700 rows a metre, coding 2
 page 1 ends: good, 422 rows, 0 of them bad
@@ -135,4 +155,4 @@ too much: time
   V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.5, rewound 0
   V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.6, rewound 0
   V.34, CM unheard            25 s, 28800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
-test_v90mfax: 34511 checks, 0 failures
+test_v90mfax: 34578 checks, 0 failures

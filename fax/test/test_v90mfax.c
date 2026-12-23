@@ -844,7 +844,7 @@ static int endless_read(void *u, uint8_t *b, int max)
 
 static void pipes(void)
 {
-    enum { NO_ECM = 1, STD = 2 };
+    enum { NO_ECM = 1, STD = 2, AS43 = 4, AS44 = 8, MORE = 16 };
     static const struct { const char *what; int type, width, rows, jbig, rjbig, rjpeg, grey, how, coding, gtype, gwidth, grows; double off; } g[] = {
         /*                                     file                -b, theirs, JPEG, only grey       arrives as                           */
         { "colour to colour",                  6, 1728, 300,       0, 0, 1, 0, 0,        V90MFAX_JPEG, 6, 1728, 300, 0.02 },
@@ -856,9 +856,14 @@ static void pipes(void)
         { "grey to grey",                      5, 1728, 300,       0, 0, 1, 1, 0,        V90MFAX_JPEG, 5, 1728, 300, 0.02 },
         { "black and white, JBIG",             4, 1728, 500,       1, 1, 0, 0, 0,        V90MFAX_JBIG, 4, 1728, 500, 0 },
         { "black and white, no JBIG there",    4, 1728, 500,       1, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 500, 0 },
+        { "colour as T.43",                    6, 1728, 300,       0, 0, 0, 0, AS43 | MORE, V90MFAX_T43, 6, 1728, 300, 0.01 },
+        { "grey as T.43",                      5, 864, 200,        0, 0, 0, 0, AS43 | MORE, V90MFAX_T43, 5, 864, 200, 0.01 },
+        { "T.43 to who has JPEG",              6, 1728, 300,       0, 0, 1, 0, AS43,     V90MFAX_JPEG, 6, 1728, 300, 0.02 },
+        { "colour as T.44",                    6, 1728, 300,       0, 0, 0, 0, AS44 | MORE, V90MFAX_T44, 6, 1728, 300, 0.02 },
+        { "T.44 to black and white",           6, 1728, 300,       0, 0, 0, 0, AS44,     V90MFAX_MMR,  4, 1728, 300, 0.05 },
         { "black and white, B4 to A4",         4, 2048, 500,       0, 0, 0, 0, 0,        V90MFAX_MMR,  4, 1728, 422, 0.08 },
     };
-    static const char *const ext[] = { "pbm", "pgm", "ppm" };
+    static const char *const ext[] = { "pbm", "pgm", "ppm" }, *const raw[] = { "jbg", "jpg", "t43", "t44" };
     char in[800], stem[800], name[900], *files[2];
     unsigned k;
     beside(in, sizeof in, "in.pnm"); beside(stem, sizeof stem, "page-");
@@ -875,10 +880,12 @@ static void pipes(void)
         v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
         a->file = files; a->files = k == 0 ? 2 : 1;             /* twice the same: MPS */
         if (g[k].jbig) a->coding = V90MFAX_JBIG;
+        if (g[k].how & AS43) a->grey = a->colour = V90MFAX_T43;
+        if (g[k].how & AS44) a->colour = V90MFAX_T44;
         b->stem = stem;
         if (g[k].how & NO_ECM) cb.ecm = 0;
         if (g[k].how & STD) cb.resolutions = 0;
-        set_sender(a, &ca); set_receiver(b, &cb, g[k].rjbig, g[k].rjpeg);
+        set_sender(a, &ca); set_receiver(b, &cb, g[k].rjbig, g[k].rjpeg, (g[k].how & MORE) != 0);
         if (g[k].grey) cb.codings &= ~V90MFAX_TAKES(V90MFAX_K_COLOUR);
         a->fax = v90mfax_create(&ca, NULL); b->fax = v90mfax_create(&cb, NULL);
         CHECK(a->fax && b->fax);
@@ -895,7 +902,7 @@ static void pipes(void)
             FILE *f;
             int c, i = 0, wrong = 0, n = 0;
             uint8_t o;
-            snprintf(name, sizeof name, "%s%d.%s", stem, b->good, g[k].coding == V90MFAX_JPEG ? "jpg" : "jbg");
+            snprintf(name, sizeof name, "%s%d.%s", stem, b->good, raw[g[k].coding - V90MFAX_JBIG]);
             f = fopen(name, "rb");
             CHECK(f != NULL && begin(a));
             while (doc_read(a, &o, 1) == 1) { c = f ? getc(f) : EOF; wrong += c != o; n++; }
@@ -922,7 +929,7 @@ static void pipes(void)
         more_pages = k >= 2; left_octets = 300;
         v90mfax_cfg_default(&ca); v90mfax_cfg_default(&cb);
         ca.calling = 1; ca.user = &n; ca.next_page = endless_next; ca.peek_page = endless_peek; ca.read = endless_read;
-        set_receiver(b, &cb, 0, 0);
+        set_receiver(b, &cb, 0, 0, 0);
         printf(" without end, a limit of %s\n", what[k]);
         a = v90mfax_create(&ca, NULL); b->fax = v90mfax_create(&cb, NULL);
         CHECK(a && b->fax);
@@ -935,9 +942,9 @@ static void pipes(void)
     }
     remove(in);
     for (k = 1; k < 30; k++) {
-        static const char *const all[] = { "pbm", "pgm", "ppm", "jpg", "jbg" };
+        static const char *const all[] = { "pbm", "pgm", "ppm", "jpg", "jbg", "t43", "t44" };
         int i;
-        for (i = 0; i < 5; i++) { snprintf(name, sizeof name, "%s%u.%s", stem, k, all[i]); remove(name); }
+        for (i = 0; i < 7; i++) { snprintf(name, sizeof name, "%s%u.%s", stem, k, all[i]); remove(name); }
     }
 }
 

@@ -11,6 +11,10 @@
  *   -c N      coding: 0 MH, 1 MR, 2 MMR, what is offered up to it (2)
  *   -b        sending: PBM pages go as JBIG; receiving: JBIG is taken
  *   -j        receiving: JPEG is taken, grey and colour
+ *   -m        receiving: T.43 and T.44 are taken as well as JPEG; sending: PGM
+ *             and PPM pages go as T.43, without loss
+ *   -k        sending: PPM pages go as T.44, black letters apart from the rest.
+ *             No other maker's machine has ever read T.43 or T.44 from us
  *   -q N      sending: JPEG's quality, 1 to 100 (75)
  *   -l P,K,M  receiving: no more than P pages, K kB a page and M minutes
  *             (200,16384,60)
@@ -19,7 +23,7 @@
  *
  * Pages to send:
  *   P4 PBM    black and white, 1728, 2048 or 2432 pixels wide
- *   P5 PGM, P6 PPM   grey and colour, sent as JPEG; their width says the
+ *   P5 PGM, P6 PPM   grey and colour, sent as JPEG unless -m or -k; their width says the
  *             resolution: 864, 1024, 1216 (100 dots an inch), 1728, 2048, 2432
  *             (200), 2592, 3072, 3648 (300) or 3456, 4096, 4864 (400)
  *   JBIG (T.85's profile, PBM's widths) and JPEG files, sent as they are and
@@ -28,8 +32,9 @@
  * What the far end cannot take of the first three is made into what it can:
  * grey for colour, smaller, or dots in black and white.
  *
- * Received JBIG and JPEG pages are kept as they came (page-1.jbg, page-1.jpg)
- * beside the picture made of them (page-1.pbm, .pgm or .ppm). */
+ * Received JBIG, JPEG, T.43 and T.44 pages are kept as they came (page-1.jbg,
+ * .jpg, .t43, .t44) beside the picture made of them (page-1.pbm, .pgm or
+ * .ppm). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +48,7 @@ typedef struct {
     v90mfax_t *fax;
     char **file; int files, at;         /* sending: `at` is the page we are at, -1 before the first */
     int yres, coding, quality;          /* yres, coding: of the PBM files */
+    int grey, colour;                   /* the PGM and PPM files' coding */
     v90mfax_page form;                  /* the page as it goes out now */
     int as_is; FILE *raw;               /* it is a JBIG or JPEG file */
     picture in;
@@ -101,8 +107,9 @@ static int picture_params(const job *j, const picture *in, v90mfax_page *p)
         p->xres = 8031; p->yres = j->yres; p->coding = j->coding;
         return in->width == 1728 || in->width == 2048 || in->width == 2432;
     }
-    p->coding = V90MFAX_JPEG;
-    p->reserved[V90MFAX_PAGE_KIND] = V90MFAX_K_TABLES | (in->type == 6 ? V90MFAX_K_COLOUR : 0);
+    p->coding = in->type == 6 ? j->colour : j->grey;
+    p->reserved[V90MFAX_PAGE_KIND] = (p->coding == V90MFAX_JPEG ? V90MFAX_K_TABLES : p->coding == V90MFAX_T44 ? V90MFAX_K_MMR : 0)
+                                     | (in->type == 6 ? V90MFAX_K_COLOUR : 0);
     for (i = 0; i < sizeof w / sizeof *w; i++) if (w[i].width == in->width) p->xres = p->yres = w[i].res;
     return p->xres != 0;
 }
@@ -192,7 +199,7 @@ static void make_row(job *j, int y)
     static const uint8_t screen[8][8] = {
         { 4, 16, 54, 62, 60, 48, 22, 6 }, { 18, 28, 38, 52, 50, 36, 30, 20 }, { 44, 34, 24, 10, 12, 26, 32, 42 }, { 58, 46, 8, 0, 2, 14, 40, 56 },
         { 61, 49, 23, 7, 5, 17, 55, 63 }, { 51, 37, 31, 21, 19, 29, 39, 53 }, { 13, 27, 33, 43, 45, 35, 25, 11 }, { 3, 15, 41, 57, 59, 47, 9, 1 } };
-    const int jpeg = j->form.coding == V90MFAX_JPEG, colour = j->form.reserved[V90MFAX_PAGE_KIND] & V90MFAX_K_COLOUR;
+    const int soft = j->form.coding >= V90MFAX_JPEG, colour = j->form.reserved[V90MFAX_PAGE_KIND] & V90MFAX_K_COLOUR;
     const int type = j->in.type, w = j->form.width, w0 = j->in.width, y0 = (int)((long long)y * j->in.height / j->rows);
     const size_t octets = type == 4 ? (size_t)(w0 + 7) / 8 : (size_t)w0 * (type == 6 ? 3 : 1);
     int x;
@@ -210,9 +217,9 @@ static void make_row(job *j, int y)
             if (j->src[x0 >> 3] >> (7 - (x0 & 7)) & 1) j->row[x >> 3] |= (uint8_t)(0x80 >> (x & 7));
             continue;
         }
-        if (jpeg && colour) { memcpy(j->row + 3 * x, s, 3); continue; }     /* only a P6 goes as colour */
+        if (soft && colour) { memcpy(j->row + 3 * x, s, 3); continue; }     /* only a P6 goes as colour */
         grey = type == 6 ? (77 * s[0] + 150 * s[1] + 29 * s[2]) >> 8 : s[0];
-        if (jpeg) j->row[x] = (uint8_t)grey;
+        if (soft) j->row[x] = (uint8_t)grey;
         else if (grey < 4 * screen[y & 7][x & 7] + 2) j->row[x >> 3] |= (uint8_t)(0x80 >> (x & 7));
     }
 }
@@ -252,7 +259,7 @@ static int begin(job *j)
     if (j->as_is) return (j->raw = fopen(j->file[j->at], "rb")) != NULL;
     if (!picture_open(&j->in, j->file[j->at])) return 0;
     j->have_row = -1;
-    if (p->coding == V90MFAX_JPEG && j->in.type == 4) return 0;
+    if (p->coding >= V90MFAX_JPEG && j->in.type == 4) return 0;
     {
         /* as high on paper as it is wide */
         v90mfax_page o;
@@ -357,10 +364,10 @@ static void got_begin(void *u, const v90mfax_page *p)
     if (p->coding > V90MFAX_MMR) fprintf(stderr, " kind 0x%02x", (unsigned)kind);
     fprintf(stderr, "\n");
     if (p->coding > V90MFAX_MMR) {
-        j->raw = create(j, p->coding == V90MFAX_JPEG ? "jpg" : "jbg");
+        j->raw = create(j, p->coding == V90MFAX_JBIG ? "jbg" : p->coding == V90MFAX_JPEG ? "jpg" : p->coding == V90MFAX_T43 ? "t43" : "t44");
         j->pdec = v90mfax_pic_dec_create(p, MAX_ROWS, row_in, j);
     } else j->dec = v90mfax_dec_create(p->coding, p->width, row_in, j);
-    j->type = p->coding != V90MFAX_JPEG ? '4' : kind & V90MFAX_K_COLOUR ? '6' : '5';
+    j->type = p->coding < V90MFAX_JPEG ? '4' : kind & V90MFAX_K_COLOUR ? '6' : '5';
     j->out_width = p->width;
     j->out_octets = j->type == '4' ? (p->width + 7) / 8 : j->type == '5' ? p->width : 3 * p->width;
     j->out = create(j, j->type == '4' ? "pbm" : j->type == '5' ? "pgm" : "ppm");
@@ -402,6 +409,7 @@ static void job_init(job *j)
 {
     memset(j, 0, sizeof *j);
     j->at = -1; j->yres = 7700; j->coding = V90MFAX_MMR; j->quality = 75;
+    j->grey = j->colour = V90MFAX_JPEG;
     j->max_pages = 200; j->max_octets = 16384 * 1024L; j->max_ms = 60 * 60000L;
 }
 
@@ -411,15 +419,17 @@ static void set_sender(job *j, v90mfax_cfg *c)
     c->user = j;
     c->next_page = doc_next; c->peek_page = doc_peek; c->read = doc_read; c->rewind = doc_rewind;
     /* what doc_next can make of a page */
-    if (c->ecm) c->codings |= 1u << V90MFAX_JBIG | 1u << V90MFAX_JPEG;
+    if (c->ecm) c->codings |= 1u << V90MFAX_JBIG | 1u << V90MFAX_JPEG | 1u << V90MFAX_T43 | 1u << V90MFAX_T44;
 }
 
-static void set_receiver(job *j, v90mfax_cfg *c, int jbig, int jpeg)
+static void set_receiver(job *j, v90mfax_cfg *c, int jbig, int jpeg, int more)
 {
     c->user = j;
     c->page_begin = got_begin; c->write = got_write; c->page_end = got_end;
     if (jbig) c->codings |= 1u << V90MFAX_JBIG | V90MFAX_TAKES(V90MFAX_K_L0);
-    if (jpeg) {
+    if (more) c->codings |= 1u << V90MFAX_T43 | 1u << V90MFAX_T44;
+    if (jpeg || more) {
+        /* not V90MFAX_K_PLANES and _LONG: their memory is a page's of MAX_ROWS */
         c->codings |= 1u << V90MFAX_JPEG | V90MFAX_TAKES(V90MFAX_K_COLOUR | V90MFAX_K_12BIT | V90MFAX_K_FULL
                                                          | V90MFAX_K_ILLUM | V90MFAX_K_GAMUT);
         c->resolutions |= V90MFAX_RES_100 | V90MFAX_RES_300 | V90MFAX_RES_400;
@@ -435,7 +445,7 @@ int main(int argc, char **argv)
     v90mfax_cfg c;
     v90mfax_status st;
     v90mfax_t *f;
-    int i, k, err, after = 0, jbig = 0, jpeg = 0, sending, as_is;
+    int i, k, err, after = 0, jbig = 0, jpeg = 0, more = 0, layers = 0, sending, as_is;
     long ms = 0;
     uint8_t oct[320];
     int16_t x[160];
@@ -449,6 +459,8 @@ int main(int argc, char **argv)
         else if (o == 't') c.tep = 1;
         else if (o == 'b') jbig = 1;
         else if (o == 'j') jpeg = 1;
+        else if (o == 'm') more = 1;
+        else if (o == 'k') layers = 1;
         else if (o == 'r' && i + 1 < argc) c.rates = (unsigned)atoi(argv[++i]);
         else if (o == 'c' && i + 1 < argc) j.coding = atoi(argv[++i]);
         else if (o == 'q' && i + 1 < argc) j.quality = atoi(argv[++i]);
@@ -468,12 +480,14 @@ int main(int argc, char **argv)
         return 2;
     }
     if (!c.ecm && j.coding == V90MFAX_MMR) j.coding = V90MFAX_MR;
-    if (!c.ecm) jbig = jpeg = 0;
+    if (!c.ecm) jbig = jpeg = more = 0;
     c.codings = (2u << j.coding) - 1;
     sending = !strcmp(argv[i], "send");
     if (sending) {
         v90mfax_page p;
         if (jbig) j.coding = V90MFAX_JBIG;
+        if (more) j.grey = j.colour = V90MFAX_T43;
+        if (layers) j.colour = V90MFAX_T44;
         j.file = argv + i + 1; j.files = argc - i - 1;
         for (k = 0; k < j.files; k++)
             if (!page_params(&j, k, &p, &as_is)) {
@@ -484,7 +498,7 @@ int main(int argc, char **argv)
     } else {
         snprintf(stem, sizeof stem, "%s/page-", argv[i + 1]);
         j.stem = stem;
-        set_receiver(&j, &c, jbig, jpeg);
+        set_receiver(&j, &c, jbig, jpeg, more);
     }
     f = j.fax = v90mfax_create(&c, &err);
     if (!f) { fprintf(stderr, "fax_pipe: v90mfax_create gives %d\n", err); return 2; }
