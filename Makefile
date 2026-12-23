@@ -207,7 +207,7 @@ SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcal
 HST_PARTS := 1 2 3 4 5 6
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
-API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
+API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_burst test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
 SUBS     := v34 v90 v92 v42 v32 vfc fax
 
 .PHONY: test-x2-courier test-k56-sm56 test-fixtures replay-extra test-examples all lib dev install uninstall clean check check-arm check-ubsan test test-arm test-all test-times test-api test-interop examples bench-v90 bench-v34 bench-v90a bench-v90c bench-v92c replay
@@ -230,17 +230,18 @@ $(BUILD)/pic/%.o: %.c
 # renamed v90m__i_* (tools/symmap.sh), so that the internals cannot clash
 # with a program's symbols. Renamed, not made local: some targets' code
 # cannot reach a local symbol the way it reaches a global one.
-$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
+# ($(BUILD)/src.lists, the lists of sources: below, at T_LIBS)
+$(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
 	$(LD) -r -o $(BUILD)/$(NAME).o $(LIB_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/$(NAME).o > $(BUILD)/$(NAME).map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/$(NAME).o
-$(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile
+$(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
 	$(LD) -r -o $(BUILD)/libv90mfax.o $(FAX_OBJ)
 	tools/symmap.sh $(NM) $(BUILD)/libv90mfax.o v90mfax > $(BUILD)/libv90mfax.map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/libv90mfax.map $(BUILD)/libv90mfax.o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/libv90mfax.o
-$(FAX_SHARED): $(FAX_PIC) Makefile
+$(FAX_SHARED): $(FAX_PIC) Makefile $(BUILD)/src.lists
 	$(CC) -shared -Wl,-soname,libv90mfax.so.$(SOVER) -o $@ $(FAX_PIC)
 	ln -sf libv90mfax.so.$(VERSION) $(BUILD)/libv90mfax.so.$(SOVER)
 	ln -sf libv90mfax.so.$(SOVER) $(BUILD)/libv90mfax.so
@@ -392,7 +393,7 @@ check-fixed:
 	@if [ -z "$(FIXED_CC)" ] || ! command -v "$(FIXED_CC)" >/dev/null 2>&1; then echo "check-fixed: no armv5 compiler (FIXED_CC=$(FIXED_CC))"; exit 1; fi
 	@$(MAKE) -s $(if $(findstring jobserver,$(MAKEFLAGS)),,-j16) fixed-objs
 	@tools/check-fixed.sh $(FIXED_NM) $(BUILD)/fixed $(FIXED_OBJ)
-$(SHARED): $(PIC_OBJ) Makefile
+$(SHARED): $(PIC_OBJ) Makefile $(BUILD)/src.lists
 	$(CC) -shared -Wl,-soname,$(NAME).so.$(SOVER) -o $@ $(PIC_OBJ) $(LDLIBS)
 	ln -sf $(NAME).so.$(VERSION) $(BUILD)/$(NAME).so.$(SOVER)
 	ln -sf $(NAME).so.$(SOVER) $(BUILD)/$(NAME).so
@@ -404,7 +405,7 @@ $(BUILD)/pc.vars: .pc-force
 $(PCFILE): $(NAME).pc.in Makefile $(BUILD)/pc.vars
 	@mkdir -p $(BUILD)
 	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCDIR@|$(INCDIR)|' -e 's|@VERSION@|$(VERSION)|' $< > $@
-$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile
+$(DEV): $(LIB_OBJ) $(SIM_OBJ) Makefile $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(LIB_OBJ) $(SIM_OBJ)
 
 install: lib $(BUILD)/v90m-replay
@@ -443,9 +444,9 @@ $(BUILD)/tobj/%.o: %.c
 $(BUILD)/arm/tobj/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(ARM_CC) $(T_CFLAGS) $(DEPFLAGS) -c -o $@ $<
-$(BUILD)/libtest.a: $(T_OBJ)
+$(BUILD)/libtest.a: $(T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(T_OBJ)
-$(BUILD)/arm/libtest.a: $(ARM_T_OBJ)
+$(BUILD)/arm/libtest.a: $(ARM_T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(ARM_AR) rcs $@ $(ARM_T_OBJ)
 # The host's recorders and benches (rec_*, bench_*) link libtest.a too, and
 # the V.42 and API sources compiled once each (libv42test.a, libapitest.a),
@@ -461,10 +462,18 @@ $(BUILD)/tobj42/%.o: %.c
 $(BUILD)/tobjapi/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(T_CFLAGS) $(DEPFLAGS) -Iinclude -Iapi -c -o $@ $<
-$(BUILD)/libv42test.a: $(V42T_OBJ)
+$(BUILD)/libv42test.a: $(V42T_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(V42T_OBJ)
-$(BUILD)/libapitest.a: $(APIT_OBJ)
+$(BUILD)/libapitest.a: $(APIT_OBJ) $(BUILD)/src.lists
 	rm -f $@ && $(AR) rcs $@ $(APIT_OBJ)
+# The source lists are wildcards: with a source deleted no object is newer
+# than the archives that still hold its code. So they depend on the lists
+# themselves too: this file, out of date only while it says others
+SRC_NOW := $(LIB_SRC) $(FAX_SRC) $(T_SRC)
+SRC_WAS := $(shell cat $(BUILD)/src.lists 2>/dev/null)
+$(BUILD)/src.lists: $(if $(filter-out $(SRC_NOW),$(SRC_WAS))$(filter-out $(SRC_WAS),$(SRC_NOW)),.src-force)
+	@mkdir -p $(BUILD); echo '$(SRC_NOW)' > $@
+.PHONY: .src-force
 T_LIBS   := $(BUILD)/libtest.a
 T42_LIBS := $(BUILD)/libv42test.a $(BUILD)/libtest.a
 TAPI_LIBS := $(BUILD)/libapitest.a $(BUILD)/libv42test.a $(BUILD)/libtest.a
@@ -527,7 +536,7 @@ API_INC := $(EXTRA_CPPFLAGS) -Iinclude -Itest -Isim -Imodem -Iv90 -Iv92 -Iv34
 # upstream through sim/resamp (and, built with V92D_B1U_REJECT, the bench's
 # switch: check-b1u-reject); test_ec_silence: a retrain when the far end
 # answers no LAPM poll, our caller and answerer in each modulation
-API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_bearer test_call_pcm test_phase2 test_vfc_api test_v92_b1u test_ec_silence
+API_DEV_TESTS := test_orig_hst test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_qc test_mnp_call test_ec_hstlink test_rideout test_burst test_bearer test_call_pcm test_phase2 test_vfc_api test_v92_b1u test_ec_silence
 $(addprefix $(BUILD)/api_,$(API_DEV_TESTS)): $(BUILD)/api_%: test/api/%.c $(DEV) $(LIB_HDR) $(HDRS)
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -Iapi -o $@ $< $(DEV) $(LDLIBS)
 # the HST answering branch against sim/hstcall and the legacy callers,
@@ -953,6 +962,35 @@ $(BUILD)/v90m-fields: tools/v90m_fields.c $(LIB_SRC) $(LIB_HDR) tools/rec.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS_ALL) $(INC) -o $@ tools/v90m_fields.c $(LIB_SRC) $(LDLIBS)
 
+# ---- the recorders (tools/rec_*.c, host only) and benches (rig/bench_*.c, host
+# and target). bench_prog: 1 rec_x or bench_x; 2 a header of its own; 3
+# flags; 4 the host's archives. arm_prog: the same, 4 the target's sources; 5
+# what follows the link ----
+define bench_prog
+$$(BUILD)/$(1): $(if $(filter rec_%,$(1)),tools,rig)/$(1).c $(2) $(4) $$(LIB_HDR) $$(HDRS) $$(wildcard v42/*.h)
+	@mkdir -p $$(BUILD)
+	$$(CC) $$(T_CFLAGS) $(3) -o $$@ $(if $(filter rec_%,$(1)),tools,rig)/$(1).c $(4) $$(LDLIBS)
+endef
+define arm_prog
+$$(BUILD)/$(1).arm: rig/$(1).c $(2) $(4) $$(LIB_HDR) $$(HDRS) $$(wildcard v42/*.h)
+	@mkdir -p $$(BUILD)
+	$$(ARM_CC) $$(T_CFLAGS) $(3) -static -o $$@ rig/$(1).c $(4) $$(LDLIBS)
+	$(5)
+endef
+$(foreach p,rec_v90 rec_k56 rec_v90a bench_v90a rec_bell bench_bell bench_v90c,$(eval $(call bench_prog,$(p),,,$$(T_LIBS))))
+$(foreach p,rec_v34 bench_v34,$(eval $(call bench_prog,$(p),rig/v34glue.h,,$$(T_LIBS))))
+$(eval $(call bench_prog,rec_v90c,test/v90link.h,-Itest,$$(T_LIBS)))
+# (V.42 for -e and EC)
+$(foreach p,rec_x2 bench_v90,$(eval $(call bench_prog,$(p),rig/ec_side.h,-Iv42,$$(T42_LIBS))))
+$(foreach p,rec_hst bench_hst,$(eval $(call bench_prog,$(p),rig/hst_side.h,-Iinclude -Iapi,$$(TAPI_LIBS))))
+# a simulated call of the library's caller, recorded at the answerer as v90d
+# records real ones
+$(eval $(call bench_prog,rec_orig,,-Iinclude -Iapi,$$(TAPI_LIBS)))
+$(foreach p,bench_v90a bench_bell bench_v90c,$(eval $(call arm_prog,$(p),,,$$(MODEM_SRC))))
+$(eval $(call arm_prog,bench_v34,rig/v34glue.h,,$$(MODEM_SRC)))
+$(eval $(call arm_prog,bench_v90,rig/ec_side.h,-Iv42,$$(MODEM_SRC) $$(V42_SRC),$$(patsubst %gcc,%strip,$$(ARM_CC)) $$@))
+$(eval $(call arm_prog,bench_hst,rig/hst_side.h,-Iinclude -Iapi,$$(API_SRC) $$(MODEM_SRC) $$(V42_SRC)))
+
 # ---- V.90 on the target: record a simulated call on the host, replay it
 # (rig/bench_v90.c): CPU cost per phase and a bit-exactness check; the same
 # recording through the public API (rig/bench_api.c), static and shared ----
@@ -964,17 +1002,6 @@ bench-v90: $(BUILD)/rec_v90 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm $(BUILD)/b
 	$(abspath $(BUILD))/bench_api $(V90_REC)
 	LD_LIBRARY_PATH=$(BUILD) $(abspath $(BUILD))/bench_api.so $(V90_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_api.arm $(V90_REC)
-$(BUILD)/rec_v90: tools/rec_v90.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90.c $(T_LIBS) $(LDLIBS)
-# bench_v90 and rec_x2 have V.42 for -e and EC (rig/ec_side.h)
-$(BUILD)/bench_v90: rig/bench_v90.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ rig/bench_v90.c $(T42_LIBS) $(LDLIBS)
-$(BUILD)/bench_v90.arm: rig/bench_v90.c rig/ec_side.h $(MODEM_SRC) $(V42_SRC) $(HDRS) $(wildcard v42/*.h)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -Iv42 -static -o $@ rig/bench_v90.c $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
-	$(patsubst %gcc,%strip,$(ARM_CC)) $@
 $(BUILD)/bench_api: rig/bench_api.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
 $(BUILD)/bench_api.so: rig/bench_api.c $(SHARED)
@@ -996,9 +1023,6 @@ bench-x2: $(BUILD)/rec_x2 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_x2 40 0 $(X2_REC) $(X2_ARGS) | tail -3
 	$(abspath $(BUILD))/bench_v90 -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -x $(if $(X2_EC),-e $(X2_EC)) $(X2_REC)
-$(BUILD)/rec_x2: tools/rec_x2.c rig/ec_side.h $(T42_LIBS) $(HDRS) $(wildcard v42/*.h)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iv42 -o $@ tools/rec_x2.c $(T42_LIBS) $(LDLIBS)
 .PHONY: bench-x2 cost-x2
 cost-x2: bench-x2 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 15)) $(X2_REC) > $(BUILD)/x2_a.rec; head -c $$((8000 * 16)) $(X2_REC) > $(BUILD)/x2_b.rec; \
@@ -1050,9 +1074,6 @@ bench-k56: $(BUILD)/rec_k56 $(BUILD)/bench_v90 $(BUILD)/bench_v90.arm
 	$(abspath $(BUILD))/rec_k56 40 0 $(K56_REC) $(K56_ARGS) | tail -2
 	$(abspath $(BUILD))/bench_v90 -k $(K56_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90.arm -k $(K56_REC)
-$(BUILD)/rec_k56: tools/rec_k56.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_k56.c $(T_LIBS) $(LDLIBS)
 .PHONY: bench-k56 cost-k56
 cost-k56: bench-k56 bench-v90 $(CNT_DEP)
 	@head -c $$((8000 * 20)) $(K56_REC) > $(BUILD)/k56_a.rec; head -c $$((8000 * 21)) $(K56_REC) > $(BUILD)/k56_b.rec; \
@@ -1108,15 +1129,6 @@ bench-v34: $(BUILD)/rec_v34 $(BUILD)/bench_v34 $(BUILD)/bench_v34.arm
 	 t=$$($(QEMU) $(abspath $(BUILD))/bench_v34.arm -s $(V34M_REC) | sed -n 's/^tx hash //p'); \
 	 [ -n "$$h" ] && [ "$$h" = "$$t" ] && [ "$$h" = "$$r" ] || { echo "bench_v34 -s: recorder $$r, host $$h, target $$t"; exit 1; }; \
 	 echo "bench_v34 -s (the echo moved at 10 s): recorder, host and target sent the same, tx hash $$h"
-$(BUILD)/rec_v34: tools/rec_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v34.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v34: rig/bench_v34.c rig/v34glue.h $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v34.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v34.arm: rig/bench_v34.c rig/v34glue.h $(MODEM_SRC) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v34.c $(MODEM_SRC) $(LDLIBS)
 
 # ---- V.90 analogue modem, the downstream receiver (modem/v90arx): record a
 # simulated downstream on the host (tools/rec_v90a: 2 km, +100 ppm, echo of
@@ -1144,15 +1156,6 @@ cost-v90a: $(BUILD)/rec_v90a $(BUILD)/bench_v90a.arm $(CNT_DEP)
 	   echo "V.90 downstream receiver, $$p ppm: data mode $$((d - c)) ARM instructions per second of line (second 3 to 4);" \
 	        "Sd and TRN1d (0.7 s) $$((b - a))"; \
 	 done
-$(BUILD)/rec_v90a: tools/rec_v90a.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_v90a.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v90a: rig/bench_v90a.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90a.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v90a.arm: rig/bench_v90a.c $(MODEM_SRC) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90a.c $(MODEM_SRC) $(LDLIBS)
 
 # ---- x2 against an emulated U.S. Robotics Courier (tools/x2-peer/README.md):
 # courier-emu and the ROM live outside the repository; not part of check
@@ -1208,24 +1211,26 @@ bench-v90c: $(BUILD)/rec_v90c $(BUILD)/bench_v90c $(BUILD)/bench_v90c.arm
 # each of the 4 ticks that took longest on the host (100 ppm), counted alone
 # (the recording cut just after it, less the recording cut just before it).
 # Slow: qemu logs every instruction.
-.PHONY: cost-v90c
-cost-v90c: $(BUILD)/rec_v90c $(BUILD)/bench_v90c $(BUILD)/bench_v90c.arm $(CNT_DEP)
+.PHONY: cost-v90c cost-v92c
+cost-v90c: CV := v90c
+cost-v92c: CV := v92c
+cost-v90c cost-v92c: $(BUILD)/rec_v90c $(BUILD)/bench_v90c $(BUILD)/bench_v90c.arm $(CNT_DEP)
 	@for p in 0 100; do \
-	   $(abspath $(BUILD))/rec_v90c $$p 4 $(BUILD)/v90c_$$p.rec > /dev/null; \
-	   d=$$(od -An -tu4 -j8 -N4 $(BUILD)/v90c_$$p.rec | tr -d ' '); \
-	   head -c $$((12 + 2 * (d + 16000))) $(BUILD)/v90c_$$p.rec > $(BUILD)/v90c_$$p.a; \
-	   head -c $$((12 + 2 * (d + 24000))) $(BUILD)/v90c_$$p.rec > $(BUILD)/v90c_$$p.b; \
-	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v90c_$$p.a); \
-	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v90c_$$p.b); \
-	   echo "V.90 caller, $$p ppm: data mode $$((b - a)) ARM instructions per second of line (seconds 2 to 3 of data mode)"; \
+	   $(abspath $(BUILD))/rec_v90c $$p 4 $(BUILD)/$(CV)_$$p.rec$(if $(filter v92c,$(CV)), v92) > /dev/null; \
+	   d=$$(od -An -tu4 -j8 -N4 $(BUILD)/$(CV)_$$p.rec | tr -d ' '); \
+	   head -c $$((12 + 2 * (d + 16000))) $(BUILD)/$(CV)_$$p.rec > $(BUILD)/$(CV)_$$p.a; \
+	   head -c $$((12 + 2 * (d + 24000))) $(BUILD)/$(CV)_$$p.rec > $(BUILD)/$(CV)_$$p.b; \
+	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/$(CV)_$$p.a); \
+	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/$(CV)_$$p.b); \
+	   echo "$(if $(filter v92c,$(CV)),V.92,V.90) caller, $$p ppm: data mode $$((b - a)) ARM instructions per second of line (seconds 2 to 3 of data mode)"; \
 	 done; \
 	 if [ "$(COST_TICKS)" != 0 ]; then \
-	  for t in $$($(abspath $(BUILD))/bench_v90c $(BUILD)/v90c_100.rec -w 4 | sed -n 's/^slow tick \([0-9]*\) .*/\1/p'); do \
-	   head -c $$((12 + 2 * t)) $(BUILD)/v90c_100.rec > $(BUILD)/v90c_t.a; \
-	   head -c $$((12 + 2 * (t + 1))) $(BUILD)/v90c_100.rec > $(BUILD)/v90c_t.b; \
-	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v90c_t.a); \
-	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v90c_t.b); \
-	   echo "V.90 caller, 100 ppm: tick $$t ($$((t / 8)) ms): $$((b - a)) ARM instructions"; \
+	  for t in $$($(abspath $(BUILD))/bench_v90c $(BUILD)/$(CV)_100.rec -w $(if $(filter v92c,$(CV)),6,4) | sed -n 's/^slow tick \([0-9]*\) .*/\1/p'); do \
+	   head -c $$((12 + 2 * t)) $(BUILD)/$(CV)_100.rec > $(BUILD)/$(CV)_t.a; \
+	   head -c $$((12 + 2 * (t + 1))) $(BUILD)/$(CV)_100.rec > $(BUILD)/$(CV)_t.b; \
+	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/$(CV)_t.a); \
+	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/$(CV)_t.b); \
+	   echo "$(if $(filter v92c,$(CV)),V.92,V.90) caller, 100 ppm: tick $$t ($$((t / 8)) ms): $$((b - a)) ARM instructions"; \
 	 done; fi
 # ---- the same for the caller in V.92 (PCM upstream): rec_v90c ... v92 records
 # a V.92 call (the upstream through the answerer's own V.92 line), and
@@ -1235,25 +1240,6 @@ bench-v92c: $(BUILD)/rec_v90c $(BUILD)/bench_v90c $(BUILD)/bench_v90c.arm
 	$(abspath $(BUILD))/rec_v90c 100 5 $(V92C_REC) v92
 	$(abspath $(BUILD))/bench_v90c $(V92C_REC)
 	$(QEMU) $(abspath $(BUILD))/bench_v90c.arm $(V92C_REC)
-.PHONY: cost-v92c
-cost-v92c: $(BUILD)/rec_v90c $(BUILD)/bench_v90c $(BUILD)/bench_v90c.arm $(CNT_DEP)
-	@for p in 0 100; do \
-	   $(abspath $(BUILD))/rec_v90c $$p 4 $(BUILD)/v92c_$$p.rec v92 > /dev/null; \
-	   d=$$(od -An -tu4 -j8 -N4 $(BUILD)/v92c_$$p.rec | tr -d ' '); \
-	   head -c $$((12 + 2 * (d + 16000))) $(BUILD)/v92c_$$p.rec > $(BUILD)/v92c_$$p.a; \
-	   head -c $$((12 + 2 * (d + 24000))) $(BUILD)/v92c_$$p.rec > $(BUILD)/v92c_$$p.b; \
-	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v92c_$$p.a); \
-	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v92c_$$p.b); \
-	   echo "V.92 caller, $$p ppm: data mode $$((b - a)) ARM instructions per second of line (seconds 2 to 3 of data mode)"; \
-	 done; \
-	 if [ "$(COST_TICKS)" != 0 ]; then \
-	  for t in $$($(abspath $(BUILD))/bench_v90c $(BUILD)/v92c_100.rec -w 6 | sed -n 's/^slow tick \([0-9]*\) .*/\1/p'); do \
-	   head -c $$((12 + 2 * t)) $(BUILD)/v92c_100.rec > $(BUILD)/v92c_t.a; \
-	   head -c $$((12 + 2 * (t + 1))) $(BUILD)/v92c_100.rec > $(BUILD)/v92c_t.b; \
-	   a=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v92c_t.a); \
-	   b=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v90c.arm $(BUILD)/v92c_t.b); \
-	   echo "V.92 caller, 100 ppm: tick $$t ($$((t / 8)) ms): $$((b - a)) ARM instructions"; \
-	 done; fi
 # COST_TICKS=0: cost-v90c and cost-v92c without the slowest ticks counted
 # one by one (which ticks are slowest depends on the host's load)
 COST_TICKS ?= 1
@@ -1296,24 +1282,6 @@ cost-bell: $(BUILD)/rec_bell $(BUILD)/bench_bell.arm $(CNT_DEP)
 	   | awk -v m=$$m '{ \
 	       printf "Bell %s caller: %d ARM instructions to data mode, %d in its first second, %d after\n", m == 212 ? "212A" : "103", $$1, $$2, $$3 }'; \
 	 done
-$(BUILD)/rec_bell: tools/rec_bell.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ tools/rec_bell.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_bell: rig/bench_bell.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_bell.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_bell.arm: rig/bench_bell.c $(MODEM_SRC) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_bell.c $(MODEM_SRC) $(LDLIBS)
-$(BUILD)/rec_v90c: tools/rec_v90c.c test/v90link.h $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Itest -o $@ tools/rec_v90c.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v90c: rig/bench_v90c.c $(T_LIBS) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -o $@ rig/bench_v90c.c $(T_LIBS) $(LDLIBS)
-$(BUILD)/bench_v90c.arm: rig/bench_v90c.c $(MODEM_SRC) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -static -o $@ rig/bench_v90c.c $(MODEM_SRC) $(LDLIBS)
 # ---- HST's back channel on the target: rig/bench_hst -g writes 4 s of the
 # caller's back channel at 450 or 300 bit/s (integer only); cost-hst-back counts the
 # ARM instructions of its third second through the two back receivers on one
@@ -1436,15 +1404,6 @@ cost-hst: $(BUILD)/rec_hst $(BUILD)/bench_hst $(BUILD)/bench_hst.arm $(CNT_DEP)
 	 c=$$($(ARMCOUNT) -m $$pc $(abspath $(BUILD))/bench_hst.arm -p $$s \
 	    | awk '{ print $$2 + 0 }'); \
 	 echo "cost-hst: the 0x3R parallel decode $$(awk -v c=$$c -v l=$$loop -v b=$$back -v f=$$frx 'BEGIN { printf "%.2f", (c * 50 - l + b - f) / 1e6 }') M/s for 20 ms, the whole modem ($$c ARM instructions in its 20 ms for the forward receiver alone, $$((c * 50 - loop)) a second; with the rest of holding back, $$((back - frx)): holding back less the forward receiver in data at 14400, $$frx)"
-$(BUILD)/rec_hst: tools/rec_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_hst.c $(TAPI_LIBS) $(LDLIBS)
-$(BUILD)/bench_hst: rig/bench_hst.c rig/hst_side.h $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ rig/bench_hst.c $(TAPI_LIBS) $(LDLIBS)
-$(BUILD)/bench_hst.arm: rig/bench_hst.c rig/hst_side.h $(MODEM_SRC) $(API_SRC) $(V42_SRC) $(LIB_HDR) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(ARM_CC) $(T_CFLAGS) -Iinclude -Iapi -static -o $@ rig/bench_hst.c $(API_SRC) $(MODEM_SRC) $(V42_SRC) $(LDLIBS)
 # ---- V.42 on the target: rig/bench_v42 runs two endpoints back to back,
 # both directions full of text; cost-v42 counts the ARM instructions of
 # 56000 more line bits each way (one second at 56 kbit/s), the difference of
@@ -1489,11 +1448,6 @@ $(BUILD)/bench_spec: $(SPEC_SRC) include/v90modem.h api/v90m_spec.h modem/sintab
 $(BUILD)/bench_spec.arm: $(SPEC_SRC) include/v90modem.h api/v90m_spec.h modem/sintab.h
 	@mkdir -p $(BUILD)
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) -Iinclude -static -o $@ $(SPEC_SRC) $(LDLIBS)
-# a simulated call of the library's caller, recorded at the answerer as v90d
-# records real ones (tools/rec_orig.c; host only)
-$(BUILD)/rec_orig: tools/rec_orig.c $(TAPI_LIBS) $(LIB_HDR) $(HDRS)
-	@mkdir -p $(BUILD)
-	$(CC) $(T_CFLAGS) -Iinclude -Iapi -o $@ tools/rec_orig.c $(TAPI_LIBS) $(LDLIBS)
 # ---- the answerer in V.92 (PCM upstream) on the target: tools/rec_orig v92
 # records the library's caller (2 km, +100 ppm, the answerer's own V.92
 # upstream line), rig/bench_v92a replays it into an answerer set up as

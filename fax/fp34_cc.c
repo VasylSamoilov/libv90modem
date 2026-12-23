@@ -386,7 +386,12 @@ static int classify(fp34_ccrx_t *r)
     } else r->cnt = 0;
     /* PPh: repeats after 8 symbols and not after 2 */
     {
-        int64_t m2 = r8r * r8r / 65536 + r8i * r8i / 65536, l2 = r2r * r2r / 65536 + r2i * r2i / 65536, q = p * p / 65536;
+        /* (p is under 2^36, the others are no larger: above 2^31, some
+         * -3 dBm0, the squares would not fit) */
+        const int64_t d = p >> 31 ? 32 : 1;
+        int64_t m2, l2, q;
+        p /= d; r8r /= d; r8i /= d; r2r /= d; r2i /= d;
+        m2 = r8r * r8r / 65536 + r8i * r8i / 65536; l2 = r2r * r2r / 65536 + r2i * r2i / 65536; q = p * p / 65536;
         if (m2 * 3 > q * 2 && l2 * 4 < q) {
             /* (this begins with some four fifths of the window filled; its
              * phase is the carrier's only with all of it, 6 symbols on) */

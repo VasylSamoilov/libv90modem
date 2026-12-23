@@ -82,20 +82,42 @@ static int find_cursor(v92_trn_t *t)
     return 0;
 }
 
+/* the ring of 256 at m, and so on down for j taps: at most j before it wraps */
+static int run_of(int32_t m, int j) { int n = (m & 255) + 1; return n < j ? n : j; }
+
+/* sum of (h >> 8) s over n taps, s downwards; h += es s over them */
+static int64_t est_sum(const int64_t *h, const int16_t *s, int n)
+{
+    int64_t acc = 0;
+    for (; n >= 4; n -= 4, h += 4, s -= 4) {
+        acc += (int64_t)(int32_t)(h[0] >> 8) * s[0];  acc += (int64_t)(int32_t)(h[1] >> 8) * s[-1];
+        acc += (int64_t)(int32_t)(h[2] >> 8) * s[-2]; acc += (int64_t)(int32_t)(h[3] >> 8) * s[-3];
+    }
+    for (; n > 0; n--) acc += (int64_t)(int32_t)(*h++ >> 8) * *s--;
+    return acc;
+}
+static void est_step(int64_t *h, const int16_t *s, int n, int32_t es)
+{
+    for (; n >= 4; n -= 4, h += 4, s -= 4) {
+        h[0] += (int64_t)es * s[0];  h[1] += (int64_t)es * s[-1];
+        h[2] += (int64_t)es * s[-2]; h[3] += (int64_t)es * s[-3];
+    }
+    for (; n > 0; n--) *h++ += (int64_t)es * *s--;
+}
+
 /* NLMS step of the channel estimate on sample ke */
 static void estimate(v92_trn_t *t, int32_t ke)
 {
-    int64_t acc = 0;
+    int64_t acc;
     int32_t e, es, m0 = ke + V92_CH_LEAD;
-    int j, g;
-    for (j = 0; j < V92_CH_NTAP; j++)
-        acc += (int64_t)(int32_t)(t->h[j] >> 8) * t->sb[(m0 - j) & 255];
+    int n = run_of(m0, V92_CH_NTAP), g;     /* the taps down to the ring's first; the rest from its last */
+    acc = est_sum(t->h, &t->sb[m0 & 255], n) + est_sum(t->h + n, &t->sb[255], V92_CH_NTAP - n);
     e = (int32_t)t->rb[ke & 255] - asr64(acc, 28);
     g = t->nest < 400 ? 0 : t->nest < 800 ? 1 : t->nest < 1600 ? 2 : t->nest < 3000 ? 3 : 5;
     /* h += mu e s / (96 LU^2), mu = 2^-g: in Q24 that is e s 4096 / 96 */
     es = (e * 43) >> g;
-    for (j = 0; j < V92_CH_NTAP; j++)
-        t->h[j] += (int64_t)es * t->sb[(m0 - j) & 255];
+    est_step(t->h, &t->sb[m0 & 255], n, es);
+    est_step(t->h + n, &t->sb[255], V92_CH_NTAP - n, es);
     if (t->nest >= 400) {
         int64_t d = (int64_t)e * e - (int64_t)t->res;
         t->res = (uint32_t)((int64_t)t->res + (t->nest < 800 ? d / 16 : d / 256));

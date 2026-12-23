@@ -73,24 +73,32 @@ static int huff_find(const jpeg_dhuff *h, uint32_t acc, int nbits, int *val)
 
 static void out_rows(jpeg_dec_t *d)
 {
-    int y, x, c, octets = jpeg_col_octets(&d->col), wide = d->info.bits > 8;
+    const int octets = jpeg_col_octets(&d->col), wide = d->info.bits > 8, w = d->info.width, ncomp = d->ncomp, hmax = d->hmax;
+    int y, x, c, h[3] = { 1, 1, 1 };
     if (!d->held) return;
     d->held = 0;
     for (y = 0; y < 8 * d->vmax && (!d->info.height || d->rows < d->info.height); y++) {
-        int at[3] = { 0, 0, 0 }, acc[3] = { 0, 0, 0 }, n[3] = { 0, 0, 0 };
+        int at[3] = { 0, 0, 0 }, acc[3] = { 0, 0, 0 }, n[3] = { 0, 0, 0 }, was[3] = { -1, 0, 0 };
         uint8_t *px = d->rowbuf;
         const void *line[3] = { NULL, NULL, NULL };
         for (c = 0; c < d->ncomp; c++) {
             const jpeg_comp *k = &d->comp[c];
             size_t from = (size_t)(y * k->v / d->vmax) * (size_t)k->stride;
+            h[c] = k->h;
             line[c] = wide ? (const void *)((const uint16_t *)k->plane + from) : (const void *)((const uint8_t *)k->plane + from);
         }
-        for (x = 0; x < d->info.width; x++, px += octets) {
-            for (c = 0; c < d->ncomp; c++) {
+        for (x = 0; x < w; x++, px += octets) {
+            for (c = 0; c < ncomp; c++) {
                 n[c] = wide ? ((const uint16_t *)line[c])[at[c]] : ((const uint8_t *)line[c])[at[c]];
-                acc[c] += d->comp[c].h; /* the sample over this pixel, floor(x h / hmax) */
-                if (acc[c] >= d->hmax) { acc[c] -= d->hmax; at[c]++; }
+                acc[c] += h[c];         /* the sample over this pixel, floor(x h / hmax) */
+                if (acc[c] >= hmax) { acc[c] -= hmax; at[c]++; }
             }
+            /* as the pixel before it: most of a page of text is */
+            if (n[0] == was[0] && n[1] == was[1] && n[2] == was[2]) {
+                for (c = 0; c < octets; c++) px[c] = px[c-octets];
+                continue;
+            }
+            for (c = 0; c < 3; c++) was[c] = n[c];
             jpeg_col_out(&d->col, n, px);
         }
         d->rows++;

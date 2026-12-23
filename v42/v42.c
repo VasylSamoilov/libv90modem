@@ -470,8 +470,10 @@ void v42ec__ended(v42ec_t *e, int reason)
  * user's buffer */
 static void lapm_brk_up(v42ec_t *e)
 {
-    if (!e->brk_have && v42ec__drained(e) && v42lapm_get_break(&e->l.lapm, &e->brk_opt, &e->brk_len))
+    if (!e->brk_have && v42ec__drained(e) && v42lapm_get_break(&e->l.lapm, &e->brk_opt, &e->brk_len)) {
         brk_up(e, e->brk_opt, e->brk_len);
+        e->l.lapm.brk_rx = 2;       /* until the user has it (v42ec_get_break): LAPM takes no other */
+    }
 }
 
 /* the link has ended: what is left of its data, and a break behind it, as
@@ -513,6 +515,7 @@ static void sync(v42ec_t *e)
         ring_reset(&e->txr); ring_reset(&e->rxr);
         comp_init(e);
         e->brk_tx_pend = 0; e->brk_have = 0;
+        if (e->l.lapm.brk_rx == 2) e->l.lapm.brk_rx = 0;
     }
 
     switch (e->l.lapm.state) {
@@ -1304,6 +1307,7 @@ int v42ec_send_break(v42ec_t *e, int opt, int len10ms)
              * discarded now; what the user writes from here is held until
              * the LNA, whose reset does not flush it */
             ring_reset(&e->txr); ring_reset(&e->rxr);
+            v42ec__m5_restart(e);       /* what the decoder still held is of before the break too */
             e->brk_have = 0;
             e->mnp_brk = 1;
         }
@@ -1324,6 +1328,7 @@ int v42ec_get_break(v42ec_t *e, int *opt, int *len10ms)
 {
     if (!e->brk_have || e->brk_after != 0) return 0;
     e->brk_have = 0;
+    if (e->protocol == V42EC_PROTO_LAPM && e->l.lapm.brk_rx == 2) e->l.lapm.brk_rx = 0;
     *opt = e->brk_opt; *len10ms = e->brk_len;
     sync(e);
     return 1;

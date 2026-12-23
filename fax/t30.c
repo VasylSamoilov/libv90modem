@@ -93,7 +93,13 @@ static void close_page(t30_t *s, int good, long rows, long bad)
 {
     if (!s->open) return;
     s->open = 0;
+    if (s->stop) good = 0;              /* in write: it may have kept no more of it */
+    if (good) s->pages++;
     if (s->cfg.page_end) s->cfg.page_end(s->cfg.user, good, rows, bad);
+    /* a stop in there: the program cannot keep the page, and the far end is
+     * not to believe that it did */
+    if (good && s->stop) s->pages--;
+    s->told = good && !s->stop;
 }
 
 static void finish(t30_t *s, int why)
@@ -320,11 +326,23 @@ static int page_bit(t30_t *s)
     return bit;
 }
 
+/* The answer that the program was told of (page_end: good) goes out even when
+ * the program stops after that: the far end would send the page again. A
+ * block's MCF in the middle of a page is cut: after it our DCN would go out
+ * under the next block, unheard */
+static int confirming(const t30_t *s)
+{
+    return s->told && s->job == J_RESP && (s->resp == F_MCF || s->resp == F_RTP) && (!s->sg || s->ccup) &&
+           (s->st == ST_GAP || s->st == ST_TAIL || s->st == ST_TX);
+}
+/* a stop ends what is being sent */
+static int cut_off(const t30_t *s) { return s->stop && s->job != J_DCN && !confirming(s); }
+
 int t30_getbit(void *user)
 {
     t30_t *s = user;
     int bit;
-    if (s->st != ST_TX || s->tend || (s->stop && s->job != J_DCN)) return -1;
+    if (s->st != ST_TX || s->tend || cut_off(s)) return -1;
     if (s->job == J_TCF) {
         bit = s->tzeros ? 0 : -1;       /* 5.3.6.1.3: 1.5 s of zeros */
         if (s->tzeros) s->tzeros--;
@@ -338,12 +356,18 @@ int t30_getbit(void *user)
  * themselves say it: a PPS must never count a block of no frames */
 void t30_sent(t30_t *s) { if (s->st == ST_TX && !s->sg && (s->tend || s->stop)) s->ev |= EV_SENT; }
 
+/* the last frame's closing flag has begun: from now on the far end may have it */
+static int said(const t30_t *s)
+{
+    return s->tbuf_p >= s->tbuf_n && s->tpos == s->tlen && s->tflags < s->tafter;
+}
+
 /* Annex F: flags whenever there is no frame (F.3.1.4) */
 int t30_cc_get(void *user)
 {
     t30_t *s = user;
     if (s->ccup && s->st == ST_TX && s->job != J_PAGE && !s->tend) {
-        int bit = s->stop && s->job != J_DCN ? -1 : hdlc_bit(s);
+        int bit = cut_off(s) ? -1 : hdlc_bit(s);
         if (bit >= 0) return bit;
         s->tend = 1;
         s->ev |= EV_SENT;
@@ -646,7 +670,7 @@ static void open_page(t30_t *s)
 {
     if (s->open) return;
     s->open = 1;
-    s->broken = s->ended_ok = s->hole = 0;
+    s->broken = s->ended_ok = s->hole = s->told = 0;
     s->page.again = which_page(s);
     s->noct = s->oct = 0;
     s->rlen = 0;
@@ -795,7 +819,6 @@ static int judge_page(t30_t *s)
     }
     close_page(s, resp != F_RTN, rows, bad);
     if (resp != F_RTN) {
-        s->pages++;
         s->progress = s->now;
         s->losses = 0;
     }
@@ -866,6 +889,22 @@ static void after_block(t30_t *s, int q, int resp)
     respond(s, resp, q == F_EOM || q == F_EOP ? CAR_CMD : CAR_NONE);
 }
 
+/* The numbers of a block that is there: do they go on from the last one's? If
+ * not, the sender took an answer of ours for another block's, and what is
+ * between them is lost */
+static void count_block(t30_t *s, int page, int block)
+{
+    int first;
+    if (s->open && s->opc >= 0 && page != s->opc) {
+        close_page(s, 0, -1, 0);
+        s->missing = 1;
+    }
+    first = !s->open;
+    open_page(s);
+    if (first ? s->bc0 >= 0 && block != s->bc0 : s->conf && block != (uint8_t)(s->cbc + 1)) s->hole = 1;
+    if (first && s->bc0 < 0) s->bc0 = (int16_t)block;
+}
+
 /* PPS (A.4.3): fif is FCF2, page, block, frames - 1 */
 static void pps(t30_t *s, const uint8_t *fif, int n)
 {
@@ -893,6 +932,7 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
         respond(s, F_PPR, CAR_NONE);
         return;
     }
+    count_block(s, fif[1], fif[2]);
     give_block(s);
     s->conf = 1;
     s->cpc = fif[1];
@@ -901,8 +941,7 @@ static void pps(t30_t *s, const uint8_t *fif, int n)
     s->losses = 0;
     if (q) {
         s->rejected = s->hole;
-        if (!s->hole) s->pages++;
-        else s->missing = 1;            /* a block was given up, and the sender goes on */
+        if (s->hole) s->missing = 1;            /* a block was given up, and the sender goes on */
         close_page(s, !s->hole, -1, 0);
         s->ppc = -1;
     }
@@ -947,7 +986,7 @@ static void got_dcs(t30_t *s, const uint8_t *fif, int n)
     s->is64 = (uint8_t)is64;
     s->have_dcs = 1;
     s->eom = s->done = s->lastq_ok = s->conf = s->longnext = s->rejected = 0;
-    s->crps = s->t2s = 0;
+    s->crps = s->t2s = s->resp = 0;         /* nothing is answered to this one yet */
     s->ppc = -1;
     new_block(s);
     if (s->sg) {
@@ -998,7 +1037,7 @@ static void command(t30_t *s, int fcf, const uint8_t *fif, int n)
             if (!reached(s->now, s->phase_end)) go_after(s, J_DIS);
             return;
         }
-        if (s->crps < TRIES) { s->crps++; go_after(s, J_RESP); }
+        if (s->resp && s->crps < TRIES) { s->crps++; go_after(s, J_RESP); }
         return;
     default: return;    /* our own DIS heard again, options we do not have */
     }
@@ -1183,7 +1222,8 @@ static void page_good(t30_t *s, int next)
     s->pc++;
     s->progress = s->now;
     s->losses = 0;
-    if (s->q == F_EOP || !take_page(s)) { hang(s, T30_OK); return; }
+    if (s->q == F_EOP) { hang(s, T30_OK); return; }
+    if (!take_page(s)) { hang(s, T30_PAGE_LOST); return; }      /* peek_page had one, and the far end was told */
     if (s->q == F_EOM || next == NEXT_PHASE_B) { phase_b(s); return; }
     if (next == NEXT_TRAIN) { start_dcs(s); return; }
     memcpy(f, s->dcs, sizeof f);
@@ -1267,6 +1307,9 @@ static void response(t30_t *s, int fcf, const uint8_t *fif, int n)
 {
     int post = s->cmd == F_MPS || s->cmd == F_EOM || s->cmd == F_EOP || (s->cmd == F_PPS && s->q);
 
+    /* over V.34 it hears us while it speaks, but no answer comes before the
+     * command: this one is to an earlier one, or was sent again unasked */
+    if (s->sg && s->st == ST_TX && !said(s)) return;
     if (fcf == F_CSI) { t30_get_id(s->far_id, fif, n); return; }
     if (fcf == F_CRP) { again(s); return; }
     if (fcf == F_RNR && (post || s->cmd == F_PPS || s->cmd == F_EOR)) {
@@ -1397,11 +1440,17 @@ static void page_over(t30_t *s, int failed)
 
 /* ---- Annex F: what the pump told */
 
-/* the control channel is down: all wait for it, and what was half sent goes again */
+/* The control channel is down: all wait for it, and what was half sent goes
+ * again. Not MCF: the far end may have it, or one before it, and have sent the
+ * next block by the time the channel is back; MCF would then be that block's.
+ * Who has none asks once more */
 static void cc_lost(t30_t *s)
 {
     if (s->st == ST_LISTEN) {
         if (s->pst == FP_RX_WAIT) s->at = s->base_at = s->now + MS(HOLD_MS);
+    } else if ((s->st == ST_TX || s->st == ST_GAP) && s->job == J_RESP && s->resp == F_MCF && !s->stop) {
+        s->wait = W_CMD;
+        go(s, J_LISTEN, 0);
     } else if (s->st == ST_TX && s->job != J_PAGE) go(s, s->stop ? J_DCN : s->job, 0);
 }
 
@@ -1548,7 +1597,7 @@ static void events(t30_t *s)
     s->ev = 0;
     if (s->sg) {
         /* a frame may come while one goes out, and both end at once */
-        if ((ev & EV_FRAME) && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE && s->job != J_DCN))) got_frame(s);
+        if ((ev & EV_FRAME) && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE && s->job != J_DCN && !s->stop))) got_frame(s);
         if ((ev & EV_SENT) && s->st == ST_TX) sent(s);
         if ((ev & EV_MUTE) && s->ccup && (s->st == ST_LISTEN || (s->st == ST_TX && s->job != J_PAGE))) {
             /* F.3.1.5. After the last page it is the far end that has gone */
@@ -1575,7 +1624,7 @@ void t30_tick(t30_t *s)
 {
     if (s->st == ST_END) return;
     s->now++;
-    if (s->stop == 1) {
+    if (s->stop == 1 && !confirming(s)) {
         /* what is being sent ends first: t30_getbit gives no more */
         s->stop = 2;
         s->why = T30_OUR_STOP;
@@ -1621,7 +1670,7 @@ int t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump)
     s->end = T30_RUNNING;
     s->carry = -1;
     s->short_fn = -1;
-    s->ppc = s->opc = -1;
+    s->ppc = s->opc = s->bc0 = -1;
     return 0;
 }
 

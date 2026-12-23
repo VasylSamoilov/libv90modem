@@ -931,6 +931,35 @@ static void test_rej_recovery(void)
     CHECK(A.t401_expiries >= 1);
 }
 
+/* The far end may be let have 127 frames under way (k_rx: ours, or, when it
+ * is the one asked, its own). Then the number of a frame after a lost one is
+ * also that of one long received; REJ is what the loss needs, 0.9.9 sent none */
+static void test_rej_wide(int k)
+{
+    static const uint8_t sabme[] = { 0x03, 0x7F };
+    const uint8_t xid[] = { 0x03, 0xAF, 0x82, 0x80, 0, 9, 3, 4, 0x8A, 0x89, 0, 0, 7, 1, (uint8_t)k };
+    v42lapm_cfg_t c;
+    v42lapm_t l;
+    const uint8_t *d;
+    uint8_t f[600];
+    int i, n, fcs, rej = 0;
+    v42lapm_cfg_default(&c); c.k_rx = 127;
+    v42lapm_init(&l, 0, &c);
+    v42lapm_rx_frame(&l, xid, sizeof xid, 0);
+    while (v42lapm_tx_frame(&l, f, &fcs) > 0) { }
+    v42lapm_rx_frame(&l, sabme, sizeof sabme, 0);
+    while (v42lapm_tx_frame(&l, f, &fcs) > 0) { }
+    CHECK_EQ_I(l.k_rx, k);
+    for (i = 0; i < 20; i++) {
+        const uint8_t in[4] = { 0x03, (uint8_t)(i << 1), 0, (uint8_t)i };
+        if (i == 5) continue;                           /* lost */
+        v42lapm_rx_frame(&l, in, 4, 0);
+        if ((n = v42lapm_rx_avail(&l, &d)) > 0) v42lapm_rx_consume(&l, n);
+        while (v42lapm_tx_frame(&l, f, &fcs) > 0) if ((f[1] & 15) == 9) { rej++; CHECK_EQ_I(f[2] >> 1, 5); }
+    }
+    CHECK_EQ_I(rej, 1);
+}
+
 static void test_t401_recovery(void)
 {
     /* 8.5.3 / 8.4.8: the last frame of a burst is lost, so no REJ can
@@ -1420,6 +1449,17 @@ static void test_break(void)
     CHECK_EQ_I(blen, 0);
     CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
 
+    /* the one before it not taken yet: a break is neither taken nor
+     * acknowledged, and comes again (8.13.3.4) */
+    CHECK_EQ_I(v42lapm_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 3), 0);
+    run(100);
+    CHECK_EQ_I(v42lapm_send_break(&A, V42_BRK_NONDESTRUCTIVE_EXPEDITED, 4), 0);
+    run(100);
+    CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1); CHECK_EQ_I(blen, 3);
+    CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
+    run(3000);
+    CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1); CHECK_EQ_I(blen, 4);
+
     /* in sequence break waits for outstanding I frames (Table 4), and data
      * keeps flowing afterwards; from the answerer this time */
     setup();
@@ -1668,6 +1708,7 @@ int main(void)
     test_data();
     test_window();
     test_rej_recovery();
+    test_rej_wide(32); test_rej_wide(113); test_rej_wide(127);
     test_repeat_acked();
     test_t401_recovery();
     test_line_restored();

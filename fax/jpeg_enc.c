@@ -281,7 +281,11 @@ int jpeg_enc_row(jpeg_enc_t *e, const uint8_t *row)
     if (!row || e->done || e->rows == (e->cfg.height ? e->cfg.height : 65535)) return JPEG_EARG;
     octets = jpeg_col_octets(&e->col);
     for (x = 0; x < e->stride[0]; x++) {
-        if (x < e->cfg.width) { jpeg_col_in(&e->col, row, n); row += octets; }
+        if (x < e->cfg.width) {         /* as the pixel before it: most of a page of text is */
+            for (c = 0; x && c < octets && row[c] == row[c-octets]; c++) ;
+            if (c < octets) jpeg_col_in(&e->col, row, n);
+            row += octets;
+        }
         set_sample(e, 0, (int32_t)y * e->stride[0] + x, n[0]);
         for (c = 1; c < e->ncomp; c++) {
             if (e->h == 1) { set_sample(e, c, (int32_t)y * e->stride[c] + x, n[c]); continue; }

@@ -99,6 +99,7 @@ extern const uint8_t  jpeg_quant[2][64];
 extern const uint8_t  jpeg_huff_bits[8][16];
 extern const uint8_t  jpeg_huff_vals[JPEG_HUFF_VALS];
 extern const uint16_t jpeg_linear[256];
+extern const uint8_t  jpeg_gamma[512];
 extern const uint16_t jpeg_cbrt[225];
 extern const int16_t  jpeg_to_d50[9];
 extern const uint8_t  jpeg_illum[8][4];

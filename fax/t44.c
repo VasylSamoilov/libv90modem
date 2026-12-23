@@ -15,6 +15,10 @@ static const int16_t lab_gamut[6] = { 0, 100, 128, 170, 96, 200 };
 static const int16_t ycc_gamut[6] = { 0, 1000, 128, 1000, 128, 1000 };
 static const uint8_t d50[4] = { 0, 'D', '5', '0' };
 
+/* a layer's errors are handed on as T.44's: the numbers have to be the same */
+#define SAME(e) ((int)JPEG_##e == (int)T44_##e && (int)T43_##e == (int)T44_##e)
+typedef char same_errors[SAME(EARG) && SAME(ENOMEM) && SAME(EDATA) && SAME(EUNSUP) && SAME(ETRUNC) ? 1 : -1];
+
 static uint8_t flip(int v)              /* the octet with its bits the other way round */
 {
     v = (v & 0x55) << 1 | (v >> 1 & 0x55);
@@ -166,7 +170,7 @@ static int layer_begin(t44_enc_t *e)
         e->left = e->t43[i].height;
         r = t43_enc_init(&e->u.t43, &e->t43[i], e->work, e->size, e->put, e->user);
     }
-    return r;                           /* the numbers are the same */
+    return r;                           /* (same_errors) */
 }
 
 int t44_enc_stripe(t44_enc_t *e, const t44_stripe *s)
@@ -424,7 +428,10 @@ static int mask_data(t44_dec_t *d, const uint8_t *data, size_t n)
     int r = 0;
     d->left -= (uint32_t)n;
     if (d->info.mask == T44_JBIG) {
-        r = from_jbig(jbig_dec_data(&d->u.jbig, data, n));
+        /* one by one up to the width: two octets more can be all the rows */
+        for (; n && !jbig_dec_info(&d->u.jbig)->width && !r; n--) r = from_jbig(jbig_dec_data(&d->u.jbig, data++, 1));
+        if (!r && n && jbig_dec_info(&d->u.jbig)->width != d->info.width) return T44_EDATA;
+        if (!r) r = from_jbig(jbig_dec_data(&d->u.jbig, data, n));
     } else {
         while (n && !d->fault) {
             uint8_t o[64];
@@ -443,7 +450,7 @@ static int layer_data(t44_dec_t *d, const uint8_t *data, size_t n)
 {
     int r = d->t43 ? t43_dec_data(&d->u.t43, data, n) : jpeg_dec_data(&d->u.jpeg, data, n);
     if (d->fault) return d->fault;
-    if (r <= 0) return r;               /* the numbers are the same */
+    if (r <= 0) return r;               /* (same_errors) */
     if (d->back && d->now == T44_BACK) {                /* its coder's work is free again */
         size_t all = (size_t)d->part[0].w * (size_t)d->part[0].octets * d->part[0].rows;
         memmove(d->work + d->used, d->back, all);

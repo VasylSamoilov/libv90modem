@@ -128,19 +128,19 @@ ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm
   V.90    caller   hears 60 ms zero, late: data stopped 2x (longest 7274 ms), retrains 2, renegotiations 0; 15322 bits unchecked, 0 wrong; last 2 s 109306 bits, 0 wrong -> recovered
   V.90    caller   hears 60 ms noise, late: data stopped 2x (longest 7274 ms), retrains 2, renegotiations 0; 15342 bits unchecked, 0 wrong; last 2 s 109306 bits, 0 wrong -> recovered
   V.34    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 17151 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> held
-  V.34    answerer hears 1200 ms noise, lost: data stopped 2x (longest 427 ms), retrains 0, renegotiations 2; 66056 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
-  V.34    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 80693 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> held
-  V.34    answerer hears 500 ms zero, late: data stopped 2x (longest 514 ms), retrains 0, renegotiations 2; 44217 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
-  V.34    answerer hears 1200 ms noise, late: data stopped 2x (longest 513 ms), retrains 0, renegotiations 2; 66130 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
-  V.34    answerer hears 2400 ms zero, late: data stopped 2x (longest 510 ms), retrains 0, renegotiations 2; 103476 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 61974 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> held
+  V.34    answerer hears 2400 ms zero, lost: data stopped 2x (longest 427 ms), retrains 0, renegotiations 2; 103257 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
+  V.34    answerer hears 500 ms zero, late: data stopped 2x (longest 516 ms), retrains 0, renegotiations 2; 43998 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 1200 ms noise, late: data stopped 2x (longest 512 ms), retrains 0, renegotiations 2; 65911 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 2400 ms zero, late: data stopped 2x (longest 509 ms), retrains 0, renegotiations 2; 103328 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.34    the caller gone: end 2 after 2520 ms
           SNR 38.1 dB before, 37.7 dB after the end
-  V.90    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 28423 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
-  V.90    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 42900 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
-  V.90    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 75879 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
-  V.90    answerer hears 500 ms zero, late: data stopped 2x (longest 488 ms), retrains 0, renegotiations 2; 44227 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
-  V.90    answerer hears 1200 ms noise, late: data stopped 2x (longest 485 ms), retrains 0, renegotiations 2; 66142 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
-  V.90    answerer hears 2400 ms zero, late: data stopped 2x (longest 482 ms), retrains 0, renegotiations 2; 103486 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
+  V.90    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 23569 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
+  V.90    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 59230 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
+  V.90    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 75683 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
+  V.90    answerer hears 500 ms zero, late: data stopped 2x (longest 487 ms), retrains 0, renegotiations 2; 44083 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
+  V.90    answerer hears 1200 ms noise, late: data stopped 2x (longest 485 ms), retrains 0, renegotiations 2; 65923 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
+  V.90    answerer hears 2400 ms zero, late: data stopped 2x (longest 482 ms), retrains 0, renegotiations 2; 103343 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
   V.90    the caller gone: end 2 after 2520 ms
           SNR 38.1 dB before, 37.3 dB after the end
   V.92    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 322 bits unchecked, 0 wrong; last 2 s 74704 bits, 0 wrong -> held
@@ -244,20 +244,20 @@ ride-out: a missing packet in data mode, the fill zero or comfort noise (-50 dBm
   V.32bis answerer hears 2400 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 7199 bits unchecked, 0 wrong; last 2 s 28800 bits, 0 wrong -> held
   V.32bis the caller gone: end 2 after 2637 ms
           SNR -0.1 dB before, -0.1 dB after the end
-  V.34    answerer hears 500 ms zero, lost: data stopped 2x (longest 426 ms), retrains 0, renegotiations 2; 43062 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 500 ms zero, lost: data stopped 2x (longest 427 ms), retrains 0, renegotiations 2; 42915 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.34    answerer hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 18616 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> held
-  V.34    answerer hears 1200 ms zero, lost: data stopped 2x (longest 426 ms), retrains 0, renegotiations 2; 64901 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
-  V.34    answerer hears 1200 ms noise, lost: data stopped 2x (longest 427 ms), retrains 0, renegotiations 2; 64969 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 1200 ms zero, lost: data stopped 2x (longest 428 ms), retrains 0, renegotiations 2; 64683 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
+  V.34    answerer hears 1200 ms noise, lost: data stopped 2x (longest 427 ms), retrains 0, renegotiations 2; 64824 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.34    answerer hears 2400 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 85340 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> held
-  V.34    answerer hears 2400 ms noise, lost: data stopped 2x (longest 428 ms), retrains 0, renegotiations 2; 102394 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.34    answerer hears 2400 ms noise, lost: data stopped 2x (longest 428 ms), retrains 0, renegotiations 2; 102175 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.34    the caller gone: end 2 after 2627 ms
           SNR 38.1 dB before, 37.7 dB after the end
   V.90    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 30997 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
   V.90    answerer hears 500 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 25817 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
-  V.90    answerer hears 1200 ms zero, lost: data stopped 2x (longest 439 ms), retrains 0, renegotiations 2; 62723 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.90    answerer hears 1200 ms zero, lost: data stopped 2x (longest 438 ms), retrains 0, renegotiations 2; 62502 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
   V.90    answerer hears 1200 ms noise, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 57037 bits unchecked, 0 wrong; last 2 s 62462 bits, 0 wrong -> held
-  V.90    answerer hears 2400 ms zero, lost: data stopped 2x (longest 438 ms), retrains 0, renegotiations 2; 100215 bits unchecked, 0 wrong; last 2 s 62390 bits, 0 wrong -> recovered
-  V.90    answerer hears 2400 ms noise, lost: data stopped 2x (longest 439 ms), retrains 0, renegotiations 2; 100235 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.90    answerer hears 2400 ms zero, lost: data stopped 2x (longest 438 ms), retrains 0, renegotiations 2; 99997 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
+  V.90    answerer hears 2400 ms noise, lost: data stopped 2x (longest 437 ms), retrains 0, renegotiations 2; 100016 bits unchecked, 0 wrong; last 2 s 62389 bits, 0 wrong -> recovered
   V.90    the caller gone: end 2 after 2632 ms
           SNR 38.1 dB before, 37.3 dB after the end
   V.92    answerer hears 500 ms zero, lost: data stopped 0x (longest 0 ms), retrains 0, renegotiations 0; 302 bits unchecked, 0 wrong; last 2 s 61364 bits, 0 wrong -> held

@@ -39,6 +39,29 @@ this library's own answering modem, never against a real modem or server.
   (`reserved[V90MFAX_PAGE_AGAIN]`): docs/fax.md, "A page that was not good".
 - `examples/fax_pipe.c`: a fax machine on standard input and output, with
   PBM, PGM and PPM files.
+- Fax: `v90mfax_stop` inside `page_end` says that the page could not be
+  stored, and the far end gets no confirmation; a stop at any later time lets
+  the confirmation go out first. `v90mfax_cfg` and `v90mfax_status` have
+  reserved members for later versions: start from `v90mfax_cfg_default`.
+- V.32bis, V.34, V.90, K56flex and x2: a loud click or burst on the line no
+  longer ends the call. Since 0.9.10 one of 10 to 20 ms on a quiet line made
+  the good signal after it count as silence, and the call ended 2.7 s later
+  (V.32bis calling did so before 0.9.10 too).
+- V.34 and V.90: noise of some 200 ms or more that spoils the receiver's
+  equaliser brings a retrain again. Since 0.9.9 it was taken for a silence:
+  V.90 answering passed on garbage for up to 24 s, V.34 ended the call. In
+  simulation 33 of 80 calls with bursts of 10 to 500 ms ended in 0.9.10, 18 in
+  0.9.8, and none does now.
+- V.42 (LAPM): a second break that comes before the program has asked for the
+  first (`v90m_ec_get_break`) is no longer lost or misplaced: the far end sends
+  it again. A program that leaves a break unread for some 11 s makes the far
+  end give up on the next one.
+- MNP5: after our own destructive break no data of before it is delivered any
+  more; up to 250 octets were.
+- V.42 (LAPM): with a receive window over 63 frames a lost frame is asked for
+  at once again (0.9.9 waited for the far end's timer).
+- V.32bis takes 13 % fewer instructions a call, V.92 answering 4 %, V.34 1 %
+  (x86, whole recorded calls; not counted on ARM). The outputs are the same.
 
 ## 0.9.10 (2026-12-22)
 

@@ -82,7 +82,8 @@ typedef struct {
 typedef enum {                  /* how it ended */
     T30_OK = 0, T30_RUNNING, T30_NO_ANSWER, T30_NOT_FAX, T30_INCOMPATIBLE, T30_TRAIN_FAILED,
     T30_NO_REPLY, T30_PAGE_REJECTED, T30_FAR_DISCONNECT, T30_LOST, T30_OUR_STOP, T30_PROTOCOL,
-    T30_PAGE_LOST               /* receiving: as T30_OK, but a page is missing or may be */
+    T30_PAGE_LOST               /* receiving: as T30_OK, but a page is missing or may be. Sending:
+                                 * next_page did not give the page that peek_page had */
 } t30_end;
 
 typedef struct {

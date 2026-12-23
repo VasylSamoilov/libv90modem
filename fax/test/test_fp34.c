@@ -547,6 +547,22 @@ static void t_down(int part)
     CHECK_EQ_I(trouble(), 0); CHECK(S.rate[0] > 9600); CHECK_EQ_I(S.rate[1], 9600); CHECK_EQ_I(S.rate[2], 9600);
 }
 
+/* a line without loss and a far end louder than ours may be (11000): PPh is
+ * heard up to where the pages' peaks clip */
+static void t_loud(int part)
+{
+    static const int lvl[3] = { 11300, 11600, 11900 };
+    call_t k;
+    int i;
+    for (i = 0; i < 3; i++) {
+        plain(&k, part); k.blocks = 1;
+        k.line.loss_db = 0; k.line.near_db = k.line.c_near_db = 40;
+        k.cfg.level = k.cfg2.level = lvl[i];
+        run(&k);
+        CHECK_EQ_I(trouble(), 0);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static const struct { void (*f)(int part); int part; } c[] = {
@@ -555,7 +571,7 @@ int main(int argc, char **argv)
         { t_lines, 0 }, { t_lines, 1 }, { t_packets, 0 }, { t_packets, 1 }, { t_packets, 2 }, { t_packets, 3 },
         { t_long, 0 }, { t_long, 1 }, { t_requests, 0 }, { t_requests, 1 }, { t_requests, 2 }, { t_requests, 3 },
         { t_unheard, 0 }, { t_unheard, 1 }, { t_unheard, 2 }, { t_unheard, 3 },
-        { t_down, 0 }, { t_down, 1 },
+        { t_down, 0 }, { t_down, 1 }, { t_loud, 0 }, { t_loud, 1 },
     };
     int n = (int)(sizeof c / sizeof *c), only = t_case_arg(argc, argv, n), k;
     for (k = 1; k <= n; k++) if (T_CASE(only, k)) c[k - 1].f(c[k - 1].part);

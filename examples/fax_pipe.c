@@ -331,6 +331,14 @@ static void enough(job *j, const char *what)
     v90mfax_stop(j->fax);
 }
 
+/* a page that cannot be written: the far end must not hear that it is here */
+static void unkept(job *j)
+{
+    if (!j->stopping) fprintf(stderr, "cannot write %s\n", j->name);
+    j->stopping = 1;
+    v90mfax_stop(j->fax);
+}
+
 static void passed(job *j, long ms) { if (ms >= j->max_ms) enough(j, "time"); }
 
 static void row_in(void *u, const uint8_t *row, int bad)
@@ -339,7 +347,7 @@ static void row_in(void *u, const uint8_t *row, int bad)
     (void)bad;                          /* what could be made of it */
     /* in MMR one bit can be a row: octets alone are no limit */
     if (j->rows_in >= MAX_ROWS) { enough(j, "rows in a page"); return; }
-    if (j->out) fwrite(row, 1, (size_t)j->out_octets, j->out);
+    if (j->out && fwrite(row, 1, (size_t)j->out_octets, j->out) != (size_t)j->out_octets) unkept(j);
     j->rows_in++;
 }
 
@@ -382,7 +390,8 @@ static void got_begin(void *u, const v90mfax_page *p)
     j->out_width = p->width;
     j->out_octets = j->type == '4' ? (p->width + 7) / 8 : j->type == '5' ? p->width : 3 * p->width;
     j->out = create(j, j->type == '4' ? "pbm" : j->type == '5' ? "pgm" : "ppm");
-    if (j->out) header(j);              /* the height is put right at the end */
+    if (!j->out || (!j->dec && !j->pdec) || (p->coding > V90MFAX_MMR && !j->raw)) { unkept(j); return; }
+    header(j);                          /* the height is put right at the end */
 }
 
 static void got_write(void *u, const uint8_t *b, int n)
@@ -391,7 +400,7 @@ static void got_write(void *u, const uint8_t *b, int n)
     if ((j->octets += n) > j->max_octets) enough(j, "octets in a page");
     if (j->stopping) return;
     if (j->dec) v90mfax_dec_write(j->dec, b, (size_t)n);
-    if (j->raw) fwrite(b, 1, (size_t)n, j->raw);
+    if (j->raw && fwrite(b, 1, (size_t)n, j->raw) != (size_t)n) unkept(j);
     if (j->pdec) v90mfax_pic_dec_write(j->pdec, b, (size_t)n);
 }
 
@@ -407,8 +416,9 @@ static void got_end(void *u, int good, long rows, long bad)
     v90mfax_dec_destroy(j->dec);
     v90mfax_pic_dec_destroy(j->pdec);
     j->dec = NULL; j->pdec = NULL;
-    if (j->raw) { fclose(j->raw); j->raw = NULL; }
-    if (j->out) { rewind(j->out); header(j); fclose(j->out); j->out = NULL; }
+    if (j->raw) { if (fclose(j->raw)) unkept(j); j->raw = NULL; }
+    if (j->out) { rewind(j->out); header(j); if (fclose(j->out)) unkept(j); j->out = NULL; }
+    if (j->stopping) good = 0;
     fprintf(stderr, "page %d ends: %s, %ld rows, %ld of them bad%s\n", j->number, good ? "good" : "not good", j->rows_in, wrong,
             broken ? "; its octets are no whole picture" : "");
     j->taken = good;

@@ -78,6 +78,18 @@ void v42ec__mnp_brk_up(v42ec_t *e)
     }
 }
 
+/* A destructive break discards partial codes, a run half handed on
+ * included, and resets both rank tables. Preserve the call's traffic
+ * counters. */
+void v42ec__m5_restart(v42ec_t *e)
+{
+    mnp5_t *tx = &e->enc.m5, *rx = &e->dec.m5;
+    unsigned long ti = tx->in, to = tx->out, ri = rx->in, ro = rx->out;
+    if (e->comp_alg != V42EC_COMP_MNP5) return;
+    mnp5_init(tx); mnp5_init(rx); e->enc_dirty = 0;
+    tx->in = ti; tx->out = to; rx->in = ri; rx->out = ro;
+}
+
 /* follow what the MNP link has done: resets, state, the LT it holds,
  * busy, LNs */
 void v42ec__mnp_sync(v42ec_t *e)
@@ -93,14 +105,7 @@ void v42ec__mnp_sync(v42ec_t *e)
          * and this runs after every frame. */
         if (e->state == V42EC_CONNECTED) e->phase.watch.seen = e->phase.watch.traffic = 0;
         e->seen_resets = m->resets;
-        if (e->comp_alg == V42EC_COMP_MNP5) {
-            /* A destructive break discards partial codes and resets both
-             * rank tables. Preserve the call's traffic counters. */
-            mnp5_t *tx = &e->enc.m5, *rx = &e->dec.m5;
-            unsigned long ti = tx->in, to = tx->out, ri = rx->in, ro = rx->out;
-            mnp5_init(tx); mnp5_init(rx); e->enc_dirty = 0;
-            tx->in = ti; tx->out = to; rx->in = ri; rx->out = ro;
-        }
+        v42ec__m5_restart(e);
         if (e->mnp_brk) e->mnp_brk = 0;
         else {
             ring_reset(&e->txr); ring_reset(&e->rxr);

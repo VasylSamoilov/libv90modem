@@ -61,7 +61,7 @@ When grey has to become black and white, take a screen of clustered dots as
 **The far end decides how much it sends.** With error correction or Super G3
 every block that arrives counts as progress, so a page without end, or a
 document without end, goes on until the library's own limit of 12 hours a
-call. A server must bound what it takes itself, and call `v90mfax_stop` (from
+call. (Without a page or block confirmed for 30 minutes it ends by itself.) A server must bound what it takes itself, and call `v90mfax_stop` (from
 a callback, too) when it is too much:
 
 - octets a page, counted in `write`;
@@ -73,6 +73,21 @@ a callback, too) when it is too much:
 
 After the stop ignore what `write` still brings; `page_end` comes with `good`
 0 for the page under way. `fax_pipe` does all of it (`enough()`, option `-l`).
+
+**A few octets of a picture can be seconds of work,** and all of it is done
+inside `v90mfax_pic_dec_write`. Measured on one x86 server core, pages made to
+cost the most, 4864 wide and 6600 rows:
+
+| | octets | CPU |
+|---|---|---|
+| JBIG | 22 | 0.2 s |
+| T.43, 24 planes | 2550 | 7 s |
+| T.44, a JBIG mask and two T.43 layers | 13541 | 13 s |
+| JPEG, grey, nothing on it | 125540 | 0.2 s |
+
+So a server that takes T.43 or T.44 keeps the octets, decodes them after
+`page_end` or in another thread, and gives `v90mfax_pic_dec_create` no more
+rows than its pages have. MH, MR and MMR are done in no time.
 
 The same holds for sending: `read` must come to its end.
 
@@ -87,8 +102,10 @@ by its DIS (bit 6) is called again with CI, once.
 
 There is no training check (TCF) over V.34: the rate is what the two pumps
 agreed on. When frames arrive damaged the receiver asks for a lower one at
-the next turn, by 2400 bit/s, or 4800 when over half were bad; the sender
-does after the second request for the same block. It never goes up again
+the next turn: by 2400 bit/s, by 4800 when over half were bad, and by a third
+when next to none was good, or down to what the line's error is right for; the
+sender does after the second request for the same block, by 2400, or by 4800
+above 14400. It never goes up again
 during a call. `bitrate` in the status is the page channel's.
 
 ## JBIG, grey and colour
@@ -203,8 +220,10 @@ takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in
 MH, 70 in MR. It costs time, about a third more for a page of text. Leave MH
 out of what `next_page` can give (return 0) and MR is sent.
 
-A page for which `page_end` said `good` 1 has been confirmed to the far end:
-store it before the call goes on.
+A page for which `page_end` says `good` 1 is confirmed to the far end as soon as
+`page_end` returns: store it there. If that fails, call `v90mfax_stop` in
+`page_end`: the far end then gets no confirmation, and knows that the page did not
+arrive. A stop at any later time lets a confirmation that is under way go out first.
 
 ## A page that was not good
 
@@ -260,7 +279,7 @@ confirmed.
   a call of three pages 10 of 12 went through. In the other two BinModem hung
   up while it waited for a page, which we report as `V90MFAX_FAR_DISCONNECT`.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
-- One machine calling another that calls as well ends in
-  `V90MFAX_INCOMPATIBLE` or `V90MFAX_NO_REPLY`.
+- One machine calling another that calls as well ends in `V90MFAX_NO_ANSWER`
+  (the one that gives up last: `V90MFAX_FAR_DISCONNECT`), two that were both called in `V90MFAX_NOT_FAX`: neither has a sign of its own.
 - V.29 has no talker echo protection of its own in the standard; with `tep`
   we send V.17's ahead of it.

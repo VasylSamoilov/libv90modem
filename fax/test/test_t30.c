@@ -406,6 +406,7 @@ static void vp_none(term *t, int v8)
     vp_to(t, VP_OVER);
     vp_event(t, T30_EV_NO_V34, v8);
 }
+static long mcf_at;                             /* when the receiver's first MCF began */
 /* a new sending of control frames: is it one to lose? */
 static void vp_job(term *t)
 {
@@ -417,6 +418,7 @@ static void vp_job(term *t)
     while (i < s->tbuf_n) { last = i; i += l[i] + 1; }
     t->cur_fcf = t30_rev8(l[last + 3]) & 0x7F;
     t->sent[t->cur_fcf]++;
+    if (t == &C.b && t->cur_fcf == F_MCF && !mcf_at) mcf_at = C.now;
     t->jobdrop = 0;
     if (t->cur_fcf == t->drop_fcf && t->drop_n) { t->drop_n--; t->jobdrop = t->drop_how ? 2 : 1; t->nbit = 0; }
 }
@@ -1288,6 +1290,8 @@ static void h_line(void *u, t30_line what, fp_mode mode, int sh)
     } else if (what == T30_LINE_SEND) H.fcf = -1;
 }
 static void h_end(void *u, int good, long rows, long bad) { (void)u; (void)rows; (void)bad; H.got_any++; H.got_good += good; }
+static void h_end_stop(void *u, int good, long rows, long bad) { h_end(u, good, rows, bad); if (good) t30_stop(H.s); }
+static void h_write_stop(void *u, const uint8_t *b, int n) { (void)u; (void)b; (void)n; t30_stop(H.s); }
 static void h_begin(void *u, const t30_page *p) { (void)u; if (H.begun < 16) H.again[H.begun] = p->again; H.begun++; }
 static void h_write(void *u, const uint8_t *b, int n)
 {
@@ -1383,6 +1387,7 @@ static int h_peek(void *u, t30_page *p)
     *p = q;
     return 1;
 }
+static int h_peek_more(void *u, t30_page *p) { (void)u; { int one = 1; return h_peek(&one, p); } }
 static void h_rewind(void *u) { (void)u; raw_pos = 0; }
 static int h_left;
 static t30_cfg h_sender(int pages)
@@ -1557,6 +1562,12 @@ static void test_by_hand(void)
     h_tick();
     CHECK(H.s->have_dcs, "DCS after a signal without a frame");
 
+    /* peek_page spoke of a page, the far end was told of it (MPS), and
+     * next_page has none: the document did not go out whole */
+    c = h_sender(1); c.peek_page = h_peek_more; h_init(&c); h_upto_page(dis_plain, 3);
+    CHECK(h_until(F_MPS, 60), "MPS"); h_say(F_MCF, NULL, 0);
+    h_finish(10, T30_PAGE_LOST, "a page less than was said"); CHECK(t30_pages(H.s) == 1, "pages");
+
     /* what t30_init refuses */
     {
         t30_pump p = { NULL, h_line, NULL };
@@ -1726,6 +1737,14 @@ static void test_receiver(void)
     h_run(2500);
     CHECK(H.fcf == 0, "damaged DCS: %02x", H.fcf);
 
+    /* CRP when nothing was answered to this DCS yet: no frame of FCF 0, and
+     * not the answer to the page before */
+    h_receiver(1, ecm, 4);
+    h_flags(20); h_fcd(0, 256); h_rcp(); h_signal();
+    CHECK(h_post(F_PPS, F_EOM, 0, 0, 1) == F_MCF, "MCF: %02x", H.fcf);
+    h_cmd(F_DCS, ecm, 4); H.fcf = 0; H.sends = 0; h_cmd(F_CRP, NULL, 0); h_run(2000);
+    CHECK(H.sends == 0, "CRP after a DCS: %02x", H.fcf);
+
     /* a signal that is cut off in a frame, then one of flags alone: no
      * command was damaged, and nothing is kept from one to the other */
     h_receiver(0, plain, 3);
@@ -1753,6 +1772,34 @@ static void test_receiver(void)
         CHECK(h_post(F_PPS, F_EOP, 0, 0, 2) == F_PPR, "PPR");
         CHECK(H.mode == FP_V17_12000 && H.sh == 1, "after the page: mode %d short %d", H.mode, H.sh);
     }
+
+    /* The program was told that a page is good, and stops the call a little
+     * later: MCF goes out before DCN. Not so when it stops in page_end, where
+     * it says that it cannot keep the page, nor when the page's end is still
+     * to be judged */
+    for (i = 0; i < 6; i++) {
+        t30_end e;
+        h_receiver(i & 1, i & 1 ? ecm : plain, i & 1 ? 4 : 3);
+        if (i < 2) H.s->cfg.page_end = h_end_stop;
+        if (i & 1) { h_flags(20); h_fcd(0, 256); h_rcp(); } else h_rows(30, i < 4);
+        h_signal();
+        H.sends = 0; H.fcf = 0;
+        if (i & 1) { static const uint8_t f[4] = { 0x4F, 0, 0, 0 }; h_cmd(F_PPS, f, 4); } else h_cmd(F_MPS, NULL, 0);
+        if (i >= 2) { h_run(i < 4 ? 500 : 60); t30_stop(H.s); }
+        n = 0;
+        { long end = H.now + 8 * 4000; while (H.now < end && t30_ended(H.s) == T30_RUNNING) { h_tick(); if (H.fcf == F_MCF && H.over && H.over - H.t0 > 1150 * 8) n = 1; } }
+        e = t30_ended(H.s);
+        CHECK(e == T30_OUR_STOP && H.fcf == F_DCN && n == (i >= 2 && H.got_good == 1) && t30_pages(H.s) == n,
+              "stop %d: ended %d, %d good, MCF %d, counted %d", i, e, H.got_good, n, t30_pages(H.s));
+    }
+
+    /* a stop in write: the program may have kept nothing after it, and the
+     * page is not good (docs/fax.md) */
+    h_receiver(1, ecm, 4);
+    H.s->cfg.write = h_write_stop;
+    h_flags(20); h_fcd(0, 256); h_rcp(); h_signal();
+    h_post(F_PPS, F_EOP, 0, 0, 1);
+    CHECK(H.fcf == F_DCN && H.got_any == 1 && !H.got_good && !t30_pages(H.s), "stop in write: %02x, %d good", H.fcf, H.got_good);
 
     /* DCS for ever: 30 minutes */
     h_receiver(0, plain, 3);
@@ -2011,6 +2058,25 @@ static void test_v34_line(void)
         if (rn(3) == 0) (t == &C.a ? &C.b : &C.a)->retrain_at = t->retrain_at + (long)rn(4000);
         C.delay[0] = 5 + (int)rn(300); C.delay[1] = 5 + (int)rn(300);
         call_run(400);
+        v34_well(name);
+    }
+    /* the receiver's pump starts anew while its answer to a block goes out,
+     * and a little after: at any delay each block is there, or asked for */
+    for (k = 5; k <= 80; k += 5) for (n = 40; n < 70; n += 3 * SHORT_STEP(3)) {
+        long begun = 0;
+        int pass;
+        snprintf(name, sizeof name, "V.34, retrain %d ms into MCF, delay %d", n, k);
+        for (pass = 0; pass < 2; pass++) {
+            const uint32_t seed = rnd_state;
+            v34_new(); CB.ecm = 2;                          /* blocks of 16 kB */
+            C.delay[0] = C.delay[1] = k;
+            add_page(1728, 8031, 3850, T4_MMR, 160, 60); std_page();
+            mcf_at = 0;
+            if (pass) C.b.retrain_at = begun + n * 8;
+            call_run(400);
+            begun = mcf_at;
+            if (!pass) rnd_state = seed;
+        }
         v34_well(name);
     }
     /* the control channel brings only nonsense and its pump sees nothing
@@ -2668,6 +2734,28 @@ static void test_v34_by_hand(void)
     for (i = 0; i < 40 && t30_ended(G.s) == T30_RUNNING; i++) { g_ev(T30_EV_RETRAIN, 0); g_run(500); g_ev(T30_EV_CC_UP, 14400); g_run(500); }
     CHECK(i > 15 && i < 40 && t30_ended(G.s) == T30_LOST, "retrains for ever: %d, ended %d", i, t30_ended(G.s));
 
+    /* the control channel goes just as MCF is out: the far end may have it, and
+     * have sent the next block by the time the channel is back. Said once more
+     * then, MCF would be taken for that block's. Who did not hear it asks */
+    g_receiver();
+    g_block(3, -1, 0, 1); g_ev(T30_EV_CC_UP, 14400); g_run(5);
+    { static const uint8_t pps[4] = { 0, 0, 0, 2 }; g_frame(F_PPS | 0x80, pps, 4); }
+    g_run(58); g_ev(T30_EV_RETRAIN, 0);
+    CHECK(G.s->conf && G.written == 192, "a block confirmed");
+    g_run(500); i = G.seen[F_MCF]; g_ev(T30_EV_CC_UP, 14400); g_run(1000);
+    CHECK(G.seen[F_MCF] == i, "MCF without a command before it");
+    g_pps(0, 0, 0, 3);
+    CHECK(G.seen[F_MCF] == i + 1 && G.written == 192, "MCF on demand");
+
+    /* an MCF that comes before our PPS is out is not to it */
+    g_sender(1); g_frame(F_CFR, g_dcs, 0); g_run(20);
+    g_page(10000000); g_ev(T30_EV_PC_DOWN, 0); g_run(5); g_ev(T30_EV_CC_UP, 14400); g_run(10);
+    CHECK(!G.seen[F_PPS], "PPS is under way");
+    g_frame(F_MCF, g_dcs, 0); g_run(200);
+    CHECK(G.seen[F_PPS] == 1 && t30_pages(G.s) == 0 && t30_ended(G.s) == T30_RUNNING, "an MCF from before: %d pages", t30_pages(G.s));
+    g_frame(F_MCF, g_dcs, 0); g_run(1000);
+    CHECK(t30_pages(G.s) == 1 && t30_ended(G.s) == T30_OK, "its own MCF: %d", t30_ended(G.s));
+
     /* sending. A block that breaks off: PPS counts all of it, and the page
      * goes on with the next block, not in the middle of this one */
     g_sender(1); raw_n = 70000; g_frame(F_CFR, g_dcs, 0); g_run(20);
@@ -3042,7 +3130,8 @@ static void z_tick(void)
         Z.k = Z.brief = 0;
         Z.plan = 0;
         if (Z.q) { Z.pc++; Z.bc = 0; } else Z.bc++;
-    }
+    } else if (Z.was_id >= 0 && Z.s->conf && (Z.s->cpc << 8 | Z.s->cbc) != Z.was_id)
+        Z.was_id = -1;                  /* behind a hole nothing is given of a block, but it is the last one now */
     if (eor && Z.s->resp == F_ERR && (Z.s->st == ZS_GAP || Z.s->st == ZS_TAIL) && Z.serial > Z.since) {   /* a block given up of which it did not know the size */
         Z.gap = 1;
         Z.since = Z.serial;
@@ -3491,6 +3580,25 @@ static void test_given_up(void)
     h_receiver(1, gu_ecm, 4);
     CHECK(gu_block(1, F_MPS, 255, 0) && gu_block(1, F_EOP, 0, 0), "255, 0");
     gu_is("00", 2, T30_OK, "page 256");
+
+    /* a block's number left out, or a page's in the middle of one: a sender
+     * that took an answer for another block's. What is there is not whole */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0) && gu_block(1, F_MPS, 0, 2) && gu_block(1, F_EOP, 1, 0), "blocks 0 and 2, page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "block 1 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_MPS, 0, 0) && gu_block(1, F_EOP, 1, 1), "page 2 from its second block");
+    gu_is("00", 1, T30_PAGE_REJECTED, "block 0 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 0) && gu_block(1, 0, 1, 0) && gu_block(1, F_EOP, 1, 1), "a block of page 1, then page 2");
+    gu_is("00", 1, T30_PAGE_LOST, "the rest of page 1 never came");
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, 0, 0, 255) && gu_block(1, F_EOP, 0, 0), "block 255, 0");
+    gu_is("0", 1, T30_OK, "block 256");
+    /* the last block once more is no other */
+    h_receiver(1, gu_ecm, 4);
+    CHECK(gu_block(1, F_EOP, 0, 0) && gu_block(1, F_EOP, 0, 0) && H.ndata == 3 * 256, "a page twice");
+    gu_is("0", 1, T30_OK, "a page twice");
 
     /* without ECM: refused with more to come, it may be that page or the next */
     h_receiver(0, gu_plain, 3);

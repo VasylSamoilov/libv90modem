@@ -87,10 +87,10 @@
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
     digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 55
     retrain 6.11 s after the caller went (why 3), rate lowered 0 time(s)
-  the caller gone, a reorder tone: state 16 err 0, data at 2.95 s, down 50666 bit/s (139726 bits, 0 bad), up 31200 bit/s (85488 bits, 26750 bad), up SNR 45.1 dB
+  the caller gone, a reorder tone: state 16 err 0, data at 2.95 s, down 50666 bit/s (138738 bits, 0 bad), up 31200 bit/s (84942 bits, 26474 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
-    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 152
-    retrain 6.84 s after the caller went (why 3), rate lowered 0 time(s)
+    digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 14, mse 148
+    retrain 6.82 s after the caller went (why 3), rate lowered 0 time(s)
   the caller gone, noise RMS 2000, the call's retrain for an unanswered Rd spent: state 17 err 11, data at 2.95 s, down 50666 bit/s (103094 bits, 0 bad), up 31200 bit/s (62946 bits, 15350 bad), up SNR 45.1 dB
     peer: up state 14, down state 6; sdbar 1 jd 9 jd' 1 ri 1 ribar 1 mp 1 mp' 0 ed 0
     digital: rxmode 5, s_events 2, cpt 1 cp 0 cp' 0 e 0, tx signal 0, mse 72

@@ -93,12 +93,18 @@ static void from_srgb(const t43_pix *p, const uint8_t *px, int v[3])
 
 /* 7.3.1.1 */
 static unsigned to_gray(unsigned v) { return v ^ v >> 1; }
-static unsigned from_gray(unsigned v)
+
+/* eight planes' octets, the first highest, to eight pixels' values, the first
+ * highest, or back: a bit's row and column change places */
+static uint64_t turn(uint64_t x)
 {
-    v ^= v >> 8;
-    v ^= v >> 4;
-    v ^= v >> 2;
-    return v ^ v >> 1;
+    uint64_t t;
+    t = (x ^ x >> 7) & 0x00aa00aa00aa00aau;
+    x ^= t ^ t << 7;
+    t = (x ^ x >> 14) & 0x0000cccc0000ccccu;
+    x ^= t ^ t << 14;
+    t = (x ^ x >> 28) & 0x00000000f0f0f0f0u;
+    return x ^ t ^ t << 28;
 }
 
 /* ---- to send ---- */
@@ -247,26 +253,34 @@ static void stripe_out(t43_enc_t *e)
 int t43_enc_row(t43_enc_t *e, const uint8_t *row)
 {
     const t43_pix *k = &e->pix;
-    int x, i, b, p, lab = k->type >= T43_GREY;
+    int x, i, j, b, p, v[3] = { 0, 0, 0 }, lab = k->type >= T43_GREY;
     if (!row || e->done || e->rows == (e->cfg.height ? e->cfg.height : 0x7fffffff)) return T43_EARG;
     if (is_pal(k->type))
         for (x = 0; x < e->cfg.width; x++)
             if (((k->wide ? be16(row + 2 * x) : row[x]) & ((1l << k->bits[0]) - 1)) >= e->cfg.entries) return T43_EARG;
     if (e->held == e->cap) stripe_out(e);               /* only now is it sure that it is not the last */
-    for (p = 0; p < k->planes; p++) memset(enc_line(e, p, e->held), 0, e->octets);
-    for (x = 0; x < e->cfg.width; x++) {
-        int v[3] = { 0, 0, 0 };
-        if (lab && k->space == T43_SRGB) {
-            from_srgb(k, row, v);
-            row += k->ncomp;
-        } else {
-            for (i = 0; i < k->ncomp; i++, row += k->wide ? 2 : 1) v[i] = k->wide ? be16(row) : *row;
+    for (x = 0; x < e->cfg.width; x += 8) {
+        uint64_t hi[3] = { 0, 0, 0 }, lo[3] = { 0, 0, 0 };      /* eight pixels' values */
+        for (j = 0; j < 8; j++) for (i = 0; i < k->ncomp; i++) {
+            unsigned g = 0;
+            if (x + j < e->cfg.width) {
+                if (!i && !(lab && k->space == T43_SRGB)) {
+                    for (b = 0; b < k->ncomp; b++, row += k->wide ? 2 : 1) v[b] = k->wide ? be16(row) : *row;
+                } else if (!i) {        /* as the pixel before it: most of a page of text is */
+                    if (!(x + j) || row[0] != row[-k->ncomp] || (k->ncomp == 3 && (row[1] != row[-2] || row[2] != row[-1]))) from_srgb(k, row, v);
+                    row += k->ncomp;
+                }
+                g = (unsigned)v[i] & ((1u << k->bits[i]) - 1);
+                if (lab) g = to_gray(g);
+            }
+            hi[i] = hi[i] << 8 | g >> 8;
+            lo[i] = lo[i] << 8 | (g & 0xff);
         }
         for (i = p = 0; i < k->ncomp; i++) {
-            unsigned g = (unsigned)v[i] & ((1u << k->bits[i]) - 1);
-            if (lab) g = to_gray(g);
+            hi[i] = k->bits[i] > 8 ? turn(hi[i]) : 0;
+            lo[i] = turn(lo[i]);
             for (b = k->bits[i] - 1; b >= 0; b--, p++)
-                if (g >> b & 1) enc_line(e, p, e->held)[x >> 3] |= (uint8_t)(0x80 >> (x & 7));
+                enc_line(e, p, e->held)[x >> 3] = (uint8_t)(b > 7 ? hi[i] >> 8 * (b - 8) : lo[i] >> 8 * b);
         }
     }
     e->held++;
@@ -488,17 +502,23 @@ static int row_out(t43_dec_t *d)
     const uint8_t *pal = d->work + d->coders;
     size_t next = (size_t)d->cap * d->octets;
     uint8_t *px = d->rowbuf;
-    int x, i, j, b, w = d->info.width;
+    const int gray = k->type >= T43_GREY, each = k->type == T43_GREY ? 1 : 3;
+    int x, i, j, b, w = d->info.width, was[3] = { -1, 0, 0 };
     for (x = 0; x < w; x += 8) {
         const uint8_t *in = line + (x >> 3);
-        unsigned v[3][8];
-        memset(v, 0, sizeof v);
-        for (i = 0; i < k->ncomp; i++)
-            for (b = 0; b < k->bits[i]; b++, in += next)
-                for (j = 0; j < 8; j++) v[i][j] = v[i][j] << 1 | (*in >> (7 - j) & 1u);
+        uint64_t hi[3] = { 0, 0, 0 }, lo[3] = { 0, 0, 0 };      /* eight pixels' values */
+        for (i = 0; i < k->ncomp; i++) {
+            unsigned o = 0;
+            for (b = k->bits[i] - 1; b >= 0; b--, in += next) {
+                o = gray ? o ^ *in : *in;       /* 7.3.1.1's code undone, eight pixels at once */
+                if (b > 7) hi[i] = hi[i] << 8 | o; else lo[i] = lo[i] << 8 | o;
+            }
+            hi[i] = k->bits[i] > 8 ? turn(hi[i]) : 0;
+            lo[i] = turn(lo[i]);
+        }
         for (j = 0; j < 8 && x + j < w; j++) {
-            int n[3];
-            for (i = 0; i < 3; i++) n[i] = (int)(k->type >= T43_GREY ? from_gray(v[i][j]) : v[i][j]);
+            int n[3] = { 0, 0, 0 };
+            for (i = 0; i < k->ncomp; i++) n[i] = (int)((hi[i] >> 8 * (7 - j) & 0xff) << 8 | (lo[i] >> 8 * (7 - j) & 0xff));
             if (is_pal(k->type) && n[0] >= d->info.entries) return T43_EDATA;
             if (k->space == T43_RAW) {
                 for (i = 0; i < k->ncomp; i++) {
@@ -508,9 +528,12 @@ static int row_out(t43_dec_t *d)
                 continue;
             }
             if (is_pal(k->type)) memcpy(px, pal + 3 * (size_t)n[0], 3);
-            else if (k->type >= T43_GREY) to_srgb(k, n, px);
+            else if (n[0] == was[0] && n[1] == was[1] && n[2] == was[2])       /* as the pixel before it */
+                for (i = 0; i < each; i++) px[i] = px[i-each];
+            else if (gray) to_srgb(k, n, px);
             else primaries(k->type, n[0], px);
-            px += k->type == T43_GREY ? 1 : 3;
+            for (i = 0; i < 3; i++) was[i] = n[i];
+            px += each;
         }
     }
     d->rows++;
