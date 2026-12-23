@@ -13,6 +13,7 @@
 #define INFOH_BITS 51           /* Table 22 */
 #define FLOOR_DB10 360          /* noise that follows the signal: 36 dB under it at best */
 #define HI_DB10 10              /* the high carrier must be better by 1 dB */
+#define LOOK_EVERY 4            /* samples from one look at the band to the next */
 #define PRE_DB10 2              /* a pre-emphasis filter must gain 0.2 dB */
 #define TRN_35MS 30             /* TRN asked for: 1.05 s */
 #define LIMIT_MS 20000          /* the whole of phase 2 */
@@ -115,32 +116,19 @@ static int floor_db10(int sdr, int r)
     return probe_db10((int64_t)1 << 40, q + ovl / db10_lin(20 * r));
 }
 
-typedef struct { int snr[PROBE_NBIN + 1], lvl[PROBE_NBIN + 1], share[PROBE_NBIN + 1], sdr; } probed;
-
-/* symbol rate k with r dB less power: what the equaliser would have, 0.1 dB,
- * on the better carrier with the best filter; -1: the source cannot send it */
-static int choose(const fp34_p2_t *p, const probed *q, int k, int r, int filters, int *hi, int *pre)
+/* the source can send symbol rate k on carrier c */
+static int can_send(const fp34_p2_t *p, int k, int c)
 {
     const info0_t *i = &p->far;
-    int c, idx, ok[2], cs[2] = { -1, -1 }, cp[2] = { 0, 0 }, f = floor_db10(q->sdr, r);
-    if (!((p->sr_mask >> k) & 1) && k != 0) return -1;      /* (2400 is every modem's) */
-    ok[0] = k == 0 ? 1 : k == 1 ? i->sr2743 : k == 2 ? i->sr2800 : k == 3 ? i->lo3000 : k == 4 ? i->lo3200
-          : i->sr3429 && i->allow3429;
-    ok[1] = k == 3 ? i->hi3000 : k == 4 ? i->hi3200 : k == 5 ? 0 : ok[0];
-    if (!ok[0] && !ok[1]) return -1;
-    for (c = 0; c < 2; c++) {
-        int none;
-        if (!ok[c]) continue;
-        cs[c] = none = band(q->snr, q->lvl, k, c, 0, r, f, q->share);
-        for (idx = 1; filters && idx <= 10; idx++) {
-            int v = band(q->snr, q->lvl, k, c, idx, r, f, q->share);
-            if (v > cs[c]) { cs[c] = v; cp[c] = idx; }
-        }
-        if (cs[c] <= none + PRE_DB10) { cs[c] = none; cp[c] = 0; }
+    if (!((p->sr_mask >> k) & 1) && k != 0) return 0;       /* (2400 is every modem's) */
+    switch (k) {
+    case 0:  return 1;
+    case 1:  return i->sr2743;
+    case 2:  return i->sr2800;
+    case 3:  return c ? i->hi3000 : i->lo3000;
+    case 4:  return c ? i->hi3200 : i->lo3200;
+    default: return !c && i->sr3429 && i->allow3429;
     }
-    *hi = !ok[0] || (ok[1] && cs[1] > cs[0] + HI_DB10);
-    *pre = cp[*hi];
-    return cs[*hi];
 }
 
 /* the rate at that SNR: whole steps of 2400 bit/s under the ceilings first,
@@ -157,42 +145,66 @@ static int32_t score(const fp34_p2_t *p, int k, int snr)
     return (int32_t)(n > top ? top : n < 1 ? 1 : n) * 4096 + fine;
 }
 
-static void decide(fp34_p2_t *p)
+/* The choice is some 200 looks at the band, more work than all else in many
+ * blocks: it goes one look at a time while our tone is on, before INFOh. */
+static void choice_begin(fp34_p2_t *p)
 {
-    probed q;
-    int m, r, k, hi, pre, best_r = 0;
-    int32_t best = -1;
+    fp34_choice_t *q = &p->ch;
+    int m;
     int64_t ptot = 0, gap = 0;
-    for (m = 0; m <= PROBE_NBIN; m++) q.snr[m] = q.lvl[m] = 0;
+    memset(q, 0, sizeof *q);
     for (m = 1; m <= PROBE_NBIN; m++) {
         int snr, lvl;
         int64_t pw;
         proberx_bin(&p->prx, m, &snr, &lvl, &pw);
-        if (probe_has_tone(m)) { q.snr[m] = snr; q.lvl[m] = lvl; ptot += pw; } else gap += pw;
+        if (probe_has_tone(m)) { q->snr[m] = snr; q->lvl[m] = lvl; ptot += pw; } else gap += pw;
     }
-    q.sdr = gap > 0 ? probe_db10(ptot * 12, gap * 80) : 600;
-    if (q.sdr > 600) q.sdr = 600;
-    if (q.sdr < 0) q.sdr = 0;
-    band_shares(q.lvl, q.share);
-    for (r = 0; r <= (p->far.pwr_reduce ? 7 : 0); r++) {
-        int32_t s = -1;
-        for (k = 0; k < 6; k++) {
-            int v = choose(p, &q, k, r, 0, &hi, &pre);
-            int32_t c = v < 0 ? -1 : score(p, k, v);
-            if (c > s) s = c;
-        }
-        if (s > best + 4) { best = s; best_r = r; }     /* less power has to be worth something */
+    q->sdr = gap > 0 ? probe_db10(ptot * 12, gap * 80) : 600;
+    if (q->sdr > 600) q->sdr = 600;
+    if (q->sdr < 0) q->sdr = 0;
+    band_shares(q->lvl, q->share);
+    q->floor = floor_db10(q->sdr, 0);
+    q->s = q->best = -1;
+    q->sr = p->line.sr; q->hi = p->line.hi; q->pre = p->line.preemph;
+    q->on = 1;
+}
+
+/* One look: symbol rate k with r dB less power on carrier c with filter idx,
+ * what the equaliser would have (0.1 dB). First the power, without filters;
+ * then, at that power, the symbol rate, its better carrier and best filter. */
+static void choice_step(fp34_p2_t *p)
+{
+    fp34_choice_t *q = &p->ch;
+    int c = q->c, hi, v;
+    int32_t sc;
+    if (!can_send(p, q->k, c)) { q->cs[c] = -1; q->cp[c] = 0; }
+    else {
+        v = band(q->snr, q->lvl, q->k, c, q->idx, q->r, q->floor, q->share);
+        if (q->idx == 0) { q->none = q->cs[c] = v; q->cp[c] = 0; }
+        else if (v > q->cs[c]) { q->cs[c] = v; q->cp[c] = q->idx; }
+        if (q->filters && ++q->idx <= 10) return;
+        if (q->cs[c] <= q->none + PRE_DB10) { q->cs[c] = q->none; q->cp[c] = 0; }
     }
-    best = -1;
-    p->line.pwr_red = (uint8_t)best_r;
-    for (k = 0; k < 6; k++) {
-        int v = choose(p, &q, k, best_r, 1, &hi, &pre);
-        int32_t c = v < 0 ? -1 : score(p, k, v);
-        if (c <= best) continue;
-        best = c;
-        p->line.sr = (uint8_t)k; p->line.hi = (uint8_t)hi; p->line.preemph = (uint8_t)pre;
+    q->idx = 0;
+    if (++q->c < 2) return;
+    q->c = 0;
+    hi = !can_send(p, q->k, 0) || (can_send(p, q->k, 1) && q->cs[1] > q->cs[0] + HI_DB10);
+    sc = q->cs[hi] < 0 ? -1 : score(p, q->k, q->cs[hi]);
+    if (!q->filters) { if (sc > q->s) q->s = sc; }
+    else if (sc > q->best) { q->best = sc; q->sr = q->k; q->hi = hi; q->pre = q->cp[hi]; }
+    if (++q->k < 6) return;
+    q->k = 0;
+    if (!q->filters) {
+        if (q->s > q->best + 4) { q->best = q->s; q->best_r = q->r; }   /* less power has to be worth something */
+        q->s = -1;
+        if (++q->r > (p->far.pwr_reduce ? 7 : 0)) { q->r = q->best_r; q->best = -1; q->filters = 1; }
+        q->floor = floor_db10(q->sdr, q->r);
+        return;
     }
+    p->line.pwr_red = (uint8_t)q->best_r;
+    p->line.sr = (uint8_t)q->sr; p->line.hi = (uint8_t)q->hi; p->line.preemph = (uint8_t)q->pre;
     p->line.trn_len = TRN_35MS; p->line.trn16 = 0;
+    q->on = 0;
 }
 
 /* ---- the far tone's reversal, at the source ----
@@ -239,6 +251,7 @@ int16_t fp34_p2_tick(fp34_p2_t *p, int16_t x)
     if (p->state == P2H_DONE || p->state == P2H_FAILED) return dpsktx_tick(&p->tx);
     if (++p->t_all > MS(LIMIT_MS)) { dpsktx_off(&p->tx); p->probing = 0; go(p, P2H_FAILED); }
     if (p->source) tone_power(p, x);
+    if (p->ch.on && p->t % LOOK_EVERY == 0) choice_step(p);
 
     switch (p->state) {
     case P2H_INFO0:
@@ -291,7 +304,7 @@ int16_t fp34_p2_tick(fp34_p2_t *p, int16_t x)
         if (p->now < p->probe_from) break;
         proberx_tick(&p->prx, x);
         if (p->prx.nblk >= PROBE_BLOCKS) {
-            decide(p);
+            choice_begin(p);
             dpsktx_on(&p->tx);
             go(p, P2H_WAIT_TONE);
         }
@@ -302,7 +315,10 @@ int16_t fp34_p2_tick(fp34_p2_t *p, int16_t x)
         break;
 
     case P2H_INFOH:
-        if (p->t == MS(25)) send_infoh(p);
+        if (p->t == MS(25)) {
+            if (p->ch.on) { p->t--; break; }    /* not chosen yet */
+            send_infoh(p);
+        }
         if (p->t < MS(25)) break;
         if (dpsktx_busy(&p->tx)) p->t = MS(25);
         else if (p->t == MS(25) + TX_FLUSH) dpsktx_off(&p->tx);
