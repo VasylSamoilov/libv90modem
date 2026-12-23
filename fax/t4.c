@@ -397,7 +397,12 @@ static int step_eol(t4_dec_t *d)
         }
         d->last = 0x8000;
         if (d->zeros < 11) { d->zeros = 0; continue; }
-        if (d->have != HAVE_NONE) { give_row(d, d->have == HAVE_BAD); d->eols = 0; }
+        /* what does not decode ahead of the page's first EOL is no row: the
+         * end of the training, which a modem may hand over with the page */
+        if (d->have == HAVE_ROW || (d->have == HAVE_BAD && (d->rows || d->eols))) {
+            give_row(d, d->have == HAVE_BAD);
+            d->eols = 0;
+        }
         if (++d->eols == 6) { d->ended = 1; d->state = ST_DONE; }
         else if (d->coding == T4_MR) { d->have = HAVE_NONE; d->state = ST_TAG; }
         else start_row(d, 0);

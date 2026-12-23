@@ -331,9 +331,11 @@ static seen_t plain_decode(t4_coding coding, int w, const char *s, long n)
                 if (eol ? z < 11 || i != end - 1 : i != end) used = -1;
             }
             if (used >= 0) memcpy(good, p, (size_t)w);
-            see(&o, good, w, used < 0);
-            known = used >= 0;
-            eols = 0;
+            if (used >= 0 || !eol || o.rows || eols) {  /* else not yet the page */
+                see(&o, good, w, used < 0);
+                known = used >= 0;
+                eols = 0;
+            }
         }
         at = end;
         if (!eol) break;
@@ -621,6 +623,26 @@ static void variants(void)
                 check(s.rows == 20 && s.bad == 0, "variants: all rows good", s.rows, s.bad);
                 check(s.ended == !(how & NO_RTC), "variants: the end", s.ended, how);
             }
+    /* what the line carried ahead of the first EOL (idle ones: a USR 56K hands
+     * them over) is no row. One gone wrong after that EOL is, and in MR it
+     * takes the row coded against it along */
+    for (c = 0; c < 2; c++)
+        for (cut = 1; cut <= 200; cut++) {
+            make_page(1728, 5, 20);
+            plain_page(all[c], 1728, 5, 2, 0, 0);
+            memmove(tx + cut, tx, (size_t)tx_n);
+            memset(tx, '1', (size_t)cut);
+            tx_n += cut;
+            s = both(all[c], 1728, tx, tx_n, "ones first");
+            check(s.rows == 5 && s.bad == 0 && s.ended, "ones first: rows", s.rows, s.bad);
+        }
+    for (c = 0; c < 2; c++) {
+        make_page(1728, 5, 0);
+        plain_page(all[c], 1728, 5, 2, 0, 0);
+        memset(tx + (c ? 13 : 12), '1', 9);
+        s = both(all[c], 1728, tx, tx_n, "a bad first row");
+        check(s.rows == 5 && s.bad == 1 + c && s.ended, "a bad first row: rows", s.rows, s.bad);
+    }
     /* the end cut short anywhere: no row more or less, and no bad one */
     for (c = 0; c < 3; c++) {
         make_page(1728, 10, 20);

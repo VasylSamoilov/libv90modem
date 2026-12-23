@@ -1,12 +1,12 @@
-  MH    ,   1 bit  hit, 400 times: 398 bad rows, 2 wrong rows given as good, 2 hits not seen
-  MH    ,   1 bit  hit, 400 times: 400 bad rows, 1 wrong rows given as good, 1 hits not seen
-  MH    ,   8 bits hit, 400 times: 403 bad rows, 3 wrong rows given as good, 3 hits not seen
-  MH    ,  60 bits hit, 400 times: 411 bad rows, 1 wrong rows given as good, 1 hits not seen
-  MH    , 400 bits hit, 400 times: 451 bad rows, 0 wrong rows given as good, 0 hits not seen
-  MR K 4,   1 bit  hit, 400 times: 823 bad rows, 162 wrong rows given as good, 70 hits not seen
-  MR K 4,   1 bit  hit, 400 times: 840 bad rows, 147 wrong rows given as good, 61 hits not seen
-  MR K 4,   8 bits hit, 400 times: 961 bad rows, 65 wrong rows given as good, 27 hits not seen
-  MR K 4,  60 bits hit, 400 times: 1006 bad rows, 11 wrong rows given as good, 5 hits not seen
-  MR K 4, 400 bits hit, 400 times: 1117 bad rows, 0 wrong rows given as good, 0 hits not seen
-  the longest row met: 3299 octets of T4_ENC_MAX's 5888
-test_t4: 856770 checks, 0 failures
+  MH    ,   1 bit  hit, 400 times: 403 bad rows, 1 wrong rows given as good, 1 hits not seen
+  MH    ,   1 bit  hit, 400 times: 403 bad rows, 2 wrong rows given as good, 2 hits not seen
+  MH    ,   8 bits hit, 400 times: 401 bad rows, 4 wrong rows given as good, 4 hits not seen
+  MH    ,  60 bits hit, 400 times: 404 bad rows, 0 wrong rows given as good, 0 hits not seen
+  MH    , 400 bits hit, 400 times: 448 bad rows, 0 wrong rows given as good, 0 hits not seen
+  MR K 4,   1 bit  hit, 400 times: 870 bad rows, 144 wrong rows given as good, 63 hits not seen
+  MR K 4,   1 bit  hit, 400 times: 837 bad rows, 140 wrong rows given as good, 67 hits not seen
+  MR K 4,   8 bits hit, 400 times: 953 bad rows, 50 wrong rows given as good, 19 hits not seen
+  MR K 4,  60 bits hit, 400 times: 997 bad rows, 12 wrong rows given as good, 5 hits not seen
+  MR K 4, 400 bits hit, 400 times: 1119 bad rows, 0 wrong rows given as good, 0 hits not seen
+  the longest row met: 3329 octets of T4_ENC_MAX's 5888
+test_t4: 858304 checks, 0 failures
