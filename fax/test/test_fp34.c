@@ -36,12 +36,13 @@ typedef struct {                /* one call */
     int src_calls, blocks, late, gap_ms, limit_s;
     fp34_cfg cfg, cfg2;         /* the source's, the recipient's */
     int cut_at[2], cut_n[2];    /* silence instead of the signal: [0] towards the caller, in samples */
+    int hiss;                   /* ... or loud noise in its place */
     int slip_at[2], slip_n[2];  /* the delay changes by so much */
     int rates_at, rates, retrain_at, control_at, by_source;
 } call_t;
 
 static side_t A, C;             /* answers, calls */
-static struct { uint8_t sent[MAXB], got[MAXB]; int n, nb, ok, bad, asked; int32_t now; uint32_t lf; } S;
+static struct { uint8_t sent[MAXB], got[MAXB]; int n, nb, ok, bad, asked; int32_t now, prim; uint32_t hs; uint32_t lf; } S;
 static const call_t *K;
 static int16_t dl[2][4000];
 static int di[2], dd[2];
@@ -105,7 +106,8 @@ static int16_t net(int w, int16_t x)
     dl[w][di[w] % 4000] = x;
     y = dl[w][(di[w] + 4000 - dd[w]) % 4000];
     di[w]++;
-    return S.now >= K->cut_at[w] && S.now < K->cut_at[w] + K->cut_n[w] ? 0 : y;
+    if (S.now < K->cut_at[w] || S.now >= K->cut_at[w] + K->cut_n[w]) return y;
+    return K->hiss ? (int)(rnd(&S.hs) & 16383) - 8192 : 0;
 }
 
 static double caller(void *u, double rx)
@@ -146,6 +148,7 @@ static void run(const call_t *k)
         if (s->pend && S.now >= s->due) {
             if (S.ok + S.bad >= k->blocks || s->blocks >= 3 * k->blocks) break;
             s->pend = fp34_primary(&s->p) != 0;
+            if (!s->pend && !S.prim) S.prim = S.now;
         }
         if (k->rates_at && S.now == k->rates_at) CHECK_EQ_I(fp34_rates(&w->p, k->rates), 0);
         if (k->retrain_at && S.now == k->retrain_at) S.asked = fp34_retrain(&w->p) == 0;
@@ -471,6 +474,24 @@ static void t_packets(int part)
     }
 }
 
+/* a block whose beginning never arrives: the recipient waits for its end,
+ * and the next one comes at a lower rate */
+static void t_unheard(int part)
+{
+    call_t k;
+    int rate, blocks;
+    plain(&k, part & 1); run(&k);
+    CHECK_EQ_I(trouble(), 0);
+    rate = fp34_rate(&A.p); blocks = (part & 1 ? &C : &A)->blocks;
+    k.hiss = part >> 1;         /* from the silence before the block on */
+    k.cut_at[part & 1] = S.prim + MS(k.hiss ? 220 : 120); k.cut_n[part & 1] = MS(300);
+    run(&k);
+    CHECK_EQ_I(A.dead + C.dead, 0); CHECK_EQ_I(S.ok, 2); CHECK_EQ_I(S.bad, 0);
+    CHECK_EQ_I((part & 1 ? &C : &A)->blocks, blocks + 1);
+    CHECK_EQ_I(A.cnt[FP34_EV_RETRAIN] + C.cnt[FP34_EV_RETRAIN], 0);
+    CHECK_EQ_I(fp34_rate(&A.p), rate - 2400); CHECK_EQ_I(fp34_rate(&C.p), rate - 2400);
+}
+
 static void t_long(int part)    /* the line gone for seconds; for good */
 {
     static const int at[4] = { 3500, 5700, 6100, 6800 };
@@ -521,6 +542,7 @@ int main(int argc, char **argv)
         { t_rates, 0 }, { t_rates, 1 }, { t_rates, 2 }, { t_rates, 3 }, { t_rates, 4 }, { t_rates, 5 },
         { t_lines, 0 }, { t_lines, 1 }, { t_packets, 0 }, { t_packets, 1 }, { t_packets, 2 }, { t_packets, 3 },
         { t_long, 0 }, { t_long, 1 }, { t_requests, 0 }, { t_requests, 1 }, { t_requests, 2 }, { t_requests, 3 },
+        { t_unheard, 0 }, { t_unheard, 1 }, { t_unheard, 2 }, { t_unheard, 3 },
     };
     int n = (int)(sizeof c / sizeof *c), only = t_case_arg(argc, argv, n), k;
     for (k = 1; k <= n; k++) if (T_CASE(only, k)) c[k - 1].f(c[k - 1].part);

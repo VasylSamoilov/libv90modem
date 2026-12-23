@@ -39,6 +39,15 @@ typedef enum {
     P2H_DONE, P2H_FAILED
 } fp34_p2state;
 
+/* the recipient's choice of the source's symbol rate, under way */
+typedef struct {
+    int     snr[PROBE_NBIN + 1], lvl[PROBE_NBIN + 1], share[PROBE_NBIN + 1], sdr;   /* the probing result */
+    int     on, filters, r, k, c, idx, floor;   /* the next look */
+    int     none, cs[2], cp[2];                 /* this symbol rate: by carrier, its SNR and filter */
+    int32_t s, best;
+    int     best_r, sr, hi, pre;
+} fp34_choice_t;
+
 typedef struct {
     fp34_p2state state;
     uint8_t    calling, source, got0, resend, had_tone;
@@ -54,6 +63,7 @@ typedef struct {
     dpskrx_t   rx;
     probetx_t  ptx;
     proberx_t  prx;
+    fp34_choice_t ch;
     info0_t    far;
     fp34_line  line;
 } fp34_p2_t;
