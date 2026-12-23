@@ -187,6 +187,13 @@ static inline int data_sym(v34up_t *u, int watch_dead, int watch_slow, int coast
 int v34up_data(v34up_t *u, int watch_dead, int watch_slow) { return data_sym(u, watch_dead, watch_slow, 0); }
 int v34up_data_coast(v34up_t *u, int watch_dead, int watch_slow) { return data_sym(u, watch_dead, watch_slow, 1); }
 
+/* the receiver's input is within 12 dB of the level its gain was set for */
+static int line_there(const qamrx_t *r)
+{
+    int64_t rms = 2048 * 256 / r->gain;
+    return r->pw * 16 >= rms * rms;
+}
+
 int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
 {
     const qamrx_t *r = &u->rx;
@@ -195,7 +202,13 @@ int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
      * for a renegotiation or a retrain into a stall that was about to end).
      * Not the run: resync_slip knows a slip by its run beginning where the
      * hole does, so it counts the hole's symbols too */
-    int silent = u->zpw < (int64_t)QRX_REF * QRX_REF / 8;
+    int low = u->zpw < (int64_t)QRX_REF * QRX_REF / 8;
+    /* A burst can shrink the equaliser until all it makes of a good signal
+     * is this weak. Then the line is there, and it is the watches that have
+     * the receiver trained again: past 1/8 s of it, longer than a hole takes
+     * to leave the input's power */
+    int deaf = low && u->quiet > (int32_t)u->par.cfg.symbol_rate / 8 && line_there(r);
+    int silent = low && !deaf;
     if (u->rx_ready && watch_dead && !silent) {
         if (r->mse > V34UP_DEAD_MSE) { if (++u->q_dead > V34UP_BAD_SYMS) return V34UP_DEAD; }
         else u->q_dead = 0;
@@ -220,12 +233,14 @@ int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
         }
     }
     /* loss of the upstream signal */
-    if (silent) {
+    if (low) {
         if (u->since_hole) u->hole_len = 0;     /* (a new hole) */
         u->hole_len++; u->since_hole = 0;
     }
     else if (u->since_hole < V34UP_NO_HOLE) u->since_hole++;
-    if (silent) {
+    if (deaf) {
+        ;       /* neither: the time without signal stands still */
+    } else if (silent) {
         if (++u->quiet > (int32_t)(V34UP_LOSS_MS / 100 * (int32_t)u->par.cfg.symbol_rate / 10)) return V34UP_LOST;
     } else {
         u->quiet = 0;

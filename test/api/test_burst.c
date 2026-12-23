@@ -1,5 +1,5 @@
 /* A loud disturbance in data mode, and the line there all the while: a click
- * or burst of some ms on it. Two of this library's
+ * or burst of some ms on it, or noise of some hundred. Two of this library's
  * modems (test/callpair.h) on a quiet line, one end hears it 2 s into data
  * mode. The call goes on: at once, by a renegotiation or by a retrain, and
  * its data is free of errors again at the end.
@@ -7,7 +7,8 @@
  * A receiver that is told a silence by the level (0.9.9, 0.9.10) must not
  * take this for one. The burst put up the level the line was measured
  * against, so that the line itself was 12 dB under it (modem/linegone.h,
- * and V.32bis calling), and good calls ended. */
+ * and V.32bis calling); the noise put down the equaliser, so that what came
+ * out of it was weak (v34up_watch). Each ended calls that were good. */
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -32,6 +33,8 @@ static const case_t CASES[] = {
     { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, ANSWERER, 20, 0 },
     { "x2", V90M_MOD_X2 | V90M_MOD_V34, V90M_CONN_X2, ANSWERER, 20, 0 },
     { "K56flex", V90M_MOD_K56 | V90M_MOD_V34, V90M_CONN_K56FLEX, ANSWERER, 20, 0 },
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, ANSWERER, 300, 3000 },
+    { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, ANSWERER, 300, 3000 },
 };
 #define NCASES ((int)(sizeof CASES / sizeof CASES[0]))
 
