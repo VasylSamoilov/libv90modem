@@ -109,9 +109,9 @@ typedef struct {
 typedef enum {                  /* how the call ended */
     V90MFAX_DONE = 0,           /* every page sent was confirmed, or received; no page is missing */
     V90MFAX_RUNNING,
-    V90MFAX_NO_ANSWER,          /* calling: nobody there */
-    V90MFAX_NOT_FAX,            /* somebody, but no fax */
-    V90MFAX_INCOMPATIBLE,       /* no way of sending in common, or two callers, or two called */
+    V90MFAX_NO_ANSWER,          /* calling: nobody there, or who is there calls as well */
+    V90MFAX_NOT_FAX,            /* somebody, but no fax; or both were called */
+    V90MFAX_INCOMPATIBLE,       /* no way of sending in common, or next_page gave none */
     V90MFAX_TRAIN_FAILED,       /* the line is too bad for every rate */
     V90MFAX_NO_REPLY,           /* the far end stopped answering */
     V90MFAX_PAGE_REJECTED,      /* the far end did not take a page */
@@ -152,7 +152,8 @@ typedef struct {
     int    (*peek_page)(void *user, v90mfax_page *p);
     /* the page's coded octets, in order: how many, at most max; 0: its end */
     int    (*read)(void *user, uint8_t *buf, int max);
-    /* the page has to be sent again from its beginning. NULL: it cannot be */
+    /* the page has to be sent again from its beginning. NULL: it cannot be, and
+     * next_page has to say 1 to a want that is the page as it was, too */
     void   (*rewind)(void *user);
     /* Receiving: a page begins; its coded octets; its end. good: we confirm it
      * to the far end when page_end returns, unless v90mfax_stop was called in
