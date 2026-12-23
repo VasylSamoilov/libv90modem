@@ -76,7 +76,7 @@ struct jbig_dec {
     struct { uint32_t y; int tx; } move[4], next[4];
     /* the row at hand */
     int       x, tp_read, lntp, at;
-    unsigned  w2, w1, w0;
+    unsigned  w0;                       /* its last pixels */
     int       cur;
     uint8_t   cx[JBIG_CONTEXTS];
     jbig_line line[3];

@@ -175,14 +175,33 @@ static unsigned px(const uint8_t *line, int x)
     return line[x >> 3] >> (7 - (x & 7)) & 1u;
 }
 
-static unsigned context(unsigned w2, unsigned w1, unsigned w0, int two_line, int at, const uint8_t *cur, int x)
+/* A line's pixels around those of octet i, for context(): 8 to the left, 8 to
+ * the right */
+static uint32_t near(const uint8_t *line, int i)
 {
-    unsigned cx = two_line ? (w1 & 63) << 4 | (w0 & 15) : (w2 & 7) << 7 | (w1 & 31) << 2 | (w0 & 3);
+    return (uint32_t)line[i-1] << 16 | (uint32_t)line[i] << 8 | line[i+1];
+}
+
+/* the context of pixel x: l2 and l1 are near() of the lines above, w0 the
+ * pixels before it */
+static unsigned context(uint32_t l2, uint32_t l1, unsigned w0, int two_line, int at, const uint8_t *cur, int x)
+{
+    const int s = 13 - (x & 7);         /* to x + 2 */
+    unsigned cx = two_line ? (l1 >> s & 63) << 4 | (w0 & 15) : (l2 >> (s + 1) & 7) << 7 | (l1 >> s & 31) << 2 | (w0 & 3);
     if (at) {
         int b = two_line ? 4 : 2;
         cx = (cx & ~(1u << b)) | px(cur, x - at) << b;
     }
     return cx;
+}
+
+/* Eight white pixels with white around them, most of a page, need but one
+ * look: context 0 eight times over, and neither coder renormalizes. What it
+ * takes from A; 0: one by one */
+static uint32_t eight_white(const uint8_t *cx, uint32_t a)
+{
+    const uint32_t all = 8 * (uint32_t)prob[cx[0] & 127].lsz;
+    return !(cx[0] >> 7) && a >= 0x8000 + all ? all : 0;
 }
 
 /* the nearest place in the row at hand that is no fixed pixel */
@@ -303,7 +322,7 @@ int jbig_enc_row(jbig_enc_t *e, const uint8_t *row)
     uint8_t *cur;
     const uint8_t *up, *up2;
     int x, w = e->cfg.width, octets = (w + 7) / 8, two = e->cfg.two_line, typical;
-    unsigned w2, w1, w0 = 0;
+    unsigned w0 = 0;
     if (!row || e->done || e->rows == (e->cfg.height ? e->cfg.height : 0x7fffffff)) return JBIG_EARG;
     if (e->in_stripe == 0) stripe_start(e);
     cur = e->line[e->cur];
@@ -317,14 +336,23 @@ int jbig_enc_row(jbig_enc_t *e, const uint8_t *row)
         e->lntp = !typical;
     }
     if (!typical) {
-        w2 = px(up2, 0);
-        w1 = px(up, 0) << 1 | px(up, 1);
-        for (x = 0; x < w; x++) {
-            unsigned bit = px(cur, x);
-            w2 = w2 << 1 | px(up2, x + 1);
-            w1 = w1 << 1 | px(up, x + 2);
-            jbig_ac_bit(&e->ac, &e->cx[context(w2, w1, w0, two, e->at, cur, x)], (int)bit);
-            w0 = w0 << 1 | bit;
+        for (x = 0; x < w; ) {
+            const int i = JBIG_LEFT + (x >> 3), to = x + 8 < w ? x + 8 : w;
+            const uint32_t l2 = near(up2, i), l1 = near(up, i);
+            uint32_t all;
+            if (!e->at && !(l2 | l1 | cur[i] | (w0 & 15)) && to - x == 8 && (all = eight_white(e->cx, e->ac.a)) != 0) {
+                e->ac.a -= all;
+                x = to;
+                continue;
+            }
+            for (; x < to; x++) {
+                const unsigned bit = cur[i] >> (7 - (x & 7)) & 1u;
+                uint8_t *cx = &e->cx[context(l2, l1, w0, two, e->at, cur, x)];
+                const uint32_t left = e->ac.a - prob[*cx & 127].lsz;
+                if (bit == *cx >> 7 && left >= 0x8000) e->ac.a = left;  /* jbig_ac_bit()'s most frequent way */
+                else jbig_ac_bit(&e->ac, cx, (int)bit);
+                w0 = w0 << 1 | bit;
+            }
         }
         look(e, cur, up);
     }
@@ -391,6 +419,48 @@ static void row_out(jbig_dec_t *d)
     d->tp_read = 0;
 }
 
+/* the rest of the row at hand, as far as run() may go: 1 if that is all of it */
+static int pixels(jbig_dec_t *d, uint8_t *cur, const uint8_t *up, const uint8_t *up2)
+{
+    const int w = d->info.width, two = d->info.two_line, at = d->at;
+    int x = d->x;
+    unsigned w0 = d->w0;
+    uint32_t a = d->ac.a, c = d->ac.c;  /* d->ac has them when an octet may be taken */
+    while (x < w) {
+        const int i = JBIG_LEFT + (x >> 3), to = (x | 7) + 1 < w ? (x | 7) + 1 : w;
+        const uint32_t l2 = near(up2, i), l1 = near(up, i);
+        uint32_t all;
+        if (!at && !(l2 | l1 | (w0 & 15)) && to - x == 8 && (all = eight_white(d->cx, a)) != 0 && c >> 16 < a - all) {
+            a -= all;
+            x = to;
+            continue;
+        }
+        for (; x < to; x++) {
+            uint8_t *cx = &d->cx[context(l2, l1, w0, two, at, cur, x)];
+            const uint32_t left = a - prob[*cx & 127].lsz;
+            unsigned bit = *cx >> 7;
+            if (left >= 0x8000 && c >> 16 < left) {     /* jbig_ac_read()'s most frequent way */
+                a = left;
+            } else {
+                d->ac.a = a;
+                bit = (unsigned)jbig_ac_read(&d->ac, cx);
+                a = d->ac.a; c = d->ac.c;
+            }
+            cur[i] |= (uint8_t)(bit << (7 - (x & 7)));
+            w0 = w0 << 1 | bit;
+            if (d->ac.n < 2 && !d->ended && x + 1 < w) {
+                d->ac.a = a;
+                d->x = x + 1;
+                d->w0 = w0;
+                return 0;
+            }
+        }
+    }
+    d->ac.a = a;
+    d->x = x;
+    return 1;
+}
+
 /* Decodes what the octets that are here allow. A pixel needs two of them at
  * the most, and is decoded only when they are here or the stripe's data are
  * over. That makes sure of the pixel as well: when a coder has flushed its
@@ -399,7 +469,8 @@ static void row_out(jbig_dec_t *d)
  * and no NEWLEN can take back a row that was handed on */
 static int run(jbig_dec_t *d)
 {
-    int w = d->info.width, two = d->info.two_line, i;
+    const int two = d->info.two_line;
+    int i;
     if (!d->primed) {
         if (d->ac.n < 3 && !d->ended) return 0;
         jbig_ac_open(&d->ac);
@@ -423,21 +494,9 @@ static int run(jbig_dec_t *d)
                 continue;
             }
             memset(cur, 0, sizeof(jbig_line));
-            d->w2 = px(up2, 0);
-            d->w1 = px(up, 0) << 1 | px(up, 1);
             d->w0 = 0;
         }
-        while (d->x < w) {
-            int x = d->x;
-            unsigned bit;
-            if (d->ac.n < 2 && !d->ended) return 0;
-            d->w2 = d->w2 << 1 | px(up2, x + 1);
-            d->w1 = d->w1 << 1 | px(up, x + 2);
-            bit = (unsigned)jbig_ac_read(&d->ac, &d->cx[context(d->w2, d->w1, d->w0, two, d->at, cur, x)]);
-            d->w0 = d->w0 << 1 | bit;
-            cur[JBIG_LEFT + (x >> 3)] |= (uint8_t)(bit << (7 - (x & 7)));
-            d->x++;
-        }
+        if ((d->ac.n < 2 && !d->ended) || !pixels(d, cur, up, up2)) return 0;       /* SLNTP may have taken one */
         row_out(d);
     }
     return 0;
