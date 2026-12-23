@@ -406,6 +406,7 @@ static void vp_none(term *t, int v8)
     vp_to(t, VP_OVER);
     vp_event(t, T30_EV_NO_V34, v8);
 }
+static long mcf_at;                             /* when the receiver's first MCF began */
 /* a new sending of control frames: is it one to lose? */
 static void vp_job(term *t)
 {
@@ -417,6 +418,7 @@ static void vp_job(term *t)
     while (i < s->tbuf_n) { last = i; i += l[i] + 1; }
     t->cur_fcf = t30_rev8(l[last + 3]) & 0x7F;
     t->sent[t->cur_fcf]++;
+    if (t == &C.b && t->cur_fcf == F_MCF && !mcf_at) mcf_at = C.now;
     t->jobdrop = 0;
     if (t->cur_fcf == t->drop_fcf && t->drop_n) { t->drop_n--; t->jobdrop = t->drop_how ? 2 : 1; t->nbit = 0; }
 }
@@ -2013,6 +2015,25 @@ static void test_v34_line(void)
         call_run(400);
         v34_well(name);
     }
+    /* the receiver's pump starts anew while its answer to a block goes out,
+     * and a little after: at any delay each block is there, or asked for */
+    for (k = 5; k <= 80; k += 5) for (n = 40; n < 70; n += 3 * SHORT_STEP(3)) {
+        long begun = 0;
+        int pass;
+        snprintf(name, sizeof name, "V.34, retrain %d ms into MCF, delay %d", n, k);
+        for (pass = 0; pass < 2; pass++) {
+            const uint32_t seed = rnd_state;
+            v34_new(); CB.ecm = 2;                          /* blocks of 16 kB */
+            C.delay[0] = C.delay[1] = k;
+            add_page(1728, 8031, 3850, T4_MMR, 160, 60); std_page();
+            mcf_at = 0;
+            if (pass) C.b.retrain_at = begun + n * 8;
+            call_run(400);
+            begun = mcf_at;
+            if (!pass) rnd_state = seed;
+        }
+        v34_well(name);
+    }
     /* the control channel brings only nonsense and its pump sees nothing
      * wrong: the session has it started again (F.3.1.5) */
     n = 0;
@@ -2667,6 +2688,28 @@ static void test_v34_by_hand(void)
     g_receiver();
     for (i = 0; i < 40 && t30_ended(G.s) == T30_RUNNING; i++) { g_ev(T30_EV_RETRAIN, 0); g_run(500); g_ev(T30_EV_CC_UP, 14400); g_run(500); }
     CHECK(i > 15 && i < 40 && t30_ended(G.s) == T30_LOST, "retrains for ever: %d, ended %d", i, t30_ended(G.s));
+
+    /* the control channel goes just as MCF is out: the far end may have it, and
+     * have sent the next block by the time the channel is back. Said once more
+     * then, MCF would be taken for that block's. Who did not hear it asks */
+    g_receiver();
+    g_block(3, -1, 0, 1); g_ev(T30_EV_CC_UP, 14400); g_run(5);
+    { static const uint8_t pps[4] = { 0, 0, 0, 2 }; g_frame(F_PPS | 0x80, pps, 4); }
+    g_run(58); g_ev(T30_EV_RETRAIN, 0);
+    CHECK(G.s->conf && G.written == 192, "a block confirmed");
+    g_run(500); i = G.seen[F_MCF]; g_ev(T30_EV_CC_UP, 14400); g_run(1000);
+    CHECK(G.seen[F_MCF] == i, "MCF without a command before it");
+    g_pps(0, 0, 0, 3);
+    CHECK(G.seen[F_MCF] == i + 1 && G.written == 192, "MCF on demand");
+
+    /* an MCF that comes before our PPS is out is not to it */
+    g_sender(1); g_frame(F_CFR, g_dcs, 0); g_run(20);
+    g_page(10000000); g_ev(T30_EV_PC_DOWN, 0); g_run(5); g_ev(T30_EV_CC_UP, 14400); g_run(10);
+    CHECK(!G.seen[F_PPS], "PPS is under way");
+    g_frame(F_MCF, g_dcs, 0); g_run(200);
+    CHECK(G.seen[F_PPS] == 1 && t30_pages(G.s) == 0 && t30_ended(G.s) == T30_RUNNING, "an MCF from before: %d pages", t30_pages(G.s));
+    g_frame(F_MCF, g_dcs, 0); g_run(1000);
+    CHECK(t30_pages(G.s) == 1 && t30_ended(G.s) == T30_OK, "its own MCF: %d", t30_ended(G.s));
 
     /* sending. A block that breaks off: PPS counts all of it, and the page
      * goes on with the next block, not in the middle of this one */

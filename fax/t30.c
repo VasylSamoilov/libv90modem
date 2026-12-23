@@ -338,6 +338,12 @@ int t30_getbit(void *user)
  * themselves say it: a PPS must never count a block of no frames */
 void t30_sent(t30_t *s) { if (s->st == ST_TX && !s->sg && (s->tend || s->stop)) s->ev |= EV_SENT; }
 
+/* the last frame's closing flag has begun: from now on the far end may have it */
+static int said(const t30_t *s)
+{
+    return s->tbuf_p >= s->tbuf_n && s->tpos == s->tlen && s->tflags < s->tafter;
+}
+
 /* Annex F: flags whenever there is no frame (F.3.1.4) */
 int t30_cc_get(void *user)
 {
@@ -1267,6 +1273,9 @@ static void response(t30_t *s, int fcf, const uint8_t *fif, int n)
 {
     int post = s->cmd == F_MPS || s->cmd == F_EOM || s->cmd == F_EOP || (s->cmd == F_PPS && s->q);
 
+    /* over V.34 it hears us while it speaks, but no answer comes before the
+     * command: this one is to an earlier one, or was sent again unasked */
+    if (s->sg && s->st == ST_TX && !said(s)) return;
     if (fcf == F_CSI) { t30_get_id(s->far_id, fif, n); return; }
     if (fcf == F_CRP) { again(s); return; }
     if (fcf == F_RNR && (post || s->cmd == F_PPS || s->cmd == F_EOR)) {
@@ -1397,11 +1406,17 @@ static void page_over(t30_t *s, int failed)
 
 /* ---- Annex F: what the pump told */
 
-/* the control channel is down: all wait for it, and what was half sent goes again */
+/* The control channel is down: all wait for it, and what was half sent goes
+ * again. Not MCF: the far end may have it, or one before it, and have sent the
+ * next block by the time the channel is back; MCF would then be that block's.
+ * Who has none asks once more */
 static void cc_lost(t30_t *s)
 {
     if (s->st == ST_LISTEN) {
         if (s->pst == FP_RX_WAIT) s->at = s->base_at = s->now + MS(HOLD_MS);
+    } else if ((s->st == ST_TX || s->st == ST_GAP) && s->job == J_RESP && s->resp == F_MCF && !s->stop) {
+        s->wait = W_CMD;
+        go(s, J_LISTEN, 0);
     } else if (s->st == ST_TX && s->job != J_PAGE) go(s, s->stop ? J_DCN : s->job, 0);
 }
 
