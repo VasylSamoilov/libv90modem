@@ -8,6 +8,38 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- Fax, in a library of its own beside the modem's: `libv90mfax`,
+  `include/v90mfax.h`, [docs/fax.md](docs/fax.md). Group 3, calling and
+  answering: V.17 to 14400 bit/s, V.29 and V.27ter with their fallback, MH,
+  MR and MMR pages, with error correction (ECM) and without. A program that
+  wants only the modem links nothing new, and `libv90modem` is unchanged.
+  On bench calls with a U.S. Robotics 56K modem every page came over exactly
+  at 14400, 9600, 4800 and 2400 bit/s in both directions, without ECM, which
+  that modem does not have; ECM has been tried only on simulated lines. Not
+  there yet: polling, T.38.
+- Fax: Super G3 (T.30 Annex F, half-duplex V.34, 2400 to 33600 bit/s) when
+  the program asks for it: `V90MFAX_V34` in `v90mfax_cfg.rates`, off by
+  default, with ECM only. A far end without it gets the other rates. Tried
+  with BinModem 6.7.0 on simulated lines only, both directions; never on a
+  real line.
+- Fax: JBIG pages, and grey and colour ones (JPEG, T.4 Annex E), when the
+  program asks for them (`v90mfax_cfg.codings`), with their coders,
+  `v90mfax_pic_enc_*` and `v90mfax_pic_dec_*`. A server must set limits of
+  its own to what it receives: docs/fax.md, "Set your own limits". Tried
+  with BinModem 6.7.0 on simulated lines only.
+- Fax: T.43 pages (grey and colour without loss, T.4 Annex G) and T.44 mode 1
+  (colour in layers, Annex H), when the program asks for them, in the session
+  and in `v90mfax_pic_*`. No other maker's machine has read them from us:
+  docs/fax.md, "Which coding for colour".
+- Fax: a page that the far end gives up is never passed over in silence. The
+  call then ends in `V90MFAX_PAGE_LOST`, and `page_begin` tells for each page
+  whether it is the next one or the last one again
+  (`reserved[V90MFAX_PAGE_AGAIN]`): docs/fax.md, "A page that was not good".
+- `examples/fax_pipe.c`: a fax machine on standard input and output, with
+  PBM, PGM and PPM files.
+
 ## 0.9.10 (2026-12-22)
 
 - V.22, V.22bis and V.32bis, either role: a silence in data mode ends the

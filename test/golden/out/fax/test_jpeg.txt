@@ -1,0 +1,18 @@
+colour
+  8 bits: 7715 colours cut
+  12 bits: 7971 colours cut
+the DCT
+sizes, grey: 91c6f7f7
+sizes, colour: a8bc7d3d
+qualities, grey, 8 bits: ce680503
+qualities, grey, 12 bits: 51b5688d
+qualities, colour, 8 bits: 02ff712c
+qualities, colour, 12 bits: ea4de813
+smooth and wide: 32335 octets, work 126464 and 131328
+headers
+another writer's: 142 grey, 319 colour, 139 with 12 bits
+broken 0: 4140 whole, 15 no memory, 4563 bad data, 37 unsupported, 743 short
+broken 1: 5448 whole, 13 no memory, 5118 bad data, 25 unsupported, 1012 short
+broken 2: 7629 whole, 11 no memory, 4555 bad data, 19 unsupported, 1382 short
+lies
+test_jpeg: 1301262 checks, 0 failures

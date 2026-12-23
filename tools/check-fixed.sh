@@ -10,7 +10,7 @@
 #   - defined by another object of the library (its internals, v90m_*);
 #   - in ALLOW below: the integer helpers of the ARM EABI and of libgcc,
 #     and memcpy, memmove, memset, memcmp;
-#   - malloc, calloc, realloc, free, in api/v90modem.o only (where the
+#   - malloc, calloc, realloc, free, in api/v90modem.o and fax/v90mfax.o only (where the
 #     create functions are; no other allocator anywhere).
 # Anything else fails: a soft-float helper (__aeabi_f*, __aeabi_d*,
 # __aeabi_i2d, __addsf3 ...), a libm function (sin, sqrt, lrint ...), any
@@ -42,12 +42,12 @@ for o in $objs; do
     rel=${o#"$D"/}
     "$NM" -u "$o" > "$out" || { echo "check-fixed: $NM -u $rel failed"; exit 1; }
     bad=$(awk '{ print $NF }' "$out" | sort -u | comm -23 - "$tmp" \
-        | awk -v allow="$ALLOW" -v alloc="$ALLOC" -v api="$([ "$rel" = api/v90modem.o ] && echo 1 || echo 0)" '
+        | awk -v allow="$ALLOW" -v alloc="$ALLOC" -v api="$(case $rel in api/v90modem.o|fax/v90mfax.o) echo 1 ;; *) echo 0 ;; esac)" '
         BEGIN { n = split(allow, a); for (i = 1; i <= n; i++) ok[a[i]] = 1
                 n = split(alloc, m); for (i = 1; i <= n; i++) al[m[i]] = 1 }
         ($1 in ok) || (api && ($1 in al)) { next }
         { printf "%s%s", sep, $1; sep = " " }')
     [ -z "$bad" ] || { echo "check-fixed: $rel calls $bad"; fail=1; }
 done
-[ $fail -eq 0 ] || { echo "check-fixed: FAILED (no float, no libm, allocation only in api/v90modem.o)"; exit 1; }
-echo "fixed: $n objects, 0 float helpers, allocation only in api/v90modem.o"
+[ $fail -eq 0 ] || { echo "check-fixed: FAILED (no float, no libm, allocation only in api/v90modem.o and fax/v90mfax.o)"; exit 1; }
+echo "fixed: $n objects, 0 float helpers, allocation only in api/v90modem.o and fax/v90mfax.o"

@@ -2185,7 +2185,8 @@ The history of these counts:
   not QC1d, not the calling side.
 - The K56flex client's own rate renegotiation and retrain, and its answer
   to a server's (above, "K56flex (calling)").
-- Fax (V.17, V.29, V.27ter), half-duplex V.34; V.23's mode 1 forward
+- Half-duplex V.34 (fax has its own library and limits, [fax.md](fax.md));
+  V.23's mode 1 forward
   channel at 600 bit/s only by the ceilings (no V.8 way to agree it), and
   V.23 with error control.
 - A public call for a rate renegotiation of the calling side's own: the

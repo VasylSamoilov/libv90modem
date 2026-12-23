@@ -32,7 +32,8 @@
 #                        (cost-check; its counts in build/costs.txt), the CRd scan (RECS=)
 #   make install         into $(DESTDIR)$(PREFIX); make uninstall takes it out
 #   make examples        examples/answer_file (answering a recording), examples/call_loop
-#                        (calling the library's own answerer; make check runs it)
+#                        (calling the library's own answerer; make check runs it),
+#                        examples/fax_pipe (a fax machine on standard input and output)
 #   make crd-scan        K56flex's CRd detector over recorded calls (RECS=<dir>): no detection
 #   make hst-scan        HST's back-channel detector over recorded calls (RECS=<dir>): none
 #   make v32-scan        V.32bis's start-up in recorded calls, with our receiver (tools/v32_scan.c): its self-test,
@@ -163,6 +164,15 @@ PIC_OBJ  := $(patsubst %.c,$(BUILD)/pic/%.o,$(LIB_SRC))
 STATIC   := $(BUILD)/$(NAME).a
 SHARED   := $(BUILD)/$(NAME).so.$(VERSION)
 PCFILE   := $(BUILD)/$(NAME).pc
+# the fax library, on its own: a program that only wants the modem gets none
+# of it (docs/superpowers/specs/2026-12-22-fax-design.md)
+include fax/sources.mk
+FAX_HDR    := include/v90mfax.h $(wildcard fax/*.h)
+FAX_OBJ    := $(patsubst %.c,$(BUILD)/obj/%.o,$(FAX_SRC))
+FAX_PIC    := $(patsubst %.c,$(BUILD)/pic/%.o,$(FAX_SRC))
+FAX_STATIC := $(BUILD)/libv90mfax.a
+FAX_SHARED := $(BUILD)/libv90mfax.so.$(VERSION)
+FAX_PC     := $(BUILD)/libv90mfax.pc
 # never installed: every internal symbol visible, plus the simulator; for the
 # test suite, the tools here, and for programs that test against the
 # simulated callers (v90d's call tests)
@@ -198,11 +208,11 @@ HST_PARTS := 1 2 3 4 5 6
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
 API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_v32terbo test_v32_slip test_v90_slip test_v90_upslip test_v92_upslip test_v92_upstall test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
-SUBS     := v34 v90 v92 v42 v32 vfc
+SUBS     := v34 v90 v92 v42 v32 vfc fax
 
 .PHONY: test-x2-courier test-k56-sm56 test-fixtures replay-extra test-examples all lib dev install uninstall clean check check-arm check-ubsan test test-arm test-all test-times test-api test-interop examples bench-v90 bench-v34 bench-v90a bench-v90c bench-v92c replay
 all: lib examples
-lib: $(STATIC) $(SHARED) $(PCFILE)
+lib: $(STATIC) $(SHARED) $(PCFILE) $(FAX_STATIC) $(FAX_SHARED) $(FAX_PC)
 dev: $(DEV)
 
 $(BUILD)/obj/%.o: %.c
@@ -225,6 +235,32 @@ $(STATIC): $(LIB_OBJ) tools/symmap.sh Makefile
 	tools/symmap.sh $(NM) $(BUILD)/$(NAME).o > $(BUILD)/$(NAME).map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/$(NAME).map $(BUILD)/$(NAME).o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/$(NAME).o
+$(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile
+	$(LD) -r -o $(BUILD)/libv90mfax.o $(FAX_OBJ)
+	tools/symmap.sh $(NM) $(BUILD)/libv90mfax.o v90mfax > $(BUILD)/libv90mfax.map
+	$(OBJCOPY) --redefine-syms=$(BUILD)/libv90mfax.map $(BUILD)/libv90mfax.o
+	rm -f $@ && $(AR) rcs $@ $(BUILD)/libv90mfax.o
+$(FAX_SHARED): $(FAX_PIC) Makefile
+	$(CC) -shared -Wl,-soname,libv90mfax.so.$(SOVER) -o $@ $(FAX_PIC)
+	ln -sf libv90mfax.so.$(VERSION) $(BUILD)/libv90mfax.so.$(SOVER)
+	ln -sf libv90mfax.so.$(SOVER) $(BUILD)/libv90mfax.so
+$(FAX_PC): libv90mfax.pc.in Makefile $(BUILD)/pc.vars
+	@mkdir -p $(BUILD)
+	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCDIR@|$(INCDIR)|' -e 's|@VERSION@|$(VERSION)|' $< > $@
+# the fax library: every name v90mfax_*, both kinds the same API, and one
+# program linked with both libraries (their shared parts must not clash)
+.PHONY: check-fax-lib
+check-fax-lib: $(FAX_STATIC) $(FAX_SHARED) $(STATIC)
+	@bad=$$($(NM) -g --defined-only $(FAX_STATIC) | awk 'NF >= 3 { print $$3 }' | sed 's/^_v90mfax_/v90mfax_/' | grep -vE '^(v90mfax_|__|\.)' || true); \
+	 if [ -n "$$bad" ]; then echo "$(FAX_STATIC) defines symbols outside v90mfax_*:"; echo "$$bad" | head; exit 1; fi
+	@$(NM) -g --defined-only $(FAX_STATIC) | awk 'NF >= 3 { print $$3 }' | grep '^v90mfax_' | grep -v '^v90mfax__i_' | sort > $(BUILD)/fax-symbols.static; \
+	 $(NM) -D --defined-only $(FAX_SHARED) | awk 'NF >= 3 { print $$3 }' | grep -vxE '_init|_fini' | sort > $(BUILD)/fax-symbols.shared; \
+	 [ -s $(BUILD)/fax-symbols.shared ] && cmp $(BUILD)/fax-symbols.static $(BUILD)/fax-symbols.shared
+	@printf '%s\n' '#include <stdio.h>' '#include "v90modem.h"' '#include "v90mfax.h"' \
+	   'int main(void) { v90mfax_cfg c; v90mfax_t *f; v90mfax_cfg_default(&c); f = v90mfax_create(&c, NULL);' \
+	   'int bad = !f || !v90m_version(); v90mfax_destroy(f); return bad; }' > $(BUILD)/fax-both.c
+	@$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/fax-both $(BUILD)/fax-both.c $(FAX_STATIC) $(STATIC) $(LDLIBS) && $(BUILD)/fax-both
+	@echo "fax: $$(wc -l < $(BUILD)/fax-symbols.shared | tr -d ' ') v90mfax_* in both kinds; links beside the modem library"
 # what the static library defines: the public API, its internals renamed,
 # and the compiler's own helpers; nothing else. The shared one exports the
 # same API (and uClibc's start-up files' _init and _fini)
@@ -263,30 +299,47 @@ ABI_ARM_ARCH := $(shell $(ARM_CC) -dumpmachine 2>/dev/null | cut -d- -f1)
 # Compare other targets when they have a reference. Do not require
 # Python on unrecorded targets. Build the common probe source only once.
 abi_enabled = $(or $(filter arm x86_64,$(1)),$(wildcard test/golden/abi-$(1).txt))
-.PHONY: check-abi abi-record check-abi-arm abi-record-arm .abi-force
+.PHONY: check-abi check-abi-fax abi-record check-abi-arm check-abi-fax-arm abi-record-arm .abi-force
 $(BUILD)/abi-probe.c: include/v90modem.h tools/abi.py
 	@mkdir -p $(BUILD)
 	python3 -I tools/abi.py probe include/v90modem.h > $@.tmp && mv $@.tmp $@
+$(BUILD)/abi-fax-probe.c: include/v90mfax.h tools/abi.py
+	@mkdir -p $(BUILD)
+	python3 -I tools/abi.py probe include/v90mfax.h > $@.tmp && mv $@.tmp $@
 # Always use the requested compiler, flags and SOVER, even on a warm build.
 $(BUILD)/abi.txt: $(BUILD)/abi-probe.c .abi-force
 	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-probe $<
 	{ echo "soname $(SOVER)"; $(BUILD)/abi-probe; } > $@
+$(BUILD)/abi-fax.txt: $(BUILD)/abi-fax-probe.c .abi-force
+	$(CC) $(CFLAGS) -Iinclude -o $(BUILD)/abi-fax-probe $<
+	{ echo "soname $(SOVER)"; $(BUILD)/abi-fax-probe; } > $@
 $(BUILD)/abi-arm.txt: $(BUILD)/abi-probe.c .abi-force
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-probe.arm $<
 	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-probe.arm; } > $@
+$(BUILD)/abi-fax-arm.txt: $(BUILD)/abi-fax-probe.c .abi-force
+	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $(BUILD)/abi-fax-probe.arm $<
+	{ echo "soname $(SOVER)"; $(QEMU) $(BUILD)/abi-fax-probe.arm; } > $@
 abi_check = g=test/golden/abi-$(1).txt; \
 	 if [ -z "$(1)" ]; then echo "abi: cannot identify compiler target"; exit 1; fi; \
-	 if [ -z "$<" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
+	 if [ -z "$(filter %.txt,$<)" ]; then echo "abi: no $$g, not checked (make $(2))"; exit 0; fi; \
 	 if [ ! -f $$g ]; then echo "abi: missing required $$g"; exit 1; fi; \
 	 python3 -I tools/abi.py compare $$g $< && echo "abi: $$(wc -l < $$g | tr -d ' ') lines as recorded ($(1), .so.$(SOVER))"
 check-abi: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi.txt)
 	@$(call abi_check,$(ABI_ARCH),abi-record)
+check-abi: check-abi-fax
+check-abi-fax: $(if $(call abi_enabled,$(ABI_ARCH)),$(BUILD)/abi-fax.txt)
+	@$(call abi_check,fax-$(ABI_ARCH),abi-record)
 check-abi-arm: $(if $(call abi_enabled,$(ABI_ARM_ARCH)),$(BUILD)/abi-arm.txt)
 	@$(call abi_check,$(ABI_ARM_ARCH),abi-record-arm)
-abi-record: $(BUILD)/abi.txt
+check-abi-arm: check-abi-fax-arm
+check-abi-fax-arm: $(if $(call abi_enabled,$(ABI_ARM_ARCH)),$(BUILD)/abi-fax-arm.txt)
+	@$(call abi_check,fax-$(ABI_ARM_ARCH),abi-record-arm)
+abi-record: $(BUILD)/abi.txt $(BUILD)/abi-fax.txt
 	cp $(BUILD)/abi.txt test/golden/abi-$(ABI_ARCH).txt
-abi-record-arm: $(BUILD)/abi-arm.txt
+	cp $(BUILD)/abi-fax.txt test/golden/abi-fax-$(ABI_ARCH).txt
+abi-record-arm: $(BUILD)/abi-arm.txt $(BUILD)/abi-fax-arm.txt
 	cp $(BUILD)/abi-arm.txt test/golden/abi-$(ABI_ARM_ARCH).txt
+	cp $(BUILD)/abi-fax-arm.txt test/golden/abi-fax-$(ABI_ARM_ARCH).txt
 # one version: the Makefile's VERSION (the .so, the .pc) is the header's
 # V90M_VERSION_MAJOR.MINOR.PATCH, which v90m_version() is made from; and
 # the documentation places that name the version in force:
@@ -311,7 +364,7 @@ check-version:
 # every header of the library (api/ included), its subdirectories' tests
 # and include/ compiled alone with only -I. -Iinclude: each includes what it uses, by a
 # path relative to itself
-HDR_ALONE := $(sort $(shell find api modem v34 v90 v92 v32 vfc v42 include -name '*.h'))
+HDR_ALONE := $(sort $(shell find api modem v34 v90 v92 v32 vfc v42 fax include -name '*.h'))
 .PHONY: check-headers
 check-headers:
 	@mkdir -p $(BUILD)/hdr; fail=0; \
@@ -329,7 +382,7 @@ check-headers:
 FIXED_CC  ?= $(firstword $(wildcard $(CURDIR)/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc))
 # its nm: ...-nm for ...-gcc and for ...-gcc-13
 FIXED_NM  ?= $(shell echo '$(FIXED_CC)' | sed 's/gcc\(-[0-9][0-9.]*\)\{0,1\}$$/nm/')
-FIXED_OBJ := $(patsubst %.c,$(BUILD)/fixed/%.o,$(LIB_SRC))
+FIXED_OBJ := $(patsubst %.c,$(BUILD)/fixed/%.o,$(sort $(LIB_SRC) $(FAX_SRC)))
 $(BUILD)/fixed/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(FIXED_CC) $(CFLAGS) -fno-stack-protector -U_FORTIFY_SOURCE $(CPPFLAGS_ALL) $(DEPFLAGS) $(INC) -c -o $@ $<
@@ -362,11 +415,18 @@ install: lib $(BUILD)/v90m-replay
 	ln -sf $(NAME).so.$(VERSION) $(DESTDIR)$(LIBDIR)/$(NAME).so.$(SOVER)
 	ln -sf $(NAME).so.$(SOVER) $(DESTDIR)$(LIBDIR)/$(NAME).so
 	install -m 644 $(PCFILE) $(DESTDIR)$(PCDIR)/
+	install -m 644 include/v90mfax.h $(DESTDIR)$(INCDIR)/
+	install -m 644 $(FAX_STATIC) $(DESTDIR)$(LIBDIR)/
+	install -m 755 $(FAX_SHARED) $(DESTDIR)$(LIBDIR)/
+	ln -sf libv90mfax.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libv90mfax.so.$(SOVER)
+	ln -sf libv90mfax.so.$(SOVER) $(DESTDIR)$(LIBDIR)/libv90mfax.so
+	install -m 644 $(FAX_PC) $(DESTDIR)$(PCDIR)/
 	install -m 755 $(BUILD)/v90m-replay $(DESTDIR)$(BINDIR)/
 uninstall:
 	rm -f $(DESTDIR)$(INCDIR)/v90modem.h $(DESTDIR)$(LIBDIR)/$(NAME).a $(DESTDIR)$(LIBDIR)/$(NAME).so \
 	      $(DESTDIR)$(LIBDIR)/$(NAME).so.$(SOVER) $(DESTDIR)$(LIBDIR)/$(NAME).so.$(VERSION) \
 	      $(DESTDIR)$(PCDIR)/$(NAME).pc $(DESTDIR)$(BINDIR)/v90m-replay
+	rm -f $(DESTDIR)$(INCDIR)/v90mfax.h $(addprefix $(DESTDIR)$(LIBDIR)/libv90mfax,.a .so .so.$(SOVER) .so.$(VERSION)) $(DESTDIR)$(PCDIR)/libv90mfax.pc
 	@# the .so.0 link the 0.x versions up to 0.5 installed, when it now points at nothing
 	@l=$(DESTDIR)$(LIBDIR)/$(NAME).so.0; if [ -L "$$l" ] && [ ! -e "$$l" ]; then rm -f "$$l"; echo "removed $$l"; fi
 
@@ -579,7 +639,7 @@ test-times:
 # With PAR, test-all owns the API tests and the shared log/entries.txt.
 # Keep the ordinary and sanitizer suites on the same list of targets.
 HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
-check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
+check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-fax-lib check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -735,7 +795,9 @@ test-interop: $(addprefix $(BUILD)/,$(INTEROP))
 # ---- the examples, through the public API only: answer a recorded call;
 # call the library's own answerer (run by make check) ----
 EXAMPLES := answer_file call_loop
-examples: $(addprefix $(BUILD)/,$(EXAMPLES))
+examples: $(addprefix $(BUILD)/,$(EXAMPLES)) $(BUILD)/fax_pipe
+$(BUILD)/fax_pipe: examples/fax_pipe.c $(FAX_STATIC) include/v90mfax.h
+	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(FAX_STATIC)
 $(addprefix $(BUILD)/,$(EXAMPLES)): $(BUILD)/%: examples/%.c $(STATIC) include/v90modem.h
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
 # 0.7.7's examples as they were released (test/fixtures/examples-0.7.7, from
@@ -1473,7 +1535,7 @@ $(BUILD)/bench_v92a.arm: rig/bench_v92a.c include/v90modem.h $(LIB_SRC) $(LIB_HD
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $@ $< $(BUILD)/arm/$(NAME).a $(LDLIBS)
 
 # ---- header dependencies (DEPFLAGS above) ----
-DEP_OBJ  := $(LIB_OBJ) $(PIC_OBJ) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
+DEP_OBJ  := $(sort $(LIB_OBJ) $(PIC_OBJ) $(FAX_OBJ) $(FAX_PIC)) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
 DEP_HAVE := $(wildcard $(DEP_OBJ:.o=.d))
 -include $(DEP_HAVE)
 $(filter-out $(DEP_HAVE:.d=.o),$(DEP_OBJ)): $(LIB_HDR) $(HDRS) $(wildcard v42/*.h)

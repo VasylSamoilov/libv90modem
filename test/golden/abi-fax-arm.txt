@@ -1,0 +1,121 @@
+soname 0.9
+type v90mfax_page size 36 align 4
+field v90mfax_page.width 0 4
+field v90mfax_page.xres 4 4
+field v90mfax_page.yres 8 4
+field v90mfax_page.coding 12 4
+field v90mfax_page.length_mm 16 4
+field v90mfax_page.reserved 20 16
+type v90mfax_cfg size 96 align 4
+field v90mfax_cfg.size 0 4
+field v90mfax_cfg.calling 4 4
+field v90mfax_cfg.rates 8 4
+field v90mfax_cfg.codings 12 4
+field v90mfax_cfg.ecm 16 4
+field v90mfax_cfg.max_width 20 4
+field v90mfax_cfg.resolutions 24 4
+field v90mfax_cfg.tep 28 4
+field v90mfax_cfg.tx_level 32 4
+field v90mfax_cfg.id 36 21
+field v90mfax_cfg.user 60 4
+field v90mfax_cfg.next_page 64 4
+field v90mfax_cfg.peek_page 68 4
+field v90mfax_cfg.read 72 4
+field v90mfax_cfg.rewind 76 4
+field v90mfax_cfg.page_begin 80 4
+field v90mfax_cfg.write 84 4
+field v90mfax_cfg.page_end 88 4
+field v90mfax_cfg.ended 92 4
+type v90mfax_status size 52 align 4
+field v90mfax_status.size 0 4
+field v90mfax_status.ended 4 4
+field v90mfax_status.bitrate 8 4
+field v90mfax_status.ecm 12 4
+field v90mfax_status.pages 16 4
+field v90mfax_status.snr_db10 20 4
+field v90mfax_status.rx_level 24 4
+field v90mfax_status.far_id 28 21
+type v90mfax_coding size 4
+enum v90mfax_coding.V90MFAX_MH 0
+enum v90mfax_coding.V90MFAX_MR 1
+enum v90mfax_coding.V90MFAX_MMR 2
+enum v90mfax_coding.V90MFAX_JBIG 3
+enum v90mfax_coding.V90MFAX_JPEG 4
+enum v90mfax_coding.V90MFAX_T43 5
+enum v90mfax_coding.V90MFAX_T44 6
+type v90mfax_end size 4
+enum v90mfax_end.V90MFAX_DONE 0
+enum v90mfax_end.V90MFAX_RUNNING 1
+enum v90mfax_end.V90MFAX_NO_ANSWER 2
+enum v90mfax_end.V90MFAX_NOT_FAX 3
+enum v90mfax_end.V90MFAX_INCOMPATIBLE 4
+enum v90mfax_end.V90MFAX_TRAIN_FAILED 5
+enum v90mfax_end.V90MFAX_NO_REPLY 6
+enum v90mfax_end.V90MFAX_PAGE_REJECTED 7
+enum v90mfax_end.V90MFAX_FAR_DISCONNECT 8
+enum v90mfax_end.V90MFAX_LOST 9
+enum v90mfax_end.V90MFAX_STOPPED 10
+enum v90mfax_end.V90MFAX_PROTOCOL 11
+enum v90mfax_end.V90MFAX_PAGE_LOST 12
+define V90MFAX_OK 0
+define V90MFAX_EINVAL -1
+define V90MFAX_ENOMEM -2
+define V90MFAX_EDATA -3
+define V90MFAX_PAGE_KIND 0
+define V90MFAX_PAGE_AGAIN 1
+define V90MFAX_NEXT_PAGE 0
+define V90MFAX_SAME_PAGE 1
+define V90MFAX_MAYBE_SAME 2
+define V90MFAX_K_COLOUR 1
+define V90MFAX_K_12BIT 2
+define V90MFAX_K_FULL 4
+define V90MFAX_K_ILLUM 8
+define V90MFAX_K_GAMUT 16
+define V90MFAX_K_TABLES 32
+define V90MFAX_K_L0 64
+define V90MFAX_K_PLANES 128
+define V90MFAX_K_ONEBIT 256
+define V90MFAX_K_LONG 512
+define V90MFAX_K_T43 1024
+define V90MFAX_K_MR 2048
+define V90MFAX_K_MMR 4096
+define V90MFAX_K_JBIG 8192
+define V90MFAX_K_LOW100 16384
+define V90MFAX_K_LOW200 32768
+define V90MFAX_V27TER 1
+define V90MFAX_V29 2
+define V90MFAX_V17 4
+define V90MFAX_RATES_ALL 7
+define V90MFAX_V34 8
+define V90MFAX_RES_FINE 2
+define V90MFAX_RES_SFINE 4
+define V90MFAX_RES_300 8
+define V90MFAX_RES_400 16
+define V90MFAX_RES_100 32
+define V90MFAX_MAX_WIDTH 4864
+define V90MFAX_ROW_MAX 6000
+func v90mfax_cfg_default
+func v90mfax_create
+func v90mfax_dec_create
+func v90mfax_dec_destroy
+func v90mfax_dec_end
+func v90mfax_dec_write
+func v90mfax_destroy
+func v90mfax_enc_create
+func v90mfax_enc_destroy
+func v90mfax_enc_end
+func v90mfax_enc_row
+func v90mfax_ended
+func v90mfax_get_status
+func v90mfax_init
+func v90mfax_pic_dec_create
+func v90mfax_pic_dec_destroy
+func v90mfax_pic_dec_end
+func v90mfax_pic_dec_write
+func v90mfax_pic_enc_create
+func v90mfax_pic_enc_destroy
+func v90mfax_pic_enc_end
+func v90mfax_pic_enc_row
+func v90mfax_run
+func v90mfax_size
+func v90mfax_stop

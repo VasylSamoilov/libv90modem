@@ -1,0 +1,15 @@
+by hand
+round trips: masks alone
+  the streams: 2822931b
+round trips: one image
+  the streams: 68e2b051
+round trips: a mask and an image
+  the streams: 36c1926b
+round trips: three layers
+  the streams: 2a37e23a
+another writer, colours
+broken streams: cut short
+broken streams: octets changed
+  whole 2044, no memory 15, broken 5046, not taken 575, cut short 320, given up 0
+lies
+test_t44: 117080 checks, 0 failures

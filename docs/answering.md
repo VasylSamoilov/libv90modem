@@ -797,7 +797,7 @@ is listened for under the plain answer tone in the same way.
   A-law, robbed bits, no way back to V.34, the free sign; K56flex: A-law,
   no renegotiation or retrain of ours, the tables of Lucent clients, the
   later answer tone).
-- No fax (V.17, V.29, V.27ter), no half-duplex V.34. V.23 (above) has
+- No fax here: that is libv90mfax ([fax.md](fax.md)). No half-duplex V.34. V.23 (above) has
   met no real terminal, and its limits are in [limits.md](limits.md).
 - Bell 212A answering was tried only on a test build with the 2225 Hz tone
   from the start, by a modem that would also have taken V.22.
