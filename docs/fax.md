@@ -178,9 +178,9 @@ announced, colour for grey, or more rows than allowed is `V90MFAX_EDATA`.
 That says nothing about the call: `page_end` was still `good`, since the
 octets are the ones that were sent. Keep them beside the picture.
 
-Colours outside T.42's gamut range become the nearest there is: a pure sRGB
-blue comes out violet, magenta paler. The encoder does not make other ranges
-or illuminants; the decoder takes them.
+Colours outside T.42's gamut range keep their lightness and hue and become
+paler: a pure sRGB blue (0, 0, 255) arrives as 70, 40, 191. The encoder does
+not make other ranges or illuminants; the decoder takes them.
 
 `fax_pipe send` takes PPM and PGM files, and with `-b` sends PBM ones as
 JBIG. What the far end cannot take it makes anew from the file, as grey, at

@@ -21,7 +21,8 @@ TESTS   := test_t4 test_jpeg test_jbig test_t45 test_t43 test_t44 test_fpump tes
 all: test
 
 EXTRA_CPPFLAGS ?=
-T_SRC     := $(LIB_SRC) $(SIM_SRC)
+# t45.c is in no library: T.44 has it from mode 2 on, and mode 1 is what is here
+T_SRC     := $(LIB_SRC) t45.c $(SIM_SRC)
 T_HDR     := $(LIB_HDR) $(SIM_HDR)
 T_FLAGS    = $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(EXTRA_CPPFLAGS) $(INC)
 T_OBJ     := $(patsubst %.c,$(BUILD)/tobj/%.o,$(subst ../,up/,$(T_SRC)))
