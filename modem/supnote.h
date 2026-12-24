@@ -16,7 +16,8 @@ enum {
      * v34dx and p34d: sup34.c, sup90d.c) */
     SUPR_B1_OURS_STEP,      /* our renegotiation's B1 undecodable: a step under it */
     SUPR_B1_FAR_RETRAIN,    /* the far end's renegotiation's (or our up-step's) B1: retrain */
-    SUPR_B1_FAIL,           /* a start-up's B1 undecodable: the call ends (v34dx), or the start-up again (p34d) */
+    SUPR_B1_FAIL,           /* a start-up's B1 undecodable: the call ends (v34dx's first), or the start-up
+                               again (v34dx's once the call has had data; p34d) */
     SUPR_DEAD,              /* nothing received: retrain */
     SUPR_SLOW_FRAMES,       /* the error watch, the frames suspect: renegotiate at the same rate */
     SUPR_RESYNC,            /* the error watch: renegotiate at the same rate first */
@@ -96,6 +97,8 @@ enum {
     SUPR_VFC_TX_TRIAL, SUPR_VFC_TX_RESTORE,
     /* (#150) V.92's answerer: the PCM upstream's bits watch (v92_p34d.h v92hd_t; sup92d.c) */
     SUPR_V92_GARBLED,       /* the bits, HDLC until then, garbled 4 s running: retrain */
+    /* (#133) V.34's answerer (api/v90modem.c precode_check, from v34dx_t.capped) */
+    SUPR_PRECODE_CAP,       /* a 3429 baud caller that has us precode: we send 28800 at most (none) */
     SUPR_COUNT
 };
 
@@ -108,9 +111,17 @@ typedef struct {
     uint8_t  action;        /* SUPA_* */
     uint8_t  cause;         /* v90m_cause's value (CEV_*: callev.h) */
     uint16_t to100;         /* the receive rate asked for, 100 bit/s; 0 none or the same */
-    uint8_t  evid;          /* the pump's own evidence: 1 a B1 undecodable */
+    uint8_t  evid;          /* the pump's own evidence: 0 none; a B1 undecodable: 1, or
+                               SUPNOTE_B1 and the share of its bits that were wrong, % */
     uint8_t  pad;
 } supnote_t;
+
+#define SUPNOTE_B1 2
+/* the note just made is of a B1 undecodable: errors of its bits wrong */
+static inline void supnote_b1(supnote_t *n, uint32_t errors, uint32_t bits)
+{
+    if (n->evid && bits) n->evid = (uint8_t)(SUPNOTE_B1 + (errors < bits ? errors * 100 / bits : 100));
+}
 
 static inline void supnote(supnote_t *n, int rule, int action, int cause, int to_bps)
 {

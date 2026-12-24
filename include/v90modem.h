@@ -1849,10 +1849,13 @@ typedef enum {
     V90M_RULE_VFC_TX_TRIAL,    /* repeated LAPM polls or retries, try a small level increase */
     V90M_RULE_VFC_TX_RESTORE,  /* return to the profile level */
     /* (appended, #150) V.92's answerer, its PCM upstream's bits */
-    V90M_RULE_V92_GARBLED      /* the bits received, HDLC (flag fill seen) until then, garbled
+    V90M_RULE_V92_GARBLED,     /* the bits received, HDLC (flag fill seen) until then, garbled
                                   4 s running (the decoder out of step with the data frames):
                                   retrain, cause V90M_CAUSE_RX_FRAMES. Always on; never on a
                                   link that sent no HDLC fill (start-stop, no V.42) */
+    /* (appended, Unreleased, #133) V.34's answerer */
+    V90M_RULE_PRECODE_CAP      /* a 3429 baud caller that has us precode: we send 28800 at
+                                  most (none; once a call, with the connection) */
 } v90m_rule;
 
 /* what the decision did (v90m_decision.action), cheapest first */
@@ -1882,6 +1885,11 @@ typedef enum {
 /* (0.9.0, #26) V.34's echo search (on unless V90M_OPT_NO_ECHO_SEARCH), within a second */
 #define V90M_EVID_TX_SLIP    0x0400u    /* it read a slip on the path to the far end */
 #define V90M_EVID_ECHO_MOVED 0x0800u    /* it moved a canceller to where the echo went (echo_move) */
+/* (Unreleased) with V90M_EVID_B1_BAD, V.34's receiver (V.90's upstream
+ * too): the share of that B1's bits that were wrong, %, in evid's bits
+ * 16 to 23. Near 50: nothing of it was read (its start, its scrambler or
+ * the rate not as agreed, or noise); less: a part of it. 0: not counted */
+#define V90M_EVID_B1_WRONG(evid) ((int)(((evid) >> 16) & 0xFFu))
 #define V90M_NA              (-32768)   /* a figure the modulation in force does not measure */
 
 typedef struct {
@@ -1901,7 +1909,8 @@ typedef struct {
                                    would have done (rule V90M_RULE_SUP_*), nothing done */
     int         rx_bps, tx_bps; /* the rates in force as it was taken */
     int         rx_bps_to;      /* the receive rate (or ceiling) asked for; 0 the same or none;
-                                   (#51) V90M_RULE_HST_CAP: our transmit ceiling */
+                                   (#51) V90M_RULE_HST_CAP,
+                                   V90M_RULE_PRECODE_CAP: our transmit ceiling */
     /* the line as measured then (the last 10 ms measurement), 0.1 dB, each
      * V90M_NA where the modulation in force does not measure it */
     int         snr_db10;       /* our receiver's signal to error now */

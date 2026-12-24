@@ -2062,8 +2062,23 @@ static void early_event(void *u, v90m_event ev)
     v90m_get_state(e->m, &e->st);
 }
 
-static void test_v34_early_reneg(void)
+/* the records waiting, into d (at most max): how many */
+static int records(v90m_t *m, v90m_decision *d, int n, int max)
 {
+    v90m_decision t;
+    while (v90m_get_decision(m, &t, sizeof t) > 0) if (!t.shadow && n < max) d[n++] = t;
+    return n;
+}
+static int noise_get(void *u) { static uint32_t s = 0xB1; (void)u; s = s * 1103515245u + 12345u; return (int)((s >> 16) & 1); }
+
+/* bad: the peer's B1 of that renegotiation undecodable: our drop, before
+ * the connection is told, has its record (without it an up-step some
+ * seconds later comes from nowhere in the records), and the ceiling of
+ * #133 one in either case */
+static void test_v34_early_reneg(int bad)
+{
+    static v90m_decision d[16];
+    int nd = 0;
     static v34peer_t p;
     static early_t e;
     v34peer_cfg pc; v90m_cfg c; v90m_state st; v90m_stats sx; v90m_restarts r;
@@ -2085,6 +2100,7 @@ static void test_v34_early_reneg(void)
     pc.dx.ask_16pt = 1; pc.dx.ask_trellis = 2; pc.dx.ask_nonlinear = 1; pc.dx.ask_shaping = 1;
     pc.dx.ask_h[0][0] = 3277; pc.dx.ask_h[0][1] = -1638; pc.dx.ask_h[1][0] = -819;
     pc.dx.reneg_type0 = 1;      /* its renegotiation MPs of Type 0, as the Trust's */
+    if (bad) { pc.dx.getbit = noise_get; pc.dx.max_tx_rate = 19200; }
     v34peer_init(&p, &pc);
     for (n = 0; n < 8000L * 30; n++) {
         v90m_process_linear(e.m, &rx, &tx, 1);
@@ -2092,7 +2108,9 @@ static void test_v34_early_reneg(void)
         /* a TRN of Phase 4 as long as the Recommendation allows (11.4.1.2.2:
          * up to 2000 ms; the Trust's MP came 1.7 s after ours): its MP after ours */
         if (p.state == VP_TRAINING && p.dx.trn4_syms == 1280) p.dx.trn4_syms = 3429 * 19 / 10;
+        if (bad && p.dx.tx_starts == 2 && p.dx.txsig == DXS_DATA) p.dx.vtx.b1 = 0;     /* noise_get's bits for ones */
         if ((n & 63) == 0) {
+            nd = records(e.m, d, nd, 16);
             v90m_get_state(e.m, &st);
             if (st.moving && data_at < 0) data_at = n;
             if (data_at >= 0 && n >= data_at + 16000) break;
@@ -2110,6 +2128,21 @@ static void test_v34_early_reneg(void)
     CHECK(data_at >= 0);
     CHECK_EQ_I(e.moving_seen >= 1, 1);
     CHECK_EQ_I(e.st.tx_bps, 28800);
+    {
+        int k = 0;
+        if (bad) {
+            CHECK_EQ_I(d[0].rule, V90M_RULE_B1_OURS_STEP); CHECK_EQ_I(d[0].action, V90M_ACT_RATE_DOWN);
+            CHECK_EQ_I(d[0].rx_bps, 19200); CHECK_EQ_I(d[0].rx_bps_to, 16800); CHECK_EQ_I(d[0].ms, 0);
+            CHECK(d[0].evid & V90M_EVID_B1_BAD);
+            CHECK(V90M_EVID_B1_WRONG(d[0].evid) > 12 && V90M_EVID_B1_WRONG(d[0].evid) <= 100);
+            CHECK_EQ_I(e.st.rx_bps, 16800);
+            k = 1;
+        }
+        CHECK(nd > k);
+        CHECK_EQ_I(d[k].rule, V90M_RULE_PRECODE_CAP); CHECK_EQ_I(d[k].action, V90M_ACT_NONE);
+        CHECK_EQ_I(d[k].rx_bps_to, 28800); CHECK_EQ_I(d[k].evid & V90M_EVID_B1_BAD, 0);
+        printf("  its records: %d; %s %d -> %d, %d %% of B1 wrong\n", nd, v90m_rule_name(d[0].rule), d[0].rx_bps, d[0].rx_bps_to, V90M_EVID_B1_WRONG(d[0].evid));
+    }
     CHECK_EQ_I(e.r.reneg_ours, 1); CHECK_EQ_I(e.r.reneg_far, 0);
     CHECK_EQ_I(r.reneg_ours + r.reneg_far, sx.renegotiations);
     CHECK_EQ_I(r.reneg_ours, 1); CHECK_EQ_I(r.reneg_far, 0);
@@ -2899,7 +2932,8 @@ int main(void)
     test_k56_retrain();
     test_k56_versions();
     test_v34_cap();
-    test_v34_early_reneg();
+    test_v34_early_reneg(0);
+    test_v34_early_reneg(1);
     test_end_codes();
     test_callbacks();
     test_destroy_calling();

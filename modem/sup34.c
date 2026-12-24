@@ -154,6 +154,7 @@ static void up_watch(v34dx_t *p)
     if (n <= cur) { p->up_good = 0; return; }
     if (++p->up_good < V34DX_UP_SYMS(p->cfg.sym_rate)) return;
     p->up_good = 0;
+    p->rx_cap = (uint8_t)cur;
     p->line_n = n > from ? from : n;
     p->up_flags = (uint8_t)((from << 4) | DX_UP_DROPPED | DX_UP_LAST);
     supnote(&p->note, SUPR_UP_STEP, SUPA_RATE_UP, CEV_RATE_UP, p->line_n * 2400);
@@ -197,6 +198,7 @@ void sup34_far_reneg(v34dx_t *p)
 {
     if (p->state == DX_DATA && (p->up_flags & DX_UP_DROPPED) && (p->up_flags >> 4) > p->line_n
         && !search_unmeasured(p)) {
+        p->rx_cap = (uint8_t)(p->rx_rate / 2400);
         p->line_n = p->up_flags >> 4; set_mp_limits(p, 0);
         p->up_flags |= DX_UP_LAST; rate_moved(p);
         supnote(&p->note, SUPR_FAR_RESTORE, SUPA_RATE_UP, CEV_FAR, p->line_n * 2400);
@@ -273,9 +275,16 @@ int v34dx_slip(v34dx_t *p, int32_t rel)
  * renegotiates again; the B1 it brings awaited (DX_HOLD, v34up_hold: the old
  * B1 is not read again). A retrain, as before, was the far more fragile
  * answer on a slipping bearer (0.8.0 line E with PR #22); rate_down retrains
- * when there is no lower rate */
+ * when there is no lower rate.
+ * A retrain's B1 (the call has had data): a retrain again, at the rate
+ * before the up-step that failed, else a step lower, as often as the owner's limit allows (V34A_MAX_RETRAINS); the far end is in
+ * data mode and answers our tone. One bad B1 there ended the call, with a
+ * clean signal and none of those retrains used. A call's first start-up
+ * still ends it */
 static void b1_rule(v34dx_t *p)
 {
+    uint32_t wrong = (uint32_t)p->up.vrx.b1_errors, bits = (uint32_t)p->up.vrx.b1_bits;    /* (v34up_hold clears them) */
+    int early = p->stop_note & DX_NOTE_EARLY;
     /* At full upstream rate on an asymmetric answer, a failed peer
      * B1 can leave the peer already sending data. Request fresh training
      * once, keeping the ceilings and withholding data until B1 passes. */
@@ -292,11 +301,20 @@ static void b1_rule(v34dx_t *p)
         /* (in_reneg 0 first: the drop is a renegotiation of its own,
          * begun afresh, neg_reset) */
         p->in_reneg = 0; p->up_flags2 = 0; rate_down(p, 1, SUPR_B1_OURS_STEP); p->up_flags |= DX_HOLD; v34up_hold(&p->up);
+        /* (#133's: still before any data the host saw, and still to be counted) */
+        if (p->state != DX_RETRAIN) p->stop_note = (int16_t)(p->stop_note | early);
     }
     else if (p->in_reneg) {     /* peer, failed retry or our up-step */
         supnote(&p->note, SUPR_B1_FAR_RETRAIN, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
     }
+    else if (p->was_data) {
+        int low = p->cfg.sym_rate == 2400 ? 1 : 2, n = p->rx_rate / 2400 - 1;
+        if (p->up_fail == DX_UPF_ONCE) p->up_fail = DX_UPF_TWICE;
+        else p->rx_cap = (uint8_t)(n > low ? n : low);
+        supnote(&p->note, SUPR_B1_FAIL, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
+    }
     else { supnote(&p->note, SUPR_B1_FAIL, SUPA_GIVE_UP, CEV_B1, 0); fail(p, DX_ERR_B1); }
+    supnote_b1(&p->note, wrong, bits);
 }
 
 /* The error watch: the error above what the rate needs for a second. A

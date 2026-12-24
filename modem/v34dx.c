@@ -98,7 +98,7 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
 {
     int k, i, samples, best = 0, grace = V34DX_UP_GRACE_MS / 1000;
     int16_t best_db10 = 0;
-    uint8_t noisy_fl = 0, far_precoded = 0;
+    uint8_t noisy_fl = 0, far_precoded = 0, rx_cap = 0, up_fail = DX_UPF_NONE, was_data = 0, capped = 0;
     /* a retrain of a call that has been in data mode (this engine, ended
      * DX_RETRAIN, is the call's last): the best of its receive rate and
      * the rate a drop of ours came from. A Phase 4 below it is booked as a
@@ -118,12 +118,20 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
          * measure, its best rate, the watch's retrains (suptrn.h) */
         best_db10 = p->best_db10; noisy_fl = sup_noisy_carry(p->noisy_fl, best);
         far_precoded = p->far_precoded;         /* #133: "for the rest of the call" */
+        capped = p->capped;
+        /* an up-step that failed (v34dx.h, rx_cap): Phase 4's measure is the
+         * one the up-step was taken on, and asks for its rate again. That
+         * start-up's B1 failed too: back to the rate before the up-step */
+        rx_cap = p->rx_cap; up_fail = p->up_fail; was_data = p->was_data;
+        if (rx_cap && p->in_reneg) up_fail = DX_UPF_ONCE;
+        if (up_fail == DX_UPF_TWICE) { if (best > rx_cap) best = rx_cap; up_fail = DX_UPF_NONE; }
     }
     memset(p, 0, sizeof *p);
     p->cfg = *cfg;
     if (cfg->srch) sup34_search_init(p);
     p->up_grace = (uint8_t)grace;
     p->best_db10 = best_db10; p->noisy_fl = noisy_fl; p->far_precoded = far_precoded;
+    p->rx_cap = rx_cap; p->up_fail = up_fail; p->was_data = was_data; p->capped = capped;
     if (best > 0) p->up_flags = (uint8_t)(((best > 15 ? 15 : best) << 4) | DX_UP_DROPPED);  /* (up_watch: nothing while the rate is up there) */
     if (v34mod_init(&p->mod, cfg->sym_rate, cfg->tx_car_num, cfg->tx_car_den, cfg->tx_preemph,
                     cfg->level, cfg->tx_pwr_red) != 0 || cfg->rx_car_den <= 0) {
@@ -195,13 +203,14 @@ static void set_mp_limits(v34dx_t *p, int measure)
 #ifdef V34UP_RATE_PLUS
         p->line_n += V34UP_RATE_PLUS;       /* (tools/burst-sweep.sh only: past the rule's rate) */
 #endif
+        if (p->rx_cap && p->up_fail != DX_UPF_ONCE && p->line_n > p->rx_cap) p->line_n = p->rx_cap;
     }
     nrx = p->line_n;
     if (p->cfg.max_rx_rate && nrx > p->cfg.max_rx_rate / 2400) nrx = p->cfg.max_rx_rate / 2400;
     if (nrx > top) nrx = top;
     if (nrx < low) nrx = low;
     if (ntx > top) ntx = top;
-    if (ntx > PRECODE_MAX_AC && far_precodes(p)) ntx = PRECODE_MAX_AC;    /* #133 */
+    if (ntx > PRECODE_MAX_AC && far_precodes(p)) { ntx = PRECODE_MAX_AC; if (!p->capped) p->capped = 1; }     /* #133 */
     if (ntx < low) ntx = low;
     if (p->cfg.answer) { p->mp.max_ca = (uint8_t)nrx; p->mp.max_ac = (uint8_t)ntx; }
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
@@ -802,7 +811,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
             if (p->txsig == DXS_E || p->txsig == DXS_DATA) enter(p, DX_P4_E);
         } else if (p->tx_ready && p->up.rx_ready) {
             if (p->in_reneg) p->n_reneg++;
-            p->in_reneg = 0;
+            p->in_reneg = 0; p->rx_cap = 0; p->up_fail = DX_UPF_NONE; p->was_data = 1;
             p->up_flags = (uint8_t)(p->up_flags & ~DX_RN_FRAMES);
             /* (after a resync: when, for the error watch's next alarm) */
             p->up_flags2 = resync_back(p->up_flags2);

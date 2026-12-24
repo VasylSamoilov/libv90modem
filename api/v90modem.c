@@ -942,6 +942,28 @@ static void dec_push(v90m_t *m, const supnote_t *nt, int shadow)
     dec_tell(m);
 }
 
+static const v34dx_t *dx_of(const v90m_t *m)
+{
+    if (ORIGINATING(m)) return m->u.o.modulation == ORIG_MOD_V34 ? &m->u.o.e.v34.dx : NULL;
+    return m->u.a.modulation == ANS_MOD_V34 ? &m->u.a.v34.dx : NULL;
+}
+
+/* #133: the renegotiation that begins with data mode, before the host
+ * hears of the connection, had a B1 that failed: our drop there is recorded
+ * as the connection comes (1), or an up-step some seconds later has nothing
+ * before it to explain it. The rate it came from is the engine's (up_flags) */
+static int startup_drop(v90m_t *m)
+{
+    const v34dx_t *d = dx_of(m);
+    dec_rec_t *r;
+    if (!d || !(d->stop_note & DX_NOTE_EARLY)) return 0;
+    r = dec_new(m, &d->note, 0);
+    sup_raw_clear(&r->meas); r->meas.ms = 0;
+    r->rx_bps = (d->up_flags >> 4) * 2400;
+    dec_tell(m);
+    return 1;
+}
+
 /* a new decision in the note of the engine in force: a record of it. A
  * note of none (an engine made afresh in a retrain) or another engine's is
  * taken as seen */
@@ -950,6 +972,7 @@ static void dec_check(v90m_t *m)
     uint8_t src;
     const supnote_t *nt = note_of(m, &src);
     if (!nt) { m->dec.src = 0; return; }
+    if (src != m->dec.src && nt->rule == SUPR_B1_OURS_STEP && startup_drop(m)) { m->dec.src = src; m->dec.last = nt->seq; return; }
     if (src != m->dec.src || nt->seq == m->dec.last) { m->dec.src = src; m->dec.last = nt->seq; return; }
     m->dec.last = nt->seq;
     if (nt->rule == SUPR_NONE) return;
@@ -988,6 +1011,19 @@ static void armed_check(v90m_t *m)
     s->armed = 2;
     memset(&nt, 0, sizeof nt);
     nt.rule = SUPR_ECHO_ARMED; nt.action = SUPA_NONE; nt.cause = CEV_NONE;
+    dec_push(m, &nt, 0);
+}
+
+/* (#133) our transmit ceiling lowered to 28800 for a 3429 baud caller that
+ * has us precode: one record a call, with the connection */
+static void precode_check(v90m_t *m)
+{
+    v34dx_t *d = !ORIGINATING(m) && m->u.a.modulation == ANS_MOD_V34 ? &m->u.a.v34.dx : NULL;
+    supnote_t nt;
+    if (!d || d->capped != 1) return;
+    d->capped = 2;
+    memset(&nt, 0, sizeof nt);
+    nt.rule = SUPR_PRECODE_CAP; nt.action = SUPA_NONE; nt.cause = CEV_FAR; nt.to100 = 288;
     dec_push(m, &nt, 0);
 }
 
@@ -1044,6 +1080,7 @@ static int block_end(v90m_t *m, size_t i, size_t n, uint8_t *tx8, int16_t *tx16)
             m->sup.data_n += (uint32_t)i;   /* data mode's time for dec_push, unmeasured (HST) */
         }
         dec_check(m);       /* (its events may destroy the modem: m->dead below) */
+        if (!m->dead) precode_check(m);
         if (!m->dead) armed_check(m);
         if (!m->dead) norate_check(m);
         if (ticked && !m->dead) dec_check_shadow(m);    /* (after the pump's: it took its own mid-block) */
@@ -2142,7 +2179,7 @@ int v90m_get_decision(v90m_t *m, v90m_decision *d, size_t size)
     t.step_db10 = na_or(r->meas.step_db10, 1); t.best_db10 = na_or(r->meas.best_db10, 1);
     t.level_db10 = na_or(r->meas.level_db10, 1); t.below_best_s = r->meas.below_best_s;
     t.since_hole_ms = r->meas.since_hole_ms == SUP_NONE_MS ? -1 : r->meas.since_hole_ms;
-    t.evid = r->meas.evid | (r->b1 ? SUP_EV_B1_BAD : 0u);
+    t.evid = r->meas.evid | (r->b1 ? SUP_EV_B1_BAD : 0u) | (r->b1 > SUPNOTE_B1 ? (unsigned)(r->b1 - SUPNOTE_B1) << 16 : 0u);
     t.echo_move = r->meas.echo_move;
     if (r->link.have) {
         t.link.size = sizeof t.link; t.link.peer_busy = r->link.peer_busy;
@@ -2177,7 +2214,8 @@ typedef char dec_check_rules[(int)V90M_RULE_RESYNC == SUPR_RESYNC && (int)V90M_R
                               && (int)V90M_RULE_VFC_TX_TRIAL == SUPR_VFC_TX_TRIAL
                               && (int)V90M_RULE_VFC_TX_RESTORE == SUPR_VFC_TX_RESTORE
                               && (int)V90M_RULE_V92_GARBLED == SUPR_V92_GARBLED
-                              && SUPR_V92_GARBLED + 1 == SUPR_COUNT ? 1 : -1];
+                              && (int)V90M_RULE_PRECODE_CAP == SUPR_PRECODE_CAP
+                              && SUPR_PRECODE_CAP + 1 == SUPR_COUNT ? 1 : -1];
 
 const char *v90m_rule_name(v90m_rule rule)
 {
@@ -2194,7 +2232,7 @@ const char *v90m_rule_name(v90m_rule rule)
         "echo_wait", "echo_b1_wait", "echo_moved", "echo_b1_resume", "echo_tx_slip", "echo_reneg",
         "v32_slip", "noisy_training", "v92_off", "v92_mild", "v92_frames", "v90a_slip", "hst_cap", "hst_quieter",
         "hst_louder", "vfc_lost", "v90d_slip", "v92d_slip", "v34_slip", "echo_armed", "v92_no_rate",
-        "vfc_tx_trial", "vfc_tx_restore", "v92_garbled" };
+        "vfc_tx_trial", "vfc_tx_restore", "v92_garbled", "precode_cap" };
     typedef char rows[sizeof names / sizeof names[0] == SUPR_COUNT ? 1 : -1];
     (void)sizeof(rows);
     return (unsigned)rule < sizeof names / sizeof names[0] ? names[rule] : "?";
