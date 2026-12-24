@@ -225,7 +225,8 @@ peer that answers every poll (RR with F=1) but never acknowledges an I
 frame keeps the link up for ever with nothing moving, and so does one that
 answers every I frame with a REJ that acknowledges nothing. Here every
 wait is bounded: after `n400` recoveries (timer recoveries, and go-backs
-on a REJ that acknowledges nothing) with I frames unacknowledged and V(A)
+on a REJ that acknowledges nothing, counted once a `t401_ms` at most
+however fast they come) with I frames unacknowledged and V(A)
 not moving, the next one releases the link with `V90M_EC_R_N400` (about
 (`n400` + 1) x `t401_ms`: 11 s with the defaults). With `n400` 1 one
 recovery is still made. Acknowledged data starts the count again; a
@@ -236,6 +237,14 @@ T403 is off by default (`t403_ms` 0): with nothing unacknowledged a peer
 that has gone silently is not noticed by V.42 itself; the modem's loss of
 carrier (`V90M_EV_ENDED`) is what tells. Set `t403_ms` to have an idle
 link polled.
+
+**A frame lost twice.** A frame that does not arrive is asked for with a
+REJ. When the frames after it show that the far end has sent it again and
+it was lost again, one more REJ goes (V.42 8.5.1 allows it); after that the
+far end's own timer (T401, often a second or more) brings it. The second
+REJ is what keeps short losses on a noisy line from stopping the data for
+that long. There is only one because a far end may count REJs against its
+retransmission limit, and would drop the link in a long noise.
 
 **Flow control.** `v90m_ec_write` takes what fits (`v90m_ec_write_space`
 says how much); `v90m_ec_read` gives what has arrived
