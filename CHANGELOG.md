@@ -10,7 +10,10 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
-Simulation and own answerer only.
+A raise that fails has been seen in simulation only. On 5 bench calls with a
+U.S. Robotics 56K modem and noise added to what we receive (4 on V.34, both
+directions, and 1 on V.90) the rate dropped and came back each time, with no
+retrain.
 
 - V.34, either role: a call no longer ends because the higher rate we moved
   up to did not work. When the far end's first data at that rate cannot be
