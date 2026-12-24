@@ -10,9 +10,9 @@ v90_slip: V.90's downstream slip watch (V90M_OPT_V90_SLIP_REPAIR) off and on, bo
   V.90  drift-100    down off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  drift-100    down on  up    996 per mille; checked 4894427, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 48
   V.90  drift+60     both off no data    0 per mille; checked 0, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
-  V.90  drift+60     both on  up    977 per mille; checked 3332784, wrong 14; renegotiations 16, retrains 0; slip repairs 0 / 29
+  V.90  drift+60     both on  up    973 per mille; checked 3318238, wrong 0; renegotiations 16, retrains 0; slip repairs 0 / 29
   V.90  clean        both on  up    999 per mille; checked 4671832, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.90  loss         both on  up    876 per mille; checked 4096651, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
+  V.90  loss         both on  up    876 per mille; checked 4096691, wrong 0; renegotiations 0, retrains 2; slip repairs 0 / 0
   V.90  ht802v2-wrap both on  up    999 per mille; checked 4670553, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.34  drift+60     both on  up    966 per mille; checked 557016, wrong 36; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.34  drift+60     both on  up    959 per mille; checked 552437, wrong 38; renegotiations 0, retrains 0; slip repairs 0 / 0
 v90_slip: 157 checks, 0 failures

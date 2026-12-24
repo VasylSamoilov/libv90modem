@@ -47,7 +47,7 @@
   up_after_drop, the answerer hearing: 26400 bit/s, at 26 dB 14400 (drops 1), back at 26400 bit/s 13.4 s after the line recovered; renegotiations 3
   up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 16800 (drops 1), back at 28800 bit/s 16.7 s after the line recovered; renegotiations 3
   edge_no_flap: the up-step to 31200 at 38.25 dB; 300 s at 38.75 +- 1 dB: 1 up-step(s), 1 drops, grace 10 s, 31200 bit/s
-  burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 6 drops, 5 up-steps, grace 60 s (most 60), our renegotiations 11 (all 11), state 8
+  burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 6 drops, 6 up-steps, grace 60 s (most 60), our renegotiations 12 (all 12), state 8
   caller's renegotiation, line at 28 dB 3200 sym/s  A->C 26400 bit/s   79200 bits 0 errors   C->A 19200 bit/s   57600 bits 0 errors
   the line at 20 dB once the renegotiation's MPs are agreed: state 10, error 0, retrain_ours 2
   answerer's cleardown, the far tone during it: state 11, error 7 after 228 ms

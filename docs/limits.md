@@ -478,6 +478,19 @@ each way with no error, no lock lost, no retrain.
   cases the earlier code held now retrain. Duplicated and late packets
   shift the PCM stream: still a retrain each unreported; reported, the
   receiver moves back in step (0.9.0, line E11; below).
+- **Short bursts of noise in V.34 data mode** (a hit: 20 ms, 14 to 29 dB
+  under the signal; V.34 in either role and V.90's upstream). The decisions
+  of a burst are wrong, and up to 0.10.1 they took the carrier loop with
+  them: at 33600, after some 1 to 4 in 100 bursts the data stopped for a
+  second or two, until the error watch renegotiated (simulation, and on a
+  real line with a U.S. Robotics 56K modem). The receiver now holds through
+  a hit, the carrier at its mean frequency, for at most 100 symbols (29 ms
+  at 3429 baud; modem/v34up.c, `hit_held`). In simulation none of 1755 such
+  bursts at each of 14, 20, 26 and 29 dB under the signal ended in a
+  renegotiation. **Limit**: bursts of 100 ms and more still do as before,
+  most of them. The fix itself has not met a real modem yet. x2 and K56flex
+  share the receiver, not the hold (it needs the error watch, which they
+  keep off).
 - **A late packet played late** (the fill inserted and the stream that much
   later: a jitter buffer that ran dry and then plays the late packet; the
   case of the report): V.32bis holds (at 60 ms a few re-locks of the data);

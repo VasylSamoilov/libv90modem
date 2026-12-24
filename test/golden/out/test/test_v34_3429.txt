@@ -70,8 +70,8 @@
   calling: renegotiated to 16800 and retrained at 3429, 28800 / 31200 bit/s
   noise bursts 1 s in 2.5 s, 15 dB down, 88 s: from 31200 bit/s, 2 drops, at most 5 renegotiations between two; in data, 4800 bit/s
   noise without a pause, 15 dB down and 1 dB a second louder: from 31200 bit/s, 1 drops, at most 1 renegotiations between two, 1 in all; retrained, 4800 bit/s
-  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 1 drops, 9 renegotiations, at most 5 between two; retrained, 16800 bit/s
-  noise bursts 1 s every 2.62 s, 15 dB down, 88 s: 1 drops, 8 renegotiations, at most 4 between two; retrained, 14400 bit/s
+  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 2 drops, 10 renegotiations, at most 5 between two; in data, 4800 bit/s
+  noise bursts 1 s every 2.62 s, 15 dB down, 88 s: 2 drops, 10 renegotiations, at most 5 between two; in data, 4800 bit/s
   noise bursts 1 s every 3.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 9600 bit/s
   noise bursts 1 s every 3.50 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
   noise bursts 1 s every 4.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s

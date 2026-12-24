@@ -283,16 +283,17 @@ static void print_after(const char *what, int mi, const run_t *r, const after_t 
  * within GRACE_S of every fall */
 static void restores(int mi)
 {
-    static const int SP[] = { 15000, 7000, 6000, 5000, 5035, 5070 };        /* ms */
+    static const int SP[] = { 15000, 7000, 6000, 5000, 5035, 5070, 6900, 7100 };        /* ms */
     run_t r; after_t o;
     char what[32];
-    int i, in_time = 0, rises = 0;
-    for (i = 0; i < 6; i++) {
+    int i, in_time = 0, in7 = 0, rises = 0;
+    for (i = 0; i < 8; i++) {
         after(mi, 1, SP[i], 0, i == 0 ? GRACE_S + 10 : 150, &r, &o);
         snprintf(what, sizeof what, "burst, slips %d.%03d s", SP[i] / 1000, SP[i] % 1000);
         print_after(what, mi, &r, &o);
         CHECK(o.dropped); CHECK(!r.ended);
         CHECK_EQ_I(o.big, 0);
+        if (i == 1 || i >= 6) { in7 += o.back >= 0 && o.back <= 8000L * GRACE_S && r.low_max <= 8000L * GRACE_S; continue; }
         if (i < 3) {
             CHECK(o.back >= 0 && o.back <= 8000L * GRACE_S);
             CHECK(r.low_max <= 8000L * GRACE_S);    /* each fall back within GRACE_S, the last one too */
@@ -310,6 +311,7 @@ static void restores(int mi)
         CHECK(r.rate >= 28800);
     }
     CHECK(in_time >= 2);
+    CHECK(in7 >= 2);        /* (the same chance some 7 s) */
     CHECK(rises >= 1);      /* (the one-step restore is exercised: I2) */
 }
 

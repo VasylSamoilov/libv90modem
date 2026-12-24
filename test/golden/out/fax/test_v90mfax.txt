@@ -177,7 +177,7 @@ page 3 ends: good, 700 rows, 0 of them bad
   V.34, 300 ms each way       31 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.5, rewound 0
   V.34, three blocks          47 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
   V.34, a noisy line          47 s, 12000 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 18.0, rewound 0
-  V.34, clicks                53 s, 19200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.7, rewound 0
+  V.34, clicks                32 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.3, rewound 0
   V.34 at the caller only     52 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 37.0, rewound 0
   V.34 at the called only     54 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 36.9, rewound 0
   V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.3, rewound 0
