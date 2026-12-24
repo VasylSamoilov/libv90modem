@@ -205,7 +205,8 @@ void sup90d_rules(p34d_t *p, int ev, int32_t inrow)
     if (ev != V34UP_NONE && (p->noisy_fl & SUP_NF_ON)) p->noisy_at = (uint16_t)(p->now >> 13);
     switch (ev) {
     /* in a renegotiation the call was up: not its end */
-    case V34UP_B1_BAD:
+    case V34UP_B1_BAD: {
+        uint32_t wrong = (uint32_t)p->up.vrx.b1_errors, bits = (uint32_t)p->up.vrx.b1_bits;    /* (v34up_hold clears them) */
         /* the B1 of our renegotiation undecodable (a worse line, or a slip
          * in it; not an up-step's, nor the caller's): the drop a step under
          * it, which renegotiates again (as v34dx's; a
@@ -223,7 +224,9 @@ void sup90d_rules(p34d_t *p, int ev, int32_t inrow)
          * E: test/fixtures usrb1). The retrains in a row are counted above us.
          * Recorded as the start-up's B1 rule, its action a retrain */
         else { supnote(&p->note, SUPR_B1_FAIL, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_OURS); }
+        supnote_b1(&p->note, wrong, bits);
         break;
+    }
     case V34UP_DEAD:   supnote(&p->note, SUPR_DEAD, SUPA_RETRAIN, CEV_OF(WHY_RX_LOST), 0); retrain(p, WHY_RX_LOST); break;
     /* the error watch: first our Rd at the same ceiling, as for the
      * frames (a slip of the bearer gives this error a second or so

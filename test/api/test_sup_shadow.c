@@ -393,7 +393,8 @@ static void api_rule_names(void)
     CHECK(strcmp(v90m_rule_name(V90M_RULE_ECHO_ARMED), "echo_armed") == 0);
     CHECK(strcmp(v90m_rule_name(V90M_RULE_V92_NO_RATE), "v92_no_rate") == 0);         /* (0.8.12, #88) */
     CHECK(strcmp(v90m_rule_name(V90M_RULE_V92_GARBLED), "v92_garbled") == 0);         /* (#150) */
-    CHECK(strcmp(v90m_rule_name((v90m_rule)(V90M_RULE_V92_GARBLED + 1)), "?") == 0);
+    CHECK(strcmp(v90m_rule_name(V90M_RULE_PRECODE_CAP), "precode_cap") == 0);         /* (#133) */
+    CHECK(strcmp(v90m_rule_name((v90m_rule)(V90M_RULE_PRECODE_CAP + 1)), "?") == 0);
     CHECK(strcmp(v90m_cause_name(V90M_CAUSE_TX_AGAIN), "tx_again") == 0);
 }
 

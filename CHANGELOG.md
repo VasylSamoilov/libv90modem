@@ -8,6 +8,27 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+A raise that fails has been seen in simulation only. On 5 bench calls with a
+U.S. Robotics 56K modem and noise added to what we receive (4 on V.34, both
+directions, and 1 on V.90) the rate dropped and came back each time, with no
+retrain.
+
+- V.34, either role: a call no longer ends because the higher rate we moved
+  up to did not work. When the far end's first data at that rate cannot be
+  read we retrain, as before. When that retrain's first data cannot be read
+  either, we now retrain again at the rate that worked before, and stay at
+  or under it for the rest of the call; up to 0.10.0 the call ended there
+  (`V90M_END_RETRAIN_FAILED`). Any other retrain that fails that way is tried
+  again a step lower. The usual limit on retrains holds, and a call's first
+  start-up is as before.
+- Decision records: new rule `precode_cap` (`V90M_RULE_PRECODE_CAP`), when a
+  3429 baud caller's wish for precoding holds what we send at 28800 (#133);
+  a rate drop taken before the connection was told now has its record; and
+  `V90M_EVID_B1_WRONG(evid)` says how much of an unreadable B1 was wrong. A
+  program that prints `evid` in hexadecimal shows it in bits 16 to 23.
+
 ## 0.10.0 (2026-12-23)
 
 Programs built against 0.9.x keep working: the shared library is still

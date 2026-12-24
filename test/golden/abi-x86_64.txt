@@ -570,6 +570,7 @@ enum v90m_rule.V90M_RULE_V92_NO_RATE 65
 enum v90m_rule.V90M_RULE_VFC_TX_TRIAL 66
 enum v90m_rule.V90M_RULE_VFC_TX_RESTORE 67
 enum v90m_rule.V90M_RULE_V92_GARBLED 68
+enum v90m_rule.V90M_RULE_PRECODE_CAP 69
 type v90m_action size 4
 enum v90m_action.V90M_ACT_NONE 0
 enum v90m_action.V90M_ACT_COAST 1

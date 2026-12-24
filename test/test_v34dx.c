@@ -768,6 +768,72 @@ int main(void)
     CHECK_EQ_I(P.c.tx_starts, 3);
     CHECK_EQ_I(P.a.state, DX_RETRAIN); CHECK_EQ_I(P.a.retrain_ours, WHY_RX_ERRORS);
     SB_A.ones = SB_C.ones = 0;
+
+    /* ---- a higher rate that fails: our up-step's B1 undecodable, a retrain.
+     * Phase 4 there measures the line the up-step was taken on and asks for
+     * its rate again. Its B1 good (a slip had spoiled the up-step's): data at
+     * that rate at once (k 0). Bad too: one such B1 ended the call
+     * (DX_ERR_B1, up to 0.10.0); now a retrain at the rate before the
+     * up-step, and no up-step above it again (k 1). That one's B1 bad as
+     * well: a step lower, from which up-steps go to that rate, no higher
+     * (k 2). The engine is the same one throughout, as v34ans and v34orig
+     * keep it; the caller starts afresh ---- */
+    for (k = 0; k < 3; k++) {
+        static const int want[3] = { 19200, 16800, 14400 }, last[3] = { 19200, 16800, 16800 };
+        v34dx_t keep;
+        int j;
+        lc = CLEAN; lc.d_ca = lc.d_ac = 1260; lc.noise_a = 38;
+        mkcfg(&a, &c, 5, 1, 0, &lc);
+        a.max_rx_rate = 16800; a.max_tx_rate = 28800; c.max_tx_rate = 19200;
+        sb_cfg(&a, &c, 0, 1, 2, 2);
+        pair_init(&a, &c, &lc);
+        CHECK_EQ_I(pair_to_data(15000), 1);
+        CHECK_EQ_I(P.a.rx_rate, 16800); CHECK_EQ_I(P.a.was_data, 1); CHECK_EQ_I(P.a.rx_cap, 0);
+        P.a.cfg.max_rx_rate = 0; P.a.up_flags = 8 << 4 | DX_UP_DROPPED;     /* as if dropped from 19200 */
+        a.max_rx_rate = 0;
+        while (P.n < 8000L * 60 && P.a.state < DX_RETRAIN) pair_run(1);
+        CHECK_EQ_I(P.a.state, DX_RETRAIN); CHECK_EQ_I(P.a.rx_rate, 19200); CHECK_EQ_I(P.a.rx_cap, 7);
+        CHECK_EQ_I(P.a.note.rule, SUPR_B1_FAR_RETRAIN); CHECK_EQ_I(P.a.note.action, SUPA_RETRAIN);
+        CHECK(P.a.note.evid > SUPNOTE_B1 + 12 && P.a.note.evid <= SUPNOTE_B1 + 100);
+        for (j = 0; j <= k; j++) {
+            keep = P.a;
+            sb_cfg(&a, &c, 0, 1, j < k ? 2 : 0, 1);
+            pair_init(&a, &c, &lc);
+            P.a = keep; CHECK_EQ_I(v34dx_init(&P.a, &a), 0);
+            CHECK_EQ_I(P.a.up_fail, j ? DX_UPF_NONE : DX_UPF_ONCE);
+            CHECK_EQ_I(pair_to_data(15000), j == k);
+            CHECK_EQ_I(P.a.rx_rate, want[j]);
+            if (j == k) break;
+            CHECK_EQ_I(P.a.state, DX_RETRAIN); CHECK_EQ_I(P.a.error, DX_OK);
+            CHECK_EQ_I(P.a.note.rule, SUPR_B1_FAIL); CHECK_EQ_I(P.a.note.action, SUPA_RETRAIN);
+        }
+        CHECK_EQ_I(P.a.rx_cap, 0); CHECK_EQ_I(P.a.up_fail, DX_UPF_NONE);
+        pair_run(8000L * 90);
+        CHECK_EQ_I(P.a.state, DX_DATA); CHECK_EQ_I(P.a.rx_rate, last[k]);
+        CHECK_EQ_I(P.a.n_reneg, k == 2);
+        sinks_reset(); pair_run(8000L * 3);
+        CHECK(P.a.state == DX_DATA && P.c.state == DX_DATA);
+        CHECK(P.ua.sink.n > 2 * P.a.rx_rate); CHECK_EQ_I(P.ua.sink.errs, 0); CHECK_EQ_I(P.uc.sink.errs, 0);
+        report(k == 0 ? "up-step failed" : k == 1 ? "... and its retrain" : "... and the next");
+    }
+    /* another call: nothing of it kept */
+    P.a.rx_cap = 6; P.a.up_fail = DX_UPF_TWICE;
+    CHECK_EQ_I(v34dx_init(&P.a, &a), 0);
+    CHECK_EQ_I(P.a.rx_cap, 0); CHECK_EQ_I(P.a.up_fail, DX_UPF_NONE); CHECK_EQ_I(P.a.was_data, 0);
+
+    /* #133's renegotiation as data mode begins, its B1 undecodable: our drop
+     * there stays marked as before any data (DX_NOTE_EARLY), for the API to
+     * record; and our ceiling for the caller's precoding is told */
+    lc = CLEAN; lc.d_ca = lc.d_ac = 1260; lc.noise_a = 38;
+    mkcfg(&a, &c, 5, 1, 0, &lc); c.max_tx_rate = 19200;
+    c.ask_h[0][0] = 3000; c.ask_h[0][1] = -1500; c.ask_h[1][0] = 800;
+    sb_cfg(&a, &c, 0, 1, 2, 2);
+    pair_init(&a, &c, &lc);
+    CHECK_EQ_I(pair_to_data(15000), 1);
+    CHECK_EQ_I(P.a.tx_rate, 28800); CHECK_EQ_I(P.a.rx_rate, 16800); CHECK_EQ_I(P.a.capped, 1);
+    CHECK_EQ_I(P.a.note.rule, SUPR_B1_OURS_STEP); CHECK(P.a.stop_note & DX_NOTE_EARLY);
+    CHECK_EQ_I(P.a.up_flags >> 4, 8);
+    SB_A.ones = SB_C.ones = 0;
     /* ---- what must end in a retrain ---- */
     {
         long t;

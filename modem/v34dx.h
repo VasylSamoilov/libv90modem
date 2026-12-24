@@ -133,6 +133,9 @@ enum {
                                        receiver out of step with them (0.7.7's watch, V34UP_FRAMES;
                                        0.8.0: a renegotiation at the same ceilings, whose B1 brings
                                        the decoder back in step, where 0.7.7 retrained) */
+/* up_fail: an up-step of ours ended in a retrain; the start-up at the rate it
+ * then measures failed at B1 too */
+enum { DX_UPF_NONE = 0, DX_UPF_ONCE, DX_UPF_TWICE };
 #define DX_B1_RETRY    0x40         /* up_flags2: one repeat after a peer's failed B1, cleared at data */
 #define DX_HOLD        0x08         /* nothing decoded goes to putbit (v34up_hold): from a renegotiation for the
                                        frames to its B1 (rx_begin_data clears it; up.rx_ready alone,
@@ -255,6 +258,19 @@ typedef struct {
     uint32_t    byp_at, host_at;    /* v34up_budget's clocks: RESYNC_BYP_*, RESYNC_HOST_* (0.8.0 follow-up) */
     uint8_t     byp_used, host_used;
     supnote_t   note;               /* the decision taken last (the supervisor's records) */
+    /* A higher rate that failed, kept through its retrains; both 0 again in
+     * data mode. rx_cap (units of 2400 bit/s, 0 none): from an up-step or
+     * restore of ours, the rate before it; after another retrain's B1
+     * failed, a step under that one's rate: the receive ceiling of the next
+     * start-up. up_fail (DX_UPF_*): at ONCE that ceiling waits, since a
+     * slip in the up-step's B1 fails it on a good line too, and the measure
+     * then has the rate back at once (test_slips); at TWICE it holds, and
+     * no up-step goes above it again */
+    uint8_t     rx_cap, up_fail;
+    uint8_t     was_data;           /* the call has been in data mode: a retrain's B1 that fails is
+                                       a retrain again, not the end */
+    uint8_t     capped;             /* (#133) our MP's transmit ceiling lowered for a caller that has us
+                                       precode: 1, 2 once the API has recorded it */
     uint8_t     slip_ok;            /* (0.9.0, #68) the mode the slip watch's storage (v34dx_tick_slip's
                                        sl) was last begun for, V34UP_SL_DATA or _SEQ; 0 none (in the
                                        tail's padding: v34dx_t keeps its size) */
