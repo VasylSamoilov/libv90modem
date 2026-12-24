@@ -8,7 +8,11 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.1 (2026-12-24)
+
+One V.34 fix and more detail in the decision records. Programs built against
+0.9.x and 0.10.0 keep working: no struct changes size and the shared library
+is still `libv90modem.so.0.9`. `libv90mfax` has no change but the version.
 
 A raise that fails has been seen in simulation only. On 5 bench calls with a
 U.S. Robotics 56K modem and noise added to what we receive (4 on V.34, both

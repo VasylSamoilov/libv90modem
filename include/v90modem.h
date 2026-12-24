@@ -66,8 +66,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 10
-#define V90M_VERSION_PATCH 0
-/* "0.10.0": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 1
+/* "0.10.1": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -1853,7 +1853,7 @@ typedef enum {
                                   4 s running (the decoder out of step with the data frames):
                                   retrain, cause V90M_CAUSE_RX_FRAMES. Always on; never on a
                                   link that sent no HDLC fill (start-stop, no V.42) */
-    /* (appended, Unreleased, #133) V.34's answerer */
+    /* (appended, 0.10.1, #133) V.34's answerer */
     V90M_RULE_PRECODE_CAP      /* a 3429 baud caller that has us precode: we send 28800 at
                                   most (none; once a call, with the connection) */
 } v90m_rule;
@@ -1885,7 +1885,7 @@ typedef enum {
 /* (0.9.0, #26) V.34's echo search (on unless V90M_OPT_NO_ECHO_SEARCH), within a second */
 #define V90M_EVID_TX_SLIP    0x0400u    /* it read a slip on the path to the far end */
 #define V90M_EVID_ECHO_MOVED 0x0800u    /* it moved a canceller to where the echo went (echo_move) */
-/* (Unreleased) with V90M_EVID_B1_BAD, V.34's receiver (V.90's upstream
+/* (since 0.10.1) with V90M_EVID_B1_BAD, V.34's receiver (V.90's upstream
  * too): the share of that B1's bits that were wrong, %, in evid's bits
  * 16 to 23. Near 50: nothing of it was read (its start, its scrambler or
  * the rate not as agreed, or noise); less: a part of it. 0: not counted */
