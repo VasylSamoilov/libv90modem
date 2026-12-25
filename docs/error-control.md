@@ -244,7 +244,8 @@ it was lost again, one more REJ goes (V.42 8.5.1 allows it); after that the
 far end's own timer (T401, often a second or more) brings it. The second
 REJ is what keeps short losses on a noisy line from stopping the data for
 that long. There is only one because a far end may count REJs against its
-retransmission limit, and would drop the link in a long noise.
+retransmission limit, and would drop the link in a long noise. Bench
+results are in [limits.md](limits.md).
 
 **Flow control.** `v90m_ec_write` takes what fits (`v90m_ec_write_space`
 says how much); `v90m_ec_read` gives what has arrived
