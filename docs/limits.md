@@ -1098,18 +1098,20 @@ a Rockwell or Lucent modem.
 
 From 0.7.4.
 
-- **Tested in simulation and live against BinModem only.** The simulated
+- **Tested in simulation and live against BinModem and one Conexant modem
+  (below) only.** The simulated
   caller (`sim/qca`) is written from the V.92 text. Live, on a local test
   server (docs/history/qc-live.md): BinModem's QC requests were accepted
   30 of 30, and short Phase 2 ran on all 19 calls with a PCM-upstream memo
   (mu-law and A-law). Recordings of real V.92 callers show that a U.S.
   Robotics 5686 sends a QC1a during our answer tone (two fixtures, and about
-  half of the private recordings), but how it answers our QCA1d, QTS and
-  ANSpcm has not been seen: not yet tested live. The live runs did not
-  exercise our short-Phase-2 recovery or retrain; those are proven in
-  simulation only.
-- **A Conexant CX93001 did not connect with it up to 0.10.2.** It answers
-  ANSpcm with TONEq, does the short Phase 2, asks for no DIL and sends its
+  half of the private recordings), but how the 5686 answers our QCA1d, QTS
+  and ANSpcm has not been seen. No live run has shown our short-Phase-2
+  recovery or a retrain after it to work; those are proven in simulation
+  only.
+- **A Conexant CX93001 did not connect with it up to 0.10.2.** It takes our
+  QCA1d and QTS, answers ANSpcm (-15 dBm0; the other levels are not tried)
+  with TONEq after 1.29 s, does the short Phase 2, asks for no DIL and sends its
   CPt before our Ri; we then sent no Ri, and 6 of 6 calls ended with
   `P2D_ERR_REV` (HT802, mu-law, December 2026; `test/fixtures/cxqc.raw.xz`
   is one). We now send Ri, and 6 of 6 calls with the same modem and box
