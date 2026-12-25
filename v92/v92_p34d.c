@@ -1389,8 +1389,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
                  * change from sample to sample: 9.5.2.1.3 has the caller stop
                  * Ja on our Sd-bar, so it is silent */
                 if (ecdly_measure(&p->ecd, n - from, rxs, 1)) {
-                    ec_init(&p->ec);
-                    p->et_g[0] = p->et_g[1] = 0;
+                    ec_tail_init(&p->ec, &p->et);
                 }
                 from += ECDLY_SAMPLES;
             }
@@ -1678,29 +1677,10 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 #else
     ecdly_put(&p->ecd, (int16_t)v90_octet_linear(p->cfg.alaw, octet));
 #endif
-    /* The echo: the canceller of ../modem/ec for the first 12 ms, and behind it
-     * a model of a slow tail (reading 53): the transmitted signal, 12 ms on,
-     * through two first order low-passes (16 and 32 ms), one coefficient
-     * each. All of it learns from what is left after both, while the caller
-     * is silent. */
-    {
-        int32_t e, est, u1, u2, tl = ecdly_ref(&p->ecd, EC_NTAP);
-        e = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, -1);
-        p->et_s[0] += tl - (p->et_s[0] >> 7);
-        p->et_s[1] += tl - (p->et_s[1] >> 8);
-        u1 = p->et_s[0] >> 5; u2 = p->et_s[1] >> 6;
-        est = (int32_t)(((int64_t)p->et_g[0] * u1 + (int64_t)p->et_g[1] * u2 + 32768) >> 16);
-        e -= est;
-        p->et_pw += ((int64_t)u1 * u1 + (int64_t)u2 * u2 - p->et_pw) >> 10;
-        if (p->ec_mu >= 0) {
-            ec_adapt(&p->ec, e, p->ec_mu);
-            if (p->et_pw > 4096) {
-                p->et_g[0] += (int32_t)((int64_t)e * u1 * 1024 / p->et_pw);
-                p->et_g[1] += (int32_t)((int64_t)e * u2 * 1024 / p->et_pw);
-            }
-        }
-        x = (int16_t)(e > 32767 ? 32767 : e < -32767 ? -32767 : e);
-    }
+    /* the echo of the first 12 ms and its slow tail (reading 53), with a
+     * linear codec's offset (../modem/ec.h) */
+    x = ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu,
+                     p->cfg.rx_linear);
     ecdly_next(&p->ecd);
 #ifdef P34D_TRACE
     v92d_trace(p, rxs, x);      /* live/replay.c: what the canceller left */

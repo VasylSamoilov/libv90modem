@@ -154,6 +154,7 @@ typedef struct {
     int32_t    sd_at;               /* spec 4.3: our first Sd octet left (now's units); -1 not yet */
     /* receive */
     ec_t       ec;
+    ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     int        ec_mu;
     int        sd_ph1;              /* spec 4.3: (sd_at - ja_at) mod 48, plus 1; 0 not known
                                        (v90m_diag.sd_phase48). (ja_at, sd_at and this sit in

@@ -10,6 +10,8 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+`v90m_mem_size()` is 40 octets more, under `V90M_MEM_SIZE` as before.
+
 - Answering V.92: a caller that asks for no DIL and sends its CPt before our
   Ri now gets Ri, then Ri-bar. Up to 0.10.2 that CPt took us from SCR to
   Ri-bar with no Ri sent. The caller never sent E1u, and the call ended with
@@ -17,6 +19,14 @@ this library's own answering modem, never against a real modem or server.
   CX93001 redialling with Quick Connect on an HT802: 6 of 6 calls failed
   with 0.10.2, and 6 of 6 connected with this change (V.92 49333 / 25333 or
   26666 at the start, no retrains).
+
+V.90 and V.92 answering behind a codec that receives in 16-bit linear
+(`codec_linear_rx`). With G.711 receive nothing changes.
+
+- The codec's constant offset is learnt together with the echo. It was left in
+  the received signal and counted as noise, so the upstream was planned slower
+  than the line allows. V.90 answering also learns the slow tail of the echo,
+  as V.92 did already.
 
 ## 0.10.2 (2026-12-25)
 

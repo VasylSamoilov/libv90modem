@@ -121,3 +121,36 @@ int ec_loss_db10(const ec_t *e)
     int64_t n = ec_norm(e);
     return n > 0 ? probe_db10((int64_t)1 << 42, n) : -1;
 }
+
+void ec_tail_init(ec_t *e, ec_tail_t *t)
+{
+    ec_init(e);
+    t->g[0] = t->g[1] = t->dc = 0;
+}
+
+#ifdef P34D_TRACE
+extern int trace_no_offset;      /* tools/trace.c: v90m-replay -O */
+#endif
+
+int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    int32_t u1, u2, err = ec_tick(e, tx, rx, -1);
+#ifdef P34D_TRACE
+    if (trace_no_offset) offset = 0;
+#endif
+    t->s[0] += far - (t->s[0] >> 7);
+    t->s[1] += far - (t->s[1] >> 8);
+    u1 = t->s[0] >> 5; u2 = t->s[1] >> 6;
+    err -= (int32_t)(((int64_t)t->g[0] * u1 + (int64_t)t->g[1] * u2 + 32768) >> 16);
+    err -= (t->dc + 2048) >> 12;
+    t->pw += ((int64_t)u1 * u1 + (int64_t)u2 * u2 - t->pw) >> 10;
+    if (mu_shift >= 0) {
+        if (offset) t->dc += err * (mu_shift ? 4 : 32);     /* steps of 1/1024 and 1/128 */
+        ec_adapt(e, err, mu_shift);
+        if (t->pw > 4096) {
+            t->g[0] += (int32_t)((int64_t)err * u1 * 1024 / t->pw);
+            t->g[1] += (int32_t)((int64_t)err * u2 * 1024 / t->pw);
+        }
+    }
+    return (int16_t)(err > 32767 ? 32767 : err < -32767 ? -32767 : err);
+}

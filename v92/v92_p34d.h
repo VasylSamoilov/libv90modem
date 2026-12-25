@@ -289,8 +289,7 @@ typedef struct {
     /* echo */
     ec_t       ec;
     int        ec_mu;
-    int32_t    et_s[2], et_g[2];    /* slow echo tail: low-pass states, coefficients (Q16) */
-    int64_t    et_pw;               /* ... and the smoothed power of its two inputs */
+    ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
     int16_t    up_eq_q14[V92D_EQ_TAPS];

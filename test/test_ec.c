@@ -124,6 +124,34 @@ int main(void)
         }
     }
 
+    /* a constant offset of the codec, and an echo that dies out over 32 ms,
+     * past what the taps span: ec_tail_tick leaves neither, and the taps
+     * alone leave most of both */
+    {
+        static ec_tail_t et;
+        static int16_t txs[24000];
+        double slow, left[2];
+        int pass;
+        for (i = 0; i < 24000; i++) txs[i] = rng_uniform(&rng) < 0.5 ? -4000 : 4000;
+        for (pass = 0; pass < 2; pass++) {
+            slow = 0; left[pass] = 0;
+            memset(hist, 0, sizeof hist); memset(&et, 0, sizeof et);
+            ec_tail_init(&ec, &et);
+            for (i = 0; i < 24000; i++) {
+                int mu = i < 1600 ? 0 : i < 2400 ? 3 : -1;
+                int16_t far = i < EC_NTAP ? 0 : txs[i - EC_NTAP], rx, out;
+                slow += (far - slow) / 256;
+                rx = (int16_t)floor(echo(txs[i]) + 0.08 * slow + 150 + 0.5);
+                out = pass ? ec_tail_tick(&ec, &et, txs[i], far, rx, mu, 1) : ec_tick(&ec, txs[i], rx, mu);
+                if (i >= 2400) left[pass] += (double)out * out / (24000 - 2400);
+            }
+            left[pass] = sqrt(left[pass]);
+        }
+        printf("  ec: offset 150 and a 32 ms tail: %.1f left with the taps alone, %.1f with the tail\n", left[0], left[1]);
+        CHECK(left[0] > 50);
+        CHECK(left[1] < 12);
+    }
+
     /* silence in, silence out, no blow-up when the transmit history is empty */
     ec_init(&ec);
     for (i = 0; i < 500; i++) CHECK_EQ_I(ec_tick(&ec, 0, 0, 2) == 0, 1);

@@ -11,6 +11,7 @@ extern int rec_tx_on;           /* ... used as the V.34 canceller's reference wh
 extern int16_t rec_tx_prev;     /* the recorded transmit sample before rec_tx ... */
 extern int rec_tx_vfc;          /* ... used as V.FC's canceller reference while this is set */
 extern int rec_tx92;            /* set by the V.92 engine reaching data mode: likewise for it */
+extern int trace_no_offset;     /* the echo canceller does not learn the codec's offset */
 extern const char *trace_bits_path;
 
 void trace_reset(void);
