@@ -5,7 +5,8 @@
  * (tools/golden.sh).
  *
  * Two endpoints back to back, A originating, B answering, 56 line bits a
- * millisecond each way for 2400 ms: the detection phase, XID and SABME,
+ * millisecond each way for 2400 ms (5000 on the noisy line, where a DISC
+ * or its UA may be lost and T401 has to bring it again): the detection phase, XID and SABME,
  * data both ways (the sentence, as much as each takes), the line stopped
  * for 25 ms at 1100 ms (no bits, then 3 ms of ones, as a rate change
  * leaves them: v42ec_line_stopped, v42ec_line_restored), A's release at
@@ -104,7 +105,7 @@ static run_t run(int comp, int link, int noise, int octets)
     memset(&ua, 0, sizeof ua); memset(&ub, 0, sizeof ub);
     ua.h = ub.h = FNV0;
 
-    for (t = 0; t < 2400; t++) {
+    for (t = 0; t < (noise ? 5000 : 2400); t++) {
         st.now = t;
         if (t == 1100) { v42ec_line_stopped(&A); v42ec_line_stopped(&B); }
         if (t >= 1100 && t < 1128) {

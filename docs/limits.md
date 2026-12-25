@@ -493,9 +493,26 @@ each way with no error, no lock lost, no retrain.
   calling). **Limit**: bursts of 100 ms and more still do as before, most
   of them. Three of the six calls with the hold, and one without, had one
   stop of 2.2 s with few bad frames and no renegotiation, at the same burst
-  each time: not the receiver's, its cause not proven. x2 and K56flex share
-  the receiver, not the hold (it needs the error watch, which they keep
-  off).
+  each time: not the receiver's but V.42's (next entry). x2 and K56flex
+  share the receiver, not the hold (it needs the error watch, which they
+  keep off).
+- **A V.42 frame lost twice** (the frame, and the same frame sent again
+  after our REJ) left the data standing until the far end's T401 up to
+  0.10.2, about 2.2 s with a U.S. Robotics 56K modem. A second REJ now goes
+  ([error-control.md](error-control.md)). On the bench, that modem at 33600
+  with bursts placed to hit the frame sent again: 58 stops of more than 1 s
+  in 8 calls without the second REJ, 13 in 16 calls with it, no wrong
+  octets. **Limit**: there is one second REJ, so a frame lost a third time
+  still waits.
+- **A resent frame that comes back wrong.** In 3 of the 8 calls without the
+  second REJ and none of the 16 with it, the frame asked for came back with
+  a good FCS holding one octet, 00, in place of its data; V.42bis failed on
+  the frame after it and we released the link (`V90M_EC_R_COMPRESSION`).
+  Simulated bursts through our receiver gave no such frame in 5.6 million,
+  so the far end very likely sends it; the line's bits were not recorded. Two earlier calls with the second REJ were lost
+  too, one with the same outward signs, one with the modem gone silent. The
+  second REJ is not shown to prevent or to cause it (2 calls lost of 26 with
+  it, 3 of 16 without, over three rounds).
 - **A late packet played late** (the fill inserted and the stream that much
   later: a jitter buffer that ran dry and then plays the late packet; the
   case of the report): V.32bis holds (at 60 ms a few re-locks of the data);

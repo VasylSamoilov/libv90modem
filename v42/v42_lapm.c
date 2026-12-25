@@ -154,7 +154,7 @@ static void enter_connected(v42lapm_t *l)
     l->state = V42LAPM_CONNECTED;
     l->pend &= P_UA;
     data_reset(l);
-    l->no_progress = 0;
+    l->no_progress = 0; l->np_wait = 0;
     l->brk_tx = 0; l->brk_timer = -1;
     t401_stop(l);
     l->established++;
@@ -684,7 +684,7 @@ static int process_nr(v42lapm_t *l, uint8_t nr, int from_i)
         l->slot_head = (l->slot_head + d) % V42_MAX_K;
         l->va = nr;
         l->data_seen = 1;
-        l->no_progress = 0;
+        l->no_progress = 0; l->np_wait = 0;
         /* NOTE 1: not while a poll is outstanding; NOTE 2: an I frame does
          * not stop the timer while the peer is busy */
         if (!l->timer_rec && !(from_i && l->peer_busy)) {
@@ -703,6 +703,7 @@ static int no_progress(v42lapm_t *l)
         terminate(l, V42LAPM_R_N400);
         return 0;
     }
+    l->np_wait = l->cfg.t401_ms;
     return 1;
 }
 
@@ -717,7 +718,7 @@ static void busy_update(v42lapm_t *l, int mask)
         /* 8.4.7 last paragraph: RR, or REJ when frames went missing. I
          * frames discarded while busy are treated as such a sequence
          * error so the peer goes back at once instead of on T401. */
-        if (l->busy_discard) { l->busy_discard = 0; l->rej_exc = 1; l->pend |= P_REJ; }
+        if (l->busy_discard) { l->busy_discard = 0; l->rej_exc = 1; l->rej_ofs = 0; l->pend |= P_REJ; }
         else l->pend |= P_STATUS;
     }
 }
@@ -773,7 +774,8 @@ static void rx_i(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
         return;
     }
     if (ns != l->vr) {
-        /* 8.5.1: N(S) sequence error; one REJ per exception condition */
+        /* 8.5.1: N(S) sequence error; one REJ for the exception condition,
+         * and one more if the frame sent again is lost too */
         l->rx_i_dropped++;
         /* One of the last k is a repeat of a frame we have: nothing is
          * missing, so it is acknowledged. A REJ made the peer go back over
@@ -782,7 +784,16 @@ static void rx_i(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
         /* (of at most 63: past that a window's repeats and the frames after a
          * loss share their numbers, and the loss is what needs the REJ) */
         if (MOD(l->vr - ns) <= imin(l->k_rx, 63)) l->pend |= P_ACK;
-        else if (!l->rej_exc) { l->rej_exc = 1; l->pend |= P_REJ; }
+        else {
+            /* the numbers after the gap going back, or standing still, say
+             * the peer went back over it and V(R) was lost again: a new
+             * REJ condition (8.5.1, last paragraph), not the peer's T401.
+             * Once a frame: a peer that counts REJs against its N400, as
+             * ours did to 0.10.2, would use it up in a long noise */
+            int ofs = MOD(ns - l->vr);
+            if (!l->rej_exc || (l->rej_exc == 1 && ofs <= l->rej_ofs)) { l->rej_exc++; l->pend |= P_REJ; }
+            l->rej_ofs = ofs;
+        }
         if (p) l->pend |= P_RESP_F1;
         return;
     }
@@ -837,8 +848,9 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
         if ((d = process_nr(l, nr, 0)) < 0) return;
         l->peer_busy = 0;
         /* a go-back that acknowledges nothing is a recovery without
-         * progress too (D9; a poll's answer was counted at the poll) */
-        if (d == 0 && !was_rec && !no_progress(l)) return;
+         * progress too (D9; a poll's answer was counted at the poll), one
+         * a T401 at most: N400 stays a time, however fast the REJs come */
+        if (d == 0 && !was_rec && l->np_wait <= 0 && !no_progress(l)) return;
         if (!was_rec || final) {
             l->timer_rec = 0;
             l->vs = nr;
@@ -1267,6 +1279,7 @@ void v42lapm_tick(v42lapm_t *l, unsigned ms)
 {
     int d = ms > 1000000u ? 1000000 : (int)ms;
 
+    if (l->np_wait > 0) l->np_wait -= d;
     if (l->t401 >= 0 && (l->t401 -= d) <= 0) t401_expired(l);
     if (l->state == V42LAPM_CONNECTED && l->t403 >= 0 && (l->t403 -= d) <= 0) {
         /* 8.12.3.3 */

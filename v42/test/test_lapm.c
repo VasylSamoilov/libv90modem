@@ -919,16 +919,74 @@ static void test_rej_recovery(void)
     CHECK(A.tx_i_retx >= 1);
     CHECK_EQ_I(A.t401_expiries, 0);                  /* recovered without the timer */
     CHECK(now_ms < 200);
-    /* the retransmitted frame is lost again: no second REJ may be sent for
-     * the same condition (8.5.1), so T401 and the poll sort it out */
+    /* the retransmitted frame is lost again: the ones after it show that it
+     * was sent, so a second REJ goes (8.5.1, last paragraph) and the peer's
+     * T401 is not waited for */
     setup();
     CHECK(connect_pair());
     nlog = 0; filt = lose_i_from_a; lose_ns = 5; lose_left = 2;
     flow_reset(&ab, 3000, 100);
-    run(3000);
+    run(200);
     CHECK(flows_ok());
-    CHECK_EQ_I(B.tx_rej, 1);
-    CHECK(A.t401_expiries >= 1);
+    CHECK_EQ_I(B.tx_rej, 2);
+    CHECK_EQ_I(A.t401_expiries, 0);
+    setup();
+    CHECK(connect_pair());
+    nlog = 0; filt = lose_i_from_a; lose_ns = 5; lose_left = 6;
+    flow_reset(&ab, 3000, 100);
+    run(300);
+    CHECK(!flows_ok());
+    CHECK_EQ_I(B.tx_rej, 2);                         /* one more, not one a loss */
+    run(6000);
+    CHECK(flows_ok());
+    CHECK_EQ_I(B.tx_rej, 2);
+    CHECK_EQ_I(A.t401_expiries, 4);
+}
+
+/* REJ again: only when the frames after the gap start over. `r` is what
+ * has come of the retransmission: nothing at first, then from which one on */
+static void test_rej_again(void)
+{
+    uint8_t s[V42HDLC_MAX_PAYLOAD + 8], rnr_end[4] = { 0x03, 0, 0, 'x' };
+    int k, n, fcs = 0;
+    const uint8_t *p;
+#define GIVE(k) do { uint8_t in[4] = { 0x03, (uint8_t)((k) << 1), 0, (uint8_t)(k) }; \
+        v42lapm_rx_frame(&B, in, 4, 0); v42lapm_rx_consume(&B, v42lapm_rx_avail(&B, &p)); } while (0)
+#define SAYS(c, nr) do { n = v42lapm_tx_frame(&B, s, &fcs); CHECK_EQ_I(n, 3); CHECK_EQ_I(s[1], c); CHECK_EQ_I(s[2] >> 1, nr); \
+        CHECK_EQ_I(v42lapm_tx_frame(&B, s, &fcs), 0); } while (0)
+#define SILENT() CHECK_EQ_I(v42lapm_tx_frame(&B, s, &fcs), 0)
+    setup(); CHECK(connect_pair());
+    GIVE(0); SAYS(0x01, 1);
+    GIVE(2); SAYS(0x09, 1);                                 /* 1 missing */
+    for (k = 3; k < 9; k++) { GIVE(k); SILENT(); }          /* still the first time round, with a gap too */
+    GIVE(11); SILENT();
+    GIVE(2); SAYS(0x09, 1);                                 /* round again, 1 lost again */
+    GIVE(3); SILENT();
+    GIVE(3); SILENT(); GIVE(2); SILENT();                   /* and again: T401's now */
+    GIVE(0); SAYS(0x01, 1);                                 /* a repeat: acknowledged, no REJ */
+    GIVE(4); SILENT();
+    for (k = 1; k < 5; k++) { GIVE(k); SAYS(0x01, k + 1); }
+    GIVE(9); SAYS(0x09, 5);                                 /* a new gap starts afresh */
+    GIVE(10); SILENT();
+    CHECK_EQ_I(B.tx_rej, 3);
+    /* after we were busy: the REJ that ends it is not said twice for the
+     * frames that were under way, whatever an earlier gap left behind */
+    setup(); CHECK(connect_pair());
+    GIVE(0); SAYS(0x01, 1);
+    GIVE(9); SAYS(0x09, 1);
+    for (k = 1; k < 3; k++) { GIVE(k); SAYS(0x01, k + 1); }
+    v42lapm_set_busy(&B, 1); SAYS(0x05, 3);
+    rnr_end[1] = 3 << 1; v42lapm_rx_frame(&B, rnr_end, 4, 0);
+    v42lapm_set_busy(&B, 0);
+    n = v42lapm_tx_frame(&B, s, &fcs); CHECK_EQ_I(n, 3); CHECK_EQ_I(s[1], 0x09); CHECK_EQ_I(s[2] >> 1, 3);
+    while (v42lapm_tx_frame(&B, s, &fcs) > 0) { }
+    k = (int)B.tx_rej;
+    GIVE(5); SILENT(); GIVE(6); SILENT();
+    CHECK_EQ_I((int)B.tx_rej, k);
+    GIVE(4); SAYS(0x09, 3);                                 /* sent again, and 3 lost again */
+#undef GIVE
+#undef SAYS
+#undef SILENT
 }
 
 /* The far end may be let have 127 frames under way (k_rx: ours, or, when it
@@ -1119,8 +1177,9 @@ static void test_no_progress(void)
     CHECK_EQ_I(A.state, V42LAPM_DISCONNECTED);
     CHECK_EQ_I(A.reason, V42LAPM_R_N400);
     CHECK_EQ_I(A.t401_expiries, 0);
-    CHECK_EQ_I(A.rx_rej, (unsigned long)ca.n400 + 1);
-    CHECK(now_ms - t0 <= 50);
+    /* counted once a T401, however many come: the time is the polls' */
+    CHECK(A.rx_rej > 50);
+    CHECK(now_ms - t0 >= ca.n400 * ca.t401_ms && now_ms - t0 <= (ca.n400 + 1) * ca.t401_ms + 20);
 
     /* a destructive break (the data path reset) does not start the count
      * again: no data moved */
@@ -1708,6 +1767,7 @@ int main(void)
     test_data();
     test_window();
     test_rej_recovery();
+    test_rej_again();
     test_rej_wide(32); test_rej_wide(113); test_rej_wide(127);
     test_repeat_acked();
     test_t401_recovery();

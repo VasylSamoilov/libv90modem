@@ -124,8 +124,13 @@ typedef struct {
     int slot_head;           /* slot of frame V(A) */
     v42lapm_slot_t win[V42_MAX_K];
 
-    int peer_busy, own_busy, rej_exc, timer_rec, busy_discard;
+    int peer_busy, own_busy, timer_rec;
+    uint8_t busy_discard;
+    uint8_t rej_exc;         /* REJs sent for V(R), at most 2 */
+    uint8_t rej_ofs;         /* rej_exc: the last out-of-sequence N(S),
+                                counted from V(R) */
     int rc;                  /* retransmission count */
+    int np_wait;             /* ms until a REJ go-back counts in no_progress again */
     int no_progress;         /* recoveries (T401 polls, REJ go-backs) since
                                 V(A) last moved, with I frames unacknowledged;
                                 the one after N400 of them releases the link
