@@ -8,6 +8,27 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## 0.10.2 (2026-12-25)
+
+One V.34 fix. Programs built against 0.9.x, 0.10.0 and 0.10.1 keep working:
+no struct changes size and the shared library is still `libv90modem.so.0.9`.
+`v90m_mem_size()` is 48 octets more, under `V90M_MEM_SIZE` as before.
+`libv90mfax` has no change but the version.
+
+- V.34, either role, and the V.34 upstream of V.90: a short burst of noise
+  (about 20 ms) no longer throws the receiver off for a second or two. Up to
+  0.10.1 the wrong decisions of a burst could steer the carrier loop away, and
+  the data stopped until we renegotiated. The receiver now holds still through
+  the burst, for at most 100 symbols (29 ms at 3429 baud).
+  On 12 bench calls with a U.S. Robotics 56K modem at 33600, both directions,
+  87 bursts a call at 26 dB under the signal: 31 stops of the receiver in the
+  six calls without the hold, none in the six with it, and 5 % more data
+  received. V.90's upstream and other rates have been tried in simulation only.
+- Not covered: bursts of 100 ms and more, x2 and K56flex. When noise also
+  destroys the data sent again after a burst, V.42 can still wait about 2 s
+  for the far end; that is as in 0.10.1. See
+  [docs/limits.md](docs/limits.md).
+
 ## 0.10.1 (2026-12-24)
 
 One V.34 fix and more detail in the decision records. Programs built against
