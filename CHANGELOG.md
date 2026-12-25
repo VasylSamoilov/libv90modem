@@ -8,6 +8,22 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+What a call log or a status page can say of the line. Programs built against
+0.9.x and 0.10.x keep working: only additions, and the shared library is
+still `libv90modem.so.0.9`. Nothing we send changes.
+
+- Added: `v90m_get_line`: the V.34 coding of both directions (carrier,
+  trellis states, non-linear encoder, shaping, precoding, pre-emphasis), the
+  far end's clock in ppm and the carrier's offset in Hz, and, answering, the
+  level and SNR of the 21 line probing tones: the line's frequency response.
+- Added: `v90m_ec_get_remote_id`: the manufacturer ID in the far end's V.42
+  XID, when it sends one.
+- Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
+  of 64 bands now, once, for a display during a call. No samples are kept.
+- `v90m_ec_mem_size()` is 256 octets more, under `V90M_EC_MEM_SIZE` as before.
+
 ## 0.10.3 (2026-12-26)
 
 Fixes for answered V.92 and V.90 calls, and one for V.42. Programs built

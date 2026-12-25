@@ -293,6 +293,23 @@ field v90m_phase2_t.cp_down_bps 268 4
 field v90m_phase2_t.reserved0 272 4
 field v90m_phase2_t.b1u_fit 276 4
 field v90m_phase2_t.build_b1u_min 280 4
+type v90m_coding size 24 align 4
+field v90m_coding.carrier_hz10 0 4
+field v90m_coding.trellis 4 4
+field v90m_coding.nonlinear 8 4
+field v90m_coding.shaping 12 4
+field v90m_coding.precoding 16 4
+field v90m_coding.preemph 20 4
+type v90m_line size 168 align 4
+field v90m_line.size 0 4
+field v90m_line.rx 4 24
+field v90m_line.tx 28 24
+field v90m_line.tx_pwr_red 52 4
+field v90m_line.clock_ppm10 56 4
+field v90m_line.carrier_hz100 60 4
+field v90m_line.probed 64 4
+field v90m_line.probe_dbm10 68 50
+field v90m_line.probe_snr10 118 50
 type v90m_spec_t size 65552 align 4
 field v90m_spec_t.start_ms 0 4
 field v90m_spec_t.n 4 2
@@ -304,6 +321,17 @@ field v90m_spec_t.reserved1 14 2
 field v90m_spec_t.win 16 512
 field v90m_spec_t.work 528 1024
 field v90m_spec_t.lvl 1552 64000
+type v90m_levels_t size 2120 align 8
+field v90m_levels_t.done 0 1
+field v90m_levels_t.slices 1 1
+field v90m_levels_t.left 2 1
+field v90m_levels_t.reserved0 3 1
+field v90m_levels_t.fill 4 2
+field v90m_levels_t.reserved1 6 2
+field v90m_levels_t.lvl 8 64
+field v90m_levels_t.acc 72 512
+field v90m_levels_t.win 584 512
+field v90m_levels_t.work 1096 1024
 type v90m_ec_cfg size 136 align 4
 field v90m_ec_cfg.originator 0 4
 field v90m_ec_cfg.detect 4 4
@@ -708,11 +736,13 @@ define V90M_HAS_VFC_R_REPEATED 1
 define V90M_P2_V34 0
 define V90M_P2_V90 1
 define V90M_P2_V92 2
+define V90M_PROBE_TONES 25
 define V90M_SPEC_BANDS 64
 define V90M_SPEC_RATE 50
 define V90M_SPEC_SECS 20
 define V90M_SPEC_SLICES 1000
 define V90M_SPEC_HDR 14
+define V90M_LEVELS_MAX 16
 define V90M_COMP_AUTO 0
 define V90M_COMP_ALWAYS 1
 define V90M_COMP_NEVER 2
@@ -723,6 +753,7 @@ define V90M_HST_VIA_XID 2
 define V90M_HST_BY_NONE 0
 define V90M_HST_BY_DM 1
 define V90M_HST_BY_CARRIER 2
+define V90M_REMOTE_ID_MAX 255
 define V90M_BRK_NONDESTRUCTIVE_INSEQ 0
 define V90M_BRK_NONDESTRUCTIVE_EXPEDITED 64
 define V90M_BRK_DESTRUCTIVE_EXPEDITED 192
@@ -752,6 +783,7 @@ func v90m_ec_destroy
 func v90m_ec_get_break
 func v90m_ec_get_hst_info
 func v90m_ec_get_link_status
+func v90m_ec_get_remote_id
 func v90m_ec_get_status
 func v90m_ec_init
 func v90m_ec_line_restored
@@ -783,6 +815,7 @@ func v90m_get_decision
 func v90m_get_diag
 func v90m_get_echo
 func v90m_get_k56
+func v90m_get_line
 func v90m_get_mp_snr
 func v90m_get_negotiation
 func v90m_get_phase2
@@ -798,6 +831,9 @@ func v90m_get_vfc
 func v90m_get_vfc_start
 func v90m_get_x2
 func v90m_init
+func v90m_levels_put
+func v90m_levels_start
+func v90m_levels_stop
 func v90m_line_gap
 func v90m_line_hint
 func v90m_line_slip
