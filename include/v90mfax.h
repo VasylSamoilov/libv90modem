@@ -168,10 +168,16 @@ typedef struct {
     /* the call is over: hang up */
     void   (*ended)(void *user, v90mfax_end why);
     /* what later versions add goes here, by index, so that the size stays:
-     * v90mfax_cfg_default writes it whole. All 0, or V90MFAX_EINVAL */
+     * v90mfax_cfg_default writes it whole. All 0 but the ones named below, or
+     * V90MFAX_EINVAL */
     int      reserved[8];
     void    *reserved_ptr[4];
 } v90mfax_cfg;
+/* Index in v90mfax_cfg.reserved: the fastest rate offered, bit/s, 2400 or more;
+ * 0: no limit. T.30 names whole recommendations and not rates, so V.17 is
+ * offered from 14400 up, V.29 from 9600 and V.27ter's 4800 from 4800.
+ * V90MFAX_EINVAL with V90MFAX_V34 */
+#define V90MFAX_CFG_MAX_RATE 0
 
 #define V90MFAX_TAKES(kinds) ((unsigned)(kinds) << 8)   /* in v90mfax_cfg.codings */
 
@@ -221,6 +227,10 @@ typedef struct v90mfax_dec v90mfax_dec_t;
 typedef void (*v90mfax_row_fn)(void *user, const uint8_t *row, int bad);
 v90mfax_dec_t *v90mfax_dec_create(int coding, int width, v90mfax_row_fn row, void *user);
 void v90mfax_dec_destroy(v90mfax_dec_t *d);
+/* the same in the program's own memory, v90mfax_dec_size() octets aligned as
+ * malloc's: V90MFAX_OK or V90MFAX_EINVAL. No _destroy; another init begins anew */
+size_t v90mfax_dec_size(void);
+int  v90mfax_dec_init(v90mfax_dec_t *d, int coding, int width, v90mfax_row_fn row, void *user);
 /* 1: the page's end was read; 0: not yet */
 int  v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets);
 /* no more octets: the last row is handed on. Returns how many rows there were;

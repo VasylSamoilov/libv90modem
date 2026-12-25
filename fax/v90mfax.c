@@ -351,7 +351,9 @@ static int rates_ok(const v90mfax_cfg *c)
 static int reserved_ok(const v90mfax_cfg *c)
 {
     unsigned i;
-    for (i = 0; i < sizeof c->reserved / sizeof *c->reserved; i++) if (c->reserved[i]) return 0;
+    int max = c->reserved[V90MFAX_CFG_MAX_RATE];
+    if (max && (max < 2400 || (c->rates & V90MFAX_V34))) return 0;
+    for (i = 1; i < sizeof c->reserved / sizeof *c->reserved; i++) if (c->reserved[i]) return 0;
     for (i = 0; i < sizeof c->reserved_ptr / sizeof *c->reserved_ptr; i++) if (c->reserved_ptr[i]) return 0;
     return 1;
 }
@@ -362,6 +364,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
 {
     t30_cfg c;
     t30_pump pump;
+    int max;
     if (!f || !cfg || cfg->size != sizeof *cfg) return V90MFAX_EINVAL;
     if (cfg->tx_level < 1 || cfg->tx_level > LEVEL_MAX || !rates_ok(cfg) || !codings_ok(cfg)
         || !ends(cfg->id, sizeof cfg->id) || !reserved_ok(cfg)
@@ -373,9 +376,11 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     f->what = T30_LINE_SILENT;
     memset(&c, 0, sizeof c);
     c.calling = cfg->calling != 0; c.sending = c.calling;
-    c.modes = 1u << FP_V27_2400 | 1u << FP_V27_4800;
-    if (cfg->rates & V90MFAX_V29) c.modes |= 1u << FP_V29_7200 | 1u << FP_V29_9600;
-    if (cfg->rates & V90MFAX_V17)
+    max = cfg->reserved[V90MFAX_CFG_MAX_RATE] ? cfg->reserved[V90MFAX_CFG_MAX_RATE] : 14400;
+    c.modes = 1u << FP_V27_2400;
+    if (max >= 4800) c.modes |= 1u << FP_V27_4800;
+    if ((cfg->rates & V90MFAX_V29) && max >= 9600) c.modes |= 1u << FP_V29_7200 | 1u << FP_V29_9600;
+    if ((cfg->rates & V90MFAX_V17) && max >= 14400)
         c.modes |= 1u << FP_V17_7200 | 1u << FP_V17_9600 | 1u << FP_V17_12000 | 1u << FP_V17_14400;
     c.codings = cfg->codings & CODINGS;   /* the same numbers: the check below */
     c.kinds = cfg->codings >> 8 & KINDS;

@@ -417,6 +417,67 @@ static void odd_page(void)
     }
 }
 
+/* V90MFAX_CFG_MAX_RATE at the called side: the caller offers everything */
+static void max_rate(void)
+{
+    static const struct { int max, want; } r[] = { { 0, 14400 }, { 33600, 14400 }, { 14400, 14400 }, { 12000, 9600 }, { 9600, 9600 },
+                                                   { 7200, 4800 }, { 4800, 4800 }, { 2400, 2400 } };
+    static const doc_page pg[1] = { { 1728, 120, 8031, 3850, V90MFAX_MR } };
+    unsigned i;
+    int ecm, err = 0;
+    v90mfax_cfg c;
+    for (ecm = 0; ecm < 2; ecm++) for (i = 0; i < sizeof r / sizeof r[0]; i++) {
+        side *a = side_new(pg, 1), *b = side_new(pg, 0);
+        v90mfax_t *f, *g;
+        v90mfax_status st;
+        int16_t x[80], y[80];
+        int t;
+        v90mfax_cfg_default(&c); c.calling = 1; c.user = a;
+        c.next_page = next_page; c.peek_page = peek_page; c.read = read_page; c.rewind = rewind_page;
+        f = v90mfax_create(&c, NULL);
+        v90mfax_cfg_default(&c); c.user = b; c.ecm = ecm; c.reserved[V90MFAX_CFG_MAX_RATE] = r[i].max;
+        c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
+        g = v90mfax_create(&c, &err);
+        CHECK(g && err == V90MFAX_OK);
+        memset(y, 0, sizeof y);
+        for (t = 0; g && t < 100 * 90 && v90mfax_ended(f) == V90MFAX_RUNNING; t++) { v90mfax_run(f, y, x, 80); v90mfax_run(g, x, y, 80); }
+        st.size = sizeof st; v90mfax_get_status(f, &st);
+        CHECK_EQ_I(st.ended, V90MFAX_DONE); CHECK_EQ_I(st.pages, 1); CHECK_EQ_I(st.ecm, ecm);
+        CHECK_EQ_I(st.bitrate, r[i].want); CHECK_EQ_I(b->ngood, 1);
+        v90mfax_destroy(f); v90mfax_destroy(g); side_free(a); side_free(b);
+    }
+    v90mfax_cfg_default(&c); c.reserved[V90MFAX_CFG_MAX_RATE] = 2399; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+    c.reserved[V90MFAX_CFG_MAX_RATE] = -1; CHECK(!v90mfax_create(&c, NULL));
+    /* Super G3 has no limit of its own yet */
+    c.reserved[V90MFAX_CFG_MAX_RATE] = 14400; c.rates |= V90MFAX_V34; CHECK(!v90mfax_create(&c, NULL));
+}
+
+/* the decoder in the program's own memory, twice in the same */
+static void own_decoder(void)
+{
+    static const doc_page pg = { 1728, 60, 8031, 3850, V90MFAX_MMR };
+    uint8_t row[ROWOCT], out[V90MFAX_ROW_MAX];
+    v90mfax_enc_t *e = v90mfax_enc_create(V90MFAX_MMR, 1728, 3850);
+    v90mfax_dec_t *d = malloc(v90mfax_dec_size());
+    int turn, y;
+    for (turn = 0; turn < 2; turn++) {
+        rowcheck r;
+        long bad = -1;
+        r.pg = &pg; r.n = 0; r.y = 0; r.wrong = 0;
+        CHECK_EQ_I(v90mfax_dec_init(d, V90MFAX_MMR, 1728, row_fn, &r), V90MFAX_OK);
+        for (y = 0; y < pg.rows; y++) {
+            draw(row, 1728, 0, y, 3850);
+            v90mfax_dec_write(d, out, (size_t)v90mfax_enc_row(e, row, out, sizeof out));
+        }
+        CHECK_EQ_I(v90mfax_dec_write(d, out, (size_t)v90mfax_enc_end(e, out, sizeof out)), 1);
+        CHECK_EQ_I(v90mfax_dec_end(d, &bad), pg.rows); CHECK_EQ_I(bad, 0); CHECK_EQ_I(r.wrong, 0);
+    }
+    CHECK_EQ_I(v90mfax_dec_init(NULL, V90MFAX_MH, 1728, row_fn, NULL), V90MFAX_EINVAL);
+    CHECK_EQ_I(v90mfax_dec_init(d, V90MFAX_JBIG, 1728, row_fn, NULL), V90MFAX_EINVAL);
+    CHECK_EQ_I(v90mfax_dec_init(d, V90MFAX_MH, V90MFAX_MAX_WIDTH + 1, row_fn, NULL), V90MFAX_EINVAL);
+    free(d); v90mfax_enc_destroy(e);
+}
+
 static void args(void)
 {
     v90mfax_cfg c;
@@ -1078,7 +1139,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) { args(); odd_page(); }
+    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();
