@@ -173,6 +173,19 @@ FAX_PIC    := $(patsubst %.c,$(BUILD)/pic/%.o,$(FAX_SRC))
 FAX_STATIC := $(BUILD)/libv90mfax.a
 FAX_SHARED := $(BUILD)/libv90mfax.so.$(VERSION)
 FAX_PC     := $(BUILD)/libv90mfax.pc
+# both libraries in one archive, what they share in it once, for a program
+# that needs both and has little room: both headers' functions, nothing else
+# visible. The fax sources have a section for each function, so that a link
+# with -Wl,--gc-sections leaves out the page codings that it does not call.
+# FAX_V34=1 puts Super G3 in; without it V90MFAX_V34 is V90MFAX_EINVAL. Not
+# built by lib, and not installed
+FAX_V34    ?= 0
+CMB_TAG    := $(if $(filter 1,$(FAX_V34)),-v34)
+COMBINED   := $(BUILD)/libv90modem-fax$(CMB_TAG).a
+CMB_DIR    := $(BUILD)/cobj$(CMB_TAG)
+CMB_DEFS   := $(if $(CMB_TAG),,-DV90MFAX_NO_V34)
+CMB_SRC    := $(filter-out $(LIB_SRC) $(if $(CMB_TAG),,$(wildcard fax/fp34*.c)),$(FAX_SRC))
+CMB_OBJ    := $(patsubst %.c,$(CMB_DIR)/%.o,$(CMB_SRC))
 # never installed: every internal symbol visible, plus the simulator; for the
 # test suite, the tools here, and for programs that test against the
 # simulated callers (v90d's call tests)
@@ -241,6 +254,38 @@ $(FAX_STATIC): $(FAX_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
 	tools/symmap.sh $(NM) $(BUILD)/libv90mfax.o v90mfax > $(BUILD)/libv90mfax.map
 	$(OBJCOPY) --redefine-syms=$(BUILD)/libv90mfax.map $(BUILD)/libv90mfax.o
 	rm -f $@ && $(AR) rcs $@ $(BUILD)/libv90mfax.o
+$(CMB_DIR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(CPPFLAGS_ALL) $(CMB_DEFS) $(DEPFLAGS) -fvisibility=hidden $(INC) -c -o $@ $<
+.PHONY: combined
+combined: $(COMBINED)
+# (one member, always of the same name: ar puts the new one in its place)
+$(COMBINED): $(LIB_OBJ) $(CMB_OBJ) tools/symmap.sh Makefile $(BUILD)/src.lists
+	$(LD) -r -o $(COMBINED:.a=.o) $(LIB_OBJ) $(CMB_OBJ)
+	tools/symmap.sh $(NM) $(COMBINED:.a=.o) v90m v90mfax > $(COMBINED:.a=.map)
+	$(OBJCOPY) --redefine-syms=$(COMBINED:.a=.map) $(COMBINED:.a=.o)
+	$(AR) rcs $@ $(COMBINED:.a=.o)
+# that archive under the fax library's own tests: the public API's against the
+# archive, the parts' against its objects before their names are changed. And
+# its public names, which are the two libraries' together
+CMB_T_INC := -I. -Iinclude -Itest -Isim -Ifax -Imodem -Iv34 -Iv32
+CMB_T_SIM := sim/v32line.c sim/channel.c sim/noise.c sim/filt.c sim/resamp.c sim/g711.c
+CMB_PARTS := test_t4 test_fpump test_t30
+$(CMB_DIR)/test_v90mfax: fax/test/test_v90mfax.c examples/fax_pipe.c $(COMBINED) $(CMB_T_SIM) $(FAX_HDR) $(HDRS)
+	$(CC) $(T_CFLAGS) $(CMB_DEFS) $(CMB_T_INC) -o $@ $< $(CMB_T_SIM) $(COMBINED) $(LDLIBS)
+$(addprefix $(CMB_DIR)/,$(CMB_PARTS)): $(CMB_DIR)/%: fax/test/%.c $(CMB_OBJ) $(LIB_OBJ) $(SIM_OBJ) $(FAX_HDR) $(HDRS)
+	$(CC) $(T_CFLAGS) $(CMB_DEFS) $(CMB_T_INC) -o $@ $< $(CMB_OBJ) $(LIB_OBJ) $(SIM_OBJ) $(LDLIBS)
+.PHONY: check-combined
+check-combined: $(COMBINED) $(STATIC) $(FAX_STATIC) $(addprefix $(CMB_DIR)/,test_v90mfax $(CMB_PARTS))
+	@pub() { $(NM) -g --defined-only "$$1" | awk 'NF >= 3 { print $$3 }' | grep -vE '^(v90m|v90mfax)__i_|^__' | sort; }; \
+	 { pub $(STATIC); pub $(FAX_STATIC); } | sort > $(CMB_DIR)/want.syms; pub $(COMBINED) > $(CMB_DIR)/have.syms; \
+	 cmp $(CMB_DIR)/want.syms $(CMB_DIR)/have.syms || exit 1; \
+	 echo "combined: $(notdir $(COMBINED)) has the $$(wc -l < $(CMB_DIR)/have.syms | tr -d ' ') names of both libraries"
+	@set --; for t in test_v90mfax test_fpump test_t30; do p=$(abspath $(CMB_DIR))/$$t; \
+	   n=$$($$p --cases) || exit 1; i=1; while [ $$i -le $$n ]; do set -- "$$@" $$p:$$i; i=$$((i + 1)); done; done; \
+	 PAR=$(or $(PAR),8) PAR_TIMES_OUT=$(abspath $(CMB_DIR))/times.txt tools/par-run.sh $(abspath $(CMB_DIR))/log "" "" $(abspath $(CMB_DIR))/test_t4 "$$@" \
+	   > $(CMB_DIR)/tests.txt || { cat $(CMB_DIR)/tests.txt; exit 1; }; \
+	 echo "combined: the fax library's tests pass on it, $$(grep -c ' 0 failures' $(CMB_DIR)/tests.txt) runs"
 $(FAX_SHARED): $(FAX_PIC) Makefile $(BUILD)/src.lists
 	$(CC) -shared -Wl,-soname,libv90mfax.so.$(SOVER) -o $@ $(FAX_PIC)
 	ln -sf libv90mfax.so.$(VERSION) $(BUILD)/libv90mfax.so.$(SOVER)
@@ -648,7 +693,7 @@ test-times:
 # With PAR, test-all owns the API tests and the shared log/entries.txt.
 # Keep the ordinary and sanitizer suites on the same list of targets.
 HOST_TEST_TARGETS := test-all $(if $(PAR),,test-api)
-check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-fax-lib check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
+check: check-short-api check-tools $(HOST_TEST_TARGETS) test-examples test-fixtures check-symbols check-fax-lib check-combined check-soname check-abi check-version check-headers check-diag-names check-hst-bm check-3429-force check-b1u-reject check-deps check-v32-scan
 	@echo "ALL HOST CHECKS PASS"
 # The bench's 3429 A/B build (0.9.0; never a release): INFO1d's 3429 gate
 # off and P2D_3429_FORCE on (modem/p2d.h), a test build only:
@@ -1504,7 +1549,7 @@ $(BUILD)/bench_v92a.arm: rig/bench_v92a.c include/v90modem.h $(LIB_SRC) $(LIB_HD
 	$(ARM_CC) $(CFLAGS) -Iinclude -static -o $@ $< $(BUILD)/arm/$(NAME).a $(LDLIBS)
 
 # ---- header dependencies (DEPFLAGS above) ----
-DEP_OBJ  := $(sort $(LIB_OBJ) $(PIC_OBJ) $(FAX_OBJ) $(FAX_PIC)) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
+DEP_OBJ  := $(sort $(LIB_OBJ) $(PIC_OBJ) $(FAX_OBJ) $(FAX_PIC) $(CMB_OBJ)) $(SIM_OBJ) $(FIXED_OBJ) $(T_OBJ) $(ARM_T_OBJ) $(V42T_OBJ) $(APIT_OBJ)
 DEP_HAVE := $(wildcard $(DEP_OBJ:.o=.d))
 -include $(DEP_HAVE)
 $(filter-out $(DEP_HAVE:.d=.o),$(DEP_OBJ)): $(LIB_HDR) $(HDRS) $(wildcard v42/*.h)

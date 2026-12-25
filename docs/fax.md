@@ -5,6 +5,14 @@ A fax machine in software, both ways. It is a library of its own
 installed with libv90modem: a program that only wants the modem gets none of
 it, and one that wants both can link both.
 
+A program that wants both and has little room can take them in one archive:
+`make combined` builds `$(BUILD)/libv90modem-fax.a`, which has the functions
+of both headers and what the two libraries share only once. Linked with
+`-Wl,--gc-sections`, the page codings that the program does not call are left
+out. Super G3 is not in it: `V90MFAX_V34` is then `V90MFAX_EINVAL`. With
+`FAX_V34=1` it is, and the archive is `libv90modem-fax-v34.a`. `make
+check-combined`, with either, runs the fax library's tests on it.
+
 What it does:
 
 | | |

@@ -215,7 +215,11 @@ static const kase K34[] = {
     { "V.34, ANSam unheard, network calls", 0, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
     { "V.34, CM unheard",          1, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
 };
+#ifdef V90MFAX_NO_V34
+#define N34 0                   /* a build without Super G3: args() has it refused */
+#else
 #define N34 (int)(sizeof K34 / sizeof K34[0])
+#endif
 enum { ONLY_CALLER = 6, ONLY_CALLED, DEAF_CALLER, DEAF_CALLED = DEAF_CALLER + 2 };
 #define LAST      (PIPES + N34)
 
@@ -447,6 +451,9 @@ static void args(void)
     { v90mfax_t *f = v90mfax_create(&c, &err); CHECK(f && err == V90MFAX_OK); v90mfax_destroy(f); }
     c.ecm = 0; CHECK(!v90mfax_create(&c, NULL));
     v90mfax_cfg_default(&c); c.rates = 7 | V90MFAX_V34; c.ecm = 0; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+#ifdef V90MFAX_NO_V34
+    c.ecm = 1; CHECK(!v90mfax_create(&c, &err)); CHECK_EQ_I(err, V90MFAX_EINVAL);
+#endif
     v90mfax_cfg_default(&c); c.rates = 7 | 0x10; CHECK(!v90mfax_create(&c, NULL));
     CHECK(!v90mfax_create(NULL, NULL));
     CHECK_EQ_I(v90mfax_run(NULL, NULL, NULL, 0), V90MFAX_EINVAL);

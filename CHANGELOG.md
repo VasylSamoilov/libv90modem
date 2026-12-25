@@ -88,6 +88,11 @@ For a call log or a status page; these change nothing we send:
 - Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
   of 64 bands now, once, for a display during a call. No samples are kept.
 
+- `make combined`: the modem's and the fax library in one archive,
+  `libv90modem-fax.a`, for a program that needs both and has little room.
+  Super G3 is left out unless `FAX_V34=1` is given. The two libraries
+  themselves are built as before. See [docs/fax.md](docs/fax.md).
+
 ## 0.10.3 (2026-12-26)
 
 Fixes for answered V.92 and V.90 calls, and one for V.42. Programs built
