@@ -170,7 +170,14 @@ enum {
  * LIBV90M_DEFS=-DV92D_B1U_REJECT=1): every start-up's B1u fails the gate,
  * whatever its fit (still measured and reported). Never in a release. The
  * equalised start (24000 A-law after a lead frame, eq_fit) is not gated:
- * the equaliser is what puts its symbols on the points. */
+ * the equaliser is what puts its symbols on the points.
+ * On a linear line (cfg.rx_linear) the points of a fast rate are close
+ * together, and noise or a small offset or time error leaves good symbols
+ * outside that quarter. There line_fit takes the offset and the time error
+ * out and counts the symbols read as the one sent, which B1u's known bits
+ * give. From 7/8 of them on that count is the figure, else the one above
+ * is. The recorded calls of a Conexant CX93001 at 33333 to 48000 (33 calls)
+ * give 141 to 144. */
 #ifndef V92D_B1U_MIN
 #define V92D_B1U_MIN 100
 #endif
@@ -292,9 +299,13 @@ typedef struct {
     ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
-    int16_t    up_eq_q14[V92D_EQ_TAPS];
-    int16_t    b1u_fit;             /* (0.9.4) this start-up's B1u gate figure (v92d_up_scale's
-                                       fit, of V92D_UP_EST); -1 not measured: before B1u, or the
+    union {
+        int16_t up_eq_q14[V92D_EQ_TAPS];    /* with up_equalized */
+        int16_t up_skew;            /* without: how late the caller's samples are taken, in
+                                       2^-20 of a sample (line_fit); 0 = not corrected */
+    } eq;
+    int16_t    b1u_fit;             /* (0.9.4) this start-up's B1u gate figure (line_fit's or
+                                       v92d_up_scale's, of V92D_UP_EST); -1 not measured: before B1u, or the
                                        equalised start. In the hole the taps leave before the
                                        int below: v92d_t keeps its size (v90m_mem_size) */
     int        up_equalized;

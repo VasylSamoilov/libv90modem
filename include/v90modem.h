@@ -2273,7 +2273,9 @@ typedef struct {
     /* (0.9.4, appended) V.92's B1u gate on this start-up (v92/v92_p34d.h
      * V92D_B1U_MIN): of the first 144 symbols of the caller's B1u, how many
      * sat within a quarter spacing of their point (at scale 1 or the gain
-     * measurement's best). Under b1u_min the start-up failed there, before
+     * measurement's best). With linear receive, how many were read as the
+     * symbol sent once a small offset and time error are taken out, if at
+     * least 126 were. Under b1u_min the start-up failed there, before
      * data mode, and the retrain offered no PCM upstream: the call went on
      * as V.90. For the host's log of every V.92 start-up: read it once it
      * leaves -1 (the record is replaced at the retrain's Phase 2, so read

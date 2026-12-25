@@ -313,6 +313,9 @@ static uint8_t tick(v92call_t *c, uint8_t ds_octet)
             if (c->n_sd < 4) c->sd_at[c->n_sd] = c->p3_n0 + c->va.sd_first - DLY;
             c->n_sd++;
         }
+        if (c->va.us == VA_DATA) frac += c->cfg.b1u_late;
+        frac += c->cfg.up_ppm * 1e-6 * (double)(c->n - c->p3_n0);
+        c->vch.cfg.offset = c->va.us == VA_DATA ? c->cfg.b1u_offset : 0;
         rx = v92chan_tick(&c->vch, ds_octet, valid, amp, frac);
         c->rx_lin = rx;
         if (c->va.tx_ready && c->va.rx_ready) c->retraining = 0;

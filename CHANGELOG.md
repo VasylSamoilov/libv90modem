@@ -27,6 +27,16 @@ V.90 and V.92 answering behind a codec that receives in 16-bit linear
   the received signal and counted as noise, so the upstream was planned slower
   than the line allows. V.90 answering also learns the slow tail of the echo,
   as V.92 did already.
+- V.92: a start-up measures on B1u, whose bits are known, how far the caller's
+  symbols sit off the points and off the sampling instants, and takes both out
+  for the rest of the call. Near 48000 bit/s an error of 0.005 of a sample on
+  an offset of a few units could fail the B1u gate, and the call then lost PCM
+  upstream or did not connect.
+- V.92: the B1u gate (`b1u_fit`) with linear receive counts the symbols read as
+  the one sent, not those within a quarter spacing of a point. A time error
+  over 0.01 of a sample is not taken out: a caller off the clock still gets
+  V.90.
+- Recordings of two such calls with a Conexant CX93001 are new test fixtures.
 
 ## 0.10.2 (2026-12-25)
 

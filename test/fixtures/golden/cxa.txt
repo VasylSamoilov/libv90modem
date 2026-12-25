@@ -182,12 +182,12 @@ answer tone at 6.692 s in the recording; the modem starts 0.200 s before it
  24.708 s    V.92 state 8 (error 0), 25333 bit/s up, 50666 down, PCM upstream offered; peak1 1295, Jp frac 28928
  24.710 s    V.92 sending signal 16 (CPd is 5083 bits)
  24.712 s    V.92 sending signal 17 (CPd is 5083 bits)
- 24.739 s    V.92 B1u fit 143 of 144 (gate 100): open
+ 24.740 s    V.92 B1u fit 144 of 144 (gate 100): open
  24.747 s    V.92 sending signal 18 (CPd is 5083 bits)
- 24.805 s  modem phase V92 (V.34 engine state 0 error 0)
- 24.805 s    V.42 state 0, retrains 0, p34 state 0
- 24.805 s    modem connected 1 moving 1 retraining 0
- 24.805 s    V.92 state 9 (error 0), 25333 bit/s up, 50666 down, PCM upstream offered; peak1 1295, Jp frac 28928
+ 24.806 s  modem phase V92 (V.34 engine state 0 error 0)
+ 24.806 s    V.42 state 0, retrains 0, p34 state 0
+ 24.806 s    modem connected 1 moving 1 retraining 0
+ 24.806 s    V.92 state 9 (error 0), 25333 bit/s up, 50666 down, PCM upstream offered; peak1 1295, Jp frac 28928
 modulation 7, 50666 bit/s down, 25333 up, SNR 60.0 dB, round trip 263, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
   second 9: 565 samples differ
   second 10: 296 samples differ

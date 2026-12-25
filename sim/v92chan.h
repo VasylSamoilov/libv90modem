@@ -33,6 +33,7 @@ typedef struct {
     double echo_tail;           /* a slow tail of the echo: the downstream through a
                                    first order low-pass at 6.4 Hz (25 ms), times this (an FXS
                                    port's coupling; seen with a real modem, reading 53) */
+    double offset;              /* a constant added at the codec, linear units */
     double wander;              /* a slow drift added at the codec, linear units peak (a sine
                                    of wander_hz), from sample wander_from on: what is left of
                                    our own low frequencies once the downstream carries data */

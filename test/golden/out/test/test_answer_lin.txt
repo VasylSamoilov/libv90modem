@@ -3,7 +3,20 @@
   V.92, PCM upstream:          companded receive: 26666 bit/s up (50666 down), SNR 53.9 dB; linear receive: 42666 bit/s up (50666 down), SNR 60.0 dB
     echo at the codec 1409 RMS; quantiser variance while the caller is silent: companded 385, linear 0
     maximum power code 11 (-6 dBm0) announced: V.92 40000 bit/s up, 50666 down
+  B1u  0.005 of a sample late, offset   0: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u -0.005 of a sample late, offset   0: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u  0.000 of a sample late, offset  15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u  0.000 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u  0.005 of a sample late, offset  15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u -0.005 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u  0.010 of a sample late, offset  10: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.4 dB
+  B1u  0.000 of a sample late, offset  30: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
+  the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
+  the caller's clock  1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
+  the caller's clock -1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
+  the caller's clock  2.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 51 checks, 0 failures
+answer_lin: 103 checks, 0 failures

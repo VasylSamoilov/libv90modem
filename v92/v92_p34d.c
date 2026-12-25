@@ -199,7 +199,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->up_scale = 0;
-    p->up_equalized = 0;
+    p->up_equalized = 0; p->eq.up_skew = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
     p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
@@ -307,10 +307,27 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
     return (correction + EQ_ONE / 2) >> 14;
 }
 
+/* The slope of the received signal at sample k, per sample: the sum over n
+ * of -(-1)^n / n * (x[k + n] - x[k - n]), cut off with a Kaiser window. It
+ * reads SLOPE_REACH samples past k. */
+enum { SLOPE_REACH = 8, SKEW_MAX = 10486 /* 0.01 of a sample */ };
+
+static int32_t slope(const v92_trn_t *trn, int32_t k)
+{
+    static const int16_t c[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };   /* Q14 */
+    int32_t s = 0;
+    int n;
+    for (n = 1; n <= SLOPE_REACH; n++)
+        s += ((int32_t)v92_trn_sample(trn, k + n) - v92_trn_sample(trn, k - n)) / 2 * c[n - 1];
+    return (s + 4096) >> 13;
+}
+
+static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
+
 static int32_t up_sample(const v92d_t *p, int32_t k, int16_t raw)
 {
-    if (!p->up_equalized) return up_in(p, raw);
-    return raw + eq_sample(&p->trn, k, k - (p->m_b1u + p->dsn.dly), p->up_eq_q14);
+    if (!p->up_equalized) return p->eq.up_skew ? raw - skew_part(p->eq.up_skew, slope(&p->trn, k)) : up_in(p, raw);
+    return raw + eq_sample(&p->trn, k, k - (p->m_b1u + p->dsn.dly), p->eq.up_eq_q14);
 }
 
 static int32_t eq_error(const v92_map_t *map, int i, int ki, int32_t sample)
@@ -338,20 +355,14 @@ static int32_t eq_error(const v92_map_t *map, int i, int ki, int32_t sample)
     return error;
 }
 
-/* Reassign the nearest point in each known class, then fit the residual.
- * Weighted normal equations and a diagonal penalty keep an occasional
- * bad assignment from dominating the fit. Coordinate sweeps bound the
- * work and coefficients without floating point. */
-static int eq_fit(v92d_t *p, int32_t k0)
+/* the modulus encoder's Ki of the first V92D_UP_EST symbols of B1u, whose
+ * bits are all ones (8.7.1); 0 if there are none */
+static int b1u_ki(const v92_map_t *map, uint8_t *ki)
 {
-    const v92_map_t *map = &p->cpd.map;
     v92_mod_t mod;
     v90_scr_t scr;
     uint8_t bits[V92_MAX_K];
-    uint8_t ki[V92D_UP_EST];
-    int16_t coef[V92D_EQ_TAPS] = {0};
-    int i, j, k, pass, sweep;
-    int32_t before = 0, after = 0;
+    int i;
     if (v92_mod_init(&mod, map->M, map->K) != 0) return 0;
     v90_scr_init(&scr);
     for (i = 0; i < V92D_UP_EST; i += V92_DFRAME) {
@@ -359,6 +370,21 @@ static int eq_fit(v92d_t *p, int32_t k0)
         v90_scramble_gpa_bits(&scr, bits, map->K);
         v92_mod_encode(&mod, bits, ki + i);
     }
+    return 1;
+}
+
+/* Reassign the nearest point in each known class, then fit the residual.
+ * Weighted normal equations and a diagonal penalty keep an occasional
+ * bad assignment from dominating the fit. Coordinate sweeps bound the
+ * work and coefficients without floating point. */
+static int eq_fit(v92d_t *p, int32_t k0)
+{
+    const v92_map_t *map = &p->cpd.map;
+    uint8_t ki[V92D_UP_EST];
+    int16_t coef[V92D_EQ_TAPS] = {0};
+    int i, j, k, pass, sweep;
+    int32_t before = 0, after = 0;
+    if (!b1u_ki(map, ki)) return 0;
     for (pass = 0; pass < 3; ++pass) {
         int64_t cov[V92D_EQ_TAPS][V92D_EQ_TAPS] = {{0}};
         int64_t rhs[V92D_EQ_TAPS] = {0};
@@ -401,7 +427,7 @@ static int eq_fit(v92d_t *p, int32_t k0)
         after += b > EQ_COST_CLIP || b < -EQ_COST_CLIP ? EQ_COST_CLIP * EQ_COST_CLIP : b * b;
     }
     if (3 * after >= before) return 0;
-    memcpy(p->up_eq_q14, coef, sizeof coef);
+    memcpy(p->eq.up_eq_q14, coef, sizeof coef);
     return 1;
 }
 
@@ -481,6 +507,63 @@ static int b1u_shut(const v92d_t *p, int fit)
     return !p->in_reneg && (V92D_B1U_REJECT || (fit >= 0 && fit < V92D_B1U_MIN));
 }
 
+/* A linear line has no quantiser to hide two small errors of the caller's
+ * symbols: a constant offset, and samples taken a little early or late,
+ * which adds the signal's slope times that time. Both are fitted to B1u from
+ * k0 on by least squares. Its bits are known, so each symbol can only be a
+ * point of one class, and those lie far apart. The second pass leaves out
+ * errors over four times the mean one. *offset is in linear units, *skew in
+ * 2^-20 of a sample; returns the number of symbols then nearest to a point
+ * of their own class, which chance gives one symbol in M, or -1 if there is
+ * no fit: a skew over SKEW_MAX, which in these few symbols is how a caller
+ * off the clock looks (1 ppm moves it 0.01 of a sample in 1.3 s), or a level
+ * more than 1/64 off, which is v92d_up_scale's to find. */
+static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew)
+{
+    const v92_map_t *m = &p->cpd.map;
+    uint8_t ki[V92D_UP_EST];
+    int32_t e[V92D_UP_EST], s[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0;
+    int64_t dy = 0, yy = 0;
+    int j, pass, on = 0;
+    if (!b1u_ki(m, ki)) return -1;
+    for (j = 0; j < V92D_UP_EST; j++) {
+        s[j] = slope(&p->trn, k0 + j);
+        e[j] = -eq_error(m, j % V92_DFRAME, ki[j], v92_trn_sample(&p->trn, k0 + j));
+    }
+    for (pass = 0; pass < 2; pass++) {
+        int64_t n = 0, ss = 0, se = 0, sss = 0, sse = 0, det, num, dev = 0;
+        for (j = 0; j < V92D_UP_EST; j++) {
+            int32_t d = e[j] - off - skew_part(sk, s[j]);
+            if ((d < 0 ? -d : d) > lim) continue;
+            n++; ss += s[j]; se += e[j]; sss += (int64_t)s[j] * s[j]; sse += (int64_t)s[j] * e[j];
+        }
+        det = n * sss - ss * ss;
+        if (n < V92D_UP_EST / 2 || det >> 20 == 0) return -1;
+        num = (n * sse - ss * se) / (det >> 20);
+        if (num > SKEW_MAX || num < -SKEW_MAX) return -1;
+        sk = (int32_t)num;
+        off = (int32_t)((se - ((sk * ss) >> 20)) / n);
+        for (j = 0; j < V92D_UP_EST; j++) {
+            int32_t d = e[j] - off - skew_part(sk, s[j]);
+            dev += d < 0 ? -d : d;
+        }
+        lim = (int32_t)(4 * dev / V92D_UP_EST) + 1;
+    }
+    for (j = 0; j < V92D_UP_EST; j++) {
+        int i = j % V92_DFRAME;
+        int32_t y = v92_trn_sample(&p->trn, k0 + j) - off - skew_part(sk, s[j]);
+        int32_t pt = y + eq_error(m, i, ki[j], y);
+        on += pt == v92_point(m, i, v92_slice(m, i, y));
+        dy += (int64_t)(y - pt) * pt; yy += (int64_t)pt * pt;
+    }
+    if ((dy < 0 ? -dy : dy) > yy / 64) return -1;
+    *offset = off; *skew = sk;
+    return on;
+}
+
+/* symbols of B1u to have before up_measure: line_fit reads past the last */
+static int up_wait(const v92d_t *p) { return V92D_UP_EST + (p->cfg.rx_linear ? SLOPE_REACH : 0); }
+
 /* V92D_UP_EST symbols of B1u are in from sample k0 on: measure, and if the
  * caller is off the designed level start the decoder again from k0 */
 static void up_measure(v92d_t *p, int32_t k0)
@@ -506,6 +589,21 @@ static void up_measure(v92d_t *p, int32_t k0)
         p->base_q4 = 0;
         p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
         return;
+    }
+    if (p->cfg.rx_linear) {
+        int32_t off = 0, skew = 0;
+        int on = line_fit(p, k0, &off, &skew);
+        if (on >= V92D_UP_EST - V92D_UP_EST / 8) {
+            if (!p->in_reneg) p->b1u_fit = (int16_t)on;
+            if (b1u_shut(p, on)) { fail(p, V92D_ERR_B1_FIT); return; }
+            if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
+            v92_dec_any_start(&p->dec);
+            p->eq.up_skew = (int16_t)(skew ? skew : 1);
+            p->data_k = k0;
+            p->base_q4 = off * 16;
+            p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
+            return;
+        }
     }
     /* E[u^2] of the design's trial, linear^2 */
     c = v92d_up_scale(&p->cpd.map, &p->trn, k0,
@@ -1741,12 +1839,12 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
     if (p->rx_on) {
         int n = 0;
         if (p->b1_left > 0) { p->cd_acc += (int32_t)x * x; p->cd_n++; }
-        while (p->rx_on && p->data_k < p->trn.k) {
+        while (p->rx_on && p->data_k < p->trn.k - (!p->up_equalized && p->eq.up_skew ? SLOPE_REACH : 0)) {
             /* the decoder started over on B1u (up_measure): two samples a
              * tick until it is back, so no tick carries the lot. (Some
              * 150 ticks, inside B1u: no Ru can come then, so ru_heard
              * never reads behind a decoder that is catching up) */
-            if ((p->up_equalized || (p->up_scale && p->up_scale != UP_UNITY)) && n++ == 2) break;
+            if ((p->up_equalized || p->eq.up_skew || (p->up_scale && p->up_scale != UP_UNITY)) && n++ == 2) break;
 #ifdef P34D_TRACE
             v92d_trace_data(p, v92_trn_sample(&p->trn, p->data_k));
 #endif
@@ -1781,7 +1879,7 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;
                 if (p->b1_sym >= 0) b1u_lead(p, (int16_t)(y > 32767 ? 32767 : y < -32767 ? -32767 : y));
-                if (!p->up_scale && p->b1_left > 0 && p->data_k - (p->m_b1u + p->dsn.dly) == V92D_UP_EST)
+                if (!p->up_scale && p->b1_left > 0 && p->data_k - (p->m_b1u + p->dsn.dly) == up_wait(p))
                     up_measure(p, p->m_b1u + p->dsn.dly);
             }
         }
