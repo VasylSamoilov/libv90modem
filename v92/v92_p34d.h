@@ -333,7 +333,7 @@ typedef struct {
     v92_ja_t   ja;
     v92_cpu_t  cpx;                 /* CPt, later CPu */
     uint8_t    got_ja, got_cpt, got_e1u, got_suvu, got_cpu, got_ack, got_e2u;
-    uint8_t    ri_sent, cpd_sent;   /* (cpd_sent 0, 1 or 2) */
+    uint8_t    ri_sent, cpd_sent;   /* (ri_sent: 1 Ri, 2 Ri-bar after it with no DIL; cpd_sent 0, 1 or 2) */
     /* (0.9.0, #31) the rate-up after a drop of ours (cfg.rate_up; the rules
      * are the supervisor's, modem/sup92d.c, its constants modem/sup92.h).
      * In what were the ints of the flags above: v92d_t keeps its size */

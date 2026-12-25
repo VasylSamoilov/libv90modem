@@ -27,6 +27,9 @@ typedef struct {
     int jd_wait;            /* symbols between receiving Jd and sending Su */
     int dil_n;              /* DIL-segments asked for (0 = SCR instead) */
     int dil_syms;           /* symbols of DIL wanted before CPt */
+    int cpt_early;          /* no DIL: CPt after so many symbols of the second TRN1u without
+                               waiting for Ri, 0 = it waits (9.5.2.1.10) */
+    int e1u_on_ri;          /* no DIL: E1u on Ri, as after a DIL, not on Ri-bar */
     int trn2u_min;          /* TRN2u before SUVu when no SUVd came (12000 nominal) */
     int suvd_wait;          /* symbols of TRN2u after which a modem that has seen no SUVd gives up
                                and falls silent, 0 = it waits (a U.S. Robotics 5686: 3.8 s) */

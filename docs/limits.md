@@ -1104,10 +1104,16 @@ From 0.7.4.
   30 of 30, and short Phase 2 ran on all 19 calls with a PCM-upstream memo
   (mu-law and A-law). Recordings of real V.92 callers show that a U.S.
   Robotics 5686 sends a QC1a during our answer tone (two fixtures, and about
-  half of the private recordings), but how it and the Conexant modems answer
-  our QCA1d, QTS and ANSpcm has not been seen: not yet tested live. The
-  live runs did not exercise our short-Phase-2 recovery or retrain; those
-  are proven in simulation only.
+  half of the private recordings), but how it answers our QCA1d, QTS and
+  ANSpcm has not been seen: not yet tested live. The live runs did not
+  exercise our short-Phase-2 recovery or retrain; those are proven in
+  simulation only.
+- **A Conexant CX93001 did not connect with it up to 0.10.2.** It answers
+  ANSpcm with TONEq, does the short Phase 2, asks for no DIL and sends its
+  CPt before our Ri; we then sent no Ri, and 6 of 6 calls ended with
+  `P2D_ERR_REV` (HT802, mu-law, December 2026; `test/fixtures/cxqc.raw.xz`
+  is one). We now send Ri, and 6 of 6 calls with the same modem and box
+  connected. No other modem's Quick Connect has been tried with it.
 - **One Courier hangs up after a short DIL (0.9.0: -15 dBm0 by default).**
   A U.S. Robotics Courier V.Everything (supervisor 2.2.09, DSP 2.0.34,
   A-law, one line, December 2026) redialling with Quick Connect often asks

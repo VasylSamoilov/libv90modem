@@ -57,3 +57,14 @@ ht802-move.raw.xz -W -V -r 3000 -s 0   modulation 5, 31200 bit/s down, 28800 up 
 # the recording ends: the host had hung up. Recorded by the answering host, A-law, through
 # an FXS gateway (SIP, a Cisco VG204, 3 dB of output attenuation).
 usrb1.raw.xz -a -s 2400 -r 3000 -d 0   modulation 0, 0 bit/s down, 0 up   U.S. Robotics Courier V.Everything, Supervisor 2.2.09, DSP 2.0.34 (2006)   2026-12-03
+#
+# cxqc is a V.92 Quick Connect start-up that did not connect, kept for our Ri:
+# the caller asks for no DIL (N = 0 in Ja) and sends its CPt before our Ri
+# (at 6.126 s), where 9.5.2.1.10 has it wait for one. Up to 0.10.2 that CPt
+# took us from SCR to Ri-bar with no Ri sent; the caller kept sending CPt and
+# never E1u. Now SCR goes on until the receiver is trained, and Ri and Ri-bar
+# follow, so the transmit differs from the recording from there on. The
+# recording ends at 7 s: the caller in it never heard an Ri. The second call
+# to an HT802 (v90d 0.18.34, linear receive, mu-law) in a row; the first one,
+# with a full start-up, connected at V.92.
+cxqc.raw.xz -W -9 -l -9 -s 0   modulation 0, 0 bit/s down, 0 up   Conexant CX93001 (USB, CX93001-EIS_V0.2013-V92), AT+PIG=0, Quick Connect   2026-12-25

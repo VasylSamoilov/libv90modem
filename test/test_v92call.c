@@ -43,7 +43,7 @@ typedef struct {
     int pace;                   /* samples per step of the CPd design (0: one) */
     int suvd_wait, cpd_wait;    /* the caller's patience in Phase 4, symbols (0: any) */
     int first_cpd_plain;        /* the caller answers a first CPd with the acknowledge bit by silence */
-    int b1u_lead, z2_dead, conv_start, ja_no_ones, ntrn1, jd_wait;      /* the caller's ways, see ../sim/v92a.h */
+    int b1u_lead, z2_dead, conv_start, ja_no_ones, ntrn1, jd_wait, cpt_early, e1u_on_ri;      /* the caller's ways, see ../sim/v92a.h */
     int drop_cpd;               /* the caller misses its first so many CPds */
     int b1u_zero_frame, b1u_zero_reneg;
     int b1u_isi;                /* delayed upstream copy, in units of 1/1024 */
@@ -110,6 +110,7 @@ static void run(const scen_t *s, out_t *o)
     CHECK_EQ_I(v92d_init(&d, &dc), 0);
 
     ac.alaw = s->alaw; ac.uinfo = dc.uinfo; ac.sil0 = 560; ac.ntrn1 = 2040; ac.ntrn1b = 2040; ac.jd_wait = 100;
+    ac.cpt_early = s->cpt_early; ac.e1u_on_ri = s->e1u_on_ri;
     ac.dil_n = s->dil_n; ac.dil_syms = 1500; ac.trn2u_min = s->suvd_wait ? 1000000 : 12000;
     ac.suvd_wait = s->suvd_wait; ac.cpd_wait = s->cpd_wait; ac.first_cpd_plain = s->first_cpd_plain;
     ac.up_rates = s->up_rates ? s->up_rates : 0x7FFFF;
@@ -390,6 +391,19 @@ int main(int argc, char **argv)
         base(&s, "4 A-law, short line, noisy", 1, 0, 40, 0);
         run(&s, &o); report(&s, &o); check_good(&s, &o);
         CHECK(o.up_rate < clean_a.up_rate);
+    }
+    /* ---- no DIL, and a CPt that does not wait for our Ri (a Conexant CX93001
+     * in a Quick Connect start-up): Ri still goes out ---- */
+    if (WANT(12)) {
+        int early, on_ri;
+        for (early = 1800; early <= 3300; early += 120)
+            for (on_ri = 0; on_ri < 2; on_ri++) {
+                char name[48];
+                snprintf(name, sizeof name, "37 no DIL, CPt after %d T, E1u on Ri%s", early, on_ri ? "" : "-bar");
+                base(&s, name, (early / 120) & 1, 0, 3, 0);
+                s.cpt_early = early; s.e1u_on_ri = on_ri;
+                run(&s, &o); report(&s, &o); check_good(&s, &o);
+            }
     }
     if (WANT(2)) {
         base(&s, "5 mu-law, long line", 0, 1, 3, 40);
