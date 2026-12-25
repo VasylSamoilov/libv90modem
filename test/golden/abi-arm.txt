@@ -442,6 +442,10 @@ enum v90m_event.V90M_EV_DATA_MOVING 4
 enum v90m_event.V90M_EV_ENDED 5
 enum v90m_event.V90M_EV_NEGOTIATION 6
 enum v90m_event.V90M_EV_DECISION 7
+type v90m_v34_precoding size 4
+enum v90m_v34_precoding.V90M_V34_PRECODING_ON 0
+enum v90m_v34_precoding.V90M_V34_PRECODING_OFF 1
+enum v90m_v34_precoding.V90M_V34_PRECODING_28800 2
 type v90m_end size 4
 enum v90m_end.V90M_END_NONE 0
 enum v90m_end.V90M_END_FAILED 1
@@ -672,6 +676,7 @@ define V90M_OPT_V23_EARLY 16
 define V90M_TX_LEVEL_MAX 16384
 define V90M_HAS_SET_LEGACY 1
 define V90M_HAS_V32_UNCODED 1
+define V90M_HAS_V34_PRECODING 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
 define V90M_V8_V32 8
@@ -813,6 +818,7 @@ func v90m_retrain
 func v90m_rule_name
 func v90m_set_legacy
 func v90m_set_v32_uncoded
+func v90m_set_v34_precoding
 func v90m_spec_attach
 func v90m_spec_freeze
 func v90m_spec_init

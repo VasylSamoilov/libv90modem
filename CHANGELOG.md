@@ -8,6 +8,17 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
+  for precoding is again sent what both ends offer, up to 33600 bit/s. Since
+  0.9.3 it was held at 28800, with a renegotiation of ours at the start, for
+  the sake of one modem (the Trust Communicator 28K8 of #133).
+- `v90m_set_v34_precoding` (`V90M_HAS_V34_PRECODING`), before the first
+  sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
+  `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
+  `V90M_V34_PRECODING_ON` is the default. No struct changes size.
+
 ## 0.10.3 (2026-12-26)
 
 Fixes for answered V.92 and V.90 calls, and one for V.42. Programs built

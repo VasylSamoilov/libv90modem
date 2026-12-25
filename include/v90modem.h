@@ -948,6 +948,27 @@ int      v90m_set_legacy(v90m_t *m, v90m_conn mode);
  * An automatic peer can also select this coding by R1 or R2. */
 #define V90M_HAS_V32_UNCODED 1
 int      v90m_set_v32_uncoded(v90m_t *m);
+
+/* Answering, before the first sample: what V.34 does when the caller's MP
+ * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).
+ *   ON     the default and what V.34 asks: the caller's coefficients are
+ *          used, at every rate both ends offer
+ *   OFF    the coefficients are ignored. Not according to V.34, whose
+ *          receiver counts on them: for a caller that fails with precoding
+ *   28800  as ON, but at 3429 baud such a caller is sent 28800 bit/s at
+ *          most for the whole call, by a renegotiation of ours if data mode
+ *          begins faster (rule V90M_RULE_PRECODE_CAP). For a caller that
+ *          asks for precoding and decodes nothing at a faster start
+ * Our own receiver never asks for precoding. V90M_OK; V90M_EINVAL for NULL,
+ * a calling modem or another value; V90M_ESTATE after start-up. Reset
+ * restores ON. */
+#define V90M_HAS_V34_PRECODING 1
+typedef enum {
+    V90M_V34_PRECODING_ON,
+    V90M_V34_PRECODING_OFF,
+    V90M_V34_PRECODING_28800
+} v90m_v34_precoding;
+int      v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode);
 void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: see the top */
 
 /* The line: n received samples in, n samples to send out. Any n, 1
@@ -1854,7 +1875,7 @@ typedef enum {
                                   retrain, cause V90M_CAUSE_RX_FRAMES. Always on; never on a
                                   link that sent no HDLC fill (start-stop, no V.42) */
     /* (appended, 0.10.1, #133) V.34's answerer */
-    V90M_RULE_PRECODE_CAP      /* a 3429 baud caller that has us precode: we send 28800 at
+    V90M_RULE_PRECODE_CAP      /* (V90M_V34_PRECODING_28800) a 3429 baud caller that has us precode: we send 28800 at
                                   most (none; once a call, with the connection) */
 } v90m_rule;
 

@@ -463,6 +463,15 @@ int v90m_set_v32_uncoded(v90m_t *m)
     return V90M_OK;
 }
 
+int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)
+{
+    if (!m || ORIGINATING(m)) return V90M_EINVAL;
+    if (mode != V90M_V34_PRECODING_ON && mode != V90M_V34_PRECODING_OFF && mode != V90M_V34_PRECODING_28800) return V90M_EINVAL;
+    if (m->busy || (m->u.a.phase != ANS_V8 && m->u.a.phase != ANS_V8BIS) || m->u.a.ev.now) return V90M_ESTATE;
+    m->u.a.cfg.v34_precode = (uint8_t)mode;
+    return V90M_OK;
+}
+
 int v90m_reset(v90m_t *m, const v90m_cfg *cfg)
 {
     int r;
@@ -1888,6 +1897,8 @@ int v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info)
 v42ec_t *v90m__ec(v90m_ec_t *e) { return &e->e; }
 
 /* the bounds in the header hold on this platform */
+typedef char v90m_check_precoding[(SAME(V90M_V34_PRECODING_ON, DX_PRECODE_ON) && SAME(V90M_V34_PRECODING_OFF, DX_PRECODE_OFF)
+                                  && SAME(V90M_V34_PRECODING_28800, DX_PRECODE_28800)) ? 1 : -1];
 typedef char v90m_check_mem[sizeof(struct v90m) <= V90M_MEM_SIZE ? 1 : -1];
 typedef char v90m_check_ec_mem[sizeof(struct v90m_ec) <= V90M_EC_MEM_SIZE ? 1 : -1];
 typedef char v90m_check_async_mem[sizeof(struct v90m_async) <= V90M_ASYNC_MEM_SIZE ? 1 : -1];

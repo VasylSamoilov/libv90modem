@@ -35,6 +35,7 @@ typedef struct {
                                was padding; not given to V.34 chosen by V.90's Phase 2 */
     uint8_t tx_cap;         /* 1: our MP's transmit ceiling capped at the caller's INFO1c /
                                INFO1a projection (v34_tx_ceiling); 0: max_tx_rate alone */
+    uint8_t precode;        /* v34dx_cfg.precode, DX_PRECODE_* */
     struct v34srch *srch;   /* (0.9.0, #26) the echo search's state (v34dx_cfg.srch), the
                                owner's; NULL: none */
 } v34ans_cfg;
