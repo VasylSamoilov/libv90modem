@@ -208,9 +208,24 @@ typedef struct {
     int    snr_db10;            /* the last page signal received, 0.1 dB, -1 none */
     int    rx_level;            /* its level, RMS */
     char   far_id[21];          /* the far end's number, "" none */
-    int    reserved[6];         /* 0; for later versions, by index */
+    int    reserved[6];         /* V90MFAX_ST_*; the others 0, for later versions */
 } v90mfax_status;
 int  v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st);
+/* Index in v90mfax_status.reserved. Of the receiving side; 0 when sending */
+#define V90MFAX_ST_PHASE      0 /* V90MFAX_PH_* */
+#define V90MFAX_ST_FRAMES     1 /* with ecm: the page signals' frames so far in the call whose check was right, */
+#define V90MFAX_ST_BAD_FRAMES 2 /* and wrong. Those sent again count again */
+#define V90MFAX_PH_SETUP      1 /* the tones and what each side can do */
+#define V90MFAX_PH_TRAIN      2 /* the line is tried at a rate, and our answer to it */
+#define V90MFAX_PH_PAGE       3 /* a page's signal is there */
+#define V90MFAX_PH_BETWEEN    4 /* before, between and after them: commands and answers */
+/* Receiving with ecm, write gets a page only in whole blocks of up to 64 KB.
+ * This shows the block that is being collected, for a picture while it comes:
+ * 1, the page's parameters (page_begin may not have come yet), and the octets
+ * from the block's start up to the first frame that is missing; 0: there are
+ * none. They are provisional: the block may be sent anew, or be the last one
+ * once more. *data holds until the next v90mfax_run */
+int  v90mfax_get_block(const v90mfax_t *f, v90mfax_page *page, const uint8_t **data, size_t *octets);
 
 /* ---- the page coder: rows of pixels, 1 = black, the leftmost in an
  * octet's top bit ---- */

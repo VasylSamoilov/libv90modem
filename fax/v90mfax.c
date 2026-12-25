@@ -412,6 +412,8 @@ typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR 
     && T30_K_L0 == V90MFAX_K_L0 && T30_K_PLANES == V90MFAX_K_PLANES && T30_K_ONEBIT == V90MFAX_K_ONEBIT
     && T30_K_LONG == V90MFAX_K_LONG && T30_K_T43 == V90MFAX_K_T43 && T30_K_MR == V90MFAX_K_MR && T30_K_MMR == V90MFAX_K_MMR
     && T30_K_JBIG == V90MFAX_K_JBIG && T30_K_LOW100 == V90MFAX_K_LOW100 && T30_K_LOW200 == V90MFAX_K_LOW200
+    && (int)T30_PH_SETUP == V90MFAX_PH_SETUP && (int)T30_PH_TRAIN == V90MFAX_PH_TRAIN
+    && (int)T30_PH_PAGE == V90MFAX_PH_PAGE && (int)T30_PH_BETWEEN == V90MFAX_PH_BETWEEN
     && (int)T30_T43 == V90MFAX_T43 && (int)T30_T44 == V90MFAX_T44
     && T30_RES_400 == V90MFAX_RES_400 && V90MFAX_MAX_WIDTH == T4_MAX_WIDTH && V90MFAX_ROW_MAX >= T4_ENC_MAX ? 1 : -1];
 
@@ -439,5 +441,18 @@ int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
     st->pages = t30_pages(&f->s);
     signal_of(f, &st->snr_db10, &st->rx_level);
     memcpy(st->far_id, t30_far_id(&f->s), sizeof st->far_id);       /* 21 as well */
+    st->reserved[V90MFAX_ST_PHASE] = t30_phase(&f->s);
+    st->reserved[V90MFAX_ST_FRAMES] = (int)f->s.frames;
+    st->reserved[V90MFAX_ST_BAD_FRAMES] = (int)f->s.bad_frames;
     return V90MFAX_OK;
+}
+
+int v90mfax_get_block(const v90mfax_t *f, v90mfax_page *page, const uint8_t **data, size_t *octets)
+{
+    size_t n;
+    if (!f || !page || !data || !octets) return 0;
+    if (!(n = t30_block(&f->s, data))) return 0;
+    page_out(page, &f->s.page);
+    *octets = n;
+    return 1;
 }

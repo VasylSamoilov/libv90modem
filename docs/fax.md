@@ -64,6 +64,21 @@ resolution means scaling the picture, and a program that does not returns 0.
 When grey has to become black and white, take a screen of clustered dots as
 `fax_pipe` does: MMR makes three times as many octets of finely scattered ones.
 
+### Showing a page while it comes
+
+Without error correction `write` gets the page in pieces of 64 octets. With
+it, only whole blocks of up to 64 KB, which take 36 s at 14400 bit/s.
+`v90mfax_get_block` shows the block that is being collected: the page's
+parameters and its octets up to the first frame that is missing. They are
+provisional, so a program draws them after what `write` gave and forgets
+them when the next `write` comes. After a damaged frame the picture stands
+still until that frame has been sent again. `v90mfax_get_status` says in
+`reserved` where the call is (`V90MFAX_ST_PHASE`) and how many frames came
+right and wrong.
+
+`v90mfax_cfg.reserved[V90MFAX_CFG_MAX_RATE]` limits the rates offered, for a
+line that is better off without the fast ones, or a test.
+
 ## Set your own limits
 
 **The far end decides how much it sends.** With error correction or Super G3

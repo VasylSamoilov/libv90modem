@@ -725,8 +725,8 @@ void t30_putbit_page(void *user, int bit)
         if (s->zrun > s->zmax) s->zmax = s->zrun;
     } else if (s->ecm) {
         int r = t30_hrx_bit(&s->prx, s->fbuf, T30_FCD_MAX, bit);
-        if (r > 0) { fcd(s, r); s->pgood++; }
-        else if (r == T30_HRX_BAD && !s->rcp_seen) s->pbad++;
+        if (r > 0) { fcd(s, r); s->pgood++; s->frames++; }
+        else if (r == T30_HRX_BAD && !s->rcp_seen) { s->pbad++; s->bad_frames++; }
     } else {
         s->oct = (uint8_t)(s->oct | (bit & 1) << s->noct);
         if (++s->noct < 8) return;
@@ -1680,3 +1680,22 @@ int  t30_bitrate(const t30_t *s) { return s->sg ? s->rate34 : t30_rate(s->mode);
 int  t30_ecm(const t30_t *s) { return s->ecm; }
 const char *t30_far_id(const t30_t *s) { return s->far_id; }
 int  t30_pages(const t30_t *s) { return s->pages; }
+
+int t30_phase(const t30_t *s)
+{
+    if (s->cfg.sending) return 0;
+    if (!s->have_dcs) return T30_PH_SETUP;
+    if (s->wait == W_TCF) return T30_PH_TRAIN;
+    return s->st == ST_LISTEN && s->pst == FP_RX_DATA ? T30_PH_PAGE : T30_PH_BETWEEN;
+}
+
+size_t t30_block(const t30_t *s, const uint8_t **data)
+{
+    int fs = s->is64 ? 64 : 256, k;
+    if (s->cfg.sending || !s->ecm || !s->any) return 0;
+    for (k = 0; k < 256 && have(s, k); k++)
+        if (k == s->short_fn) { k++; break; }
+    if (!k) return 0;
+    *data = s->u.block;
+    return (size_t)(k - 1) * fs + (k - 1 == s->short_fn ? s->short_len : fs);
+}

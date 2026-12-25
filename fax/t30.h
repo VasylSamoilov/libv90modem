@@ -166,6 +166,11 @@ int  t30_bitrate(const t30_t *s);
 int  t30_ecm(const t30_t *s);
 const char *t30_far_id(const t30_t *s);
 int  t30_pages(const t30_t *s);
+/* receiving: where the call is; 0 when sending */
+enum { T30_PH_SETUP = 1, T30_PH_TRAIN, T30_PH_PAGE, T30_PH_BETWEEN };
+int t30_phase(const t30_t *s);
+/* receiving with ECM: the block so far, up to the first frame missing; octets */
+size_t t30_block(const t30_t *s, const uint8_t **data);
 
 #include "t30_priv.h"
 #endif

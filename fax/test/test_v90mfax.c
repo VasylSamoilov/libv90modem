@@ -452,6 +452,62 @@ static void max_rate(void)
     c.reserved[V90MFAX_CFG_MAX_RATE] = 14400; c.rates |= V90MFAX_V34; CHECK(!v90mfax_create(&c, NULL));
 }
 
+/* A page while its blocks are collected: what v90mfax_get_block shows is the
+ * page's octets, from where v90mfax_cfg.write has got to, growing. A click makes a
+ * frame wrong: it stops there until that frame comes again */
+static void live_block(void)
+{
+    static const doc_page pg[1] = { { 1728, 1400, 8031, 7700, V90MFAX_MH } };
+    int ecm;
+    for (ecm = 0; ecm < 2; ecm++) {
+        side *a = side_new(pg, 1), *b = side_new(pg, 0);
+        v90mfax_cfg c;
+        v90mfax_t *f, *g;
+        v90mfax_status st;
+        v90mfax_page p;
+        const uint8_t *d;
+        size_t n, was = 0;
+        int16_t x[80], y[80];
+        int t, i, got, steps = 0, wrong = 0, ahead = 0, seen = 0, still = 0, longest = 0, page_ms = 0;
+        v90mfax_cfg_default(&c); c.calling = 1; c.user = a;
+        c.next_page = next_page; c.peek_page = peek_page; c.read = read_page; c.rewind = rewind_page;
+        f = v90mfax_create(&c, NULL);
+        v90mfax_cfg_default(&c); c.user = b; c.ecm = ecm;
+        c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
+        g = v90mfax_create(&c, NULL);
+        memset(y, 0, sizeof y); st.size = sizeof st;
+        for (t = 0; t < 100 * 200 && v90mfax_ended(f) == V90MFAX_RUNNING; t++) {
+            v90mfax_run(f, y, x, 80);
+            if (ecm && page_ms >= 5000 && page_ms < 5030) for (i = 0; i < 80; i++) x[i] = (int16_t)((i * 7919) % 6000 - 3000);
+            v90mfax_run(g, x, y, 80);
+            CHECK_EQ_I(v90mfax_get_status(g, &st), V90MFAX_OK);
+            if (st.reserved[V90MFAX_ST_PHASE] == V90MFAX_PH_PAGE) page_ms += 10;
+            if (st.reserved[V90MFAX_ST_PHASE] >= 1 && st.reserved[V90MFAX_ST_PHASE] <= 4) seen |= 1 << st.reserved[V90MFAX_ST_PHASE];
+            else wrong++;
+            d = NULL; n = 0;
+            got = v90mfax_get_block(g, &p, &d, &n);
+            if (!got) { was = 0; still = 0; continue; }
+            if (p.width != 1728 || p.yres != 7700 || p.coding != V90MFAX_MH || !n) wrong++;
+            if (a->nkeep[0] < b->ngot[0] || memcmp(d, a->keep[0] + b->ngot[0], n < (size_t)(a->nkeep[0] - b->ngot[0]) ? n : (size_t)(a->nkeep[0] - b->ngot[0]))) wrong++;
+            if (n < was) wrong++;
+            if (n > was) { steps++; still = 0; } else if (++still > longest) longest = still;
+            if (n > 1000 && !b->begun) ahead = 1;
+            was = n;
+        }
+        CHECK_EQ_I(v90mfax_ended(f), V90MFAX_DONE); CHECK_EQ_I(b->ngood, 1); CHECK_EQ_I(wrong, 0);
+        printf("  the block collected, ecm %d: %d steps, frames %d good, %d bad\n", ecm, steps, st.reserved[V90MFAX_ST_FRAMES], st.reserved[V90MFAX_ST_BAD_FRAMES]);
+        CHECK_EQ_I(seen, 1 << V90MFAX_PH_SETUP | 1 << V90MFAX_PH_TRAIN | 1 << V90MFAX_PH_PAGE | 1 << V90MFAX_PH_BETWEEN);
+        if (ecm) {
+            CHECK(steps > 50); CHECK(ahead); CHECK(longest > 200);
+            CHECK(st.reserved[V90MFAX_ST_FRAMES] >= a->nkeep[0] / 256); CHECK(st.reserved[V90MFAX_ST_BAD_FRAMES] > 0);
+        } else { CHECK_EQ_I(steps, 0); CHECK_EQ_I(st.reserved[V90MFAX_ST_FRAMES], 0); CHECK_EQ_I(st.reserved[V90MFAX_ST_BAD_FRAMES], 0); }
+        CHECK(!v90mfax_get_block(g, &p, &d, &n));
+        v90mfax_get_status(f, &st); CHECK_EQ_I(st.reserved[V90MFAX_ST_PHASE], 0);      /* the sending side */
+        v90mfax_destroy(f); v90mfax_destroy(g); side_free(a); side_free(b);
+    }
+    { v90mfax_page p; const uint8_t *d; size_t n; CHECK(!v90mfax_get_block(NULL, &p, &d, &n)); }
+}
+
 /* the decoder in the program's own memory, twice in the same */
 static void own_decoder(void)
 {
@@ -1139,7 +1195,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); }
+    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();

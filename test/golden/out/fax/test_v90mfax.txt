@@ -17,6 +17,8 @@
   alone, calling 1: end 2 after 61 s
   alone with V.34, calling 0: end 3 after 41 s
   alone with V.34, calling 1: end 2 after 61 s
+  the block collected, ecm 0: 0 steps, frames 0 good, 0 bad
+  the block collected, ecm 1: 67 steps, frames 298 good, 1 bad
   a page of coding 4 kind 0x21 arrives as 4 kind 0x21, asked 0 times
   a page of coding 4 kind 0x01 arrives as 4 kind 0x00, asked 1 times
   a page of coding 3 kind 0x00 arrives as 3 kind 0x00, asked 0 times
@@ -183,4 +185,4 @@ page 3 ends: good, 700 rows, 0 of them bad
   V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.3, rewound 0
   V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.6, rewound 0
   V.34, CM unheard            25 s, 28800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
-test_v90mfax: 34624 checks, 0 failures
+test_v90mfax: 46934 checks, 0 failures

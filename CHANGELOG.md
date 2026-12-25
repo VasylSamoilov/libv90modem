@@ -92,6 +92,12 @@ For a call log or a status page; these change nothing we send:
   `libv90modem-fax.a`, for a program that needs both and has little room.
   Super G3 is left out unless `FAX_V34=1` is given. The two libraries
   themselves are built as before. See [docs/fax.md](docs/fax.md).
+- Fax: `V90MFAX_CFG_MAX_RATE`, the fastest rate offered (2400 to 14400);
+  `v90mfax_dec_size` and `v90mfax_dec_init`, the page decoder in memory of
+  the program; `v90mfax_get_block`, a page with error correction while its
+  block is still being collected; `V90MFAX_ST_*`, where a call that is
+  received has got to and how many frames came right and wrong. Values in
+  fields that were reserved, so no struct changes size.
 
 ## 0.10.3 (2026-12-26)
 
