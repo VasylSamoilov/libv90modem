@@ -8,7 +8,13 @@
  * take this for one. The burst put up the level the line was measured
  * against, so that the line itself was 12 dB under it (modem/linegone.h,
  * and V.32bis calling); the noise put down the equaliser, so that what came
- * out of it was weak (v34up_watch). Each ended calls that were good. */
+ * out of it was weak (v34up_watch). Each ended calls that were good.
+ *
+ * And short bursts well under the signal, many of them (hits): the receiver
+ * is back in step after each by itself. V.34's carrier loop, steered by the
+ * wrong decisions, left after 1 in 20 to 100 of them at 33600, and the data
+ * stopped until the error watch renegotiated, a second or two later (seen on
+ * a real line; v34up.c, hit_held). */
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -17,6 +23,7 @@
 #include "callpair.h"
 #include "../sim/noise.h"
 #include "../../modem/linegone.h"
+#include "../../api/v90modem_priv.h"   /* (the V.34 MPs pushed to 33600) */
 
 enum { ANSWERER, CALLER };
 typedef struct {
@@ -81,6 +88,63 @@ static void one(const case_t *c)
     cp_free(&p);
 }
 
+/* 200 bursts of 20 ms, db dB under the signal, 0.4 to 1.2 s apart: no
+ * renegotiation, no retrain, and the data right at the end. V.34 at 33600, which both MPs ask for whatever the codec's noise
+ * says (test_getters_compat.c); V.90's upstream at the rate it takes */
+typedef struct { const char *name; unsigned mods; v90m_conn conn; int hears, db; } hits_t;
+static const hits_t HITS[] = {
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, ANSWERER, 20 },
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, ANSWERER, 26 },
+    { "V.34", V90M_MOD_V34, V90M_CONN_V34, CALLER, 26 },
+    { "V.90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, ANSWERER, 26 },
+};
+#define NHITS ((int)(sizeof HITS / sizeof HITS[0]))
+
+static void ask_33600(v34dx_t *d)
+{
+    if (d->state != DX_P4_MP || !d->tx_next || d->in_reneg) return;
+    if (d->cfg.answer) d->mp.max_ca = 14; else d->mp.max_ac = 14;
+}
+
+static void hits(const hits_t *c)
+{
+    bearer_cfg bc;
+    rng_t r;
+    cp_end_t *e = c->hears == CALLER ? &p.b : &p.a;
+    int16_t *x = c->hears == CALLER ? &p.b_rx : &p.a_rx;
+    v90m_stats s;
+    cp_ber_t t0, tail;
+    double pw = 0, rms;
+    long k, next, end;
+    int i, over = 0;
+    bearer_cfg_clear(&bc);
+    rng_seed(&r, 11);
+    if (cp_init(&p, c->mods, c->mods, c->conn, &bc)) { CHECK(0); return; }
+    while (p.t_data < 0 && p.k < 8000L * 40 && cp_step(&p)) {
+        if (c->conn != V90M_CONN_V34) continue;
+        ask_33600(&v90m__answer(p.a.m)->v34.dx);
+        if (v90m__orig(p.b.m)->phase == ORIG_V34) ask_33600(&v90m__orig(p.b.m)->e.v34.dx);
+    }
+    if (p.t_data < 0) { printf("  %s: no data mode\n", c->name); CHECK(0); cp_free(&p); return; }
+    for (k = 0; k < 16000; k++) { cp_step(&p); pw += (double)*x * *x; }
+    rms = sqrt(pw / 16000) * pow(10, -c->db / 20.0);
+    for (i = 0; i < 200 && !over; i++) {
+        for (k = 0; k < 160 && !over; k++) { *x = cp_clip(*x + rms * rng_gauss(&r)); over = !cp_step(&p); }
+        next = 3200 + (long)(rng_uniform(&r) * 6400);
+        for (k = 0; k < next && !over; k++) over = !cp_step(&p);
+    }
+    t0 = cp_ber(e);
+    for (end = p.k + 8000L * 2; p.k < end && !over; ) over = !cp_step(&p);
+    tail = cp_ber_since(e, t0);
+    v90m_get_stats(e->m, &s);
+    printf("  %-7s the %s hears 200 x 20 ms, %d dB under it, at %d bit/s: %u renegotiations, %u retrains; last 2 s %ld bits, %ld wrong\n",
+           c->name, c->hears == CALLER ? "caller" : "answerer", c->db, e->s.rx_bps, s.renegotiations, s.retrains, tail.bits, tail.errs + tail.unlocked);
+    CHECK(!over); CHECK_EQ_I((int)s.renegotiations, 0); CHECK_EQ_I((int)s.retrains, 0);
+    if (c->conn == V90M_CONN_V34) CHECK_EQ_I(e->s.rx_bps, 33600);
+    CHECK(tail.bits > 0 && !tail.errs && !tail.unlocked && !tail.losses);
+    cp_free(&p);
+}
+
 /* linegone() alone, over a line of noise at rms: its measure stays the line's
  * after 60 s, a silence is told, and a burst is none */
 static void level(int rms)
@@ -102,8 +166,9 @@ static void level(int rms)
 
 int main(int argc, char **argv)
 {
-    int only = t_case_arg(argc, argv, NCASES + 1), k;
+    int only = t_case_arg(argc, argv, NCASES + 1 + NHITS), k;
     for (k = 1; k <= NCASES; k++) if (T_CASE(only, k)) one(&CASES[k - 1]);
     if (T_CASE(only, NCASES + 1)) { level(150); level(1000); level(6000); }
+    for (k = 1; k <= NHITS; k++) if (T_CASE(only, NCASES + 1 + k)) hits(&HITS[k - 1]);
     T_REPORT("burst");
 }

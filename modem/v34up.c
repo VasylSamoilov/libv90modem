@@ -132,6 +132,13 @@ void v34up_b1_gain(v34up_t *u)
     }
 }
 
+/* The carrier's phase and frequency kept from before now are of no use: a new
+ * data mode, or the receiver moved */
+static void hit_forget(v34up_t *u)
+{
+    u->hit_kept = u->hit_run = 0;
+}
+
 int v34up_data_begin(v34up_t *u, const v34_cfg_t *c, v34_putbit_fn put, void *user)
 {
     int32_t d;
@@ -149,7 +156,51 @@ int v34up_data_begin(v34up_t *u, const v34_cfg_t *c, v34_putbit_fn put, void *us
     u->since_hole = V34UP_NO_HOLE; u->hole_len = 0;
     u->rx.c_hold = -1; u->rx.glide = 0;     /* QRX_GLIDE: the new data mode's centroid */
     u->quiet = 0;
+    u->hit_f = u->rx.freq;
+    hit_forget(u);
     return 0;
+}
+
+/* A hit: some ms of noise on the line, in which the decisions are wrong. A
+ * carrier loop steered by them leaves with a wrong frequency and phase, and
+ * at the dense constellations, where a few degrees put the outer points in
+ * the wrong cell, does not come back by itself: until this was here the data
+ * stopped for a second or two after some of them, until the error watch
+ * renegotiated (seen on a real line at 33600, 20 ms of noise 29 dB under the
+ * signal). So when the error goes over the limit the carrier is put where
+ * its mean frequency has it by now, from a phase kept at least
+ * V34UP_HIT_EVERY symbols before, and goes on at that frequency until
+ * the error is under the limit again or for V34UP_HIT_SYMS symbols; the
+ * equaliser and the timing hold too. Past those it is no hit (a slip, a
+ * line that got worse), and the loops steer as ever, from a receiver as it
+ * was when the error rose (after a slip an equaliser adapted meanwhile did
+ * not come back; QRX_SURE's count starts after the hold for the same).
+ *
+ * Before a data symbol's update: 1 while the carrier is held. */
+static inline int hit_held(v34up_t *u)
+{
+    qamrx_t *r = &u->rx;
+    if (r->mse <= u->mse_limit) {
+        if (u->hit_run) {
+            /* (let go, and then good: the phase may be another by a slip) */
+            if (u->hit_run >= V34UP_HIT_SYMS) hit_forget(u);
+            u->hit_run = 0;
+        }
+        if (!(r->nsym & (V34UP_HIT_EVERY - 1))) {
+            u->hit_f += (int32_t)(((int64_t)r->freq - u->hit_f) / 128);
+            u->hit_th[1] = u->hit_th[0]; u->hit_ns[1] = u->hit_ns[0];
+            u->hit_th[0] = r->theta; u->hit_ns[0] = r->nsym;
+            if (u->hit_kept < 2) u->hit_kept++;
+        }
+        return 0;
+    }
+    if (u->hit_kept < 2 || u->hit_run >= V34UP_HIT_SYMS) return 0;
+    if (!u->hit_run++) {
+        uint32_t n = ((uint32_t)r->nsym - (uint32_t)u->hit_ns[1]) & 0x7fffffffu;
+        r->freq = u->hit_f;
+        r->theta = u->hit_th[1] + n * (r->dcar + (uint32_t)r->freq);
+    }
+    return 1;
 }
 
 static inline int data_sym(v34up_t *u, int watch_dead, int watch_slow, int coast)
@@ -174,9 +225,10 @@ static inline int data_sym(v34up_t *u, int watch_dead, int watch_slow, int coast
      * only with the error watch on (watch_slow), whose count is that gate:
      * x2d keeps it off, and its upstream stayed garbled after a late
      * packet, no retrain (0.8.0 re-review of 0cee445) */
-    if (coast) { qamrx_update(r, dr, di, QRX_DENSE | QRX_GLIDE, 13); qamrx_coast(r); }     /* (GLIDE: its hold kept) */
+    if (coast) { hit_forget(u); qamrx_update(r, dr, di, QRX_DENSE | QRX_GLIDE, 13); qamrx_coast(r); }     /* (GLIDE: its hold kept) */
+    else if (u->rx_ready && watch_slow && hit_held(u)) { qamrx_update(r, dr, di, QRX_DENSE | QRX_GLIDE, 13); qamrx_coast(r); }
     else qamrx_update(r, dr, di, QRX_EQ | QRX_CARRIER | QRX_TIMING | QRX_DENSE | QRX_GLIDE
-                      | (u->rx_ready && watch_slow && u->q_bad < V34UP_SURE_QBAD ? QRX_SURE : 0), 13);
+                      | (u->rx_ready && watch_slow && u->q_bad < V34UP_SURE_QBAD + u->hit_run ? QRX_SURE : 0), 13);
     if (v34up_b1_in(u)) {
         if (!v34up_b1_ok(u)) return V34UP_B1_BAD;
         u->rx_ready = 1;
@@ -395,6 +447,7 @@ static void sl_adopt(v34slip_t *s, v34up_t *u)
     int32_t bpw = u->rx.bpw;
     u->rx = s->tr[s->pick];
     u->rx.bpw = bpw;
+    hit_forget(u);
     s->state = V34UP_SL_CALM;
     s->hold = SL_REPAIRED; s->hold_next = V34UP_SL_HOLD;
     s->keeps = s->keep_n = 0;

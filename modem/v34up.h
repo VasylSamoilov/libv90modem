@@ -37,6 +37,8 @@
                                    3429) until 0.9.9: a bearer's stall is longer now and then,
                                    and calls ended on audio that came back */
 #define V34UP_SURE_QBAD  64    /* QRX_SURE off after this many symbols in a row over the limit */
+#define V34UP_HIT_SYMS  100    /* symbols a hit holds the carrier for at most (29 ms at 3429) */
+#define V34UP_HIT_EVERY 32     /* symbols between two keeps of its phase (a power of two) */
 #define V34UP_NO_HOLE    0x3fffffff     /* since_hole: none seen */
 #define V34UP_RUN_GOOD   16     /* symbols in a row under the limit that end a run (v34up_t.run):
                                    a receiver out of step decides one right now and then, a line
@@ -84,6 +86,13 @@ typedef struct {
     int32_t      hole_len;      /* ... the symbols that hole lasted (as zpw saw it) */
     int32_t      mse_limit;     /* receiver error above which the rate is too high */
     int32_t      gain;          /* data mode: v34_gain_q14 of the constellation */
+    /* a hit (v34up.c, hit_held): the carrier as it was before the error
+     * went over mse_limit */
+    int32_t      hit_f;         /* its frequency, the mean of the keeps' */
+    uint32_t     hit_th[2];     /* its phase at the last two keeps, [0] the newer ... */
+    int32_t      hit_ns[2];     /* ... and their symbols (rx.nsym) */
+    uint8_t      hit_kept;      /* keeps there are, 0 to 2 */
+    uint8_t      hit_run;       /* symbols held in this hit; V34UP_HIT_SYMS: let go */
     v34_params_t par;
     int          rx_ready;      /* B1 passed: what is decoded is data */
     v34_rx_t     vrx;

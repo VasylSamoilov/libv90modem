@@ -6,5 +6,9 @@
   x2      the answerer hears  20 ms: ended 0 and 0, retrained; last 2 s 57600 bits, 0 wrong
   K56flex the answerer hears  20 ms: ended 0 and 0, carried on; last 2 s 62400 bits, 0 wrong
   V.34    the answerer hears 300 ms: ended 0 and 0, retrained; last 2 s 62390 bits, 0 wrong
-  V.90    the answerer hears 300 ms: ended 0 and 0, retrained; last 2 s 62390 bits, 0 wrong
-burst: 39 checks, 0 failures
+  V.90    the answerer hears 300 ms: ended 0 and 0, retrained; last 2 s 62389 bits, 0 wrong
+  V.34    the answerer hears 200 x 20 ms, 20 dB under it, at 33600 bit/s: 0 renegotiations, 0 retrains; last 2 s 67189 bits, 0 wrong
+  V.34    the answerer hears 200 x 20 ms, 26 dB under it, at 33600 bit/s: 0 renegotiations, 0 retrains; last 2 s 67189 bits, 0 wrong
+  V.34    the caller hears 200 x 20 ms, 26 dB under it, at 33600 bit/s: 0 renegotiations, 0 retrains; last 2 s 67189 bits, 0 wrong
+  V.90    the answerer hears 200 x 20 ms, 26 dB under it, at 31200 bit/s: 0 renegotiations, 0 retrains; last 2 s 62389 bits, 0 wrong
+burst: 58 checks, 0 failures

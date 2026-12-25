@@ -298,7 +298,7 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 107400, was = 118880;
+        size_t expect = 107448, was = 118928;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
@@ -307,8 +307,9 @@ static void test_cfg(void)
          * 0.8.12: 8 more on 32-bit ARM with V.92's wider upstream design
          * (#95; x86-64 unchanged, by padding); 0.9.10: 48 more (56 on
          * x86-64) with the watch of the line itself (modem/linegone.h) and
-         * the SNR's history */
-        size_t expect = 107080, was = 118560;
+         * the SNR's history; 48 more on both with the carrier kept for a
+         * hit (modem/v34up.h) */
+        size_t expect = 107128, was = 118608;
 #else
         size_t expect = v90m_mem_size(), was = expect + 11480;
 #endif
