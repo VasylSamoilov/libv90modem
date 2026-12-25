@@ -63,4 +63,17 @@ int  t30_put_dcs(uint8_t *fif, const t30_page *p, int mode, int ecm, int is64, c
 /* 0: it asks for what c does not have. mode is FP_NONE when it is not ours */
 int  t30_get_dcs(const uint8_t *fif, int n, const t30_cfg *c, t30_page *p, int *mode, int *ecm, int *is64);
 int  t30_dcs_scan(const uint8_t *fif, int n);           /* bits 21 to 23, ms */
+
+/* What a DIS, DTC (dcs 0) or DCS says, for a display, whether we have it or
+ * not; for a DCS one mode, one coding, one resolution. n is 3 or more */
+typedef struct {
+    unsigned modes;             /* 1u << fp_mode; 0: the rate is none we know */
+    int      ecm, frame;        /* octets of an ECM frame: asked for in a DIS; 0 without */
+    unsigned codings;           /* 1u << t4_coding, T30_JBIG and on */
+    unsigned resolutions;       /* T30_RES_* */
+    int      width;             /* pixels; in a DIS the widest, at 204 dots an inch */
+    int      length_mm;         /* as in t30_page */
+    int      scan_ms;           /* for rows of standard resolution in a DIS */
+} t30_caps;
+void t30_get_caps(t30_caps *c, const uint8_t *fif, int n, int dcs);
 #endif

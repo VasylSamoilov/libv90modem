@@ -76,6 +76,28 @@ still until that frame has been sent again. `v90mfax_get_status` says in
 `reserved` where the call is (`V90MFAX_ST_PHASE`) and how many frames came
 right and wrong.
 
+### A log of the call
+
+`v90mfax_on_event`, called between `v90mfax_init` and the first
+`v90mfax_run`, names a function that is told what goes on: every frame each
+way with its information field, the training checks and how long each was
+without an error, the page signals with their level and SNR, commands that
+came again, frames with errors, and waits that ended without a command. The
+time of each is in ms since the call began. `v90mfax_read_caps` reads a DIS
+(what the called side can do) or a DCS (what the caller chose).
+
+- What a caller can do is not known: it only sends the DCS. A DTC (0x81),
+  from a caller that wants to poll, is the exception.
+- An information field is whatever the far end sent. Numbers (TSI 0xC2, SUB
+  0xC3, SID 0xC5) are read backwards, the last digit first; a maker's own
+  frame (NSS 0xC4) begins with T.35's country code, its bits reversed.
+- SUB and SID come only from a caller that sends them unasked: our DIS does
+  not say that we take them (bits 49 and 50).
+- The caller's CNG is not listened for and not told.
+
+`v90mfax_get_status` has the rows of a page without error correction while it
+comes (`V90MFAX_ST_ROWS`, `V90MFAX_ST_BAD_ROWS`).
+
 `v90mfax_cfg.reserved[V90MFAX_CFG_MAX_RATE]` limits the rates offered, for a
 line that is better off without the fast ones, or a test.
 

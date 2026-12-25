@@ -12,6 +12,7 @@
 #include "fpump.h"
 #include "t4.h"
 #include "t30.h"
+#include "t30_frame.h"
 #ifndef V90MFAX_NO_V34
 #include "fp34.h"
 #endif
@@ -28,6 +29,7 @@ struct v90mfax {
     fp34_ci_t   ci;             /* called: the caller asks for V.8 after our DIS */
 #endif
     v90mfax_cfg cfg;
+    v90mfax_event_fn on_event;
     t30_line    what;
     fp_mode     mode;           /* sent, or the page's listened for */
     fp_rxstate  st21, st;       /* what the session was told last */
@@ -302,6 +304,66 @@ static void cb_ended(void *user, t30_end why)
     if (f->cfg.ended) f->cfg.ended(f->cfg.user, end_of(why));
 }
 
+static int rate_bit(int mode)
+{
+    return mode >= FP_V17_7200 ? V90MFAX_V17 : mode >= FP_V29_7200 ? V90MFAX_V29 : mode >= FP_V27_2400 ? V90MFAX_V27TER : 0;
+}
+
+static void cb_log(void *user, int what, int tx, int fcf, const uint8_t *fif, int len, int value)
+{
+    v90mfax_t *f = user;
+    v90mfax_event e;
+    if (!f->on_event) return;
+    memset(&e, 0, sizeof e);
+    e.size = sizeof e;
+    switch (what) {
+    case T30_LOG_TONE:      e.type = V90MFAX_EV_TONE; break;
+    case T30_LOG_FRAME:     e.type = V90MFAX_EV_FRAME; break;
+    case T30_LOG_BAD_FRAME: e.type = V90MFAX_EV_BAD_FRAME; break;
+    case T30_LOG_TCF:       e.type = V90MFAX_EV_TCF; break;
+    case T30_LOG_SIGNAL:    e.type = V90MFAX_EV_SIGNAL; break;
+    case T30_LOG_REPEAT:    e.type = V90MFAX_EV_REPEAT; break;
+    default:                e.type = V90MFAX_EV_TIMEOUT; break;
+    }
+    e.tx = tx;
+    e.ms = f->s.now / 8u;
+    e.fcf = fcf;
+    e.fif = len ? fif : NULL; e.fif_len = len;
+    e.bitrate = t30_bitrate(&f->s);
+    e.modulation = f->s.sg ? (int)V90MFAX_V34 : rate_bit(f->s.mode);
+    e.value = value;
+    e.snr_db10 = e.rx_level = -1;
+    if (!tx && ((e.type == V90MFAX_EV_TCF && value > 0) || (e.type == V90MFAX_EV_SIGNAL && !value)))
+        signal_of(f, &e.snr_db10, &e.rx_level);
+    f->on_event(f->cfg.user, &e);
+}
+
+int v90mfax_on_event(v90mfax_t *f, v90mfax_event_fn fn)
+{
+    if (!f) return V90MFAX_EINVAL;
+    f->on_event = fn;
+    return V90MFAX_OK;
+}
+
+int v90mfax_read_caps(v90mfax_caps *c, const unsigned char *fif, int len, int dcs)
+{
+    t30_caps t;
+    int m;
+    if (!c || c->size != sizeof *c || !fif || len < 3) return V90MFAX_EINVAL;
+    memset(c, 0, sizeof *c);
+    c->size = sizeof *c;
+    t30_get_caps(&t, fif, len, dcs);
+    for (m = FP_V27_2400; m < FP_NMODES; m++)
+        if (t.modes >> m & 1u) {
+            c->rates |= (unsigned)rate_bit(m);
+            if (t30_rate(m) > c->bitrate) c->bitrate = t30_rate(m);
+        }
+    c->ecm = t.ecm; c->ecm_frame = t.frame;
+    c->codings = t.codings; c->resolutions = t.resolutions;
+    c->width = t.width; c->length_mm = t.length_mm; c->scan_ms = t.scan_ms;
+    return V90MFAX_OK;
+}
+
 /* ---- life ---- */
 
 void v90mfax_cfg_default(v90mfax_cfg *cfg)
@@ -393,7 +455,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     c.peek_page = cfg->peek_page ? cb_peek : NULL;
     c.read = cfg->read ? cb_read : NULL;
     c.rewind = cfg->rewind ? cb_rewind : NULL;
-    c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended;
+    c.page_begin = cb_begin; c.write = cb_write; c.page_end = cb_end; c.ended = cb_ended; c.log = cb_log;
     pump.user = f; pump.line = on_line;
 #ifdef V90MFAX_NO_V34
     pump.v34 = NULL;
@@ -405,7 +467,7 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR
-    && T30_RES_FINE == V90MFAX_RES_FINE && T30_RES_SFINE == V90MFAX_RES_SFINE && T30_RES_300 == V90MFAX_RES_300
+    && T30_RES_STD == V90MFAX_RES_STD && T30_RES_FINE == V90MFAX_RES_FINE && T30_RES_SFINE == V90MFAX_RES_SFINE && T30_RES_300 == V90MFAX_RES_300
     && (int)T30_JBIG == V90MFAX_JBIG && (int)T30_JPEG == V90MFAX_JPEG && T30_RES_100 == V90MFAX_RES_100
     && T30_K_COLOUR == V90MFAX_K_COLOUR && T30_K_12BIT == V90MFAX_K_12BIT && T30_K_FULL == V90MFAX_K_FULL
     && T30_K_ILLUM == V90MFAX_K_ILLUM && T30_K_GAMUT == V90MFAX_K_GAMUT && T30_K_TABLES == V90MFAX_K_TABLES
@@ -432,6 +494,7 @@ v90mfax_end v90mfax_ended(const v90mfax_t *f) { return f ? end_of(t30_ended(&f->
 
 int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
 {
+    long bad;
     if (!f || !st || st->size != sizeof *st) return V90MFAX_EINVAL;
     memset(st, 0, sizeof *st);
     st->size = sizeof *st;
@@ -444,6 +507,8 @@ int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
     st->reserved[V90MFAX_ST_PHASE] = t30_phase(&f->s);
     st->reserved[V90MFAX_ST_FRAMES] = (int)f->s.frames;
     st->reserved[V90MFAX_ST_BAD_FRAMES] = (int)f->s.bad_frames;
+    st->reserved[V90MFAX_ST_ROWS] = (int)t30_rows(&f->s, &bad);
+    st->reserved[V90MFAX_ST_BAD_ROWS] = (int)bad;
     return V90MFAX_OK;
 }
 

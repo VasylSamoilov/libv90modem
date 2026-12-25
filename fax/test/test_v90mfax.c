@@ -508,6 +508,83 @@ static void live_block(void)
     { v90mfax_page p; const uint8_t *d; size_t n; CHECK(!v90mfax_get_block(NULL, &p, &d, &n)); }
 }
 
+/* What the receiver tells of a call over a line: the same as the frames were,
+ * times in order, the page's level and SNR; and the rows while a page comes */
+static struct { int n, tx[256], type[256], fcf[256], value[256], rate[256], mod[256], snr[256], level[256]; unsigned long ms[256]; v90mfax_caps dcs, dis; char wrong; } ev;
+static void on_event(void *u, const v90mfax_event *e)
+{
+    int i = ev.n;
+    (void)u;
+    if (e->size != sizeof *e || (e->fif == NULL) != (e->fif_len == 0) || i >= 256 || (i && e->ms < ev.ms[i-1])) { ev.wrong = 1; return; }
+    ev.tx[i] = e->tx; ev.type[i] = e->type; ev.fcf[i] = e->fcf; ev.value[i] = e->value; ev.ms[i] = e->ms;
+    ev.rate[i] = e->bitrate; ev.mod[i] = e->modulation; ev.snr[i] = e->snr_db10; ev.level[i] = e->rx_level;
+    if (e->type == V90MFAX_EV_FRAME && e->fcf == 0xC1) { ev.dcs.size = sizeof ev.dcs; CHECK_EQ_I(v90mfax_read_caps(&ev.dcs, e->fif, e->fif_len, 1), V90MFAX_OK); }
+    if (e->type == V90MFAX_EV_FRAME && e->fcf == 0x01 && e->tx) { ev.dis.size = sizeof ev.dis; CHECK_EQ_I(v90mfax_read_caps(&ev.dis, e->fif, e->fif_len, 0), V90MFAX_OK); }
+    ev.n++;
+}
+static int ev_count(int type, int tx, int fcf)
+{
+    int i, n = 0;
+    for (i = 0; i < ev.n; i++) n += ev.type[i] == type && ev.tx[i] == tx && ev.fcf[i] == fcf;
+    return n;
+}
+static void events(void)
+{
+    static const doc_page pg[2] = { { 1728, 300, 8031, 3850, V90MFAX_MR }, { 1728, 200, 8031, 3850, V90MFAX_MR } };
+    int ecm;
+    for (ecm = 0; ecm < 2; ecm++) {
+        side *a = side_new(pg, 2), *b = side_new(pg, 0);
+        v90mfax_cfg c;
+        v90mfax_t *f, *g;
+        v90mfax_status st;
+        int16_t x[80], y[80];
+        int t, i, was = 0, grew = 0;
+        memset(&ev, 0, sizeof ev);
+        v90mfax_cfg_default(&c); c.calling = 1; c.user = a; strcpy(c.id, "123");
+        c.next_page = next_page; c.peek_page = peek_page; c.read = read_page; c.rewind = rewind_page;
+        f = v90mfax_create(&c, NULL);
+        v90mfax_cfg_default(&c); c.user = b; c.ecm = ecm; c.reserved[V90MFAX_CFG_MAX_RATE] = 9600;
+        c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
+        g = v90mfax_create(&c, NULL);
+        CHECK_EQ_I(v90mfax_on_event(g, on_event), V90MFAX_OK);
+        memset(y, 0, sizeof y); st.size = sizeof st;
+        for (t = 0; t < 100 * 120 && v90mfax_ended(f) == V90MFAX_RUNNING; t++) {
+            v90mfax_run(f, y, x, 80); v90mfax_run(g, x, y, 80);
+            v90mfax_get_status(g, &st);
+            if (st.reserved[V90MFAX_ST_ROWS] > was) grew++;
+            was = st.reserved[V90MFAX_ST_ROWS];
+            CHECK_EQ_I(st.reserved[V90MFAX_ST_BAD_ROWS], 0);
+        }
+        CHECK_EQ_I(v90mfax_ended(f), V90MFAX_DONE); CHECK_EQ_I(ev.wrong, 0);
+        printf("  events, ecm %d: %d\n", ecm, ev.n);
+        CHECK_EQ_I(ev.type[0], V90MFAX_EV_TONE); CHECK_EQ_I(ev.value[0], 2100);
+        CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 1, 0x01), 1); CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 0, 0xC2), 1);
+        CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 0, 0xC1), 1); CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 1, 0x21), 1);
+        CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 0, ecm ? 0xFD : 0xF2), ecm ? 2 : 1); CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 1, 0x31), 2);
+        CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 0, 0xDF), 1); CHECK_EQ_I(ev.fcf[ev.n-1], 0xDF);
+        CHECK_EQ_I(ev_count(V90MFAX_EV_BAD_FRAME, 0, 0) + ev_count(V90MFAX_EV_TIMEOUT, 0, 0), 0);
+        CHECK_EQ_I(ev.dis.rates, V90MFAX_V27TER | V90MFAX_V29); CHECK_EQ_I(ev.dis.bitrate, 9600); CHECK_EQ_I(ev.dis.ecm, ecm);
+        CHECK_EQ_I(ev.dcs.rates, V90MFAX_V29); CHECK_EQ_I(ev.dcs.bitrate, 9600); CHECK_EQ_I(ev.dcs.ecm_frame, ecm ? 256 : 0);
+        CHECK_EQ_I(ev.dcs.resolutions, V90MFAX_RES_STD); CHECK_EQ_I(ev.dcs.width, 1728);
+        if (ecm) CHECK_EQ_I(grew, 0); else CHECK(grew > 100);
+        for (i = 0, t = 0; i < ev.n; i++) {
+            if (ev.type[i] == V90MFAX_EV_TCF) CHECK(ev.value[i] > 1400 && ev.value[i] < 1600);
+            if (ev.type[i] == V90MFAX_EV_SIGNAL) { t++; CHECK_EQ_I(ev.value[i], t & 1); CHECK_EQ_I(ev.rate[i], 9600); CHECK_EQ_I(ev.mod[i], V90MFAX_V29); }
+            if (ev.type[i] == V90MFAX_EV_TCF || (ev.type[i] == V90MFAX_EV_SIGNAL && !ev.value[i])) CHECK(ev.snr[i] > 250 && ev.level[i] > 1500 && ev.level[i] < 6000);
+            else CHECK(ev.snr[i] == -1 && ev.level[i] == -1);
+        }
+        CHECK_EQ_I(t, 4);
+        v90mfax_destroy(f); v90mfax_destroy(g); side_free(a); side_free(b);
+    }
+    {
+        static const unsigned char d[3] = { 0, 0x06, 0 };
+        v90mfax_caps k;
+        CHECK_EQ_I(v90mfax_on_event(NULL, on_event), V90MFAX_EINVAL);
+        k.size = sizeof k; CHECK_EQ_I(v90mfax_read_caps(&k, d, 2, 1), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_read_caps(&k, NULL, 3, 1), V90MFAX_EINVAL);
+        k.size = 4; CHECK_EQ_I(v90mfax_read_caps(&k, d, 3, 1), V90MFAX_EINVAL); CHECK_EQ_I(v90mfax_read_caps(NULL, d, 3, 1), V90MFAX_EINVAL);
+    }
+}
+
 /* the decoder in the program's own memory, twice in the same */
 static void own_decoder(void)
 {
@@ -1195,7 +1272,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); }
+    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); events(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();

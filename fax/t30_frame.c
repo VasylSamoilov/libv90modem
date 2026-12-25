@@ -524,3 +524,38 @@ int t30_get_dcs(const uint8_t *fif, int n, const t30_cfg *c, t30_page *p, int *m
     p->length_mm = t30_bit(fif, n, 20) ? 0 : t30_bit(fif, n, 19) ? 364 : 297;
     return 1;
 }
+
+void t30_get_caps(t30_caps *c, const uint8_t *fif, int n, int dcs)
+{
+    int mode = t30_get_rate(fif), jbig = t30_bit(fif, n, 78) || t30_bit(fif, n, 79), i, r = R_STD;
+    unsigned res = T30_RES_STD, cod = 1u << T4_MH;
+    memset(c, 0, sizeof *c);
+    c->modes = !dcs ? t30_dis_modes(fif) : mode == FP_NONE ? 0 : 1u << mode;
+    c->ecm = t30_bit(fif, n, 27);
+    if (c->ecm) c->frame = t30_bit(fif, n, dcs ? 28 : 7) ? 64 : 256;
+    if (t30_bit(fif, n, 16)) cod |= 1u << T4_MR;
+    if (c->ecm) {
+        if (t30_bit(fif, n, 31)) cod |= 1u << T4_MMR;
+        if (jbig) cod |= 1u << T30_JBIG;
+        if (t30_bit(fif, n, 68)) cod |= 1u << T30_JPEG;
+        if (t30_bit(fif, n, 36)) cod |= 1u << T30_T43;
+        if (mrc_mode(fif, n)) cod |= 1u << T30_T44;
+    }
+    for (i = R_FINE; i < R_N; i++)
+        if (t30_bit(fif, n, res_tab[i].bit)) {
+            res |= res_tab[i].cap;
+            if (r != R_400 && !res_tab[i].inch && i != R_100) r = i;
+        }
+    if (dcs) {
+        /* the highest one named: a T.44 page names those of its layers too */
+        for (i = T30_T44; !(cod >> i & 1u); i--) { }
+        cod = 1u << i;
+        if (r == R_STD && (res & T30_RES_100)) r = R_100;
+        res = res_tab[r].cap;
+    }
+    c->codings = cod;
+    c->resolutions = res;
+    c->width = width_tab[dcs ? res_tab[r].size : 0][dis_size(fif, n)];
+    c->length_mm = t30_bit(fif, n, 20) ? 0 : t30_bit(fif, n, 19) ? 364 : 297;
+    c->scan_ms = scan_ms[scan_code(fif)];
+}

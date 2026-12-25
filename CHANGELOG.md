@@ -98,6 +98,10 @@ For a call log or a status page; these change nothing we send:
   block is still being collected; `V90MFAX_ST_*`, where a call that is
   received has got to and how many frames came right and wrong. Values in
   fields that were reserved, so no struct changes size.
+- Fax: `v90mfax_on_event`, every frame, training check and page signal of a
+  call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
+  or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
+  while it comes. Two new structs with their size first; none changes.
 
 ## 0.10.3 (2026-12-26)
 
