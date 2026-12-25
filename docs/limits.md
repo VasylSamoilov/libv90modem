@@ -487,10 +487,15 @@ each way with no error, no lock lost, no retrain.
   a hit, the carrier at its mean frequency, for at most 100 symbols (29 ms
   at 3429 baud; modem/v34up.c, `hit_held`). In simulation none of 1755 such
   bursts at each of 14, 20, 26 and 29 dB under the signal ended in a
-  renegotiation. **Limit**: bursts of 100 ms and more still do as before,
-  most of them. The fix itself has not met a real modem yet. x2 and K56flex
-  share the receiver, not the hold (it needs the error watch, which they
-  keep off).
+  renegotiation. On the bench, with that modem at 33600 and 87 bursts a
+  call, 26 dB under the signal: 31 stops of the receiver in six calls
+  without the hold, none in six with it (four of each six answering, two
+  calling). **Limit**: bursts of 100 ms and more still do as before, most
+  of them. Three of the six calls with the hold, and one without, had one
+  stop of 2.2 s with few bad frames and no renegotiation, at the same burst
+  each time: not the receiver's, its cause not proven. x2 and K56flex share
+  the receiver, not the hold (it needs the error watch, which they keep
+  off).
 - **A late packet played late** (the fill inserted and the stream that much
   later: a jitter buffer that ran dry and then plays the late packet; the
   case of the report): V.32bis holds (at 60 ms a few re-locks of the data);
