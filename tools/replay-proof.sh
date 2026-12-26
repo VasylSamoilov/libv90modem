@@ -61,6 +61,9 @@ if [ "${1:-}" = --job ]; then
     # -Q: V.92's QC1a not taken (0.7.4's V90M_OPT_NO_QC), as the recordings
     # were answered; RP_Q= (empty) for a tool from before 0.7.4 (diff)
     q=${RP_Q--Q}
+    # -O: the codec's offset not learnt (#175), as they were answered; RP_O=
+    # (empty) for a tool from before it (diff)
+    q="$q ${RP_O--O}"
     case $set in
     base) o="" ;;       v92) o="-9 $q" ;;
     x2) o="-x" ;;       x2-v92) o="-x -9 $q" ;;
@@ -288,6 +291,8 @@ diff)
     grep -q -- '"-K"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_K=-k; export RP_K; }
     # nor -Q before 0.7.4: it took no QC1a
     grep -q -- '"-Q"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_Q=; export RP_Q; }
+    # nor -O up to 0.10.2: it always left the offset in
+    grep -q -- '"-O"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_O=; export RP_O; }
     run_all "$rd/build/v90m-replay" "$ROUT" 0
     hashes "$ROUT" > "$rd/hashes"
     nd=0
