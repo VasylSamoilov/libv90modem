@@ -1,0 +1,8 @@
+none: the recorded command, 77 octets, no ID
+hst, other, octets: as sent
+longest: 231 octets
+cut: none
+empty, two, again: the first with a value, kept
+our response: 25 octets, no ID, the same for both
+a response to a caller: kept
+test_remote_id: 15 checks, 0 failures

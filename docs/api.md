@@ -16,7 +16,7 @@ inside `v90m_process_*()` on the calling thread.
 What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegotiate`,
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
-`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
+`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
 `v90m_reset` and `v90m_process_*` return `V90M_ESTATE` and change nothing
 (the sample under way is not done yet). `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
@@ -31,7 +31,7 @@ that goes on. `v90m_init` on the modem's own memory is not allowed.
 NULL: every function checks the object it is given (and the struct that
 `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`, `v90m_get_v34_cap`,
 `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`, `v90m_get_data_end`,
-`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
+`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
 NULL a function returning `int` returns `V90M_EINVAL`, one returning
 `size_t` or `unsigned long` 0, a `void` one does nothing. Except the four
 called for every bit, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
@@ -1040,6 +1040,37 @@ INFO1d against the projection made again from the probing, and, built
 with `-DP2D_3429_TILT_DB10=-1000 -DP2D_3429_FORCE=1` (make check builds
 it so as well, in `BUILD/force`), that 3429 is the one highest and that
 our caller takes it.
+
+## The line and the coding: `v90m_get_line`
+
+`int v90m_get_line(const v90m_t *m, v90m_line *l, size_t size)`: the V.34
+coding of both directions, how far the far end's clock and carrier are off,
+and the line's response from the probing. Versioned by size as
+`v90m_get_phase2` is; `V90M_EINVAL` for a NULL `m` or `l` or a `size` under
+`sizeof(size_t)`. Safe from a callback, and cheap. A member with nothing to
+say is `V90M_NA`.
+
+| member | |
+|---|---|
+| `rx`, `tx` | the coding of the far end's transmitter as our receiver runs, and of ours, while data moves. `rx`: V.34 in either role and the V.34 upstream of an answered V.90, x2 or K56flex call. `tx`: V.34 only |
+| `.carrier_hz10` | carrier frequency, 0.1 Hz (V.34 Table 2) |
+| `.trellis` | states of the trellis code: 16, 32, 64 |
+| `.nonlinear`, `.shaping`, `.precoding` | 1: the non-linear encoder on; expanded shaping (0 is minimum shaping); precoder coefficients other than zero |
+| `.preemph` | pre-emphasis filter 0 to 10 (V.34 Tables 3 and 4). `rx`: what we asked of the caller, answering V.34, V.90 and K56flex; `tx`: what the far end asked of us |
+| `tx_pwr_red` | V.34: the power reduction the far end asked of us, dB |
+| `clock_ppm10` | the far end's symbol clock against ours, 0.1 ppm, positive: faster |
+| `carrier_hz100` | the carrier's offset from nominal, 0.01 Hz, counted in the far end's own clock: a difference of the two clocks alone gives 0. It is what the line shifted the signal by |
+| `probed` | 1: the next two are a probing's result |
+| `probe_dbm10[25]` | the level of each tone of the caller's line probing signal as we received it, 0.1 dBm0. Tone k is at 150 (k + 1) Hz; 900, 1200, 1800 and 2400 Hz have none and are `V90M_NA` |
+| `probe_snr10[25]` | signal to noise there, 0.1 dB, 0 to 600 |
+
+The caller sends the tones at one level each, so the levels against each
+other are the response of its transmitter, the line and our codec together.
+They are of the last Phase 2 that had a probing: answering V.34, V.90,
+V.92, x2 and K56flex; V.92's short Phase 2 has none, nor have the
+modulations without V.34's Phase 2, nor the calling side here.
+`test/api/test_line.c` checks each end's `rx` against the other's `tx`, and
+the clock against a simulated one 100 ppm fast and slow.
 
 ## The host's line events
 
@@ -2213,6 +2244,23 @@ of the cut (`v90m_mem_size()` 24 octets more on x86-64, 16 on 32-bit
 ARM).
 
 
+### The levels now: `v90m_levels_t`
+
+The spectrograms stop at data mode, and no audio after it may be kept. For
+a display of the line while a call is up there is one measurement at a time,
+of the same 64 bands, that holds levels only and no history. The host asks
+for it and gives it the samples itself.
+
+| | |
+|---|---|
+| `void v90m_levels_start(v90m_levels_t *l, unsigned slices)` | begin: `slices` windows of 256 samples one after another, 1 to `V90M_LEVELS_MAX` (16) |
+| `void v90m_levels_put(v90m_levels_t *l, const int16_t *pcm, unsigned n)` | n samples, 16-bit linear at 8 kHz. Nothing when not measuring |
+| `void v90m_levels_stop(v90m_levels_t *l)` | end one under way |
+| `done`, `lvl[64]` | 1: `lvl` has the mean power of the windows in each band, as `v90m_spec_t`'s level bytes |
+
+The samples are cleared as the last window ends and at `v90m_levels_stop`.
+Not measuring, it costs a test per call. The object is 2120 octets, no pointers.
+
 ## Control calls
 
 | | |
@@ -2476,6 +2524,7 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `void v90m_ec_get_status(const v90m_ec_t *e, v90m_ec_status *st)` | |
 | `int v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status)` | the link supervisor's state and counts (`v90m_link_status`, below), since this connection was established and still after its end. `V90M_OK`; `V90M_EINVAL` for e or status NULL; `V90M_ESTATE` before a link was established, status all 0 |
 | `int v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info)` | (added in 0.8.0) How this call's HST was agreed: `via` `V90M_HST_VIA_NONE` (none yet, or not HST: every value -1, `trigger` `V90M_HST_BY_NONE`), `V90M_HST_VIA_LR` (the caller's LR with 0xC0) or `V90M_HST_VIA_XID` (`V90M_OPT_HST_XID`: the USR "HST" set in the V.42 XID); `their_flags`, `their_rates`, `their_f1`, the caller's 0xC0 flags and rates and 0xF1, and `our_flags`, `our_rates`, `our_f1`, ours (-1 absent; 0xF1 only on the XID path); `trigger`, on the XID path, `V90M_HST_BY_DM` (the caller's DM) or `V90M_HST_BY_CARRIER` (its carrier lost: the DM lost). Flags: bit 0 HST, bit 3 the back channel at 300; rates: bit n is 2400n bit/s. At any time. `V90M_OK`, or `V90M_EINVAL` for e or info NULL |
+| `int v90m_ec_get_remote_id(const v90m_ec_t *e, uint8_t *id, size_t max)` | The manufacturer ID the far end gave of itself in its V.42 XID (Table 11c, PI 0xFF), either role: the first in a frame, of the last frame that carried one. Its octets as received, at most `max` of them, in `id`: any values, from the line, so to be escaped before they are shown. Returns its whole length (1 to `V90M_REMOTE_ID_MAX`, 255), 0 for none, `V90M_EINVAL` for e NULL or id NULL with `max` above 0. Most modems send none. Kept after the link's end, until `v90m_ec_reset` |
 
 Break options: `V90M_BRK_NONDESTRUCTIVE_INSEQ` (0x00),
 `V90M_BRK_NONDESTRUCTIVE_EXPEDITED` (0x40), `V90M_BRK_DESTRUCTIVE_EXPEDITED`

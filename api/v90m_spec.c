@@ -111,23 +111,22 @@ static void fft128(int32_t *w)
     }
 }
 
-/* one slice from the window: its 64 levels in s->lvl[s->n] */
-static void slice(v90m_spec_t *s)
+/* the window's samples through the Hann window and the FFT, in w; the
+ * scaling's exponent in *sh. 0 for silence (w not transformed) */
+static int transform(const int16_t *win, int32_t *w, int *shift)
 {
-    int32_t *w = s->work;
-    uint8_t *out = s->lvl[s->n];
     uint32_t peak = 0;
     unsigned k;
     int sh;
     /* the window, Q15: (1 - cos) / 2 */
     for (k = 0; k < WIN; k++) {
         int32_t h = (32767 - q15cos(4 * k) + 1) >> 1;
-        int32_t v = (int32_t)s->win[k] * h;
+        int32_t v = (int32_t)win[k] * h;
         uint32_t a = v < 0 ? (uint32_t)0 - (uint32_t)v : (uint32_t)v;
         w[k] = v;
         if (a > peak) peak = a;
     }
-    if (!peak) { memset(out, 0, V90M_SPEC_BANDS); s->n++; return; }
+    if (!peak) return 0;
     /* the peak to 2^20 .. 2^21 - 1 (a right shift rounds; a left one is a
      * multiplication, defined for negative values) */
     sh = 20 - msb64(peak);
@@ -136,6 +135,20 @@ static void slice(v90m_spec_t *s)
     /* the real sequence as 128 complex points: u[2n] + i u[2n + 1] is
      * already where the FFT wants it */
     fft128(w);
+    *shift = sh;
+    return 1;
+}
+
+/* a slice's band powers in a sum of slices: shifted right to the scaling of
+ * exponent SUM_SH. sh is -10 (a full-scale sample) or more and a band's
+ * power under 2^60, so one is under 2^56 there, and 255 of them fit */
+#define SUM_SH (-12)
+
+/* transform()'s output as band powers: each a level byte in out, or added
+ * to acc (the other NULL) */
+static inline void bands(const int32_t *w, int sh, uint8_t *out, uint64_t *acc)
+{
+    unsigned k;
     /* the split: 2 Y_k = E - i W^k O, E = Z_k + conj Z_(128-k),
      * O = Z_k - conj Z_(128-k), W = e^(-2 pi i / 256); bins 0..127 */
     {
@@ -148,11 +161,58 @@ static void slice(v90m_spec_t *s)
             int32_t yr = er + (int32_t)(((int64_t)wc * oi - (int64_t)ws * or_ + 16384) >> 15);
             int32_t yi = ei - (int32_t)(((int64_t)wc * or_ + (int64_t)ws * oi + 16384) >> 15);
             uint64_t p = (uint64_t)((int64_t)yr * yr) + (uint64_t)((int64_t)yi * yi);
-            if (k & 1) out[k >> 1] = level_of(prev + p, sh);
-            else prev = p;
+            if (!(k & 1)) prev = p;
+            else if (out) out[k >> 1] = level_of(prev + p, sh);
+            else acc[k >> 1] += (prev + p) >> (2 * (sh - SUM_SH));
         }
     }
+}
+
+/* one slice from the window: its 64 levels in s->lvl[s->n] */
+static void slice(v90m_spec_t *s)
+{
+    int sh;
+    if (transform(s->win, s->work, &sh)) bands(s->work, sh, s->lvl[s->n], NULL);
+    else memset(s->lvl[s->n], 0, V90M_SPEC_BANDS);
     s->n++;
+}
+
+/* ---- the levels of the line now (v90m_levels_t) */
+void v90m_levels_start(v90m_levels_t *l, unsigned slices)
+{
+    if (!l) return;
+    memset(l, 0, sizeof *l);
+    l->slices = l->left = (uint8_t)(slices < 1 ? 1 : slices > V90M_LEVELS_MAX ? V90M_LEVELS_MAX : slices);
+}
+
+void v90m_levels_stop(v90m_levels_t *l)
+{
+    if (!l) return;
+    l->left = 0;
+    l->fill = 0;
+    memset(l->win, 0, sizeof l->win);
+    memset(l->work, 0, sizeof l->work);
+    memset(l->acc, 0, sizeof l->acc);
+}
+
+void v90m_levels_put(v90m_levels_t *l, const int16_t *pcm, unsigned n)
+{
+    if (!l || (n && !pcm)) return;
+    while (n && l->left) {
+        unsigned take = WIN - l->fill, k;
+        int sh;
+        if (take > n) take = n;
+        memcpy(l->win + l->fill, pcm, take * sizeof *pcm);
+        l->fill = (uint16_t)(l->fill + take);
+        pcm += take; n -= take;
+        if (l->fill < WIN) return;
+        l->fill = 0;
+        if (transform(l->win, l->work, &sh)) bands(l->work, sh, NULL, l->acc);
+        if (--l->left) continue;
+        for (k = 0; k < V90M_SPEC_BANDS; k++) l->lvl[k] = level_of(l->acc[k] / l->slices, SUM_SH);
+        v90m_levels_stop(l);
+        l->done = 1;
+    }
 }
 
 void v90m_spec_init(v90m_spec_t *s)

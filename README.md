@@ -320,7 +320,7 @@ One modem, either role, takes `v90m_mem_size()` octets, at most
 (0.7.7: 106320, 105860 and 106016). The answering side's state sets it; the calling side's, whose
 modulations after V.8 share memory, is some 52 KiB, so making the calling
 side smaller no longer lowers `v90m_mem_size()`. A V.42 endpoint takes at
-most `V90M_EC_MEM_SIZE` (56 KiB; 54640 octets on x86-64, 54396 on i386), a start-stop
+most `V90M_EC_MEM_SIZE` (56 KiB; 54896 octets on x86-64, 54652 on i386), a start-stop
 framer `V90M_ASYNC_MEM_SIZE` (2 KiB; 1064 octets). All three can live in
 memory of the caller's (`v90m_init`, `v90m_ec_init`, `v90m_async_init`);
 nothing is allocated after that.

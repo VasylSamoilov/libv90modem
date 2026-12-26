@@ -460,5 +460,9 @@ void   v42ec_get_status(const v42ec_t *e, v42ec_status_t *st);
  * not HST) with every value -1 and by 0; else the values the exchange
  * carried (an absent one -1) */
 void   v42ec_get_hst_info(const v42ec_t *e, v42ec_hst_info_t *h);
+/* The far end's manufacturer ID (V.42 Table 11c): its length, 0 when no XID
+ * of the far end's carried one, and in *id its octets as received (NULL for
+ * none), valid until the endpoint next runs */
+int    v42ec_get_remote_id(const v42ec_t *e, const uint8_t **id);
 
 #endif

@@ -392,7 +392,7 @@ moving until `v90m_ec_tx_busy` is 0.
   what ends the call.
 
 **Memory.** At most `V90M_EC_MEM_SIZE` (56 KiB; `v90m_ec_mem_size()` gives
-the exact size, 54640 octets on x86-64, 54396 on i386 and 32-bit ARM).
+the exact size, 54896 octets on x86-64, 54652 on i386 and 32-bit ARM).
 
 More on the V.42 code, the compression and the readings taken where the
 Recommendations leave a choice: `v42/README.md`.
