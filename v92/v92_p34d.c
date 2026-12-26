@@ -1603,13 +1603,14 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
 /* Phase 3's procedures (V92D_WAIT_RU to V92D_TRAIN) */
 /* Jd with linear receive. The caller stays silent until its Su, up to 5 s from
  * the start of its silence (9.5.2.1.6), and Jd is a scrambled signal of TRN1d's
- * level: the canceller learns on, and the noise the upstream is designed on is
- * the mean of JD_AVG blocks rather than TRN1d's last 1000 samples, in which
- * the slow tail of the echo is still being learnt. What is learnt counts only
- * once its block has ended quiet: Su, when it comes, is not learnt from. */
+ * level: the canceller learns on. What is learnt counts only once its block has
+ * ended quiet: Su, when it comes, is not learnt from.
+ * The upstream is still designed on the noise at the end of TRN1d (p->noise),
+ * with the slow tail of the echo in it. The noise left here is far less (some
+ * 30 against 800 behind an HT802), but it is not all that lies between the
+ * caller's symbols and their points: a U.S. Robotics modem sent 46666 and 48000
+ * bit/s designs made on it missed them in B1u, call after call. */
 #define JD_BLOCK 800            /* samples */
-#define JD_AVG   8              /* blocks the noise is averaged over, */
-#define JD_MIN   4              /* ... and the fewest it is taken from */
 static void jd_learn_start(v92d_t *p)
 {
     p->jd_blk = -1;
@@ -1617,7 +1618,7 @@ static void jd_learn_start(v92d_t *p)
 #ifdef P34D_TRACE
     if (trace_no_jd_learn) return;
 #endif
-    p->jd_blk = 0; p->jd_pw = 0; p->jd_ref = p->noise; p->jd_avg = 0;
+    p->jd_blk = 0; p->jd_pw = 0; p->jd_ref = p->noise;
     p->nz_n = 0; p->acc.p3.nz = 0;
     p->et2.on = 1;
     ec_keep(&p->jd_keep, &p->ec, &p->et, &p->et2);
@@ -1635,10 +1636,7 @@ static void jd_learn(v92d_t *p, int16_t x, int heard)
         n = (uint32_t)(p->acc.p3.nz / JD_BLOCK);
         p->nz_n = 0; p->acc.p3.nz = 0;
         if (n <= 3 * p->jd_ref + 8) {
-            int k = p->jd_blk < JD_AVG ? p->jd_blk + 1 : JD_AVG;
             p->jd_blk++;
-            p->jd_avg = (uint32_t)((int64_t)p->jd_avg + ((int64_t)n * 16 - (int64_t)p->jd_avg) / k);
-            if (p->jd_blk >= JD_MIN) p->noise = p->jd_avg / 16;
             ec_keep(&p->jd_keep, &p->ec, &p->et, &p->et2);
             return;
         }

@@ -31,4 +31,4 @@
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 137 checks, 0 failures
+answer_lin: 139 checks, 0 failures

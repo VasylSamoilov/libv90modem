@@ -434,7 +434,7 @@ typedef struct {
     ec_tail2_t et2;                 /* the rest of the echo's slow tail (et), */
     ec_keep_t  jd_keep;             /* ... and in Jd (jd_learn) the canceller as the last quiet block left it, */
     int64_t    jd_pw;               /* ... the residual's power, smoothed over 32 samples, times 64, */
-    uint32_t   jd_ref, jd_avg;      /* ... TRN1d's noise, the noise since (Q4) */
+    uint32_t   jd_ref;              /* ... TRN1d's noise */
     int16_t    jd_blk;              /* ... quiet blocks so far; -1 = not learning */
 } v92d_t;
 

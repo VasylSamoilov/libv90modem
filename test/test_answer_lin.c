@@ -334,6 +334,8 @@ int main(void)
     CHECK_EQ_I(l.down, c.down);
     CHECK_EQ_I(A.u.v92.cfg.rx_linear, 1); CHECK_EQ_I(A.u.v92.dsn.cfg.rx_linear, 1);
     CHECK(q_comp > 100); CHECK_EQ_I(q_lin, 0); CHECK_EQ_I(A.u.v92.q_trn, 0);
+    /* the canceller learnt on in Jd, and the design still has TRN1d's noise */
+    CHECK(A.u.v92.jd_ref > 0); CHECK_EQ_I(A.u.v92.dsn.cfg.noise, A.u.v92.jd_ref);
     printf("    echo at the codec %lu RMS; quantiser variance while the caller is silent: companded %lu, linear %lu\n",
            (unsigned long)A.u.v92.echo_rms, (unsigned long)q_comp, (unsigned long)q_lin);
 

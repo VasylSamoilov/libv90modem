@@ -27,10 +27,8 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   line, on the error of each decision. Both stayed as the start-up left them.
   The error grew during a call, until the upstream rate fell.
 - V.92: the echo canceller learns on in Jd, while the caller is silent, with two
-  more parts for the slow tail of the echo, and the upstream is planned on the
-  noise measured there. It was planned on the end of TRN1d, where most of that
-  noise was echo not yet learnt, the more so the louder we send. What we send
-  and when has not changed.
+  more parts for the slow tail of the echo. The upstream is planned on the noise
+  at the end of TRN1d, as before. What we send and when has not changed.
 - V.92: after a burst of noise the baseline follower could settle a whole
   number of point spacings off. The error then looked small and every bit was
   wrong until a retrain some 15 s later (`V90M_RULE_V92_GARBLED`). While the
@@ -49,7 +47,7 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   for the above (29.4 million ARM instructions a second, from 26.8), with G.711
   receive 0.3 % more. `make cost-check` now counts linear receive too
   (`cost-v92al`).
-- `v90m_mem_size()` is 512 octets more, under `V90M_MEM_SIZE` as before.
+- `v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
 
 ## 0.10.3 (2026-12-26)
 
