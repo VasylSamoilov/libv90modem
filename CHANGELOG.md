@@ -48,6 +48,14 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   receive 0.3 % more. `make cost-check` now counts linear receive too
   (`cost-v92al`).
 - `v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
+- **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
+  for precoding is again sent what both ends offer, up to 33600 bit/s. Since
+  0.9.3 it was held at 28800, with a renegotiation of ours at the start, for
+  the sake of one modem (the Trust Communicator 28K8 of #133).
+- `v90m_set_v34_precoding` (`V90M_HAS_V34_PRECODING`), before the first
+  sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
+  `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
+  `V90M_V34_PRECODING_ON` is the default. No struct changes size.
 
 ## 0.10.3 (2026-12-26)
 

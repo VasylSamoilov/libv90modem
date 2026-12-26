@@ -52,6 +52,7 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
                                                                                   and the first S pulse both ramp) */
     dx->peer_1664 = p2->info0c.c1664;
     dx->max_rx_rate = cfg->max_rx_rate;
+    dx->precode = cfg->precode;
     /* with tx_cap, no more than the caller's own INFO1c projects for this
      * symbol rate (a retrain's Phase 2 brings a new INFO1c and comes here
      * again) */
@@ -173,6 +174,7 @@ int v34_call_cfg_from_v90(const info1a_t *i, int rx_hi_carrier, int c1664, int r
     dx->rtd_has_io = cfg->io_delay < 0;
     dx->peer_1664 = c1664;
     dx->max_rx_rate = cfg->max_rx_rate;
+    dx->precode = cfg->precode;
     /* with tx_cap, bits 30:33 of Table 11/V.90: the caller's projection
      * for digital -> analogue, our transmitter */
     dx->max_tx_rate = cfg->tx_cap ? v34_tx_ceiling(cfg->max_tx_rate, i->max_rate) : cfg->max_tx_rate;

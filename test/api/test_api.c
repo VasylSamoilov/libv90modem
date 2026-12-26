@@ -2094,6 +2094,7 @@ static void test_v34_early_reneg(int bad)
     e.m = v90m_create(&c, &err);
     CHECK(e.m != NULL);
     if (!e.m) return;
+    CHECK_EQ_I(v90m_set_v34_precoding(e.m, V90M_V34_PRECODING_28800), V90M_OK);
     v34peer_default(&pc, 3000);
     pc.p2.info0c.sr3429 = pc.p2.info0c.allow3429 = 1;
     pc.dx.getbit = ones_get; pc.dx.putbit = bits_put;
@@ -2170,6 +2171,65 @@ static void test_v34_early_reneg(int bad)
         CHECK_EQ_I(st.tx_bps, 28800);
     }
     v90m_destroy(e.m);
+}
+
+/* a caller at 3429 baud that asks us to precode gets the rate its MP asks
+ * for (31200 on this line), with no renegotiation of ours; and the limits of the setter */
+static void test_v34_precoding(void)
+{
+    static v90m_decision d[16];
+    static v34peer_t p;
+    v34peer_cfg pc; v90m_cfg c; v90m_state st; v90m_restarts r;
+    v90m_t *m, *o;
+    v90m_v34_cap vc;
+    int err, nd = 0, k, capped = 0, precoded, moving = 0;
+    long n, data_at = -1;
+    int16_t rx = 0, tx;
+
+    v90m_cfg_default(&c);
+    c.getbit = ones_get; c.putbit = bits_put;
+    m = v90m_create(&c, &err);
+    CHECK(m != NULL);
+    if (!m) return;
+    CHECK_EQ_I(v90m_set_v34_precoding(NULL, V90M_V34_PRECODING_OFF), V90M_EINVAL);
+    CHECK_EQ_I(v90m_set_v34_precoding(m, (v90m_v34_precoding)3), V90M_EINVAL);
+    CHECK_EQ_I(v90m_set_v34_precoding(m, V90M_V34_PRECODING_28800), V90M_OK);
+    CHECK_EQ_I(v90m_reset(m, &c), V90M_OK);         /* ON again */
+    v34peer_default(&pc, 3000);
+    pc.p2.info0c.sr3429 = pc.p2.info0c.allow3429 = 1;
+    pc.dx.getbit = ones_get; pc.dx.putbit = bits_put;
+    pc.dx.max_rx_rate = 33600;
+    pc.dx.ask_16pt = 1; pc.dx.ask_trellis = 2; pc.dx.ask_nonlinear = 1; pc.dx.ask_shaping = 1;
+    pc.dx.ask_h[0][0] = 3277; pc.dx.ask_h[0][1] = -1638; pc.dx.ask_h[1][0] = -819;
+    v34peer_init(&p, &pc);
+    for (n = 0; n < 8000L * 30; n++) {
+        v90m_process_linear(m, &rx, &tx, 1);
+        rx = v34peer_tick(&p, tx);
+        if (p.state == VP_TRAINING && p.dx.trn4_syms == 1280) p.dx.trn4_syms = 3429 * 19 / 10;
+        if ((n & 63) == 0) {
+            nd = records(m, d, nd, 16);
+            v90m_get_state(m, &st);
+            if (st.moving && data_at < 0) data_at = n;
+            if (data_at >= 0 && n >= data_at + 16000) break;
+            if (st.end != V90M_END_NONE) break;
+        }
+    }
+    v90m_get_state(m, &st);
+    v90m_get_restarts(m, &r);
+    v90m_get_v34_cap(m, &vc);
+    for (k = 0; k < nd; k++) if (d[k].rule == V90M_RULE_PRECODE_CAP) capped++;
+    precoded = p.dx.up.par.precode; moving = st.moving;
+    printf("  a precoding caller at 3429 baud asking %d: %d bit/s to it, precoded %d, renegotiations ours %u far %u, ceilings %d\n",
+           vc.ask_bps, st.tx_bps, precoded, r.reneg_ours, r.reneg_far, capped);
+    CHECK_EQ_I(moving, 1); CHECK_EQ_I(vc.ask_bps, 31200); CHECK_EQ_I(st.tx_bps, vc.ask_bps); CHECK_EQ_I(precoded, 1);
+    CHECK_EQ_I(r.reneg_ours, 0); CHECK_EQ_I(r.reneg_far, 0); CHECK_EQ_I(capped, 0);
+    CHECK_EQ_I(v90m_set_v34_precoding(m, V90M_V34_PRECODING_OFF), V90M_ESTATE);
+    v90m_destroy(m);
+    c.role = V90M_ROLE_ORIGINATE;
+    o = v90m_create(&c, &err);
+    CHECK(o != NULL);
+    CHECK_EQ_I(v90m_set_v34_precoding(o, V90M_V34_PRECODING_OFF), V90M_EINVAL);
+    v90m_destroy(o);
 }
 
 static void test_end_codes(void)
@@ -2935,6 +2995,7 @@ int main(void)
     test_v34_cap();
     test_v34_early_reneg(0);
     test_v34_early_reneg(1);
+    test_v34_precoding();
     test_end_codes();
     test_callbacks();
     test_destroy_calling();

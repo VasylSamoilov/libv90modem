@@ -828,12 +828,37 @@ int main(void)
     mkcfg(&a, &c, 5, 1, 0, &lc); c.max_tx_rate = 19200;
     c.ask_h[0][0] = 3000; c.ask_h[0][1] = -1500; c.ask_h[1][0] = 800;
     sb_cfg(&a, &c, 0, 1, 2, 2);
+    a.precode = DX_PRECODE_28800;
     pair_init(&a, &c, &lc);
     CHECK_EQ_I(pair_to_data(15000), 1);
     CHECK_EQ_I(P.a.tx_rate, 28800); CHECK_EQ_I(P.a.rx_rate, 16800); CHECK_EQ_I(P.a.capped, 1);
     CHECK_EQ_I(P.a.note.rule, SUPR_B1_OURS_STEP); CHECK(P.a.stop_note & DX_NOTE_EARLY);
     CHECK_EQ_I(P.a.up_flags >> 4, 8);
     SB_A.ones = SB_C.ones = 0;
+
+    /* the coefficients the far modem asks for are used by default, and
+     * through its MP of Type 0 in a renegotiation (10.1.3.9); with
+     * DX_PRECODE_OFF they never are */
+    {
+        int off, t;
+        for (off = 0; off < 2; off++) {
+            mkcfg(&a, &c, 5, 1, 0, &CLEAN);
+            c.ask_h[0][0] = 3000; c.ask_h[0][1] = -1500; c.ask_h[1][0] = 800; c.reneg_type0 = 1;
+            a.precode = off ? DX_PRECODE_OFF : DX_PRECODE_ON;
+            pair_init(&a, &c, &CLEAN);
+            for (t = 0; t < 8000 * 15 && !P.a.tx_ready; t++) pair_run(1);
+            printf("  precoding %s: our transmitter precodes %d, first coefficient %d\n", off ? "off" : "on",
+                   P.a.tpar.precode, P.a.tpar.cfg.h[0][0]);
+            CHECK_EQ_I(P.a.tx_ready, 1); CHECK_EQ_I(P.a.far_h[0][0], 3000);
+            CHECK_EQ_I(P.a.tpar.precode, !off); CHECK_EQ_I(P.a.tpar.cfg.h[0][0], off ? 0 : 3000);
+            if (off) continue;
+            CHECK_EQ_I(pair_to_data(15000), 1);
+            CHECK_EQ_I(v34dx_renegotiate(&P.c, 0), 0);
+            for (t = 0; t < 8000 * 5 && P.a.n_reneg == 0; t++) pair_run(1);
+            CHECK_EQ_I(P.a.n_reneg, 1); CHECK_EQ_I(P.a.far_mp.type, 0);
+            CHECK_EQ_I(P.a.tpar.precode, 1); CHECK_EQ_I(P.a.tpar.cfg.h[0][0], 3000);
+        }
+    }
     /* ---- what must end in a retrain ---- */
     {
         long t;

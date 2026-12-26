@@ -67,9 +67,11 @@
   up-step failed                     3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 19200 bit/s   57613 bits 0 errors
   ... and its retrain                3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 16800 bit/s   50411 bits 0 errors
   ... and the next                   3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 16800 bit/s   50412 bits 0 errors
+  precoding on: our transmitter precodes 1, first coefficient 3000
+  precoding off: our transmitter precodes 0, first coefficient 0
   Tone B in data mode: retrain after 61 ms
   Tone A 1 dB under its guard tone in data mode: retrain after 70 ms
   caller's signal lost in data mode: carrier lost after 2522 ms
   the call modem, Tone A in place of the first S: state 10 after 60 ms
   as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 28800 bit/s   86400 bits 0 errors
-v34dx: 1279 checks, 0 failures
+v34dx: 1297 checks, 0 failures
