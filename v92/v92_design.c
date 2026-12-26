@@ -190,7 +190,11 @@ int v92_dsn_step(v92_dsn_t *d)
         if (pk < 4096) { d->st = ST_FAIL; return V92_DSN_ERR_CHANNEL; }
         d->hpk = pk;
         for (j = 0; j < V92_CH_NTAP; j++) d->hn[j] = (int32_t)((int64_t)c->h[j] * 16384 / pk);
-        d->lz2 = c->lmax && c->lmax < V92_DSN_LZ2 ? c->lmax : V92_DSN_LZ2;
+        d->lz2 = c->rx_linear ? V92_DSN_LZ2_LIN : V92_DSN_LZ2;
+#ifdef P34D_TRACE
+        if (c->long_z2) d->lz2 = V92_DSN_LZ2;
+#endif
+        if (c->lmax && c->lmax < d->lz2) d->lz2 = c->lmax;
         d->lp1 = V92_DSN_LP1;
         if (c->ltot && d->lz2 + d->lp1 > c->ltot) d->lp1 = c->ltot - d->lz2;
         if (d->lp1 < 2) { d->st = ST_FAIL; return V92_DSN_ERR_CHANNEL; }
@@ -199,7 +203,8 @@ int v92_dsn_step(v92_dsn_t *d)
             /* the cursor: late in z2, which needs its taps before the cursor
              * (those after it are the precoder's work), as far as the LP1
              * samples behind it still lie inside h * z2 */
-            int co = d->skip ? d->lz2 - V92_DSN_POST : d->lz2 / 2;
+            int co = d->skip ? d->lz2 - V92_DSN_POST
+                   : c->rx_linear && d->lz2 == V92_DSN_LZ2_LIN ? d->lz2 - V92_DSN_POST_LIN : d->lz2 / 2;
             int room = V92_CH_NTAP + d->lz2 - 2 - d->lp1 - d->pk;
             if (co > room) co = room;
             if (co < d->lz2 / 2) co = d->lz2 / 2;

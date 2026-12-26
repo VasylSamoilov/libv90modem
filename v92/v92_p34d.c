@@ -193,6 +193,57 @@ static void rebase(v92d_t *p)
     /* (trn.mref: v92_trn_resume sets it before the receiver decides again) */
 }
 
+/* The echo path drifts by a few per cent over minutes. The canceller learnt it
+ * while the caller was silent; in data mode it follows on the error e of each
+ * decision, EC_TRACK of its taps a symbol. Only with linear samples: the
+ * quantiser of a G.711 codec leaves more than the drift does. */
+#define EC_DATA_MU 3
+static void echo_follow(v92d_t *p, int32_t e)
+{
+    int16_t x[EC_TRACK];
+    int j, back = p->trn.k - p->data_k + 1;     /* data_k: the sample after the one decided */
+    if (!p->cfg.rx_linear) return;
+    for (j = 0; j < EC_TRACK; j++) x[j] = ecdly_ref(&p->ecd, back + p->ec_at + j);
+    ec_track(&p->ec, p->ec_at, x, e, EC_DATA_MU);
+    p->ec_at = (uint8_t)((p->ec_at + EC_TRACK) % EC_NTAP);
+}
+
+/* The slope of the received signal at sample k, per sample: the sum over n
+ * of -(-1)^n / n * (x[k + n] - x[k - n]), cut off with a Kaiser window. It
+ * reads SLOPE_REACH samples past k. */
+enum { SLOPE_REACH = 8, SKEW_MAX = 10486 /* 0.01 of a sample */ };
+
+static int32_t slope(const v92_trn_t *trn, int32_t k)
+{
+    static const int16_t c[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };   /* Q14 */
+    int32_t s = 0;
+    int n;
+    for (n = 1; n <= SLOPE_REACH; n++)
+        s += ((int32_t)v92_trn_sample(trn, k + n) - v92_trn_sample(trn, k - n)) / 2 * c[n - 1];
+    return (s + 4096) >> 13;
+}
+
+/* The time at which the caller's symbols are taken drifts too, by thousandths
+ * of a sample a minute: eq.up_skew follows, each SKEW_BLK symbols by 1/256 of
+ * what is left (least squares of the errors on the slope, line_fit's model). */
+#define SKEW_BLK 256
+static void skew_follow(v92d_t *p, int32_t k, int32_t e)
+{
+    int32_t s;
+    if (p->up_equalized || !p->eq.up_skew) return;
+    s = slope(&p->trn, k);
+    p->sk_es += (int64_t)e * s; p->sk_ss += (int64_t)s * s;
+    if (++p->sk_n < SKEW_BLK) return;
+    if (p->sk_ss > 65536) {
+        int64_t a = p->sk_acc + p->sk_es * (1 << 20) / p->sk_ss;
+        if (a > SKEW_MAX * 256) a = SKEW_MAX * 256;
+        if (a < -SKEW_MAX * 256) a = -SKEW_MAX * 256;
+        p->sk_acc = (int32_t)a;
+        p->eq.up_skew = (int16_t)(a / 256 ? a / 256 : 1);       /* (0 is "not corrected") */
+    }
+    p->sk_es = p->sk_ss = 0; p->sk_n = 0;
+}
+
 /* E2u is over: symbol m is the first of B1u */
 static void upstream_start(v92d_t *p, int32_t m)
 {
@@ -305,21 +356,6 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
     for (j = 0; j < V92D_EQ_TAPS && eq_lag[j] <= available; ++j)
         correction += (int32_t)coef[j] * v92_trn_sample(trn, k - eq_lag[j]);
     return (correction + EQ_ONE / 2) >> 14;
-}
-
-/* The slope of the received signal at sample k, per sample: the sum over n
- * of -(-1)^n / n * (x[k + n] - x[k - n]), cut off with a Kaiser window. It
- * reads SLOPE_REACH samples past k. */
-enum { SLOPE_REACH = 8, SKEW_MAX = 10486 /* 0.01 of a sample */ };
-
-static int32_t slope(const v92_trn_t *trn, int32_t k)
-{
-    static const int16_t c[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };   /* Q14 */
-    int32_t s = 0;
-    int n;
-    for (n = 1; n <= SLOPE_REACH; n++)
-        s += ((int32_t)v92_trn_sample(trn, k + n) - v92_trn_sample(trn, k - n)) / 2 * c[n - 1];
-    return (s + 4096) >> 13;
 }
 
 static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
@@ -599,6 +635,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
             v92_dec_any_start(&p->dec);
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
+            p->sk_acc = p->eq.up_skew * 256; p->sk_es = p->sk_ss = 0; p->sk_n = 0;
             p->data_k = k0;
             p->base_q4 = off * 16;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
@@ -1236,6 +1273,10 @@ int v92d__try_frame(v92d_t *p)
     return 1;
 }
 
+#ifdef P34D_TRACE
+extern int trace_long_z2;        /* tools/trace.c: v90m-replay -J */
+#endif
+
 static void design_start(v92d_t *p)
 {
     v92_dsn_cfg c;
@@ -1246,6 +1287,9 @@ static void design_start(v92d_t *p)
     c.alaw = p->cfg.alaw;
     for (j = 0; j < V92_CH_NTAP; j++) c.h[j] = v92_trn_h(&p->trn, j);
     c.rx_linear = p->cfg.rx_linear;
+#ifdef P34D_TRACE
+    c.long_z2 = trace_long_z2;
+#endif
     c.noise = p->noise; c.q_quiet = p->q_quiet;
     /* the echo in data mode: what the canceller's taps make of the assumed
      * downstream power, if that is more than TRN1d gave */
@@ -1885,7 +1929,11 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 /* The fit uses raw levels. Do not chase the remaining
                  * decision errors with a second, moving correction. */
                 if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
-                if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
+                if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) {
+                    on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q);
+                    echo_follow(p, y - tent);
+                    skew_follow(p, p->data_k - 1, y - tent);
+                }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;

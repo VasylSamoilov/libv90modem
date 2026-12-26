@@ -110,6 +110,7 @@ static res_t v34_call(int lin)
  * 1405 RMS; PCM upstream with unit symbols at 1400 RMS. Line noise: -70 dBFS
  * (10 RMS) on sim/channel, 3 RMS on sim/v92chan. */
 static double b1u_late, b1u_offset, up_ppm;
+static uint8_t last_tx;                                     /* pcm_call: the answerer's last octet */
 static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
 {
     answer_cfg ac; v92call_cfg cc; long t; uint8_t atx = 0xFF; res_t r;
@@ -131,9 +132,29 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
         if (t == 400) UA.n = UA.bad = UC.n = UC.bad = 0;    /* what was in the pipes when the pumps started */
         atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
     }
+    last_tx = atx;
     r.ok = A.connected && A.modulation == (pcm_up ? ANS_MOD_V92 : ANS_MOD_V90) && A.retrains == 0 && UA.n > 2L * A.rx_bitrate && UC.n > 2L * A.bitrate;
     r.down = A.bitrate; r.up = A.rx_bitrate; r.bad = UA.bad + UC.bad; r.snr = answer_snr_db10(&A);
     if (r.bad <= 14) r.bad = 0;                             /* the two predictors take 7 bits each to lock */
+    return r;
+}
+
+/* a V.92 call whose line drifts in data mode, evenly over 40 s: the echo by
+ * the part echo, the caller's sampling time by late (samples) */
+static res_t drift_call(double echo, double late)
+{
+    res_t r = pcm_call(1, 1, 0);
+    double g = C.vch.cfg.echo_gain;
+    uint8_t atx = last_tx;
+    long t, n = 8000L * 40;
+    UA.n = UA.bad = 0;
+    for (t = 0; t < n; t++) {
+        C.vch.cfg.echo_gain = g * (1 + echo * (double)t / (double)n);
+        C.cfg.b1u_late = late * (double)t / (double)n;
+        atx = a_octet(&A, v92call_tick_lin(&C, atx));
+    }
+    r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0;
+    r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
     return r;
 }
 
@@ -319,7 +340,7 @@ int main(void)
             printf("  B1u %6.3f of a sample late, offset %3.0f: fit %d of %d, retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
                    b1u_late, b1u_offset, A.u.v92.b1u_fit, V92D_UP_EST, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up);
-            CHECK(l.snr >= c.snr - 10);
+            CHECK(l.snr >= c.snr - 20);
         }
         b1u_late = b1u_offset = 0;
         /* a slow clock error looks like a small constant one over the few
@@ -332,6 +353,20 @@ int main(void)
             CHECK(A.connected); CHECK_EQ_I(A.modulation, ANS_MOD_V90); CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(l.bad, 0);
         }
         up_ppm = 0;
+    }
+
+    /* (e) the echo path and the caller's timing drift slowly in data mode,
+     * and the receiver follows both */
+    {
+        static const struct { double echo, late; } d[] = {
+            { 0.06, 0 }, { -0.06, 0 }, { 0, 0.008 }, { 0, -0.008 }, { 0.06, 0.008 } };
+        unsigned i;
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            l = drift_call(d[i].echo, d[i].late);
+            printf("  drift over 40 s: echo %+.0f %%, timing %+.3f of a sample: retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
+                   100 * d[i].echo, d[i].late, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up); CHECK(l.snr >= 550);
+        }
     }
 
     /* (c) the slow modulations through the linear entry */

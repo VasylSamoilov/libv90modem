@@ -29,10 +29,11 @@ of each.
 Conexant CX93001 on an HT802 running v90d: 7 s of a start-up that did not
 connect, so no user data. `fixtures.txt` says what it shows.
 
-`cx93001-b1u.raw.xz` and `cx93001-v92.raw.xz` (245 KB each) are bench calls of
+`cx93001-b1u.raw.xz`, `cx93001-v92.raw.xz` and `cx93001-z64.raw.xz` (245 KB
+each) are bench calls of
 2026-12-26 from a Conexant CX93001 (USB) to v90d on a Grandstream HT802, with
-16-bit linear receive. The first ends inside B1u, the second 18 ms after the
-modem connected: no login and no user data.
+16-bit linear receive. The first ends inside B1u, the others within 20 ms of the
+modem connecting: no login and no user data.
 
 ## Recordings kept out of the tree: `make replay-extra`
 

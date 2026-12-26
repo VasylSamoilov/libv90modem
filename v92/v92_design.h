@@ -12,7 +12,8 @@
  *     with the cursor D the prefilter's length less V92_DSN_POST after the
  *     peak of h, and w(V92_DSN_Z2_SKIP) held at zero (a prefilter of 64
  *     taps or fewer has no such coefficient; its cursor is half its length
- *     after the peak).
+ *     after the peak, or V92_DSN_POST_LIN from its end where the codec
+ *     receives linear samples).
  *     The LP1 samples after the cursor are left free: the precoder takes
  *     them. lambda weighs transmit power against residual interference; it
  *     is the noise variance over the squared peak of h. The normal
@@ -122,6 +123,9 @@ typedef struct {
     int      kappa_q4;          /* point spacing in noise deviations, Q4; 0 = V92_DSN_KAPPA */
     int      lc_cap;            /* 1: no modulus above LC, even where Ja allows no rate
                                    that moduli of LC carry (0.8.11's ceiling) */
+#ifdef P34D_TRACE
+    int      long_z2;           /* 1: V92_DSN_LZ2 taps with linear receive too (v90m-replay -J) */
+#endif
 } v92_dsn_cfg;
 
 #define V92_DSN_KAPPA   112     /* 7.0 */
@@ -131,6 +135,11 @@ typedef struct {
                                    as zero whatever CPd says (reading 58) */
 #define V92_DSN_POST    16      /* ... and the cursor sits this far from the end of z2,
                                    to have that coefficient among the small ones */
+#define V92_DSN_LZ2_LIN 64      /* with linear receive: no z2(64), which a real analogue
+                                   modem does not hold at the zero CPd gives it */
+#define V92_DSN_POST_LIN 6      /* ... the cursor from the end of that z2: late, for the
+                                   training signal before B1u to have died away when
+                                   B1u's first symbol is decided */
 #define V92_DSN_ITER    160     /* conjugate gradient iterations at most */
 #define V92_DSN_RESTART 20      /* ... with a fresh residual every so many */
 #define V92_DSN_VERIFY  12000   /* symbols of the final trial */

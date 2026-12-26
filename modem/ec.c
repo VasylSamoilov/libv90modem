@@ -28,23 +28,27 @@ void ec_init(ec_t *e)
  * the echo look louder than that (security pass, I1: a small UINFO, then a
  * loud TRN1d of its own), and the sum would overflow. The sum is in int64;
  * it is only clamped when it leaves int32, so every update that fitted
- * before gives the same tap. Adaptation runs in training only, not in
- * data mode. */
+ * before gives the same tap. */
 #define EC_ERR_MAX (((int32_t)1 << 23) - 1)
-static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
+static void step(int32_t *taps, const int16_t *x, int ntap, int64_t energy, int32_t err, int mu_shift)
 {
     int64_t g, half;
     int i;
     if (err > EC_ERR_MAX) err = EC_ERR_MAX;
     if (err < -EC_ERR_MAX) err = -EC_ERR_MAX;
-    g = (int64_t)err * ((int64_t)1 << 40) / e->energy;
+    g = (int64_t)err * ((int64_t)1 << 40) / energy;
     half = (int64_t)1 << (15 + mu_shift);
-    for (i = 0; i < EC_NTAP; i++) {
-        int64_t h = e->h[i] + ((g * x[i] + half) >> (16 + mu_shift));
+    for (i = 0; i < ntap; i++) {
+        int64_t h = taps[i] + ((g * x[i] + half) >> (16 + mu_shift));
         if (h > INT32_MAX) h = INT32_MAX;
         if (h < INT32_MIN) h = INT32_MIN;
-        e->h[i] = (int32_t)h;
+        taps[i] = (int32_t)h;
     }
+}
+
+static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
+{
+    step(e->h, x, EC_NTAP, e->energy, err, mu_shift);
 }
 
 int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
@@ -84,6 +88,11 @@ void ec_adapt(ec_t *e, int32_t err, int mu_shift)
 {
     const int16_t *x = &e->x[e->pos];
     if (mu_shift >= 0 && e->energy > 65536) update(e, x, err, mu_shift);
+}
+
+void ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int mu_shift)
+{
+    if (e->energy > 65536) step(e->h + first, x, EC_TRACK, e->energy, err, mu_shift);
 }
 
 int ec_peak(const ec_t *e)

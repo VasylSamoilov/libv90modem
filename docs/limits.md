@@ -2108,7 +2108,8 @@ The history of these counts:
   14 k otherwise. Not yet spread over ticks. With linear receive it first
   fits an offset and a time error, some 160 k in the same tick, and measures
   the gain only when that fit fails (some 480 k together then). Correcting the
-  time error costs some 1.1 M instructions a second in data mode.
+  time error costs some 1.1 M instructions a second in data mode, and following
+  the echo and the time error some 3 M more (counted on x86-64).
 - **x2 data mode: one x2 call per box.** 51.13 M instructions a second
   at 32000 in 0.9.8 (audit 2: 55.25; 0.5.0: 82.57), about 1.6 times V.90
   answering's 31.31 M measured the same way (`make cost-x2`, second 15 to
