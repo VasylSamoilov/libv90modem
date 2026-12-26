@@ -30,6 +30,9 @@
  *               done, before the caller's SUVu too, as up to 0.10.2 (#177).
  *               For recordings answered so: the caller's CPu and E2u come
  *               when they came, whatever we send now
+ *   -S1         with -9: the inverse of the caller's Su is heard as up to
+ *               0.10.3, some samples later in some calls: for recordings
+ *               whose caller was sent a plan timed so
  *   -J          the V.92 prefilter has 128 taps with a linear codec too, not
  *               64: for recordings whose caller was sent such a one
  *   -J1         V.92's echo canceller learns in TRN1d alone, not in Jd as well:
@@ -638,6 +641,7 @@ int main(int argc, char **argv)
         else if (!strcmp(o, "-Q")) opt_noqc = 1;
         else if (!strcmp(o, "-O")) trace_no_offset = 1;
         else if (!strcmp(o, "-S")) trace_suvd_early = 1;
+        else if (!strcmp(o, "-S1")) trace_su_old = 1;
         else if (!strcmp(o, "-J")) trace_long_z2 = 1;
         else if (!strcmp(o, "-J1")) trace_no_jd_learn = 1;
         else if (!strcmp(o, "-J2")) trace_jd_noise = 1;

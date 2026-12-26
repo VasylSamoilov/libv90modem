@@ -1702,6 +1702,15 @@ static void jd_learn(v92d_t *p, int16_t x, int heard)
     p->ec_mu = -1; p->jd_blk = -1;
 }
 
+static int su_heard(v92d_t *p, int16_t x)
+{
+#ifdef P34D_TRACE
+    extern int trace_su_old;    /* tools/trace.c: v90m-replay -S1 */
+    if (trace_su_old) return v92_p6_tick(&p->p6, x, RU_FLOOR);
+#endif
+    return v92_su_tick(&p->p6, x, RU_FLOOR);
+}
+
 static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 {
     int r;
@@ -1772,7 +1781,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 
     case V92D_JD:
         /* 9.5.1.1.6 to .8: Su, its reversal, then Jp with the phase */
-        r = v92_su_tick(&p->p6, x, RU_FLOOR);
+        r = su_heard(p, x);
         if (p->jd_blk >= 0) jd_learn(p, x, r != 0);
         if (r & V92_P6_REV) {
             int n;
@@ -1793,7 +1802,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
         break;
 
     case V92D_JP:
-        r = v92_su_tick(&p->p6, x, RU_FLOOR);
+        r = su_heard(p, x);
         if ((r & V92_P6_REV) && sig == V90TX_JP) {
             /* 9.5.1.1.9: Jp' after the current Jp; the DIL or SCR follow by themselves */
             (void)v90tx_select(&p->tx, V90TX_JP_PRIME);

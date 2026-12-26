@@ -2,15 +2,24 @@
   V.90, V.34 upstream:         companded receive: 28800 bit/s up (50666 down), SNR 34.1 dB; linear receive: 31200 bit/s up (50666 down), SNR 48.1 dB
   V.92, PCM upstream:          companded receive: 26666 bit/s up (50666 down), SNR 54.1 dB; linear receive: 42666 bit/s up (50666 down), SNR 60.0 dB
     echo at the codec 1409 RMS; quantiser variance while the caller is silent: companded 385, linear 0
-    maximum power code 11 (-6 dBm0) announced: V.92 40000 bit/s up, 50666 down
+    maximum power code 11 (-6 dBm0) announced: V.92 41333 bit/s up, 50666 down
   B1u  0.005 of a sample late, offset   0: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u -0.005 of a sample late, offset   0: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u  0.000 of a sample late, offset  15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u  0.000 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u  0.005 of a sample late, offset  15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u -0.005 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  B1u  0.010 of a sample late, offset  10: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 58.9 dB
+  B1u  0.010 of a sample late, offset  10: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.5 dB
   B1u  0.000 of a sample late, offset  30: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from   100 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from   200 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from   400 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from   700 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from  1000 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from  -200 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from  -400 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from  -700 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the line settling from -1000 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock  1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
@@ -18,7 +27,7 @@
   the caller's clock  2.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   drift over 40 s: echo +6 %, timing +0.000 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   drift over 40 s: echo -6 %, timing +0.000 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  drift over 40 s: echo +0 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.8 dB
+  drift over 40 s: echo +0 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   drift over 40 s: echo +0 %, timing -0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   drift over 40 s: echo +6 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 57.9 dB
   1 ms of noise of RMS 18000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
@@ -31,4 +40,4 @@
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 139 checks, 0 failures
+answer_lin: 166 checks, 0 failures

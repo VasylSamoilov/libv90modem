@@ -100,7 +100,7 @@ the modem starts at sample 0 of the recording (0.000 s); times are the recording
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
       v92   7.20 s state  4 (error 0)  line     585 rms -> after the canceller       5 rms (-41.5 dB), echo delay 262, mu 3
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
- 11.996 s    V.92 state 5 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
+ 11.993 s    V.92 state 5 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
  12.047 s    V.92 state 6 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
       v92   7.40 s state  6 (error 0)  line    1936 rms -> after the canceller    1864 rms (-0.3 dB), echo delay 262, mu -1
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
@@ -176,15 +176,15 @@ the modem starts at sample 0 of the recording (0.000 s); times are the recording
  17.429 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 1 ack 1 E2u 1; design 2 (4143 steps); sending signal 16
  17.429 s    V.92 state 8 (error 0), 48000 bit/s up, 49333 down, PCM upstream offered; peak1 870, Jp frac 6656
  17.430 s    V.92 sending signal 17 (CPd is 4692 bits)
- 17.455 s    V.92 B1u fit 138 of 144 (gate 100): open
+ 17.455 s    V.92 B1u fit 137 of 144 (gate 100): open
  17.466 s    V.92 sending signal 18 (CPd is 4692 bits)
       v92  12.80 s state  8 (error 0)  line    1970 rms -> after the canceller    1938 rms (-0.1 dB), echo delay 262, mu -1
-          receiver: quality 58, bad frames 0, up 48000 bit/s, down 49333 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+          receiver: quality 59, bad frames 0, up 48000 bit/s, down 49333 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
  17.520 s  modem phase V92 (V.34 engine state 0 error 0)
  17.520 s    V.42 state 0, retrains 0, p34 state 0
  17.520 s    modem connected 1 moving 1 retraining 0
  17.520 s    V.92 state 9 (error 0), 48000 bit/s up, 49333 down, PCM upstream offered; peak1 870, Jp frac 6656
-modulation 7, 49333 bit/s down, 48000 up, SNR 54.2 dB, round trip 264, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
+modulation 7, 49333 bit/s down, 48000 up, SNR 54.0 dB, round trip 264, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
   second 0: 6399 samples differ
   second 1: 8000 samples differ
   second 2: 6192 samples differ

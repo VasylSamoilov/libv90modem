@@ -142,6 +142,7 @@ int16_t v34dx_trace_tx(int16_t y) { return rec_tx_on ? rec_tx : y; }
 int rec_tx92;
 int trace_no_offset;
 int trace_suvd_early;
+int trace_su_old;
 int trace_long_z2;
 int trace_no_jd_learn;
 int trace_jd_noise;
