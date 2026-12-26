@@ -393,12 +393,13 @@ int main(int argc, char **argv)
         CHECK(o.up_rate < clean_a.up_rate);
     }
     /* ---- no DIL, and a CPt that does not wait for our Ri (a Conexant CX93001
-     * in a Quick Connect start-up): Ri still goes out ---- */
+     * in a Quick Connect start-up): Ri still goes out. In steps of 12 T
+     * where the CPt is in as Ri begins: Ri must not be cut short ---- */
     if (WANT(12)) {
         int early, on_ri;
-        for (early = 1800; early <= 3300; early += 120)
+        for (early = 1800; early <= 3300; early += early >= 2640 && early < 2760 ? 12 : 120)
             for (on_ri = 0; on_ri < 2; on_ri++) {
-                char name[48];
+                char name[64];
                 snprintf(name, sizeof name, "37 no DIL, CPt after %d T, E1u on Ri%s", early, on_ri ? "" : "-bar");
                 base(&s, name, (early / 120) & 1, 0, 3, 0);
                 s.cpt_early = early; s.e1u_on_ri = on_ri;
