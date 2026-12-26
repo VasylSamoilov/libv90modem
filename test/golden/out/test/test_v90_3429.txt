@@ -59,4 +59,11 @@ INFO1d's projection: 3000 3200 3429 (each alone; all three, as sent)
   flat                     11 12 13;  11 12 13;  without 1664 points 11 12 12
   6 dB down at 3750 Hz     11 12 12;  11 12 11;  without 1664 points 11 12 11
   10.8 dB down at 3750 Hz  12 12 12;  12 12 11;  without 1664 points 12 12 11
-test_v90_3429: 468 checks, 0 failures
+a caller at 3200 (v92chan's response) whose CP enables one rate
+  33600 alone, the caller's retrain  3429 3429  33600  50666    100744   0    151962   0
+    retrains 1, INFO1d 0 0 12
+  33600 alone, our retrain           3429 3429  33600  52000    100744   0    155961   0
+    retrains 1, INFO1d 0 0 12
+  26400 alone                        3200 3200  26400  52000     79200   0    156000   0
+  33600 alone, no 3429: phase 3, error 8, mask 38
+test_v90_3429: 492 checks, 0 failures

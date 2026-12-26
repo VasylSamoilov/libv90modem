@@ -960,7 +960,7 @@ int main(void)
      * design spoiled; B1u wrong) used to cost V.92 for the rest of the call ---- */
     printf("one more V.92 start-up after a failed renegotiation\n");
     {
-        static const int at[] = { 20, 1380 };
+        static const int at[] = { 20, 1520 };
         unsigned k;
         for (k = 0; k < sizeof at / sizeof at[0]; k++) {
             v92_call();
@@ -987,7 +987,7 @@ int main(void)
         v92_call();
         CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1);
         run(8000L * 61);
-        CHECK_EQ_I(reneg_hole(20, 20), 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.retrains, 2);
+        CHECK_EQ_I(reneg_hole(60, 20), 1); CHECK_EQ_I(A.pcm_up, 1); CHECK_EQ_I(A.retrains, 2);
         data_ok("... and a minute on: V.92", ANS_MOD_V92);
 #endif
     }
@@ -1002,7 +1002,7 @@ int main(void)
             { 1400, 40, "40 ms lost in a retrain's start-up" },
             { 1500, 0, "the caller's Tone A in it" },
 #ifndef TEST_SHORT
-            { 3600, 40, "40 ms lost late in it" },
+            { 3700, 40, "40 ms lost late in it" },
 #endif
         };
         unsigned k;

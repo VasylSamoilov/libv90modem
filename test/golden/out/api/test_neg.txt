@@ -40,7 +40,7 @@
     answerer   2.01 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.90 (QC)
     answerer   2.34 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.92 (QC)
     answerer   4.27 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.92 (QC)
-    answerer   6.04 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.92 (QC)
+    answerer   6.07 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.92 (QC)
   V.92 Quick Connect, not completed:
     answerer   0.00 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, none (none)
     answerer   1.40 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, V.90 (QC)

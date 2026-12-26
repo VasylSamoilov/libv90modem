@@ -63,7 +63,8 @@ if [ "${1:-}" = --job ]; then
     q=${RP_Q--Q}
     # -O: the codec's offset not learnt (#175), as they were answered; RP_O=
     # (empty) for a tool from before it (diff)
-    q="$q ${RP_O--O}"
+    # -S: SUVd not after the caller's SUVu (#177), likewise; RP_S=
+    q="$q ${RP_O--O} ${RP_S--S}"
     case $set in
     base) o="" ;;       v92) o="-9 $q" ;;
     x2) o="-x" ;;       x2-v92) o="-x -9 $q" ;;
@@ -293,6 +294,8 @@ diff)
     grep -q -- '"-Q"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_Q=; export RP_Q; }
     # nor -O up to 0.10.2: it always left the offset in
     grep -q -- '"-O"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_O=; export RP_O; }
+    # nor -S: its SUVd never waited
+    grep -q -- '"-S"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_S=; export RP_S; }
     run_all "$rd/build/v90m-replay" "$ROUT" 0
     hashes "$ROUT" > "$rd/hashes"
     nd=0

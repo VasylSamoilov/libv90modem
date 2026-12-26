@@ -28,7 +28,10 @@
  *         and 10.8 dB down at 3750 Hz: 3000, 3200 and 3429 each from the
  *         band model (p2common's band), 33600 only with 1664 points, and
  *         what P2D_3429_TILT_DB10 (or a bench's P2D_3429_FORCE) makes of
- *         3429 */
+ *         3429
+ *   8     a caller whose CP enables only rates its symbol rate does not
+ *         carry (#176: 3200 and 33600 alone): a retrain that offers the
+ *         symbol rates that do, 3429 here; the end when there is none */
 #include <stdio.h>
 #include <inttypes.h>
 #include "test.h"
@@ -36,7 +39,7 @@
 
 #define MS(x) ((int64_t)(x) * 8)
 
-#define NCASES 7
+#define NCASES 8
 #define CASE_RATES_MU 1
 #define CASE_RATES_A  2
 #define CASE_V92      3
@@ -44,6 +47,7 @@
 #define CASE_RENEG    5
 #define CASE_SAME     6
 #define CASE_PROJ     7
+#define CASE_ONE_RATE 8
 
 static vl_t L;
 
@@ -457,6 +461,73 @@ static void projection(void)
     }
 }
 
+/* ---- 8: no common upstream rate at the caller's symbol rate ---- */
+/* CP's rates (bits 36:48) held to these, whatever the symbol rate; 0: the
+ * caller's own */
+static unsigned cp_rates;
+/* 1: the caller goes on to data all the same, and it is we who find no rate
+ * (P34_ERR_RATE); 0: it finds out as it starts data, and retrains */
+static int cp_only;
+
+static void one_rate_call(const vl_cfg *c, res_t *o)
+{
+    vl_t *l = &L;
+    int64_t d0, u0, f0d, f0u, e;
+    memset(o, 0, sizeof *o);
+    vl_init(l, c);
+    while (l->k < MS(40000) && !(c_moving(l) && d_moving(l)) && !c_failed(l) && l->ans.phase != ANS_FAILED) {
+        if (l->org.phase == ORIG_V90 && !cp_only) l->org.e.v90.up_rates = (uint16_t)cp_rates;
+        if (l->ans.phase == ANS_P3 && cp_only && l->ans.p34.peer_up_rates) l->ans.p34.peer_up_rates = (uint16_t)cp_rates;
+        tick(l, NULL, NULL);
+    }
+    o->sr_a = l->ans.p34.cfg.sym_rate; o->sr_o = l->org.e.v90.p2.sym_rate;
+    if (!c_moving(l) || !d_moving(l)) return;
+    o->up = l->org.e.v90.up_rate; o->down = l->org.e.v90.down_rate;
+    e = l->k + MS(300); while (l->k < e) tick(l, NULL, NULL);
+    d0 = l->down.got; u0 = l->up.got; f0d = l->down.fails; f0u = l->up.fails;
+    e = l->k + MS(3000); while (l->k < e && !c_failed(l)) tick(l, NULL, NULL);
+    o->bd = l->down.got - d0; o->bu = l->up.got - u0;
+    o->fd = l->down.fails - f0d; o->fu = l->up.fails - f0u;
+    o->ok = c_moving(l) && d_moving(l);
+}
+
+static void one_rate(void)
+{
+    vl_cfg c;
+    res_t o;
+    printf("a caller at 3200 (v92chan's response) whose CP enables one rate\n");
+    /* 33600: not at 3200. The retrain's INFO1d has 3429 alone */
+    for (cp_only = 0; cp_only <= 1; cp_only++) {
+        base(&c, 101); c.up_line = 1;
+        cp_rates = 1u << 12; force_n = 14;
+        one_rate_call(&c, &o);
+        print_res(cp_only ? "33600 alone, our retrain" : "33600 alone, the caller's retrain", &o);
+        printf("    retrains %d, INFO1d %d %d %d\n", L.ans.retrains,
+               L.ans.p2.info1d.sr[3].max_rate, L.ans.p2.info1d.sr[4].max_rate, L.ans.p2.info1d.sr[5].max_rate);
+        CHECK(o.ok); CHECK_EQ_I(o.sr_a, 3429); CHECK_EQ_I(o.up, 33600); CHECK_EQ_I(L.ans.retrains, 1);
+        CHECK_EQ_I(L.ans.p2.info1d.sr[3].max_rate, 0); CHECK_EQ_I(L.ans.p2.info1d.sr[4].max_rate, 0);
+        CHECK(L.ans.p2.info1d.sr[5].max_rate > 0);
+    }
+    force_n = 0;
+    cp_only = 0;
+    /* 26400: 3200 has it, no retrain */
+    base(&c, 102); c.up_line = 1;
+    cp_rates = 1u << 9;
+    one_rate_call(&c, &o);
+    print_res("26400 alone", &o);
+    CHECK(o.ok); CHECK_EQ_I(o.sr_a, 3200); CHECK_EQ_I(o.up, 26400); CHECK_EQ_I(L.ans.retrains, 0);
+    CHECK_EQ_I(o.fu, 0); CHECK_EQ_I(o.fd, 0);
+    /* 33600 from a caller without 3429: nothing carries it, INFO1d offers
+     * all it did, and the call ends */
+    base(&c, 103); c.up_line = 1; c.no3429 = 2;
+    cp_rates = 1u << 12; cp_only = 1;
+    one_rate_call(&c, &o);
+    printf("  33600 alone, no 3429: phase %d, error %d, mask %02x\n", (int)L.ans.phase, L.ans.p34.error, (unsigned)L.ans.p2cfg.up_sr_mask);
+    CHECK(!o.ok); CHECK_EQ_I(L.ans.p2cfg.up_sr_mask, (1 << 3) | (1 << 4) | (1 << 5));
+    CHECK_EQ_I(L.ans.phase, ANS_FAILED); CHECK_EQ_I(L.ans.p34.error, P34_ERR_RATE);
+    cp_rates = 0; cp_only = 0;
+}
+
 int main(int argc, char **argv)
 {
     const int only = t_case_arg(argc, argv, NCASES);
@@ -467,5 +538,6 @@ int main(int argc, char **argv)
     if (T_CASE(only, CASE_RENEG)) renegs();
     if (T_CASE(only, CASE_SAME)) same();
     if (T_CASE(only, CASE_PROJ)) projection();
+    if (T_CASE(only, CASE_ONE_RATE)) one_rate();
     T_REPORT("test_v90_3429");
 }

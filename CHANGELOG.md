@@ -20,6 +20,20 @@ this library's own answering modem, never against a real modem or server.
   with 0.10.2, and 6 of 6 connected with this change (V.92 49333 / 25333 or
   26666 at the start, no retrains).
 
+- Answering V.92: in a start-up our SUVd waits for the caller's SUVu, or until
+  2.5 s into Phase 4. It went out as soon as our design was done, on a clean
+  line before the caller's SUVu, and an Intel 537EP then never sent its CPu
+  and fell back to V.90 (#163, #177). In simulation with that modem's own code,
+  11 lines: V.92 on 2 of them before, on all 11 with the wait. Not tried with
+  a real 537EP. How long our design takes depends on the caller: it is
+  short with the 537EP. On recordings of U.S. Robotics and Conexant callers
+  SUVd goes out at most 0.75 s later than it did.
+- Answering V.90: a caller whose CP enables only upstream rates that its symbol
+  rate does not carry (a Conexant CX93001 held to one rate: 3200, and 33600
+  alone) gets a retrain in which INFO1d offers the symbol rates that do. The
+  call ended with `P34_ERR_RATE` (#176). It still does when there is none.
+  Simulation only.
+
 V.90 and V.92 answering behind a codec that receives in 16-bit linear
 (`codec_linear_rx`). With G.711 receive nothing changes.
 

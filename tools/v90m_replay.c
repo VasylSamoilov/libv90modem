@@ -26,6 +26,10 @@
  *               offset. For V.92 recordings of a modem that did not:
  *               the offset changes the upstream we plan, and the recorded
  *               caller answered the plan it was sent
+ *   -S          with -9: a start-up's SUVd goes out as soon as our design is
+ *               done, before the caller's SUVu too, as up to 0.10.2 (#177).
+ *               For recordings answered so: the caller's CPu and E2u come
+ *               when they came, whatever we send now
  *   -Q          with -9: a caller's V.92 QC1a is not taken
  *               (V90M_OPT_NO_QC): V.8 as 0.7.3 and earlier answered. The
  *               replay proof's V.92 sets: their recordings were answered
@@ -626,6 +630,7 @@ int main(int argc, char **argv)
         else if (!strcmp(o, "-9")) opt_v92 = 1;
         else if (!strcmp(o, "-Q")) opt_noqc = 1;
         else if (!strcmp(o, "-O")) trace_no_offset = 1;
+        else if (!strcmp(o, "-S")) trace_suvd_early = 1;
         else if (!strcmp(o, "-3")) opt_no3429 = 1;
         else if (!strcmp(o, "-N")) opt_nov8 = 1;
         else if (!strcmp(o, "-E")) opt_echosrch = 1;           /* (the default since #69) */

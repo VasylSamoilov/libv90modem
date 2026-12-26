@@ -141,6 +141,7 @@ int16_t rec_tx; int rec_tx_on;
 int16_t v34dx_trace_tx(int16_t y) { return rec_tx_on ? rec_tx : y; }
 int rec_tx92;
 int trace_no_offset;
+int trace_suvd_early;
 /* V.FC's canceller takes the last tick's sample */
 int16_t rec_tx_prev; int rec_tx_vfc;
 int16_t vfc_ans_trace_tx(int16_t y) { return rec_tx_vfc ? rec_tx_prev : y; }

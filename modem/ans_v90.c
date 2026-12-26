@@ -216,6 +216,26 @@ const ans_scheme_t ans_p2 = { tick_p2, NULL, NULL, NULL, NULL, NULL, ans_mod_ech
 
 /* ---- ans_v90: ANS_P3, ANS_V90 ---- */
 
+/* V.90 ended for want of a common upstream rate (P34_ERR_RATE), or the
+ * caller retrains, perhaps for that. A caller can enable rates in CP that the symbol rate it chose in INFO1a does not
+ * carry (#176: a Conexant CX93001 held to one rate, 3200 and only 33600,
+ * which takes 3429). When another symbol rate does, 1: the rest of the
+ * call's INFO1d offers those alone (Table 9: 0, "cannot be used", for the
+ * others), and a retrain lets the caller choose again, V.90 or V.34. The
+ * symbol rate then used is one that carries a rate, so this is not done
+ * twice; 0 too when the line is what rules the rates out. */
+static int other_symbol_rate(answer_t *a)
+{
+    int k, keep = 0;
+    if (p34d_peer_rates_at(&a->p34, a->p34.cfg.sym_rate)) return 0;
+    for (k = 3; k <= 5; k++)
+        if (((a->p2cfg.up_sr_mask >> k) & 1) && (k != 5 || (a->peer0a & ANS_PEER0A_3429))
+            && p34d_peer_rates_at(&a->p34, v34_symbol_rate(k))) keep |= 1 << k;
+    if (!keep) return 0;
+    a->p2cfg.up_sr_mask = keep;
+    return 1;
+}
+
 static int16_t tick_v90(answer_t *a, int16_t rx)
 {
     int16_t tx;
@@ -227,7 +247,10 @@ static int16_t tick_v90(answer_t *a, int16_t rx)
     tx = (int16_t)v90_octet_linear(a->p2cfg.alaw, a->pcm);
     if (a->p34.state == P34_RETRAIN) {
         if (a->p34.rd_unanswered == P34_RD_RETRAIN) a->rd_gone |= ANS_RD_PENDING | ANS_RD_SPENT;
+        (void)other_symbol_rate(a);     /* the caller may have found out first */
         ans_v90_retrain(a, a->p34.retrain_ours); tx = 0;
+    } else if (a->p34.state == P34_FAILED && a->p34.error == P34_ERR_RATE && other_symbol_rate(a)) {
+        ans_v90_retrain(a, WHY_OURS); tx = 0;
     } else if (a->p34.state == P34_FAILED) {
         ans_fail(a, a->p34.error == P34_ERR_CLEARDOWN ? ANS_END_CLEARDOWN_FAR
                     : a->p34.error == P34_ERR_HANGUP ? ANS_END_CLEARDOWN_OURS : ans_retrain_or(a, ANS_END_FAILED));
