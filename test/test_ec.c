@@ -152,6 +152,84 @@ int main(void)
         CHECK(left[1] < 12);
     }
 
+    /* a tail of four parts, 8 to 64 ms: the two low-passes of ec_tail_tick leave
+     * some of it, the four of ec_tail2_tick next to nothing, also once frozen */
+    {
+        static ec_tail_t et;
+        static ec_tail2_t e2;
+        static ec_keep_t keep;
+        static int16_t txs[48000];
+        double slow[4], left[2];
+        int pass, j;
+        for (i = 0; i < 48000; i++) txs[i] = rng_uniform(&rng) < 0.5 ? -8000 : 8000;
+        for (pass = 0; pass < 2; pass++) {
+            left[pass] = 0;
+            memset(slow, 0, sizeof slow); memset(hist, 0, sizeof hist);
+            memset(&et, 0, sizeof et); memset(&e2, 0, sizeof e2);
+            ec_tail_init(&ec, &et);
+            for (i = 0; i < 48000; i++) {
+                static const double part[4] = { 0.05, -0.03, 0.08, 0.06 };
+                int mu = i < 3000 ? 0 : i < 30000 ? 3 : -1;
+                int16_t far = i < EC_NTAP ? 0 : txs[i - EC_NTAP], rx, out;
+                double y = echo(txs[i]);
+                for (j = 0; j < 4; j++) { slow[j] += (far - slow[j]) / (64 << j); y += part[j] * slow[j]; }
+                rx = (int16_t)floor(y + 0.5);
+                if (i == 4800) e2.on = 1;
+                out = pass ? ec_tail2_tick(&ec, &et, &e2, txs[i], far, rx, mu, 1)
+                           : ec_tail_tick(&ec, &et, txs[i], far, rx, mu, 1);
+                if (i >= 30000) left[pass] += (double)out * out / (48000 - 30000);
+            }
+            left[pass] = sqrt(left[pass]);
+        }
+        printf("  ec: a tail of 8 to 64 ms: %.1f left with two low-passes, %.1f with four\n", left[0], left[1]);
+        CHECK(left[1] < 2.5); CHECK(left[1] * 2 < left[0]);
+
+        /* what was learnt can be put back */
+        ec_keep(&keep, &ec, &et, &e2);
+        j = e2.w[1];
+        for (i = 0; i < 400; i++) (void)ec_tail2_tick(&ec, &et, &e2, txs[i], txs[i + 1], (int16_t)(i & 6 ? 9000 : -9000), 0, 1);
+        CHECK(e2.w[1] != j);
+        ec_back(&keep, &ec, &et, &e2);
+        CHECK_EQ_I(e2.w[1], j); CHECK_EQ_I(memcmp(ec.h, keep.h, sizeof keep.h), 0);
+        CHECK_EQ_I(et.dc, keep.dc); CHECK_EQ_I(et.g[0], keep.g[0]);
+    }
+
+    /* the states hold the loudest signal of the worst signs: those of the
+     * response of each state, turned round in time */
+    {
+        static ec_tail_t et;
+        static ec_tail2_t e2;
+        static int8_t sg[4][20000];
+        double st[4] = { 0, 0, 0, 0 };
+        static const int sh[4] = { 7, 8, 6, 9 };
+        int j, k;
+        for (i = 0; i < 20000; i++) {
+            double v = i == 0;
+            for (j = 0; j < 4; j++) {
+                double al = 1 - ldexp(1, -sh[j]), s1 = al * st[j] + v;
+                v = st[j] - al * s1; st[j] = s1;
+                sg[j][i] = s1 < 0 ? -1 : 1;
+            }
+        }
+        for (k = 0; k < 4; k++) {
+            double want = 0, v;
+            memset(st, 0, sizeof st); memset(&et, 0, sizeof et); memset(&e2, 0, sizeof e2);
+            ec_tail_init(&ec, &et);
+            for (i = 0; i < 20000; i++) {
+                int16_t far = (int16_t)(32124 * sg[k][19999 - i]);
+                (void)ec_tail2_tick(&ec, &et, &e2, 0, far, 0, -1, 0);
+                v = far;
+                for (j = 0; j < 4; j++) {
+                    double al = 1 - ldexp(1, -sh[j]), s1 = al * st[j] + v;
+                    v = st[j] - al * s1; st[j] = s1;
+                }
+            }
+            want = st[k] * 4;
+            printf("  ec: state %d at its largest: %.3f of 2^31\n", k, want / 2147483648.0);
+            CHECK(want < 2147483648.0); CHECK(fabs(e2.s[k] - want) < 4096);
+        }
+    }
+
     /* silence in, silence out, no blow-up when the transmit history is empty */
     ec_init(&ec);
     for (i = 0; i < 500; i++) CHECK_EQ_I(ec_tick(&ec, 0, 0, 2) == 0, 1);

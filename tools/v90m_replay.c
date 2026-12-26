@@ -2,7 +2,7 @@
  * it made of it, phase by phase. The tool to run on a recording that comes
  * with a bug report (README: "Reporting a bug").
  *
- *   v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING
+ *   v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING
  *
  *   -a          A-law line (mu-law otherwise)
  *   -V          V.90 not offered (V.34 and below)
@@ -32,6 +32,8 @@
  *               when they came, whatever we send now
  *   -J          the V.92 prefilter has 128 taps with a linear codec too, not
  *               64: for recordings whose caller was sent such a one
+ *   -J1         V.92's echo canceller learns in TRN1d alone, not in Jd as well:
+ *               for linear recordings whose caller was sent a plan made so
  *   -Q          with -9: a caller's V.92 QC1a is not taken
  *               (V90M_OPT_NO_QC): V.8 as 0.7.3 and earlier answered. The
  *               replay proof's V.92 sets: their recordings were answered
@@ -634,6 +636,7 @@ int main(int argc, char **argv)
         else if (!strcmp(o, "-O")) trace_no_offset = 1;
         else if (!strcmp(o, "-S")) trace_suvd_early = 1;
         else if (!strcmp(o, "-J")) trace_long_z2 = 1;
+        else if (!strcmp(o, "-J1")) trace_no_jd_learn = 1;
         else if (!strcmp(o, "-3")) opt_no3429 = 1;
         else if (!strcmp(o, "-N")) opt_nov8 = 1;
         else if (!strcmp(o, "-E")) opt_echosrch = 1;           /* (the default since #69) */
@@ -670,7 +673,7 @@ int main(int argc, char **argv)
         else break;
     }
     if (bad || arg >= argc || (len = load_recording(argv[arg], &file)) < 0) {
-        fprintf(stderr, "usage: v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING\n"
+        fprintf(stderr, "usage: v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING\n"
                         "  -l: a number with up to two decimals, e.g. -14.4; -r: the transmit rms, 1..16384;\n"
                         "  -s: a sample index, 0 or more; -B: Bell 103 and 212A offered too;\n"
                         "  -K: K56flex as 0.7.1 offered it (version 2 alone); -1: K56flex version 1 accepted;\n"

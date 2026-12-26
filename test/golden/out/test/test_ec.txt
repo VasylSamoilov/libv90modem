@@ -2,4 +2,9 @@
   ec: frozen, residual echo 56.9 dB below the far signal
   ec: after a 15 % path change, slow adaptation: residual 24.6 dB below the far signal
   ec: offset 150 and a 32 ms tail: 166.1 left with the taps alone, 7.8 with the tail
-ec: 515 checks, 0 failures
+  ec: a tail of 8 to 64 ms: 14.3 left with two low-passes, 2.3 with four
+  ec: state 0 at its largest: 0.008 of 2^31
+  ec: state 1 at its largest: 0.019 of 2^31
+  ec: state 2 at its largest: 0.009 of 2^31
+  ec: state 3 at its largest: 0.042 of 2^31
+ec: 530 checks, 0 failures
