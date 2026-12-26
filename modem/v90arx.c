@@ -61,7 +61,7 @@ void v90arx_init(v90arx_t *r, const v90arx_cfg_t *cfg)
     r->gain = 4096;
     r->fill_k = r->fill_k_auto = V90ARX_FILL_K;
     r->slip_tokens = V90ARX_SLIP_TOKENS;
-    v92_p6_init(&r->sd, 0);
+    v92_p6_init(&r->sd);
     r->L = (int16_t)v90_ucode_linear(cfg->alaw, (unsigned)cfg->uinfo);
     if (r->L < 1) r->L = 1;             /* mu-law Ucode 0: it divides */
     r->l_rcp = divrcp_rcp((uint64_t)r->L);
@@ -1590,7 +1590,7 @@ void v90arx_clock(v90arx_t *r, int32_t ppm_q8)
 void v90arx_deaf(v90arx_t *r, int on)
 {
     r->deaf = on != 0;
-    v92_p6_init(&r->sd, 0);
+    v92_p6_init(&r->sd);
     r->sd_pow = 0; r->sd_cnt = 0;
     r->sd_br = r->sd_bi = 0; r->sd_i = 0; r->sd_np = 0; r->sd_yr = r->sd_yi = 0;
 }

@@ -41,7 +41,7 @@ static void test_p6(int su, double amp, int alaw)
     /* Ru: 384, Ru-bar 24, noise.  Su: 144, Su-bar 25, Su 240, Su-bar 24, noise */
     int t1 = su ? 144 : 384, t2 = su ? t1 + 25 : t1 + 24, t3 = su ? t2 + 240 : t2, t4 = su ? t3 + 24 : t2;
     memset(&ch, 0, sizeof ch); ch.c = C1; ch.nc = 10; ch.sigma = 6; ch.alaw = alaw;
-    v92_p6_init(&d, su);
+    v92_p6_init(&d);
     for (n = -200; n < t4 + 300; n++) {
         double s = 0;
         int bar = (n >= t1 && n < t2) || (n >= t3 && n < t4), r;
@@ -51,7 +51,7 @@ static void test_p6(int su, double amp, int alaw)
         } else if (n >= t4) {
             s = (tu_lcg(&seed) & 1) ? 1.0 : -1.0;                     /* TRN1u-like */
         }
-        r = v92_p6_tick(&d, chan(&ch, s * amp), 20);
+        r = (su ? v92_su_tick : v92_p6_tick)(&d, chan(&ch, s * amp), 20);
         if ((r & V92_P6_ON) && first_on < 0) first_on = n;
         if (r & V92_P6_REV) { if (nrev < 4) rev_at[nrev] = n; nrev++; }
         if (n >= t4 + 100 && (r & V92_P6_ON)) on_at_end++;
@@ -84,14 +84,14 @@ static void test_p6_offsets(int early)
     for (k = 0; k < 32; k++) {
         v92_p6_t d;
         int nrev = 0, rev[2] = { 0, 0 };
-        v92_p6_init(&d, 1);
+        v92_p6_init(&d);
         for (n = -100; n < 144 + 24 + 480 + 24; n++) {
             double late = k / 32.0;
             int16_t x;
             if (n >= 144) late += early || n >= 168 ? 0.5 : 0;
             if ((n >= 144 && n < 168) || n >= 648) late += early && n < 168 ? 2 : 3;
             x = n < 0 ? 0 : (int16_t)floor(su_wave(n - late) + 0.5);
-            if (v92_p6_tick(&d, x, 24) & V92_P6_REV) { if (nrev < 2) rev[nrev] = n; nrev++; }
+            if (v92_su_tick(&d, x, 24) & V92_P6_REV) { if (nrev < 2) rev[nrev] = n; nrev++; }
         }
         if (nrev != 2 || rev[0] < 144 || rev[0] > 144 + 8 || rev[1] < 648 || rev[1] > 648 + 8) bad++;
     }
@@ -105,7 +105,7 @@ static void test_p6_full(int16_t hi, int16_t lo)
 {
     v92_p6_t d;
     int n, first_on = -1, nrev = 0, rev_at = 0;
-    v92_p6_init(&d, 0);
+    v92_p6_init(&d);
     for (n = -200; n < 384 + 24 + 300; n++) {
         int16_t x = 0;
         int r;
@@ -124,13 +124,13 @@ static void test_p6_quiet(void)
 {
     v92_p6_t d;
     int n, hits = 0;
-    v92_p6_init(&d, 0);
+    v92_p6_init(&d);
     for (n = 0; n < 40000; n++) {       /* noise, then random two-level data */
         int16_t x = (int16_t)(n < 20000 ? 300.0 * gauss() : ((tu_lcg(&seed) & 1) ? 3000 : -3000) + 50.0 * gauss());
         if (v92_p6_tick(&d, x, 20)) hits++;
     }
     CHECK_EQ_I(hits, 0);
-    v92_p6_init(&d, 0);
+    v92_p6_init(&d);
     for (n = 0; n < 2000; n++)          /* a period-6 signal below the floor */
         if (v92_p6_tick(&d, (int16_t)(10 * V92_UP_SIGN(v92_ru_sbit((unsigned)n, 0))), 20)) hits++;
     CHECK_EQ_I(hits, 0);
@@ -140,7 +140,7 @@ static void test_p6_quiet(void)
      * as well as anything, and is neither Ru nor Su. */
     {
         double lp = 0, rms = 0;
-        v92_p6_init(&d, 0);
+        v92_p6_init(&d);
         for (n = 0; n < 40000; n++) {
             int16_t x;
             lp += ((tu_lcg(&seed) & 1 ? 3900.0 : -3900.0) - lp) / 64.0;
