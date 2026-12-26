@@ -1894,6 +1894,16 @@ int v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info)
     return V90M_OK;
 }
 
+int v90m_ec_get_remote_id(const v90m_ec_t *e, uint8_t *id, size_t max)
+{
+    const uint8_t *p;
+    int n;
+    if (!e || (!id && max)) return V90M_EINVAL;
+    n = v42ec_get_remote_id(&e->e, &p);
+    if (n > 0 && max > 0) memcpy(id, p, (size_t)n < max ? (size_t)n : max);
+    return n;
+}
+
 v42ec_t *v90m__ec(v90m_ec_t *e) { return &e->e; }
 
 /* the bounds in the header hold on this platform */
@@ -2272,6 +2282,111 @@ int v90m_get_status(const v90m_t *m, v90m_status *s, size_t size)
     echo_of(m, &t.echo);
     vfc_of(m, &t.vfc);
     return give(s, size, &t, sizeof t);
+}
+
+static void coding_none(v90m_coding *c)
+{
+    c->carrier_hz10 = c->trellis = c->nonlinear = c->shaping = c->precoding = c->preemph = V90M_NA;
+}
+
+static void coding_of(const v34_params_t *p, int sym_rate, int num, int den, v90m_coding *c)
+{
+    /* 3429 stands for 24000 / 7 symbols a second */
+    int64_t n = (int64_t)10 * num * (sym_rate == 3429 ? 24000 : sym_rate), d = (int64_t)den * (sym_rate == 3429 ? 7 : 1);
+    c->carrier_hz10 = (int32_t)((2 * n + d) / (2 * d));
+    c->trellis = p->nstates;
+    c->nonlinear = p->cfg.nonlinear != 0;
+    c->shaping = p->cfg.expanded != 0;
+    c->precoding = p->precode != 0;
+}
+
+/* the receiver's loops: t_integ, the symbol period's correction in Q24
+ * samples (three steps a symbol); freq, the carrier's turn past its nominal
+ * in each symbol of the far end's clock, 2^32 a turn */
+static void loops_of(const qamrx_t *r, int sym_rate, v90m_line *l)
+{
+    l->clock_ppm10 = (int32_t)(-(int64_t)r->t_integ * 10000000 / (3 * (int64_t)r->step));
+    l->carrier_hz100 = (int32_t)((int64_t)r->freq * 100 * sym_rate / ((int64_t)1 << 32));
+}
+
+/* the pre-emphasis V.90's INFO1d asked of the caller at the rate its INFO1a took */
+static int p2d_up_preemph(const p2d_t *d)
+{
+    return d->info1a.up_sr <= 5 ? d->info1d.sr[d->info1a.up_sr].preemph : V90M_NA;
+}
+
+static void probe_of(const answer_t *a, v90m_line *l)
+{
+    const int *lvl = a->v34.p2.rx_level, *snr = a->v34.p2.snr;
+    int k, any = 0;
+    if (a->modulation == ANS_MOD_V90 || a->modulation == ANS_MOD_V92 || a->v34.from_v90) any = -1;
+    for (k = 1; any == 0 && k <= PROBE_NBIN; k++) any = lvl[k] > 0;
+    if (any <= 0) {
+        lvl = a->p2.rx_level; snr = a->p2.snr;
+        for (k = 1, any = 0; !any && k <= PROBE_NBIN; k++) any = lvl[k] > 0;
+    }
+    if (!any) return;
+    l->probed = 1;
+    for (k = 1; k <= PROBE_NBIN; k++) {
+        if (!probe_has_tone(k)) continue;
+        /* 0 dBm0 is an RMS of 15770 */
+        l->probe_dbm10[k - 1] = (int16_t)(lvl[k] > 0 ? probe_db10((int64_t)lvl[k] * lvl[k], (int64_t)15770 * 15770) : -1000);
+        l->probe_snr10[k - 1] = (int16_t)snr[k];
+    }
+}
+
+static void line_of_dx(const v34dx_t *d, v90m_line *l)
+{
+    coding_of(&d->up.par, d->cfg.sym_rate, d->cfg.rx_car_num, d->cfg.rx_car_den, &l->rx);
+    coding_of(&d->tpar, d->cfg.sym_rate, d->cfg.tx_car_num, d->cfg.tx_car_den, &l->tx);
+    l->tx.preemph = d->cfg.tx_preemph;
+    l->tx_pwr_red = d->cfg.tx_pwr_red;
+    loops_of(&d->up.rx, d->cfg.sym_rate, l);
+}
+
+typedef char v90m_check_probe[V90M_PROBE_TONES == PROBE_NBIN ? 1 : -1];
+
+int v90m_get_line(const v90m_t *m, v90m_line *l, size_t size)
+{
+    v90m_line t;
+    v90m_state st;
+    int k;
+    if (!m || !l || size < sizeof t.size) return V90M_EINVAL;
+    memset(&t, 0, sizeof t);
+    coding_none(&t.rx); coding_none(&t.tx);
+    t.tx_pwr_red = t.clock_ppm10 = t.carrier_hz100 = V90M_NA;
+    for (k = 0; k < V90M_PROBE_TONES; k++) t.probe_dbm10[k] = t.probe_snr10[k] = V90M_NA;
+    v90m_get_state(m, &st);
+    if (ORIGINATING(m)) {
+        if (st.moving && m->u.o.modulation == ORIG_MOD_V34) line_of_dx(&m->u.o.e.v34.dx, &t);
+        return give(l, size, &t, sizeof t);
+    }
+    {
+        const answer_t *a = &m->u.a;
+        probe_of(a, &t);
+        if (st.moving) switch (a->modulation) {
+        case ANS_MOD_V34:
+            line_of_dx(&a->v34.dx, &t);
+            t.rx.preemph = a->v34.from_v90 ? p2d_up_preemph(&a->p2) : a->v34.p2.info1a.preemph;
+            break;
+        case ANS_MOD_V90:
+            coding_of(&a->p34.up.par, a->p34.cfg.sym_rate, a->p34.cfg.car_num, a->p34.cfg.car_den, &t.rx);
+            t.rx.preemph = p2d_up_preemph(&a->p2);
+            loops_of(&a->p34.up.rx, a->p34.cfg.sym_rate, &t);
+            break;
+        case ANS_MOD_X2:
+            coding_of(&a->u.x2.up.par, a->u.x2.sym_rate, a->u.x2.car_num, a->u.x2.car_den, &t.rx);
+            loops_of(&a->u.x2.up.rx, a->u.x2.sym_rate, &t);
+            break;
+        case ANS_MOD_K56:
+            coding_of(&a->u.k56.up.par, K56D_SYM_RATE, a->u.k56.car_num, a->u.k56.car_den, &t.rx);
+            t.rx.preemph = a->v34.p2.info1a.preemph;
+            loops_of(&a->u.k56.up.rx, K56D_SYM_RATE, &t);
+            break;
+        default: break;
+        }
+    }
+    return give(l, size, &t, sizeof t);
 }
 
 /* an INFO0 as v90m_info0 has it: i, and its bits from 12 to last */

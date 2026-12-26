@@ -1,0 +1,23 @@
+errors, sizes, a fresh modem: as described
+levels: 8 windows; the tones' bands 182 and 125, within 0 half dB of the spectrogram's
+V.34, the caller's clock +0 ppm
+  rx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  tx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  power reduction 0 dB, clock 19 (0.1 ppm), carrier offset -2 (0.01 Hz); the caller's: clock 7, offset 0
+  probe: tones from -276 to -276 (0.1 dBm0)
+V.34, the caller's clock +100 ppm
+  rx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  tx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  power reduction 0 dB, clock 1013 (0.1 ppm), carrier offset 0 (0.01 Hz); the caller's: clock -1016, offset 0
+  probe: tones from -277 to -276 (0.1 dBm0)
+V.34, the caller's clock -100 ppm
+  rx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  tx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  power reduction 0 dB, clock -1015 (0.1 ppm), carrier offset 0 (0.01 Hz); the caller's: clock 1017, offset -1
+  probe: tones from -278 to -275 (0.1 dBm0)
+V.90
+  rx: carrier 1959.2 Hz, trellis 16, nonlinear 0, shaping 0, precoding 0, pre-emphasis 0
+  probe: tones from -276 to -276 (0.1 dBm0)
+V.32bis
+  nothing
+test_line: 291 checks, 0 failures

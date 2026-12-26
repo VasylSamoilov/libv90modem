@@ -2309,6 +2309,47 @@ typedef struct {
 } v90m_phase2_t;
 int      v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size);
 
+/* How the line and the V.34 coding of this call stand. A member with nothing
+ * to say in this call is V90M_NA.
+ *
+ * coding: data mode only (V90M_NA while no data moves), rx the far end's
+ * transmitter as our receiver runs, tx ours. rx: V.34 in either role, and
+ * the V.34 upstream of an answered V.90, x2 or K56flex call; tx: V.34 only
+ * (a PCM direction has none of these). The far transmitter was told them by
+ * our MP, ours by the far end's.
+ *
+ * probe: answering, the caller's line probing signal (L2) as we received it
+ * in the last Phase 2 that had one: V.34, V.90, V.92, x2, K56flex; V.92's
+ * short Phase 2 has none. The caller sends the tones at one level, so their
+ * levels are the response of its transmitter, the line and our codec
+ * together. Tone k is at 150 (k + 1) Hz; 900, 1200, 1800 and 2400 Hz carry
+ * no tone and are V90M_NA. */
+#define V90M_PROBE_TONES 25
+typedef struct {
+    int32_t carrier_hz10;   /* carrier frequency, 0.1 Hz */
+    int32_t trellis;        /* states of the trellis code: 16, 32 or 64 */
+    int32_t nonlinear;      /* 1: non-linear encoder on (V.34 9.7) */
+    int32_t shaping;        /* 1: expanded shaping, 0: minimum (MP bit 32) */
+    int32_t precoding;      /* 1: precoder coefficients not all zero */
+    int32_t preemph;        /* pre-emphasis filter index, 0 to 10 */
+} v90m_coding;
+typedef struct {
+    size_t      size;           /* octets filled (set by v90m_get_line) */
+    v90m_coding rx, tx;
+    int32_t     tx_pwr_red;     /* V.34: the power reduction the far end asked of us, dB */
+    int32_t     clock_ppm10;    /* the far end's symbol clock against ours as our receiver
+                                   follows it, 0.1 ppm, positive: faster */
+    int32_t     carrier_hz100;  /* the carrier's offset from carrier_hz10 by the far end's own
+                                   clock, 0.01 Hz: what the line shifted it by */
+    int32_t     probed;         /* 1: the members below are a probing's result */
+    int16_t     probe_dbm10[V90M_PROBE_TONES];  /* received level, 0.1 dBm0 */
+    int16_t     probe_snr10[V90M_PROBE_TONES];  /* signal to noise at the tone, 0.1 dB, 0..600 */
+} v90m_line;
+/* Versioned by size as v90m_get_phase2 is. Its own sizeof, or V90M_EINVAL for
+ * NULL m or l or a size under sizeof(size_t) (nothing written). Cheap; fine
+ * to read after every sample. */
+int      v90m_get_line(const v90m_t *m, v90m_line *l, size_t size);
+
 /* ------------------------------------------- start-up spectrogram (0.8.11)
  * A call's start-up as a picture: the level of 64 bands from 0 to 4000 Hz,
  * 50 times a second, for the first 20 s of what one direction of the line
@@ -2387,6 +2428,35 @@ int    v90m_spec_attach(v90m_t *m, v90m_spec_t *rx, v90m_spec_t *tx);
  * least that (else nothing is written: the size needed). 0 for s NULL. */
 #define V90M_SPEC_HDR 14
 size_t v90m_spec_write(const v90m_spec_t *s, uint8_t *buf, size_t len);
+
+/* The level of the same 64 bands now, once: for a display while a call is in
+ * data mode. The host gives its own samples to v90m_levels_put; after
+ * `slices` windows of 256 samples (one after another, 32 ms each) the
+ * levels are the mean of their powers, in lvl as v90m_spec_t's bytes, done is
+ * 1, the samples are cleared and nothing more is taken until the next
+ * v90m_levels_start. It holds levels only, one set of them, no history. The
+ * work of a window comes on the sample that fills it. Integer only; no
+ * allocation; one thread at a time per object. */
+#define V90M_LEVELS_MAX 16
+typedef struct {
+    uint8_t  done;          /* 1: lvl is the measurement asked for last */
+    uint8_t  slices, left;  /* windows asked for; still to come, 0 not measuring */
+    uint8_t  reserved0;
+    uint16_t fill;          /* samples in win */
+    uint16_t reserved1;
+    uint8_t  lvl[V90M_SPEC_BANDS];
+    uint64_t acc[V90M_SPEC_BANDS];      /* the library's, as win and work */
+    int16_t  win[256];
+    int32_t  work[256];
+} v90m_levels_t;
+/* begin a measurement of 1 to V90M_LEVELS_MAX windows (held to that); the
+ * last one's levels go. NULL: nothing */
+void   v90m_levels_start(v90m_levels_t *l, unsigned slices);
+/* n samples, 16-bit linear at 8 kHz; nothing when not measuring, l NULL, or
+ * pcm NULL with n above 0 */
+void   v90m_levels_put(v90m_levels_t *l, const int16_t *pcm, unsigned n);
+/* end a measurement under way: the samples are cleared, done stays as it is */
+void   v90m_levels_stop(v90m_levels_t *l);
 
 /* ------------------------------------- start-stop characters (V.14 basic)
  * Characters (1 start, 8 data LSB first, 1 stop, mark idle) on the bit pump
@@ -2610,6 +2680,15 @@ typedef struct {
  * V90M_HST_VIA_NONE with every value -1 and trigger V90M_HST_BY_NONE.
  * V90M_OK, or V90M_EINVAL for e or info NULL */
 int         v90m_ec_get_hst_info(const v90m_ec_t *e, v90m_hst_info *info);
+/* The manufacturer ID the far end gave of itself in its V.42 XID (Table 11c,
+ * PI 0xFF), in either role: the first of a frame, of the last frame that
+ * carried one. Its octets as received, at most max of them, go to id: any
+ * value, not a string, from the line and so not to be trusted. Returns its
+ * whole length, 0 when there was none (no XID, or one without it), 1 to
+ * V90M_REMOTE_ID_MAX; V90M_EINVAL for e NULL, or id NULL with max above 0.
+ * Kept after the link's end, until v90m_ec_reset. */
+#define V90M_REMOTE_ID_MAX 255
+int         v90m_ec_get_remote_id(const v90m_ec_t *e, uint8_t *id, size_t max);
 
 size_t      v90m_ec_write(v90m_ec_t *e, const uint8_t *data, size_t len);
 size_t      v90m_ec_write_space(const v90m_ec_t *e);

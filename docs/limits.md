@@ -1946,9 +1946,10 @@ channel"):
   `v90m_mem_size()`; only a smaller answering state (its union of engines,
   or the V.34 and Phase 2 state outside it) would.
   (`docs/history/audit-0.6.md`, Task 29.)
-- **The V.42 endpoint** (`v90m_ec_mem_size()`) is 54640 octets on x86-64
-  and 54396 on i386 and 32-bit ARM in 0.8.0 (0.7.7: 50448, 50196 and
-  50200): LAPM keeps both ends' USR HST sets between the XID and the DM,
+- **The V.42 endpoint** (`v90m_ec_mem_size()`) is 54896 octets on x86-64
+  and 54652 on i386 and 32-bit ARM, 256 of them the far end's manufacturer
+  ID (`v90m_ec_get_remote_id`); 54640 and 54396 in 0.8.0 (0.7.7: 50448,
+  50196 and 50200): LAPM keeps both ends' USR HST sets between the XID and the DM,
   the endpoint its commit window and what was agreed
   (`v90m_ec_get_hst_info`), and V.44's history goes up to 8192 octets
   (+4096 for its two directions); within `V90M_EC_MEM_SIZE` (56 KiB).
