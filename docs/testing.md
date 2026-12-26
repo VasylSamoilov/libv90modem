@@ -561,7 +561,7 @@ its transmit differs from the recording's; 0 until data mode means it was
 set up right. The recording format (companded, or linear receive with the
 `V90DLIN1` header) is in `tools/README.md`.
 
-**Fixtures.** `test/fixtures/` holds ten recordings of real calls to the
+**Fixtures.** `test/fixtures/` holds eleven recordings of real calls to the
 answering modem (and four of HST and V.92 upstream faults, with checks of
 their own), each ending 10 to 20 ms after the modem connected (the
 handshake, no user data) or where the start-up failed. `test/fixtures/fixtures.txt` lists for each the
@@ -581,6 +581,7 @@ it:
 | `ht802-move.raw.xz` | U.S. Robotics 56K FAX EXT (Sportster), behind an HT802V2 | V.34 31200 / 28800 |
 | `usrc1.raw.xz` | U.S. Robotics Courier V.Everything, FXS gateway | did not connect |
 | `usrb1.raw.xz` | U.S. Robotics Courier V.Everything, Supervisor 2.2.09 | did not connect |
+| `cxqc.raw.xz` | Conexant CX93001 (USB), `AT+PIG=0`, Quick Connect | did not connect |
 
 A fault found on a call with a real modem comes with its recording as a
 fixture and a test that fails without the fix (`CONTRIBUTING.md`).

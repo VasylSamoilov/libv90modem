@@ -25,6 +25,10 @@ and the harness's echo test): only what our answerer heard is kept, the
 sent half blanked. `replay-v92-upstall.sh` says what the replay must make
 of each.
 
+`cxqc.raw.xz` (82 KB) is a bench call of 2026-12-25 by Vasyl Samoilov, a
+Conexant CX93001 on an HT802 running v90d: 7 s of a start-up that did not
+connect, so no user data. `fixtures.txt` says what it shows.
+
 ## Recordings kept out of the tree: `make replay-extra`
 
 `courier-delay.raw.xz` (1.8 MB, the same leave) is the second recording:

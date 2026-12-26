@@ -117,7 +117,7 @@ static double up_symbol(v92a_t *p)
         if (p->us == VA_JA) {
             /* 9.5.2.1.3: stop at the next 12 bit boundary after Sd-bar */
             if (p->sdbar_seen && p->un % 12 == 0) unext(p, VA_SIL1);
-        } else if (n >= 24 && p->frpos == 0 && (cfg->dil_n > 0 ? p->ri_seen : p->ribar_seen)) {
+        } else if (n >= 24 && p->frpos == 0 && (cfg->dil_n > 0 || cfg->e1u_on_ri ? p->ri_seen : p->ribar_seen)) {
             unext(p, VA_E1U);                   /* the current CPt is complete */
         }
         break;
@@ -152,7 +152,7 @@ static double up_symbol(v92a_t *p)
     case VA_TRN1U2:
         a = two(p, v92_sgn_tx_trn(&p->sgn));
         if (p->un % 12 == 0 &&
-            (cfg->dil_n > 0 ? (p->un >= cfg->ntrn1b && p->ds == VD_DIL && p->dn >= cfg->dil_syms) : (p->ri_seen && p->un >= 24))) {
+            (cfg->dil_n > 0 ? (p->un >= cfg->ntrn1b && p->ds == VD_DIL && p->dn >= cfg->dil_syms) : ((p->ri_seen && p->un >= 24) || (cfg->cpt_early > 0 && p->un >= cfg->cpt_early)))) {
             load_frame(p, F_CPT, 0);
             unext(p, VA_CPT);
         }

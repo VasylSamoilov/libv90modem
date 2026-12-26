@@ -8,6 +8,16 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- Answering V.92: a caller that asks for no DIL and sends its CPt before our
+  Ri now gets Ri, then Ri-bar. Up to 0.10.2 that CPt took us from SCR to
+  Ri-bar with no Ri sent. The caller never sent E1u, and the call ended with
+  `P2D_ERR_REV` after a retrain it did not answer. Seen with a Conexant
+  CX93001 redialling with Quick Connect on an HT802: 6 of 6 calls failed
+  with 0.10.2, and 6 of 6 connected with this change (V.92 49333 / 25333 or
+  26666 at the start, no retrains).
+
 ## 0.10.2 (2026-12-25)
 
 One V.34 fix. Programs built against 0.9.x, 0.10.0 and 0.10.1 keep working:

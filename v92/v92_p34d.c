@@ -17,6 +17,8 @@
 #define NOISE_SYMS     1000     /* end of TRN1d: noise floor measurement */
 #define TRN_LEAD       4        /* the training receiver starts this early */
 #define TRAINED_SYMS   2400     /* no DIL: second TRN1u before Ri (9.5.1.1.13) */
+#define RI_FRAMES      134      /* no DIL: Ri before Ri-bar when CPt did not wait for Ri: 100 ms */
+#define RI_LEAST       32       /* no DIL: a CPt in before so much Ri (192 T) did not wait for it */
 #define TRN2D_FRAMES   400      /* TRN2d >= 2040 T = 340 data frames */
 #define REFINE_SYMS    2400     /* TRN2u before the design starts */
 #define RENEG_TRN2D    48       /* data frames of TRN2d in a rate renegotiation */
@@ -562,9 +564,14 @@ static void on_cpt(v92d_t *p)
     v92_cpu_to_v90(&p->cpx, &cp);
     if (p->cpx.drn == 0 || v90tx_load_cp(&p->tx, &cp) != 0) { fail(p, V92D_ERR_CPT); return; }
     p->got_cpt = 1;
-    /* 9.5.1.1.12: Ri on CPt; 9.5.1.1.13: Ri is on already, Ri-bar on CPt */
+    /* 9.5.1.1.12: Ri on CPt; 9.5.1.1.13: Ri is on already, Ri-bar on CPt.
+     * A caller that does not wait for Ri still gets it: SCR goes on until
+     * V92D_TRAIN sends Ri, then Ri-bar. So too when its CPt is in just as
+     * Ri begins: Ri-bar at once would leave it no Ri to hear */
     if (p->ja.dil.n > 0) { (void)v90tx_select(&p->tx, V90TX_RI); p->ri_sent = 1; }
-    else (void)v90tx_select(&p->tx, V90TX_RI_BAR);
+    else if (p->ri_sent && v90tx_signal(&p->tx) == V90TX_RI && v90tx_units(&p->tx) >= RI_LEAST) {
+        (void)v90tx_select(&p->tx, V90TX_RI_BAR); p->ri_sent = 2;
+    }
 }
 
 /* a CPu's or CPus's parameters are in the transmitter */
@@ -1448,8 +1455,13 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
             (void)v90tx_select(&p->tx, V90TX_RI);
             p->ri_sent = 1;
         }
+        /* no DIL, and CPt did not wait for Ri: Ri-bar after RI_FRAMES of Ri */
+        if (p->ja.dil.n == 0 && p->got_cpt && p->ri_sent == 1 && sig == V90TX_RI && v90tx_units(&p->tx) >= RI_FRAMES) {
+            (void)v90tx_select(&p->tx, V90TX_RI_BAR);
+            p->ri_sent = 2;
+        }
         if (p->got_e1u) {
-            if (p->ja.dil.n > 0) (void)v90tx_select(&p->tx, V90TX_RI_BAR);          /* 9.5.1.1.12 */
+            if (p->ri_sent != 2) (void)v90tx_select(&p->tx, V90TX_RI_BAR);          /* 9.5.1.1.12 */
             p->got_suvu = p->got_cpu = p->got_ack = p->got_e2u = 0;
             p->cpd_sent = 0; p->t_cpd = 0; p->dsn_state = 0;
             enter(p, V92D_PH4);

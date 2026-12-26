@@ -427,7 +427,10 @@ The digest the next stage works from. Clause numbers are V.92 unless noted.
      zeros); on E1u send Ri-bar and enter Phase 4.
    * no DIL (9.5.1.1.13, 9.5.2.1.10): when trained, send Ri; the analogue
      modem then sends CPt; on receiving it send Ri-bar and enter Phase 4;
-     the analogue modem ends with E1u on Ri-bar.
+     the analogue modem ends with E1u on Ri-bar. A CX93001 sends its CPt
+     without waiting for Ri: SCR then goes on until trained, and Ri goes out
+     for 100 ms before Ri-bar (Ri-bar at once if E1u comes during it). A CPt
+     that is in before 192 T of Ri counts as one that did not wait.
    CPt gives the constellations and drn for TRN2d and the Phase 4 sequences
    (`v92_cpu_to_v90` turns it into the `v90_cp_t` that `v90tx_load_cp`
    takes).
