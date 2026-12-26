@@ -313,7 +313,6 @@ typedef struct {
     ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
-    int32_t    settle;              /* ... and the part of it that is a level falling to nothing (settle_level), Q8 */
     union {
         int16_t up_eq_q14[V92D_EQ_TAPS];    /* with up_equalized */
         int16_t up_skew;            /* without: how late the caller's samples are taken, in
@@ -390,7 +389,10 @@ typedef struct {
     int32_t    b1_left;             /* bits of B1u still to come */
     int16_t    b1_bad, b1_bad_tail; /* at most 48 frames × 72 bits */
     int        b1_sym;              /* samples of the first data frame taken, -1: it has been judged */
-    int        b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
+    int16_t    b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
+    int32_t    settle;              /* the part of base_q4 that is a level falling to nothing
+                                       (settle_level), Q8 (in what was half of the two ints
+                                       above: v92d_t keeps its size) */
     int        tx_ready, rx_ready;
     int        down_rate, up_rate;  /* bit/s */
     int        in_reneg;
