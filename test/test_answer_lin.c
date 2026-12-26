@@ -366,7 +366,7 @@ int main(void)
             printf("  B1u %6.3f of a sample late, offset %3.0f: fit %d of %d, retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
                    b1u_late, b1u_offset, A.u.v92.b1u_fit, V92D_UP_EST, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up);
-            CHECK(l.snr >= c.snr - 20);
+            CHECK(l.snr >= c.snr - 20);                 /* (24 noise seeds: 1.5 dB less at worst) */
         }
         b1u_late = b1u_offset = 0;
         /* a slow clock error looks like a small constant one over the few

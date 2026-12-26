@@ -738,7 +738,9 @@ int main(int argc, char **argv)
         want = rec_sent(&r, i);
         /* the echo cancellers take what was really sent as their reference
          * once data moves (V.34, V.92, V.FC): this modem's data are not
-         * the recording's. V.FC's canceller takes the sample before */
+         * the recording's. V.92's from Phase 4 on: our CPd holds the filter we
+         * designed, whose last bits need not be the recording's either.
+         * V.FC's canceller takes the sample before */
         rec_tx_prev = rec_tx;
         rec_tx = (int16_t)v90_octet_linear(opt_alaw, want);
         rec_tx_vfc = i > 0 && a->phase == ANS_VFC && a->connected;

@@ -1725,7 +1725,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 
     case V92D_JD:
         /* 9.5.1.1.6 to .8: Su, its reversal, then Jp with the phase */
-        r = v92_p6_tick(&p->p6, x, RU_FLOOR);
+        r = v92_su_tick(&p->p6, x, RU_FLOOR);
         if (p->jd_blk >= 0) jd_learn(p, x, r != 0);
         if (r & V92_P6_REV) {
             int n;
@@ -1746,12 +1746,13 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
         break;
 
     case V92D_JP:
-        r = v92_p6_tick(&p->p6, x, RU_FLOOR);
+        r = v92_su_tick(&p->p6, x, RU_FLOOR);
         if ((r & V92_P6_REV) && sig == V90TX_JP) {
             /* 9.5.1.1.9: Jp' after the current Jp; the DIL or SCR follow by themselves */
             (void)v90tx_select(&p->tx, V90TX_JP_PRIME);
             p->trn_at = p->now - V92_P6_REV_LAG + 24 - TRN_LEAD;
             p->got_cpt = p->got_e1u = p->ri_sent = 0;
+            v92_p6_init(&p->p6);                                     /* from here on it is Ru that may come */
             enter(p, V92D_TRAIN);
         } else if ((int64_t)p->t > MS(T_SU_MS) + p->cfg.rtd) {
             retrain(p, 1);

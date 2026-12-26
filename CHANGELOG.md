@@ -56,6 +56,11 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
   `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
   `V90M_V34_PRECODING_ON` is the default. No struct changes size.
+- V.92: answering, the change from Su to its inverse was missed in many calls,
+  and 2.5 s later we retrained to V.90. With it comes a slip of half a symbol,
+  after which the signal's part at 4000 Hz can hide the change, depending on how
+  the two clocks stand. A U.S. Robotics modem behind an HT802 lost V.92 so in 14
+  of 24 recorded calls. The change is now looked for without that part.
 
 ## 0.10.3 (2026-12-26)
 

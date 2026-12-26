@@ -1,9 +1,9 @@
-  Ja 00040: V.92, 50666 bit/s down, 32000 up, data at 8.79 s
-  Ja 00040, V90M_OPT_V92_UP_LC: V.92, 50666 bit/s down, 32000 up, data at 8.79 s
-  Ja 08000: V.90, 50666 bit/s down, 28800 up, data at 13.22 s
-    record 1: v92_no_rate, retrain (ours) at 8052 ms in V.92 (V.92), 0/0 bit/s, snr 29.6 dB
-  Ja 40000: V.90, 50666 bit/s down, 28800 up, data at 12.77 s
-    record 1: v92_no_rate, retrain (ours) at 7600 ms in V.92 (V.92), 0/0 bit/s, snr 29.9 dB
-  Ja 08000, V90M_OPT_V92_UP_LC: V.90, 50666 bit/s down, 28800 up, data at 12.77 s
-    record 1: v92_no_rate, retrain (ours) at 7600 ms in V.92 (V.92), 0/0 bit/s, snr 29.9 dB
+  Ja 00040: V.92, 50666 bit/s down, 32000 up, data at 8.41 s
+  Ja 00040, V90M_OPT_V92_UP_LC: V.92, 50666 bit/s down, 32000 up, data at 8.41 s
+  Ja 08000: V.90, 50666 bit/s down, 28800 up, data at 12.84 s
+    record 1: v92_no_rate, retrain (ours) at 7666 ms in V.92 (V.92), 0/0 bit/s, snr 28.6 dB
+  Ja 40000: V.90, 50666 bit/s down, 28800 up, data at 12.39 s
+    record 1: v92_no_rate, retrain (ours) at 7214 ms in V.92 (V.92), 0/0 bit/s, snr 28.3 dB
+  Ja 08000, V90M_OPT_V92_UP_LC: V.90, 50666 bit/s down, 28800 up, data at 12.39 s
+    record 1: v92_no_rate, retrain (ours) at 7214 ms in V.92 (V.92), 0/0 bit/s, snr 28.3 dB
 test_v92_norate: 37 checks, 0 failures
