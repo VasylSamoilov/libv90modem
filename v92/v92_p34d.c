@@ -249,7 +249,7 @@ static void upstream_start(v92d_t *p, int32_t m)
 {
     if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
-    p->base_q4 = 0; p->up_scale = 0;
+    p->base_q4 = 0; p->alt_q4 = 0; p->up_scale = 0;
     p->lv_n = 0; p->lv_sum = p->lv_last = 0;
     p->bh_n = p->bh_held = 0; p->bh_err = p->bh_slow = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
@@ -624,7 +624,7 @@ static void up_measure(v92d_t *p, int32_t k0)
         v92_dec_any_start(&p->dec);
         p->up_equalized = 1;
         p->data_k = k0;
-        p->base_q4 = 0;
+        p->base_q4 = 0; p->alt_q4 = 0;
         p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
         return;
     }
@@ -639,7 +639,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
             p->sk_acc = p->eq.up_skew * 256; p->sk_es = p->sk_ss = 0; p->sk_n = 0;
             p->data_k = k0;
-            p->base_q4 = off * 16;
+            p->base_q4 = off * 16; p->alt_q4 = 0;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
             return;
         }
@@ -660,7 +660,7 @@ static void up_measure(v92d_t *p, int32_t k0)
     p->up_scale = c;
     p->m_b1u -= V92_DFRAME * p->b1_leads;
     p->data_k = p->m_b1u + p->dsn.dly;
-    p->base_q4 = 0;
+    p->base_q4 = 0; p->alt_q4 = 0;
     p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
     p->b1_sym = 0; p->b1_zero = 0; p->b1_leads = 0;
 }
@@ -983,6 +983,23 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
     if (a >= h) return 0;
     if (a > h / 2) st = st * 2 * (h - a) / h;
     return (int32_t)st;
+}
+
+/* A component at 4000 Hz adds to one symbol what it takes from the next. Its
+ * size drifts as the baseline does. With linear samples it is followed too,
+ * by 1/8 of each error, up to 3/8 of the spacing: at half a spacing it could
+ * settle with every other symbol one point off. */
+static int32_t alt_part(const v92d_t *p, int32_t k) { return (k & 1 ? -p->alt_q4 : p->alt_q4) >> 4; }
+
+/* k: the symbol's sample, e: its error, h: half the spacing */
+static void alt_step(v92d_t *p, int32_t k, int32_t e, int32_t h)
+{
+    int32_t most = h * 12;      /* 3/4 of h in Q4 */
+    if (e > h) e = h;
+    if (e < -h) e = -h;
+    p->alt_q4 += (k & 1 ? -e : e) * 2;
+    if (p->alt_q4 > most) p->alt_q4 = most;
+    if (p->alt_q4 < -most) p->alt_q4 = -most;
 }
 
 /* Whether the decisions are guesses, for the baseline follower (linear samples
@@ -2031,7 +2048,7 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                  * (trn.sb is free in data mode: v92_trn_resume fills it
                  * again before the training receiver reads it) */
                 p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4);
-                y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k)) - (p->base_q4 >> 4);
+                y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k)) - (p->base_q4 >> 4) - alt_part(p, p->data_k);
                 p->data_k++;
                 eta = v92_dec_put(&p->dec, y, &tent);
                 i = p->dec.i_in == 0 ? V92_DFRAME - 1 : p->dec.i_in - 1;    /* the interval of tent */
@@ -2042,6 +2059,8 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 if (!p->up_equalized && !p->cd_quiet &&
                     !(p->state == V92D_DATA && p->rx_ready && base_held(p, y - tent, half_gap(row))))
                     p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
+                if (p->cfg.rx_linear && !p->up_equalized && !p->cd_quiet)
+                    alt_step(p, p->data_k - 1, y - tent, half_gap(row));
                 if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) {
                     on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q);
                     if (p->cfg.rx_linear) {

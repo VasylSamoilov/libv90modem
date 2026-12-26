@@ -169,8 +169,8 @@ answer tone at 5.567 s in the recording; the modem starts 0.200 s before it
  21.792 s    modem connected 1 moving 1 retraining 0
  21.792 s    V.92 state 9 (error 0), 40000 bit/s up, 54666 down, PCM upstream offered; peak1 929, Jp frac 57088
       v92  11.40 s state  9 (error 0)  line    2937 rms -> after the canceller    2923 rms (-0.0 dB), echo delay 262, mu -1
-          receiver: quality 418, bad frames 0, up 40000 bit/s, down 54666 bit/s, renegotiations 0, rate drops 0, B1u level 7919087, quiet blocks 0
-modulation 7, 54666 bit/s down, 40000 up, SNR 58.9 dB, round trip 274, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
+          receiver: quality 444, bad frames 0, up 40000 bit/s, down 54666 bit/s, renegotiations 0, rate drops 0, B1u level 7919087, quiet blocks 0
+modulation 7, 54666 bit/s down, 40000 up, SNR 58.7 dB, round trip 274, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
   second 8: 565 samples differ
   second 10: 521 samples differ
   second 21: 150 samples differ

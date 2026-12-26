@@ -32,7 +32,7 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
   `V90M_V34_PRECODING_ON` is the default. No struct changes size.
 
-`v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
+`v90m_mem_size()` is 512 octets more, under `V90M_MEM_SIZE` as before.
 
 - V.92: in data mode the echo canceller and the timing correction follow the
   line, on the error of each decision. Both stayed as the start-up left them.
@@ -48,10 +48,14 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   decisions are guesses the baseline is now held where it was before. Should it
   still settle wrong, the mean of the caller's symbols shows it, and it is put
   right within a second.
+- V.92: in data mode a component at 4000 Hz, an error that changes sign with
+  every symbol, is followed as the baseline is. It took up to half of the margin
+  in some start-ups with a CX93001, and B1u was then received with errors
+  (`V92D_ERR_B1`, V.90 after the retrain).
 - V.92: the prefilter sent to the caller has 64 taps, not 128. A CX93001 does
   not hold coefficient 64 at the zero it is sent, and what it puts there
   disturbs data mode near 48000 bit/s.
-- A recording of such a call with a Conexant CX93001 is a new test fixture.
+- Recordings of two such calls with a Conexant CX93001 are new test fixtures.
 
 ## 0.10.3 (2026-12-26)
 

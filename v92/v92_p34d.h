@@ -312,6 +312,7 @@ typedef struct {
     int16_t    jd_blk;              /* ... quiet blocks so far; -1 = not learning */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */
+    int32_t    alt_q4;              /* ... and what lies under them with alternating sign (alt_step), Q4 */
     union {
         int16_t up_eq_q14[V92D_EQ_TAPS];    /* with up_equalized */
         int16_t up_skew;            /* without: how late the caller's samples are taken, in

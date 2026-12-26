@@ -184,5 +184,5 @@ the modem starts at sample 0 of the recording (0.000 s); times are the recording
  17.533 s    V.42 state 0, retrains 0, p34 state 0
  17.533 s    modem connected 1 moving 1 retraining 0
  17.533 s    V.92 state 9 (error 0), 48000 bit/s up, 52000 down, PCM upstream offered; peak1 965, Jp frac 47872
-modulation 7, 52000 bit/s down, 48000 up, SNR 55.9 dB, round trip 264, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
+modulation 7, 52000 bit/s down, 48000 up, SNR 56.0 dB, round trip 264, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
 140400 samples; after the answer our transmit differs from the recording in 0 (first at -0.000 s)
