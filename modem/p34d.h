@@ -276,5 +276,9 @@ int     p34d_cleardown(p34d_t *p);
 /* From data mode or a rate renegotiation: retrain (9.5.1.1). The state goes
  * to P34_RETRAIN. Returns 0, or -1 when the call is not that far. */
 int     p34d_retrain(p34d_t *p);
+/* The upstream rates (bit k: 4800 + 2400 k) that the caller's last CP
+ * enables, our ceiling (cfg.max_up_rate) allows and sym_rate carries (V.34
+ * Table 8); 0: none, or no CP yet */
+unsigned p34d_peer_rates_at(const p34d_t *p, int sym_rate);
 
 #endif

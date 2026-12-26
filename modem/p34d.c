@@ -137,6 +137,18 @@ static void seq_reset(p34d_t *p, int want_cp)
     p->fn = 0; p->sh.ones = 0; p->want_cp = want_cp;
 }
 
+unsigned p34d_peer_rates_at(const p34d_t *p, int sym_rate)
+{
+    unsigned m = 0, k;
+    for (k = 0; k < 13; k++) {
+        v34_map_t map;
+        unsigned rate = 4800u + 2400u * k;
+        if (p->cfg.max_up_rate && rate > (unsigned)p->cfg.max_up_rate) break;
+        if (((p->peer_up_rates >> k) & 1) && v34_map_params((unsigned)sym_rate, rate, 0, &map) == 0) m |= 1u << k;
+    }
+    return m;
+}
+
 /* highest upstream rate both sides enable, not above drn * 2400; 0 if none */
 static int pick_up_rate(const p34d_t *p, int drn)
 {
