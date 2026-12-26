@@ -166,6 +166,9 @@ typedef struct {
     uint8_t hst_comp;
     v42lapm_hst_t hst_theirs, hst_ours;
     int hst_sent, hst_dm, hst_sabme;
+    /* the manufacturer ID (V.42 Table 11c, PI 0xFF) of the far end's last
+     * XID that carried one, octets as received; peer_id_len 0: none */
+    uint8_t peer_id_len, peer_id[255];
 
     /* received information awaiting the user (one I frame) */
     uint8_t hold[V42_MAX_N401];

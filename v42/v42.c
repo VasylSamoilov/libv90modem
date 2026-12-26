@@ -1347,6 +1347,20 @@ void v42ec_get_hst_info(const v42ec_t *e, v42ec_hst_info_t *h)
     *h = e->hinfo;
 }
 
+int v42ec_get_remote_id(const v42ec_t *e, const uint8_t **id)
+{
+    static const uint8_t hst[3] = { 'H', 'S', 'T' };
+    *id = NULL;
+    if (e->protocol != V42EC_PROTO_MNP) {
+        if (e->l.lapm.peer_id_len) *id = e->l.lapm.peer_id;
+        return e->l.lapm.peer_id_len;
+    }
+    /* MNP-HST has taken LAPM's place; the XID that agreed it carried this ID */
+    if (e->hinfo.via != V42EC_HST_VIA_XID) return 0;
+    *id = hst;
+    return (int)sizeof hst;
+}
+
 /* the compression the XID agreed and the codec's counts: LAPM's fields; over
  * MNP-HST (#66), whose state has taken the union's place, the codec's own
  * (only a direction that started is agreed there: one refused released) */

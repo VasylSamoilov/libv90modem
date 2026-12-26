@@ -225,6 +225,8 @@ typedef struct {
     /* the USR HST set (v42lapm_hst_t); hst_f1 -1 when absent */
     int hst, hst_c0, hst_f1;
     uint8_t hst_flags, hst_rates;
+    /* the first manufacturer ID, inside the frame; mfr_len 0 when absent */
+    uint8_t mfr_len; const uint8_t *mfr;
 } xid_t;
 
 static uint32_t be_value(const uint8_t *p, int n)
@@ -263,7 +265,8 @@ static int pv_int(uint32_t v)
  * by its set identifier: 0x40 "V44" opens V.44's, 0xFF (Table 11c's
  * manufacturer ID) with exactly "HST" opens USR's HST set (0xC0 of PL 2,
  * 0xF1 of PL 1 or more read in it only), any other 0xFF closes both.
- * Parameters of other sets are passed over. */
+ * Parameters of other sets are passed over. The first 0xFF's value is
+ * kept as the far end's manufacturer ID, whatever it says. */
 static void parse_user(const uint8_t *p, int len, xid_t *x)
 {
     int pos = 0, in_hst = 0, in_v44 = 0;
@@ -284,6 +287,7 @@ static void parse_user(const uint8_t *p, int len, xid_t *x)
             /* a manufacturer's set: USR's "HST", or another (passed over) */
             in_hst = pl == 3 && pv[0] == 'H' && pv[1] == 'S' && pv[2] == 'T';
             if (in_hst) x->hst = 1;
+            if (!x->mfr_len) { x->mfr = pv; x->mfr_len = (uint8_t)pl; }
             in_v44 = 0;
         } else if (in_hst) {
             if (pi == 0xC0 && pl == 2) { x->hst_c0 = 1; x->hst_flags = pv[0]; x->hst_rates = pv[1]; }
@@ -497,6 +501,13 @@ static void v44_take(v42lapm_t *l, const xid_t *x, int answering)
     l->v44_n8_tx = imin(p3r, p3_tx);
 }
 
+static void keep_peer_id(v42lapm_t *l, const xid_t *x)
+{
+    if (!x->mfr_len) return;
+    memcpy(l->peer_id, x->mfr, x->mfr_len);
+    l->peer_id_len = x->mfr_len;
+}
+
 static void rx_xid_cmd(v42lapm_t *l, const uint8_t *info, int len)
 {
     xid_t x;
@@ -504,6 +515,7 @@ static void rx_xid_cmd(v42lapm_t *l, const uint8_t *info, int len)
 
     if (l->state != V42LAPM_IDLE && l->state != V42LAPM_CONNECTED) return;
     if (parse_xid(info, len, &x) != 0) return;
+    keep_peer_id(l, &x);
     if (l->state == V42LAPM_IDLE) {
         if (comp_values_bad(&x) || v44_values_bad(&x)) { terminate(l, V42LAPM_R_NEGOTIATION); return; }
         /* the initiator's transmit direction is our receive direction */
@@ -625,6 +637,7 @@ static void rx_xid_resp(v42lapm_t *l, const uint8_t *info, int len)
 
     if (l->state != V42LAPM_NEGOTIATING) return;
     if (parse_xid(info, len, &x) != 0) return;
+    keep_peer_id(l, &x);
     /* our USR set sent (v42lapm_hst_allow): theirs read; HST in their
      * flags and the opening rate in common: our DM in the SABME's place,
      * the endpoint's commit once it is handed out (the HST-XID path as
