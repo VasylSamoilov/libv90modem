@@ -100,7 +100,7 @@ int v92d_init(v92d_t *p, const v92d_cfg *cfg)
     ec_init(&p->ec); p->ec_mu = -1;
     p->b1u_fit = -1;
     tonedet_init(&p->tone_a, TONEDET_2400);     /* Tone A for more than 50 ms (9.7.1.2) */
-    v92_p6_init(&p->p6);
+    v92_p6_init(&p->p6, 0);
     /* Table 21: Jd as in V.90 with bits 47 and 48 zero */
     p->jd.rates = cfg->down_rates ? cfg->down_rates : ((1u << V90_NUM_RATES) - 1);
     p->jd.cp16_train = 0; p->jd.cp16_reneg = 0; p->jd.max_ld = 3;
@@ -1463,7 +1463,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 
     case V92D_MD:
         /* Ru-bar ends 24 - LAG symbols from the reversal; then MD; listen again a little early */
-        if ((int64_t)p->t >= 20 + p->cfg.md_len * 276 - 48) { v92_p6_init(&p->p6); p->state = V92D_WAIT_RU; }
+        if ((int64_t)p->t >= 20 + p->cfg.md_len * 276 - 48) { v92_p6_init(&p->p6, 0); p->state = V92D_WAIT_RU; }
         break;
 
     case V92D_TRN1U:
@@ -1506,7 +1506,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
                 p->q_quiet = (uint32_t)(p->acc.p3.nq / p->nz_n);
                 p->echo_rms = isqrt_u64((uint64_t)(p->acc.p3.ne / p->nz_n));
                 (void)v90tx_select(&p->tx, V90TX_JD);                   /* 9.5.1.1.4 */
-                v92_p6_init(&p->p6); p->revs = 0;
+                v92_p6_init(&p->p6, 1); p->revs = 0;
                 enter(p, V92D_JD);
             }
         }
@@ -1540,6 +1540,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
             (void)v90tx_select(&p->tx, V90TX_JP_PRIME);
             p->trn_at = p->now - V92_P6_REV_LAG + 24 - TRN_LEAD;
             p->got_cpt = p->got_e1u = p->ri_sent = 0;
+            v92_p6_init(&p->p6, 0);                                     /* from here on it is Ru that may come */
             enter(p, V92D_TRAIN);
         } else if ((int64_t)p->t > MS(T_SU_MS) + p->cfg.rtd) {
             retrain(p, 1);
@@ -1694,7 +1695,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
         if (sig == V90TX_DATA) p->tx_ready = 1;
         if (p->tx_ready && p->rx_ready) {
             if (p->in_reneg) { p->renegs++; p->in_reneg = 0; }
-            v92_p6_init(&p->p6); p->cd_idle = 0;
+            v92_p6_init(&p->p6, 0); p->cd_idle = 0;
             enter(p, V92D_DATA);
             hd_init(p);
             if (p->cfg.up_slip) slip_init(p);

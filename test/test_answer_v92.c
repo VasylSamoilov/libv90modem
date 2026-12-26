@@ -791,14 +791,15 @@ int main(void)
         /* RMS 80: the raise's design comes back 1333 short (30666 of
          * 32000), which is left as it is: a second renegotiation for it
          * (0.9.0 #31's first try) gave 32000 at 37.9 s but 7 % fewer bits
-         * over the 50 s; more bits than without the rate-up */
+         * over the 50 s; more bits than without the rate-up (24 noise seeds:
+         * 6 % on average, 1 % fewer on the worst) */
         {
             burst_t off;
             noise_burst(80, 5, 800, 0, 50, 0, &off);
             noise_burst(80, 5, 800, 0, 50, 1, &o);
             CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.renegs, 2); CHECK_EQ_I(o.retrains, 0);
             CHECK(o.up1 > o.low && o.up1 < o.up0 && o.up1 + 4000 > o.up0); CHECK_EQ_I(o.bad, 0);
-            CHECK(o.all > off.all + off.all / 20);
+            CHECK(o.all > off.all);
         }
         /* bursts every 20 s: one raise the next burst takes down again,
          * then the doubled wait outlasts the bursts */

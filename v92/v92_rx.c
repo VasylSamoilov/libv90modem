@@ -10,30 +10,30 @@
  * (the rest of an echo with a long tail, reading 53) is not, although it
  * repeats after 6 samples as well as after any other few.
  *
- * All of it is looked for in the mean of two neighbouring samples, which has
- * nothing left at 4000 Hz. Su turns into its inverse with a slip of half a
+ * Su is looked for in the mean of two neighbouring samples, which has nothing
+ * left at 4000 Hz. It turns into its inverse with a slip of half a
  * symbol (24.5T, 9.5.2.1.7). That turns its line at 1333 Hz by 180 +- 30
  * degrees, but the one at 4000 Hz, half the sampling rate, by 90: sampled, it
  * keeps its sign or changes it, as the clocks happen to stand. Where it keeps
  * it, x(n) = -x(n - 6) does not hold for the two together. The one mean across
  * the change still has some of it, so the inverse is told by the five after. */
 
-void v92_p6_init(v92_p6_t *d) { memset(d, 0, sizeof *d); }
+void v92_p6_init(v92_p6_t *d, int su) { memset(d, 0, sizeof *d); d->su = (uint8_t)(su != 0); }
 
 int v92_p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms)
 {
 #define X(k) ((int64_t)d->x[(d->pos - (k)) & 63])     /* int64: 2 x(n) x(n-6) at full scale passes int32 */
     int64_t fl = (int64_t)floor_rms * floor_rms * 2;
-    int r = 0;
+    int r = 0, w = d->su ? 5 : 6;
     d->pos = (uint8_t)((d->pos + 1) & 63);
-    d->x[d->pos] = (int16_t)(((int32_t)x + d->last) >> 1);
+    d->x[d->pos] = d->su ? (int16_t)(((int32_t)x + d->last) >> 1) : x;
     d->last = x;
     d->c48 += 2 * (X(0) * X(6) - X(48) * X(54));
     d->e48 += X(0) * X(0) - X(48) * X(48) + X(6) * X(6) - X(54) * X(54);
     d->a48 += 2 * (X(0) * X(3) - X(48) * X(51));
     d->e3  += X(0) * X(0) - X(48) * X(48) + X(3) * X(3) - X(51) * X(51);
-    d->c5  += 2 * (X(0) * X(6) - X(5) * X(11));
-    d->e5  += X(0) * X(0) - X(5) * X(5) + X(6) * X(6) - X(11) * X(11);
+    d->cw  += 2 * (X(0) * X(6) - X(w) * X(w + 6));
+    d->ew  += X(0) * X(0) - X(w) * X(w) + X(6) * X(6) - X(w + 6) * X(w + 6);
 #undef X
     if (d->hold) d->hold--;
     else if (d->c48 * 4 > d->e48 * 3 && d->e48 > 48 * fl && -d->a48 * 4 > d->e3 * 3) { if (d->run < 255) d->run++; }
@@ -41,7 +41,7 @@ int v92_p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms)
     if (d->run >= 12) d->armed = 1;
     if (d->armed) {
         r = V92_P6_ON;
-        if (d->c5 * 2 < -d->e5 && d->e5 > 5 * fl) { r = V92_P6_REV; d->armed = 0; d->run = 0; d->hold = 48; }
+        if (d->cw * 2 < -d->ew && d->ew > w * fl) { r = V92_P6_REV; d->armed = 0; d->run = 0; d->hold = d->su ? 48 : 0; }
         else if (d->run == 0 && d->c48 * 4 < d->e48) d->armed = 0;     /* it went away */
     }
     return r;
