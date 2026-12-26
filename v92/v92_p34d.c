@@ -250,6 +250,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->up_scale = 0;
+    p->lv_n = 0; p->lv_sum = p->lv_last = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
@@ -927,7 +928,7 @@ static uint32_t qvar(const v92d_t *p, int32_t a)
  *     falls linearly to nothing at half the spacing.
  * Where the errors are small (the baseline followed, the decisions right)
  * this is the plain eighth. With a linear codec (cfg.rx_linear) it is the
- * plain eighth always: no quantiser, and on the real calls recorded so (106,
+ * plain eighth, of half a spacing at most: no quantiser, and on the real calls recorded so (106,
  * v90d's HT802) the second rule moved the modulus decoder's flagged frames
  * both ways (8 recordings x configurations one more, 15 one fewer) and
  * changed no decoded bit: it is not taken where it was not shown to help. */
@@ -957,6 +958,11 @@ static uint32_t q_at(const v92d_t *p, int32_t tent)
     return qvar(p, p->up_scale == 0 || p->up_scale == UP_UNITY ? tent : tent * UP_UNITY / p->up_scale);
 }
 
+/* With linear samples: half the spacing of the points. An error beyond it
+ * comes from a sample outside the outermost point, a click on the line, and
+ * says nothing about the echo, the timing or the baseline. */
+static int32_t half_gap(v92_row_t r) { return r.lc > 1 ? (r.pt[1] - r.pt[0]) / 2 : 0; }
+
 /* (q: the quantiser's variance at tent, q_at's) */
 static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, int eta, uint32_t q)
 {
@@ -964,7 +970,10 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
     int32_t h, a = e < 0 ? -e : e;
     uint32_t nz = p->noise > 0 ? p->noise : 1;
     int64_t st = (int64_t)e * 2;
-    if (p->cfg.rx_linear) return (int32_t)st;
+    if (p->cfg.rx_linear) {
+        h = half_gap(r);
+        return h && a > h ? (e < 0 ? -h : h) * 2 : (int32_t)st;
+    }
     lc = r.lc;
     if (e > 0) h = eta < lc - 1 ? (row_point(r, eta + 1) - tent) / 2 : INT32_MAX;
     else h = eta > -lc ? (tent - row_point(r, eta - 1)) / 2 : INT32_MAX;
@@ -973,6 +982,28 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
     if (a >= h) return 0;
     if (a > h / 2) st = st * 2 * (h - a) / h;
     return (int32_t)st;
+}
+
+/* The baseline follower takes its own decisions for right. After a burst of
+ * wrong ones it can come to rest a whole number of spacings off: every symbol
+ * is then on a point, the error is small, and all bits are wrong. The caller's
+ * symbols have no mean, so the mean of y shows that. Over LV_BLK symbols it is
+ * a few units on the recorded calls. Two blocks in a row with the same mean
+ * beyond half a spacing put the baseline right. Linear samples only. */
+#define LV_BLK 2048
+static void level_check(v92d_t *p, int32_t y, int32_t half)
+{
+    int32_t m, d;
+    if (!p->cfg.rx_linear || !half) return;
+    p->lv_sum += y;
+    if (++p->lv_n < LV_BLK) return;
+    m = p->lv_sum / LV_BLK;
+    d = m - p->lv_last;
+    p->lv_sum = 0; p->lv_n = 0; p->lv_last = m;
+    if ((m > half || m < -half) && d < half / 2 && d > -half / 2) {
+        p->base_q4 += m * 16;
+        p->lv_last = 0;
+    }
 }
 
 /* The decisions' watch, once a data mode symbol (e = y - tent, as for
@@ -1931,8 +1962,14 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
                 if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) {
                     on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q);
-                    echo_follow(p, y - tent);
-                    skew_follow(p, p->data_k - 1, y - tent);
+                    if (p->cfg.rx_linear) {
+                        int32_t h = half_gap(row);
+                        if (y - tent <= h && tent - y <= h) {
+                            echo_follow(p, y - tent);
+                            skew_follow(p, p->data_k - 1, y - tent);
+                        }
+                        level_check(p, y, h);
+                    }
                 }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;

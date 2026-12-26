@@ -388,8 +388,8 @@ int v92_dsn_step(v92_dsn_t *d)
          * the training level, and the data signal may run at that power
          * (est_lf of V92_DSN_LF_REF; above LC the low frequencies of the final
          * trial, ST_VERIFY).
-         * And the echo that the frozen
-         * canceller leaves under a data signal: 34 dB below the echo, a
+         * And the echo that the canceller (frozen in data mode with G.711
+         * receive) leaves under a data signal: 34 dB below the echo, a
          * figure from the simulated calls, where the decoder's error at
          * the smallest points was larger than noise floor, quantiser and
          * estimate explain. */

@@ -740,7 +740,7 @@ delivered).
 - **V.92 upstream: what the caller's prefilter held when Ru began.** V.92
   begins Ru on a data frame boundary (9.8.2.1.1). The symbols reach the
   digital modem through the prefilter `dsn.dly` samples later (some 116
-  on the simulator's lines), and Ru, sent in their place, cuts that tail
+  on the simulator's lines, 61 with linear receive), and Ru, sent in their place, cuts that tail
   off: about `dly` / 12 data frames (10 at 32000 bit/s, 480 bits) never
   reach the line. Inherent to Ru on a frame boundary; neither end can
   recover them. The answering modem then delivers the frames its decoder
