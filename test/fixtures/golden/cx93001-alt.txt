@@ -1,0 +1,191 @@
+recording: 16-bit linear receive, 140320 samples
+the modem starts at sample 0 of the recording (0.000 s); times are the recording's
+  0.000 s  modem phase V8 (V.34 engine state 0 error 0)
+  0.000 s    V.8 state 0
+  0.000 s    V.42 state -1, retrains 0, p34 state 0
+  0.000 s    modem connected 0 moving 0 retraining 0
+  0.200 s    V.8 state 1
+  2.001 s    V.8 state 2
+  CM heard: call function 6, modes 0x141a (3 octets), pcm 0x01, protocol 0x01, access 0x00
+  JM sent : call function 6, modes 0x101a (3 octets), pcm 0x02, protocol 0x01, access 0x04
+  2.774 s    V.8 state 3
+  2.849 s  modem phase P2 (V.34 engine state 0 error 0)
+  2.849 s    Phase 2 INFO0 (error 0)
+  2.973 s    Phase 2 WAIT_REV1 (error 0)
+  3.057 s    Phase 2 REPLY1 (error 0)
+  3.092 s    Phase 2 WAIT_REV2 (error 0)
+  3.170 s    Phase 2 PROBE_RX (error 0)
+  3.799 s    Phase 2 WAIT_REV3 (error 0)
+  3.911 s    Phase 2 REPLY3 (error 0)
+  3.951 s    Phase 2 L1 (error 0)
+  4.111 s    Phase 2 L2 (error 0)
+  4.351 s    Phase 2 INFO1D (error 0)
+  4.540 s    Phase 2 WAIT_INFO1A (error 0)
+  4.712 s  modem phase P3X (V.34 engine state 0 error 0)
+  4.712 s    V.92 heard: Ja 0 CPt 0 E1u 0 SUVu 0 CPu 0 ack 0 E2u 0; design 0 (0 steps); sending signal 0
+  4.712 s    V.92 state 0 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 0, Jp frac 0
+  4.833 s    V.92 state 2 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 0, Jp frac 0
+      v92   0.20 s state  2 (error 0)  line    1952 rms -> after the canceller    1952 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   0.40 s state  2 (error 0)  line    2314 rms -> after the canceller    2314 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   0.60 s state  2 (error 0)  line    2309 rms -> after the canceller    2309 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   0.80 s state  2 (error 0)  line    2275 rms -> after the canceller    2275 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   1.00 s state  2 (error 0)  line    2288 rms -> after the canceller    2288 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   1.20 s state  2 (error 0)  line    2306 rms -> after the canceller    2306 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   1.40 s state  2 (error 0)  line    2309 rms -> after the canceller    2309 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   1.60 s state  2 (error 0)  line    2341 rms -> after the canceller    2341 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   1.80 s state  2 (error 0)  line    2354 rms -> after the canceller    2354 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   2.00 s state  2 (error 0)  line    2356 rms -> after the canceller    2356 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   2.20 s state  2 (error 0)  line    2362 rms -> after the canceller    2362 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   2.40 s state  2 (error 0)  line    2400 rms -> after the canceller    2400 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+  7.268 s    V.92 heard: Ja 1 CPt 0 E1u 0 SUVu 0 CPu 0 ack 0 E2u 0; design 0 (0 steps); sending signal 0
+  7.268 s    V.92 state 3 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 0
+      v92   2.60 s state  3 (error 0)  line    2420 rms -> after the canceller    2420 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   2.80 s state  3 (error 0)  line    1190 rms -> after the canceller    1190 rms (0.0 dB), echo delay 0, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   3.00 s state  3 (error 0)  line     625 rms -> after the canceller     503 rms (-1.9 dB), echo delay 262, mu 0
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   3.20 s state  3 (error 0)  line     505 rms -> after the canceller      49 rms (-20.2 dB), echo delay 262, mu 0
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   3.40 s state  3 (error 0)  line     555 rms -> after the canceller      12 rms (-33.5 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+  8.207 s    V.92 state 4 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 0
+      v92   3.60 s state  4 (error 0)  line     545 rms -> after the canceller       9 rms (-36.0 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   3.80 s state  4 (error 0)  line     709 rms -> after the canceller       5 rms (-42.9 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   4.00 s state  4 (error 0)  line     658 rms -> after the canceller       7 rms (-39.6 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   4.20 s state  4 (error 0)  line     513 rms -> after the canceller       7 rms (-37.9 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   4.40 s state  4 (error 0)  line     566 rms -> after the canceller       6 rms (-38.8 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   4.60 s state  4 (error 0)  line     658 rms -> after the canceller       6 rms (-40.2 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   4.80 s state  4 (error 0)  line     490 rms -> after the canceller       6 rms (-38.5 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   5.00 s state  4 (error 0)  line     706 rms -> after the canceller       5 rms (-43.4 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   5.20 s state  4 (error 0)  line     627 rms -> after the canceller       6 rms (-40.9 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   5.40 s state  4 (error 0)  line     492 rms -> after the canceller       6 rms (-38.8 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   5.60 s state  4 (error 0)  line     597 rms -> after the canceller       5 rms (-41.2 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   5.80 s state  4 (error 0)  line     583 rms -> after the canceller       5 rms (-40.8 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   6.00 s state  4 (error 0)  line     518 rms -> after the canceller       8 rms (-36.7 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   6.20 s state  4 (error 0)  line     563 rms -> after the canceller       6 rms (-39.3 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   6.40 s state  4 (error 0)  line     483 rms -> after the canceller       5 rms (-39.3 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   6.60 s state  4 (error 0)  line     948 rms -> after the canceller       5 rms (-45.9 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   6.80 s state  4 (error 0)  line     637 rms -> after the canceller       6 rms (-41.2 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   7.00 s state  4 (error 0)  line     536 rms -> after the canceller       6 rms (-39.0 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   7.20 s state  4 (error 0)  line     585 rms -> after the canceller       5 rms (-41.5 dB), echo delay 262, mu 3
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 11.996 s    V.92 state 5 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
+ 12.047 s    V.92 state 6 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
+      v92   7.40 s state  6 (error 0)  line    1936 rms -> after the canceller    1864 rms (-0.3 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   7.60 s state  6 (error 0)  line    2338 rms -> after the canceller    2317 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   7.80 s state  6 (error 0)  line    2319 rms -> after the canceller    2300 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   8.00 s state  6 (error 0)  line    2324 rms -> after the canceller    2291 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   8.20 s state  6 (error 0)  line    2317 rms -> after the canceller    2290 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   8.40 s state  6 (error 0)  line    2309 rms -> after the canceller    2302 rms (-0.0 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   8.60 s state  6 (error 0)  line    2320 rms -> after the canceller    2294 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   8.80 s state  6 (error 0)  line    2332 rms -> after the canceller    2300 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   9.00 s state  6 (error 0)  line    2359 rms -> after the canceller    2303 rms (-0.2 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92   9.20 s state  6 (error 0)  line    2396 rms -> after the canceller    2282 rms (-0.4 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 14.090 s    V.92 heard: Ja 1 CPt 1 E1u 0 SUVu 0 CPu 0 ack 0 E2u 0; design 0 (0 steps); sending signal 6
+      v92   9.40 s state  6 (error 0)  line    2343 rms -> after the canceller    2278 rms (-0.2 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 14.167 s    V.92 sending signal 7 (CPd is 0 bits)
+ 14.167 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 0 CPu 0 ack 0 E2u 0; design 0 (0 steps); sending signal 7
+ 14.167 s    V.92 state 7 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 870, Jp frac 6656
+ 14.167 s    V.92 sending signal 8 (CPd is 0 bits)
+ 14.170 s    V.92 sending signal 13 (CPd is 0 bits)
+      v92   9.60 s state  7 (error 0)  line    2349 rms -> after the canceller    2313 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 14.467 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 0 CPu 0 ack 0 E2u 0; design 1 (0 steps); sending signal 13
+      v92   9.80 s state  7 (error 0)  line    2356 rms -> after the canceller    2324 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  10.00 s state  7 (error 0)  line    2339 rms -> after the canceller    2306 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  10.20 s state  7 (error 0)  line    2332 rms -> after the canceller    2302 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  10.40 s state  7 (error 0)  line    2317 rms -> after the canceller    2304 rms (-0.0 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  10.60 s state  7 (error 0)  line    2360 rms -> after the canceller    2336 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 15.503 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 0 CPu 0 ack 0 E2u 0; design 2 (4143 steps); sending signal 13
+ 15.503 s    CPd designed: 48000 bit/s (drn 19), trellis 0, LC 128 (smallest point 27, largest 6885), M0 88, LZ2 64 LP1 64, 4G 125; 4143 steps; noise 30, quantiser quiet 0 / training 0, echo 535 (given 511), estimate residual 255, rho 1.00, ISI -84.3 dB, x rms max 2019, power 0.38
+      v92  10.80 s state  7 (error 0)  line    2356 rms -> after the canceller    2320 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  11.00 s state  7 (error 0)  line    2304 rms -> after the canceller    2274 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  11.20 s state  7 (error 0)  line    2279 rms -> after the canceller    2237 rms (-0.2 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  11.40 s state  7 (error 0)  line    2352 rms -> after the canceller    2310 rms (-0.2 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  11.60 s state  7 (error 0)  line    2285 rms -> after the canceller    2260 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  11.80 s state  7 (error 0)  line    2248 rms -> after the canceller    2235 rms (-0.0 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 16.667 s    V.92 sending signal 22 (CPd is 4692 bits)
+      v92  12.00 s state  7 (error 0)  line    2351 rms -> after the canceller    2326 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  12.20 s state  7 (error 0)  line    2339 rms -> after the canceller    2309 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+      v92  12.40 s state  7 (error 0)  line    2368 rms -> after the canceller    2331 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 17.171 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 0 ack 0 E2u 0; design 2 (4143 steps); sending signal 22
+ 17.174 s    V.92 sending signal 24 (CPd is 4692 bits)
+ 17.212 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 1 ack 0 E2u 0; design 2 (4143 steps); sending signal 24
+      v92  12.60 s state  7 (error 0)  line    2367 rms -> after the canceller    2346 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 0, bad frames 0, up 0 bit/s, down 49333 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 17.381 s    V.92 sending signal 23 (CPd is 4692 bits)
+ 17.428 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 1 ack 1 E2u 0; design 2 (4143 steps); sending signal 23
+ 17.428 s    V.92 state 8 (error 0), 0 bit/s up, 49333 down, PCM upstream offered; peak1 870, Jp frac 6656
+ 17.429 s    V.92 sending signal 16 (CPd is 4692 bits)
+ 17.429 s    V.92 heard: Ja 1 CPt 1 E1u 1 SUVu 1 CPu 1 ack 1 E2u 1; design 2 (4143 steps); sending signal 16
+ 17.429 s    V.92 state 8 (error 0), 48000 bit/s up, 49333 down, PCM upstream offered; peak1 870, Jp frac 6656
+ 17.430 s    V.92 sending signal 17 (CPd is 4692 bits)
+ 17.455 s    V.92 B1u fit 138 of 144 (gate 100): open
+ 17.466 s    V.92 sending signal 18 (CPd is 4692 bits)
+      v92  12.80 s state  8 (error 0)  line    1970 rms -> after the canceller    1938 rms (-0.1 dB), echo delay 262, mu -1
+          receiver: quality 58, bad frames 0, up 48000 bit/s, down 49333 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
+ 17.520 s  modem phase V92 (V.34 engine state 0 error 0)
+ 17.520 s    V.42 state 0, retrains 0, p34 state 0
+ 17.520 s    modem connected 1 moving 1 retraining 0
+ 17.520 s    V.92 state 9 (error 0), 48000 bit/s up, 49333 down, PCM upstream offered; peak1 870, Jp frac 6656
+modulation 7, 49333 bit/s down, 48000 up, SNR 54.1 dB, round trip 264, echo delay 262, 0 retrains, 0 renegotiations; 0 bits received
+  second 0: 6399 samples differ
+  second 1: 8000 samples differ
+  second 2: 6192 samples differ
+140320 samples; after the answer our transmit differs from the recording in 20591 (first at 0.200 s)

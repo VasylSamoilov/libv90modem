@@ -9,7 +9,7 @@
   B1u  0.000 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u  0.005 of a sample late, offset  15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   B1u -0.005 of a sample late, offset -15: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  B1u  0.010 of a sample late, offset  10: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 58.3 dB
+  B1u  0.010 of a sample late, offset  10: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.6 dB
   B1u  0.000 of a sample late, offset  30: fit 144 of 144, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
@@ -18,9 +18,9 @@
   the caller's clock  2.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   drift over 40 s: echo +6 %, timing +0.000 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   drift over 40 s: echo -6 %, timing +0.000 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  drift over 40 s: echo +0 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.3 dB
-  drift over 40 s: echo +0 %, timing -0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.8 dB
-  drift over 40 s: echo +6 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.0 dB
+  drift over 40 s: echo +0 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.6 dB
+  drift over 40 s: echo +0 %, timing -0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  drift over 40 s: echo +6 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.1 dB
   1 ms of noise of RMS 18000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
   10 ms of noise of RMS 12000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
   100 ms of noise of RMS 6000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 250 ms

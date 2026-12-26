@@ -585,6 +585,7 @@ it:
 | `cx93001-b1u.raw.xz` | Conexant CX93001 (USB), behind an HT802 | did not connect |
 | `cx93001-v92.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 50666 / 48000 |
 | `cx93001-z64.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 52000 / 48000 |
+| `cx93001-alt.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 49333 / 48000 |
 
 A fault found on a call with a real modem comes with its recording as a
 fixture and a test that fails without the fix (`CONTRIBUTING.md`).

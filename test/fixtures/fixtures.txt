@@ -90,3 +90,7 @@ cx93001-v92.raw.xz -9 -S -J -J1 -s 0 -l -9 -u 48000 modulation 7, 50666 bit/s do
 # cx93001-z64 is a call over the same line, answered with the prefilter of 64
 # taps that linear receive has now.
 cx93001-z64.raw.xz -9 -S -J1 -s 0 -l -9 -u 48000 modulation 7, 52000 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+# cx93001-alt is a call over the same line with a component at 4000 Hz under
+# the symbols of B1u, 13 to 20 units where the points are some 52 apart. The
+# receiver has to follow it (alt_step): without that, B1u ends in V92D_ERR_B1.
+cx93001-alt.raw.xz -9 -s 0 -l -12 -P 17 -u 48000 modulation 7, 49333 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
