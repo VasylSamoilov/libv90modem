@@ -1,6 +1,6 @@
 qc_full
   qc_full                        QCA1d 0x47 5 samples after QC1a, 600 silent, QTS at 1.709 s, 959 ANSpcm codewords, TONEq at 197 ms, INFO0d 607 samples after ANSpcm
-  qc_full                        INFO0d bit 26 1, full Phase 2; connected 7.672 s after answering
+  qc_full                        INFO0d bit 26 1, full Phase 2; connected 7.704 s after answering
   qc_full                        V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad
 lapm_off
   lapm_off                       QCA1d 0x43 4 samples after QC1a, 600 silent, QTS at 1.709 s, 959 ANSpcm codewords, TONEq at 197 ms, INFO0d 607 samples after ANSpcm
@@ -38,7 +38,7 @@ v90_choice
   v90_choice                     V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad
 retrain
   before the caller's retrain    V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad
-  Sd of both Phase 3s 21480 and 91974 samples after QTS (both multiples of 6)
+  Sd of both Phase 3s 21480 and 92214 samples after QTS (both multiples of 6)
   after it                       V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad
 no_toneq
   ANSam again 16000 samples after QCA1d's end; JM, Phase 2; flags 0x8B
@@ -71,8 +71,8 @@ k56_clears_qc
   K56flex not agreed (no V.8bis answer): QC still offered
 short_t18_dil0
   short_t18_dil0                 QCA1d 0x47 5 samples after QC1a, 600 silent, QTS at 1.709 s, 959 ANSpcm codewords, TONEq at 197 ms, INFO0d 607 samples after ANSpcm
-  short_t18_dil0                 INFO0d bit 26 1, short Phase 2; connected 6.043 s after answering
-  short_t18_dil0                 1.629 s sooner than qc_full's 7.672 s
+  short_t18_dil0                 INFO0d bit 26 1, short Phase 2; connected 6.070 s after answering
+  short_t18_dil0                 1.633 s sooner than qc_full's 7.704 s
   short_t18_dil0                 V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad
 short_t19
   short_t19                      QCA1d 0x47 5 samples after QC1a, 600 silent, QTS at 1.709 s, 959 ANSpcm codewords, TONEq at 197 ms, INFO0d 607 samples after ANSpcm
@@ -104,7 +104,7 @@ fallback_mute
   fallback_mute                  V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad
 short_no_rev
   short_no_rev                   QCA1d 0x47 5 samples after QC1a, 600 silent, QTS at 1.709 s, 959 ANSpcm codewords, TONEq at 197 ms, INFO0d 607 samples after ANSpcm
-  short_no_rev                   full Phase 2 after the short one; connected 10.234 s after answering
+  short_no_rev                   full Phase 2 after the short one; connected 10.261 s after answering
   short_no_rev                   V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad
 plain_v92
   INFO0a bit 27 0 and 1: INFO0d bit 26 0, full Phase 2; 79952 octets sent, 0 differ

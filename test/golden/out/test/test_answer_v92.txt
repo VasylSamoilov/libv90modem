@@ -4,7 +4,7 @@
   after our retrain                            V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad; SNR 51.1 dB, rtd 2
   after the caller's retrain                   V.92: 50666 bit/s down, 38666 bit/s up; 152000 / 116000 bits, 0 / 0 bad; SNR 51.6 dB, rtd 3
   V.92 caller, A-law, DIL, long line           V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 54.2 dB, rtd 2
-  V.92 caller, ceilings 44000 / 33600          V.92: 50666 bit/s down, 33333 bit/s up; 152000 / 100000 bits, 0 / 0 bad; SNR 55.4 dB, rtd 3
+  V.92 caller, ceilings 44000 / 33600          V.92: 50666 bit/s down, 33333 bit/s up; 152000 / 100000 bits, 0 / 0 bad; SNR 55.5 dB, rtd 3
   our cleardown, the caller deaf to us: over after 3500 ms, end 4, retrain 0
   V.92 start-up without the caller's Ru: V.90 data mode at 15.98 s, 1 retrain(s)
   V.90 after the failed V.92 start-up          V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 35.6 dB, rtd 2
@@ -18,13 +18,13 @@
   V.92 caller gone in data mode: over after 2510 ms, 0 retrain(s)
   V.92 line dead in data mode: over after 2500 ms, end 2, 0 retrain(s), renegotiation 0
   far echo 300 ms, 20 dB down (echo delay 2416) V.92: 50666 bit/s down, 40000 bit/s up; 152000 / 120000 bits, 0 / 0 bad; SNR 49.9 dB, rtd 2402
-  far echo 400 ms, 20 dB down (echo delay 3216) V.92: 50666 bit/s down, 40000 bit/s up; 152000 / 120000 bits, 0 / 0 bad; SNR 50.5 dB, rtd 3202
+  far echo 400 ms, 20 dB down (echo delay 3216) V.92: 50666 bit/s down, 40000 bit/s up; 152000 / 120000 bits, 0 / 0 bad; SNR 50.3 dB, rtd 3202
   far echo 100 ms, 20 dB down (echo delay 816) V.92: 50666 bit/s down, 40000 bit/s up; 152000 / 120000 bits, 0 / 0 bad; SNR 49.7 dB, rtd 802
   far echo 300 ms, 20 dB down (echo delay 2415) V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 37.0 dB, rtd 2402
   far echo 400 ms, 20 dB down (echo delay 3214) V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.1 dB, rtd 3202
   far echo 100 ms, 20 dB down (echo delay 814) V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 802
   noise RMS 50, +10 dB 2 s into data: 34666 bit/s up, then drop at 0.53 s, data again at 3.56 s; 1 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 26666 bit/s up; 385200 bits 0 bad after
-  noise RMS 40, +10 dB 2 s into data: 36000 bit/s up, then drop at 0.52 s, data again at 2.92 s; 1 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 28000 bit/s up; 422268 bits 0 bad after
+  noise RMS 40, +10 dB 2 s into data: 36000 bit/s up, then drop at 0.48 s, data again at 3.38 s; 1 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 28000 bit/s up; 409374 bits 0 bad after
   noise RMS 60, +5 dB 2 s into data: 32000 bit/s up, then drop at 0.51 s, data again at 2.48 s; 1 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 28000 bit/s up; 434406 bits 0 bad after
   noise RMS 20, +0 dB 2 s into data: 38666 bit/s up, then drop at -1.00 s, data again at -1.00 s; 0 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 38666 bit/s up; 116000 bits 0 bad after
   noise RMS 60, +0 dB 2 s into data: 32000 bit/s up, then drop at -1.00 s, data again at -1.00 s; 0 drop(s), 0 retrain(s), phase 12, PCM upstream 1, 32000 bit/s up; 95952 bits 0 bad after
@@ -41,7 +41,7 @@ silence in data mode
   mu-law, noise RMS 120, 380 ms of silence, then +0 dB: 28000 bit/s up, then 28000; 0 drop(s), 0 retrain(s), PCM upstream 1; 11214 bits (0 bad) soon after, 112014 (0 bad) in the last 4 s of 8
   mu-law, noise RMS 3, 100 ms of silence, then +0 dB: 38666 bit/s up, then 38666; 0 drop(s), 0 retrain(s), PCM upstream 1; 15486 bits (0 bad) soon after, 154686 (0 bad) in the last 4 s of 8
   A-law, noise RMS 120, 380 ms of silence, then +0 dB: 28000 bit/s up, then 28000; 0 drop(s), 0 retrain(s), PCM upstream 1; 11214 bits (0 bad) soon after, 112014 (0 bad) in the last 4 s of 8
-  mu-law, noise RMS 40, 300 ms of silence, then +0 dB: 36000 bit/s up, then 36000; 0 drop(s), 0 retrain(s), PCM upstream 1; 14418 bits (0 bad) soon after, 144018 (0 bad) in the last 4 s of 8
+  mu-law, noise RMS 40, 300 ms of silence, then +0 dB: 36000 bit/s up, then 36000; 0 drop(s), 0 retrain(s), PCM upstream 1; 14364 bits (0 bad) soon after, 143964 (0 bad) in the last 4 s of 8
   A-law, noise RMS 80, 460 ms of silence, then +0 dB: 32000 bit/s up, then 32000; 0 drop(s), 0 retrain(s), PCM upstream 1; 12768 bits (0 bad) soon after, 127968 (0 bad) in the last 4 s of 8
   mu-law, noise RMS 120, 24000 bit/s up, 490 ms of silence at 8 places over the supervisor's second: 0 cost the rate, 0 V.92
   A-law, noise RMS 3, 25333 bit/s up, 490 ms of silence at 8 places over the supervisor's second: 0 cost the rate, 0 V.92
@@ -58,26 +58,26 @@ silence in data mode
   mu-law, 24000 bit/s up, then +8 dB and 20 ms of silence every 1000 ms: our move within 4.1 s from 4 starts
   mu-law, 24000 bit/s up, then +8 dB and 20 ms of silence every 2000 ms: our move within 4.1 s from 4 starts
 CPus in the caller's rate renegotiation
-  the same rate: data again after 1.59 s, 50666 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
-  CPus                                         V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.2 dB, rtd 3
-  one step lower: data again after 1.59 s, 49333 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
-  CPus                                         V.92: 49333 bit/s down, 36000 bit/s up; 148000 / 108000 bits, 0 / 0 bad; SNR 45.7 dB, rtd 3
-  a CPus with too high a rate: a retrain       V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.4 dB, rtd 2
+  the same rate: data again after 1.58 s, 50666 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
+  CPus                                         V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.3 dB, rtd 3
+  one step lower: data again after 1.58 s, 49333 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
+  CPus                                         V.92: 49333 bit/s down, 36000 bit/s up; 148000 / 108000 bits, 0 / 0 bad; SNR 46.4 dB, rtd 3
+  a CPus with too high a rate: a retrain       V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.7 dB, rtd 2
   a CPus in a start-up: V.90                   V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 35.6 dB, rtd 2
 the caller's Tone A in place of Ru
-  our retrain after the caller's begins: in place of Ru 140 and 140 ms, in data mode 139 and 140 ms
+  our retrain after the caller's begins: in place of Ru 140 and 140 ms, in data mode 139 and 138 ms
 one more V.92 start-up after a failed renegotiation
-  20 ms lost in a renegotiation                V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 47.2 dB, rtd 2
-  20 ms lost in a renegotiation                V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.9 dB, rtd 2
-  ... and again: V.90                          V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
+  20 ms lost in a renegotiation                V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.1 dB, rtd 2
+  20 ms lost in a renegotiation                V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.2 dB, rtd 2
+  ... and again: V.90                          V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 37.3 dB, rtd 2
   a slip, then a renegotiation of ours: V.90   V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 4
-  ... and a minute on: V.92                    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 45.9 dB, rtd 2
+  ... and a minute on: V.92                    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.6 dB, rtd 2
 one more V.92 start-up after one that failed
-  40 ms lost in a retrain's start-up           V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.0 dB, rtd 2
-  the caller's Tone A in it                    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 45.7 dB, rtd 3
-  40 ms lost late in it                        V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.7 dB, rtd 2
-  a renegotiation, then its start-up: V.90     V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
+  40 ms lost in a retrain's start-up           V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.1 dB, rtd 2
+  the caller's Tone A in it                    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.4 dB, rtd 3
+  40 ms lost late in it                        V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.1 dB, rtd 2
+  a renegotiation, then its start-up: V.90     V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 37.0 dB, rtd 2
   no PCM upstream any more: V.90 data 21.3 s after our retrain, 3 retrains
   no PCM upstream any more: V.90               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
-  the third retrain in a row: V.90             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
+  the third retrain in a row: V.90             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
 answer_v92: 727 checks, 0 failures
