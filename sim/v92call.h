@@ -42,6 +42,9 @@ typedef struct {
     int    shape;           /* v92chan line shape, 0..2 */
     double up_level;        /* v92chan: RMS of unit symbols at the codec; 0 = 4000 */
     double up_noise;        /* v92chan: line noise RMS; 0 = 3 */
+    double b1u_late;        /* from B1u on the PCM upstream comes this part of a sample late */
+    double b1u_offset;      /* ... and on this constant, linear units at the codec */
+    double up_ppm;          /* PCM upstream: the caller's clock off by this, from Phase 3 on */
     /* the V.92 modem */
     int dil_n;              /* DIL-segments asked for (0 = SCR instead) */
     uint32_t up_rates;      /* Ja: upstream rates, 0 = all */

@@ -13,6 +13,9 @@
  *       and the V.34 upstream of a V.90 call (sim/v92call: p34a, channel);
  *   (b) V.92 PCM upstream (sim/v92call: v92a, v92chan);
  *   (c) V.32bis, V.22bis and V.21 through the linear entry;
+ *   (d) V.92 PCM upstream whose B1u comes a little late and on an offset
+ *       (what a real modem and codec leave after training), and one from a
+ *       caller off the clock, which must not reach data mode;
  *   and the two bench settings of answer_cfg: rx_linear reaches the V.92
  *   design, max_tx_code reaches INFO0d. */
 #include <stdio.h>
@@ -106,6 +109,7 @@ static res_t v34_call(int lin)
  * (the modem's own figure, echo_rms). The caller's signal: V.34 upstream at
  * 1405 RMS; PCM upstream with unit symbols at 1400 RMS. Line noise: -70 dBFS
  * (10 RMS) on sim/channel, 3 RMS on sim/v92chan. */
+static double b1u_late, b1u_offset, up_ppm;
 static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
 {
     answer_cfg ac; v92call_cfg cc; long t; uint8_t atx = 0xFF; res_t r;
@@ -116,6 +120,7 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
     memset(&cc, 0, sizeof cc);
     cc.v92 = 1; cc.pcm_up = pcm_up; cc.lapm = 1; cc.rx_linear = lin;
     cc.echo_gain = 0.08; cc.echo_gain_pcm = 0.158; cc.echo_delay = 21; cc.level = ECHO_RMS; cc.up_level = 1400; cc.us_noise_dbfs = -70;
+    cc.b1u_late = b1u_late; cc.b1u_offset = b1u_offset; cc.up_ppm = up_ppm;
     cc.getbit = p_get; cc.putbit = p_put; cc.user = &UC;
     v92call_init(&C, &cc);
     for (t = 0; t < 8000L * 60; t++) {
@@ -297,6 +302,36 @@ int main(void)
         CHECK_EQ_I(C.p2.info0d.max_tx_power, 11);
         CHECK(A.u.v92.cfg.down_rms > rms23 * 19 / 10 && A.u.v92.cfg.down_rms < rms23 * 21 / 10);   /* 6 dB */
         printf("    maximum power code 11 (-6 dBm0) announced: V.92 %d bit/s up, %d down\n", l.up, l.down);
+    }
+
+    /* (d) the points of a linear design are close together, so B1u a few
+     * thousandths of a sample off, or on an offset of a few units, is
+     * decided wrong unless both are measured */
+    {
+        static const struct { double late, offset; } d[] = {
+            { 0.005, 0 }, { -0.005, 0 }, { 0, 15 }, { 0, -15 }, { 0.005, 15 }, { -0.005, -15 }, { 0.01, 10 }, { 0, 30 } };
+        static const double ppm[] = { 1, -1, 1.5, -1.5, 2 };
+        unsigned i;
+        c = pcm_call(1, 1, 0);
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            b1u_late = d[i].late; b1u_offset = d[i].offset;
+            l = pcm_call(1, 1, 0);
+            printf("  B1u %6.3f of a sample late, offset %3.0f: fit %d of %d, retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
+                   b1u_late, b1u_offset, A.u.v92.b1u_fit, V92D_UP_EST, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up);
+            CHECK(l.snr >= c.snr - 10);
+        }
+        b1u_late = b1u_offset = 0;
+        /* a slow clock error looks like a small constant one over the few
+         * symbols measured, and data mode then drifts away: V.90 instead */
+        for (i = 0; i < sizeof ppm / sizeof ppm[0]; i++) {
+            up_ppm = ppm[i];
+            l = pcm_call(1, 1, 0);
+            printf("  the caller's clock %4.1f ppm off: modulation %d, retrains %ld, %d bit/s up, %ld bad bits\n",
+                   up_ppm, A.modulation, (long)A.retrains, l.up, l.bad);
+            CHECK(A.connected); CHECK_EQ_I(A.modulation, ANS_MOD_V90); CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(l.bad, 0);
+        }
+        up_ppm = 0;
     }
 
     /* (c) the slow modulations through the linear entry */

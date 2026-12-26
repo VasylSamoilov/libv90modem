@@ -92,7 +92,7 @@ int16_t v92chan_tick(v92chan_t *c, uint8_t ds_octet, int valid, double amp, doub
     echo += cfg->echo_tail / (cfg->echo_gain != 0.0 ? cfg->echo_gain : 1.0) * c->etail;
     c->epos = (c->epos + 1) & 1023;
 
-    y += cfg->echo_gain * echo + cfg->noise * rng_gauss(&c->rng);
+    y += cfg->echo_gain * echo + cfg->offset + cfg->noise * rng_gauss(&c->rng);
     if (cfg->wander != 0.0 && c->wn >= cfg->wander_from) y += cfg->wander * sin(6.283185307179586 * cfg->wander_hz * (double)c->wn / 8000.0);
     c->wn++;
     if (y > 32767) y = 32767;

@@ -442,7 +442,8 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
      * canceller is given what we sent that long ago */
     tl = (int16_t)v90_octet_linear(p->cfg.alaw, octet);
     ecdly_put(&p->ecd, tl);
-    x = ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
+    x = p->cfg.rx_linear ? ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu, 1)
+                         : ec_tick(&p->ec, ecdly_ref(&p->ecd, 0), rxs, p->ec_mu);
     ecdly_next(&p->ecd);
     if (linegone(&p->gone, rxs, p->rxmode == RX_DATA)) x = 0;
 #ifdef P34D_TRACE

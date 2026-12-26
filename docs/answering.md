@@ -602,7 +602,11 @@ exactly as in 0.7.3.
   a rate converter on the way) and would carry nothing, and recovering
   from it in data mode has lost the call (ticket 196). The retrain offers
   no PCM upstream, and the call goes on as V.90. The recorded callers
-  that connect in V.92 measure 113 to 144. A build with
+  that connect in V.92 measure 113 to 144. With linear receive the engine
+  first takes a constant offset and a time error of up to 0.01 of a sample
+  out of B1u, keeps both corrected in data mode, and counts the symbols read
+  as the one sent.
+  A build with
   `-DV92D_B1U_REJECT=1` (the bench's switch, never a release) fails every
   start-up's B1u there.
 - **Cleardown** in V.90 (9.7), V.92 (9.11) and V.34 (11.7), either way:

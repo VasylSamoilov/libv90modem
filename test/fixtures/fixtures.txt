@@ -11,11 +11,14 @@
 # -Q (0.7.4, V90M_OPT_NO_QC) on the V.92 ones: they were answered without
 # Quick Connect, and usr6's and usr7's U.S. Robotics 5686 sent a QC1a
 # (octet 0x88) ahead of its CM, which 0.7.4 would take.
-cxa.raw.xz   -9 -Q -u 33600 modulation 7, 50666 bit/s down, 25333 up   Conexant CX93001 (USB), AT+PIG=0          2026-11-16
+# -O on the V.92 ones that reach data mode: they were answered by a modem
+# that did not learn the codec's offset with the echo. Learning it changes the
+# upstream we plan, and these callers answered the plan they were sent.
+cxa.raw.xz   -9 -Q -O -u 33600 modulation 7, 50666 bit/s down, 25333 up   Conexant CX93001 (USB), AT+PIG=0          2026-11-16
 v34a.raw.xz                modulation 5, 31200 bit/s down, 28800 up   Conexant CX93001 (USB), V.34 forced       2026-11-15
 v21a.raw.xz                modulation 1, 300 bit/s down, 300 up       Conexant CX93001 (USB), V.21 forced       2026-11-15
-usr7.raw.xz  -9 -Q         modulation 7, 54666 bit/s down, 40000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
-usr6.raw.xz  -9 -Q -u 32000 modulation 7, 54666 bit/s down, 32000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
+usr7.raw.xz  -9 -Q -O         modulation 7, 54666 bit/s down, 40000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
+usr6.raw.xz  -9 -Q -O -u 32000 modulation 7, 54666 bit/s down, 32000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
 x2r2.raw.xz  -9 -Q -u 33600 modulation 4, 54666 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
 x2b.raw.xz   -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
 #
@@ -68,3 +71,13 @@ usrb1.raw.xz -a -s 2400 -r 3000 -d 0   modulation 0, 0 bit/s down, 0 up   U.S. R
 # to an HT802 (v90d 0.18.34, linear receive, mu-law) in a row; the first one,
 # with a full start-up, connected at V.92.
 cxqc.raw.xz -W -9 -l -9 -s 0   modulation 0, 0 bit/s down, 0 up   Conexant CX93001 (USB, CX93001-EIS_V0.2013-V92), AT+PIG=0, Quick Connect   2026-12-25
+# cx93001-b1u is a call that did not connect, kept for its B1u. The codec
+# receives in 16-bit linear. B1u comes 0.005 of a sample early on an offset of
+# a few units, and at 48000 the points are some 70 units apart: 86 of its first
+# 144 symbols are within a quarter spacing of a point, under the gate of 100,
+# and the answerer retrained. Corrected, all 144 are read as sent. The
+# recording ends inside B1u, before the caller heard the retrain.
+cx93001-b1u.raw.xz -9 -s 0 -l -9 -u 48000 modulation 0, 0 bit/s down, 0 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+# cx93001-v92 is a call over the same line that connected, answered by a modem
+# that learns the codec's offset.
+cx93001-v92.raw.xz -9 -s 0 -l -9 -u 48000 modulation 7, 50666 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26

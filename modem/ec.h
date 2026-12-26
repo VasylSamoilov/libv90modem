@@ -38,4 +38,21 @@ int     ec_loss_db10(const ec_t *e);
  * was, moved (a host's slip moved the echo; v90arx_slip). The taps stay */
 void    ec_reline(ec_t *e, const int16_t *x);
 
+/* What the EC_NTAP taps cannot hold, taken off behind them: a slow tail of the
+ * echo, which is the transmitted signal EC_NTAP samples on through two first
+ * order low-passes (16 and 32 ms) with a coefficient each, and the constant
+ * offset of a linear codec, which would keep the taps from settling and count
+ * as noise. All of it learns with the taps, from what is left after both. */
+typedef struct {
+    int32_t s[2], g[2];     /* the low-passes' states; coefficients, Q16 */
+    int32_t dc;             /* the offset, Q12 */
+    int64_t pw;             /* the smoothed power of the two low-passes' outputs */
+} ec_tail_t;
+
+/* ec_init and all of the tail forgotten but the low-passes' states */
+void    ec_tail_init(ec_t *e, ec_tail_t *t);
+/* ec_tick with the tail; far: what was sent EC_NTAP samples before tx; offset:
+ * 1 to learn the codec's offset as well */
+int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset);
+
 #endif

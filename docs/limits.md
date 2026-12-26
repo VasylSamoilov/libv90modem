@@ -2105,7 +2105,10 @@ The history of these counts:
   any call whose B1u does not sit well on the designed points at scale 1
   (21 of the 26 recorded calls that reach B1u, working ones among them)
   that is one tick of some 175 k instructions (14 % of a 10 ms block);
-  14 k otherwise. Not yet spread over ticks.
+  14 k otherwise. Not yet spread over ticks. With linear receive it first
+  fits an offset and a time error, some 160 k in the same tick, and measures
+  the gain only when that fit fails (some 480 k together then). Correcting the
+  time error costs some 1.1 M instructions a second in data mode.
 - **x2 data mode: one x2 call per box.** 51.13 M instructions a second
   at 32000 in 0.9.8 (audit 2: 55.25; 0.5.0: 82.57), about 1.6 times V.90
   answering's 31.31 M measured the same way (`make cost-x2`, second 15 to
