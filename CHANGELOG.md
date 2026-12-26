@@ -8,6 +8,13 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- V.90 calling: a server that sends TRN1d with every sign inverted, and Jd
+  with it, is understood. The DIL's first three references show it, and the
+  receiver is turned round there. Until now such a call never got as far as
+  data in V.90.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

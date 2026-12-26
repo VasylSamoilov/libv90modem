@@ -47,6 +47,19 @@ static uint8_t click(void *ctx, uint8_t in)
     return v90_pcm_octet(l->cfg.alaw, 75, 0);
 }
 
+/* TRN1d with every sign inverted, Jd and Jd' (differential) with it; Sd and
+ * the DIL as V.90 has them */
+static int inv_n;
+static uint8_t inverted(void *ctx, uint8_t in)
+{
+    vl_t *l = ctx;
+    uint8_t out = p34d_tick(&l->p34, (int16_t)v90_octet_linear(l->cfg.alaw, in));
+    v90tx_sig_t s = v90tx_signal(&l->p34.tx);
+    if (s != V90TX_TRN1D && s != V90TX_JD && s != V90TX_JD_PRIME) return out;
+    inv_n++;
+    return out ^ 0x80;
+}
+
 /* the time-outs' cases: has the caller got to where the digital modem goes silent */
 static int silent_from(const v90a_t *a, int at)
 {
@@ -168,6 +181,30 @@ int main(void)
          * held back at Rd was dropped, 0.5.0) */
         printf("  downstream: %" PRId64 " bits sent, %" PRId64 " not received\n", l->down.sent, l->down.sent - l->down.got);
         CHECK_EQ_I(l->down.sent - l->down.got, 0);
+    }
+
+    printf("TRN1d upright and inverted, A-law and mu-law, 0 and 2 km\n");
+    {
+        int i;
+        for (i = 0; i < 8; i++) {
+            int64_t d0;
+            c = base(); c.seed = (uint32_t)(20 + i / 2); c.alaw = (i >> 1) & 1; c.loop_km = i & 4 ? 0 : 2;
+            vl_init(l, &c);
+            while (l->k < MS(20000) && l->dstate == 0) vl_tick(l);
+            if (i & 1) { inv_n = 0; l->dig = inverted; l->dig_user = l; }
+            run_to(l, MS(30000), V90A_DATA);
+            run_for(l, MS(300));
+            d0 = l->down.got;
+            run_for(l, MS(2000));
+            printf("  %s: state %d, retrains %d, down %d, up %d bit/s, DIL %d per level, deviation %d.%d %%, %" PRId64 " bits, %" PRId64 " failures\n",
+                   i & 1 ? "inverted" : "upright ", l->va.state, l->va.retrains, v90a_rx_rate(&l->va), v90a_tx_rate(&l->va),
+                   l->va.dil_passes, DB10(l->va.res.dev_q8 * 1000 / 256), l->down.got - d0, l->down.fails);
+            if (i & 1) CHECK(inv_n > 2040);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->va.retrains, 0);
+            CHECK(l->down.got - d0 > 2 * 40000);
+            CHECK_EQ_I(l->down.fails + l->up.fails, 0);
+        }
     }
 
     printf("our cleardown, answered by a retrain of the digital modem's (R3)\n");

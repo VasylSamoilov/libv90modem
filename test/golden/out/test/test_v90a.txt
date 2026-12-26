@@ -13,6 +13,15 @@ cleardown by us
 cleardown by the digital modem
   ours 5 (error 11) after 99 ms
   downstream: 14868 bits sent, 0 not received
+TRN1d upright and inverted, A-law and mu-law, 0 and 2 km
+  upright : state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
+  inverted: state 3, retrains 0, down 49333, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 98642 bits, 0 failures
+  upright : state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
+  inverted: state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
+  upright : state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
+  inverted: state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
+  upright : state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
+  inverted: state 3, retrains 0, down 46666, up 31200 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
 our cleardown, answered by a retrain of the digital modem's (R3)
   ours 5 (error 12) after 653 ms; Phase 2 entered 0; digital in Phase 2 1
 a retrain's Phase 2 bounded: 30000 ms (spec D5)
@@ -32,4 +41,4 @@ time-outs: the digital modem silent from
   TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
   Jd' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
   Ri-bar (no MP): 15 s from INFO1a                 a retrain 15028 ms after INFO1a, unanswered: error 1 8070 ms on
-v90a: 108 checks, 0 failures
+v90a: 144 checks, 0 failures
