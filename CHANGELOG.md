@@ -8,10 +8,20 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.3 (2026-12-26)
 
-`v90m_mem_size()` is 40 octets more, under `V90M_MEM_SIZE` as before.
+Fixes for answered V.92 and V.90 calls, and one for V.42. Programs built
+against 0.9.x and 0.10.x keep working: no struct changes size and the shared
+library is still `libv90modem.so.0.9`. `v90m_mem_size()` is 40 octets more,
+under `V90M_MEM_SIZE` as before. `libv90mfax` has no change but the version.
 
+- V.42, either role: when the frame sent again after a REJ is lost too, one
+  more REJ goes (8.5.1, last paragraph). The data stood still until the far
+  end's timer, about 2.2 s with a U.S. Robotics 56K modem. On the bench at V.34
+  33600, bursts of noise placed on the frame sent again: 13 stops over 1 s in
+  16 calls with it, 58 in 8 calls without. A frame lost a third time still
+  waits for the timer, and some calls in that noise are still lost (2 of 26
+  with it, 3 of 16 without, over three rounds).
 - Answering V.92: a caller that asks for no DIL and sends its CPt before our
   Ri now gets Ri, then Ri-bar. Up to 0.10.2 that CPt took us from SCR to
   Ri-bar with no Ri sent. The caller never sent E1u, and the call ended with
@@ -19,7 +29,6 @@ this library's own answering modem, never against a real modem or server.
   CX93001 redialling with Quick Connect on an HT802: 6 of 6 calls failed
   with 0.10.2, and 6 of 6 connected with this change (V.92 49333 / 25333 or
   26666 at the start, no retrains).
-
 - Answering V.92: in a start-up our SUVd waits for the caller's SUVu, or until
   2.5 s into Phase 4. It went out as soon as our design was done, on a clean
   line before the caller's SUVu, and an Intel 537EP then never sent its CPu
@@ -40,7 +49,8 @@ V.90 and V.92 answering behind a codec that receives in 16-bit linear
 - The codec's constant offset is learnt together with the echo. It was left in
   the received signal and counted as noise, so the upstream was planned slower
   than the line allows. V.90 answering also learns the slow tail of the echo,
-  as V.92 did already.
+  as V.92 did already. On the bench with a U.S. Robotics 56K modem: V.92
+  upstream at 38666 to 40000 in 6 calls of 6, V.90 at 31200 in 4 of 4 (#175).
 - V.92: a start-up measures on B1u, whose bits are known, how far the caller's
   symbols sit off the points and off the sampling instants, and takes both out
   for the rest of the call. Near 48000 bit/s an error of 0.005 of a sample on
