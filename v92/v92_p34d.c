@@ -1387,6 +1387,7 @@ int v92d__try_frame(v92d_t *p)
 #ifdef P34D_TRACE
 extern int trace_long_z2;        /* tools/trace.c: v90m-replay -J */
 extern int trace_no_jd_learn;    /* ... -J1 */
+extern int trace_jd_noise;       /* ... -J2 */
 #endif
 
 static void design_start(v92d_t *p)
@@ -1636,6 +1637,15 @@ static void jd_learn(v92d_t *p, int16_t x, int heard)
         n = (uint32_t)(p->acc.p3.nz / JD_BLOCK);
         p->nz_n = 0; p->acc.p3.nz = 0;
         if (n <= 3 * p->jd_ref + 8) {
+#ifdef P34D_TRACE
+            {   /* a design made on the noise in Jd: the mean of its last 8 blocks, from 4 on */
+                static uint32_t avg;
+                int k = p->jd_blk < 8 ? p->jd_blk + 1 : 8;
+                if (!p->jd_blk) avg = 0;
+                avg = (uint32_t)((int64_t)avg + ((int64_t)n * 16 - (int64_t)avg) / k);
+                if (trace_jd_noise && k >= 4) p->noise = avg / 16;
+            }
+#endif
             p->jd_blk++;
             ec_keep(&p->jd_keep, &p->ec, &p->et, &p->et2);
             return;
