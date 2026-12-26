@@ -41,6 +41,7 @@ bell103  rec_bell 103 3 @           bench_bell
 bell212  rec_bell 212 3 @           bench_bell
 hst      rec_hst  3 @               bench_hst -c
 v92a     rec_orig v92 @             bench_v92a
+v92a.lin rec_v92l @                 bench_v92a -l
 vfc      bench_vfc -r @             bench_vfc -p
 vfc28    bench_vfc -r @ 28800       bench_vfc -p
 v32r4    bench_v32 record 4 @       bench_v32 check

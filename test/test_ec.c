@@ -230,6 +230,43 @@ int main(void)
         }
     }
 
+    /* ec_track, in 32 bits and without a division a step: what the plain sum
+     * in 64 bits gives, to a unit in 2^24, for any error and level a call can
+     * have; and with the least energy, the largest error and taps at the end
+     * of their range nothing overflows */
+    {
+        static const int16_t lv[3] = { 40, 1400, 32767 };
+        int16_t x[EC_TRACK]; int32_t was[EC_NTAP];
+        int a, j, n, worst = 0;
+        for (n = 0; n < 6000; n++) {
+            int32_t e = (int32_t)(rand() % 65535) - 32767, inv;
+            int at = n % (EC_NTAP / EC_TRACK) * EC_TRACK;
+            int32_t top = lv[n % 3];
+            ec_init(&ec);
+            ec.energy = (int64_t)top * top * EC_NTAP / 3;
+            if (n % 3 == 0) e /= 256;
+            for (j = 0; j < EC_NTAP; j++) was[j] = ec.h[j] = (int32_t)(rand() % 20000001) - 10000000;
+            for (j = 0; j < EC_TRACK; j++) x[j] = (int16_t)(rand() % (2 * top + 1) - top);
+            inv = ec_track_inv(&ec);
+            ec_track(&ec, at, x, e, inv, 3);
+            for (j = 0; j < EC_NTAP; j++) {
+                double w = j >= at && j < at + EC_TRACK ? (double)e * inv * x[j - at] / 524288 : 0;
+                a = (int)ceil(fabs(ec.h[j] - was[j] - w));
+                if (a > worst) worst = a;
+            }
+        }
+        CHECK(worst <= 2);
+        ec_init(&ec); ec.energy = 65536;
+        CHECK_EQ_I(ec_track_inv(&ec), 0);
+        ec.energy = 65537;
+        for (j = 0; j < EC_TRACK; j++) x[j] = -32768;
+        for (n = 0; n < 4; n++) {
+            for (j = 0; j < EC_NTAP; j++) ec.h[j] = n & 1 ? INT32_MAX : (1 << 30) - 1;
+            ec_track(&ec, 0, x, n & 2 ? 32767 : -32767, ec_track_inv(&ec), 3);
+            for (j = 0; j < EC_TRACK; j++) CHECK(n & 1 ? ec.h[j] == INT32_MAX : n & 2 ? ec.h[j] < 0 + (1 << 30) : ec.h[j] > (1 << 30));
+        }
+    }
+
     /* silence in, silence out, no blow-up when the transmit history is empty */
     ec_init(&ec);
     for (i = 0; i < 500; i++) CHECK_EQ_I(ec_tick(&ec, 0, 0, 2) == 0, 1);

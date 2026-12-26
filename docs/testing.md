@@ -174,7 +174,7 @@ into the release's history file (`docs/history/audit-0.6.md` for 0.6.0).
 ## `make cost-check`
 
 The CPU cost of every `cost-*` target (ARM instructions, armv5 uClibc,
-under qemu) against `test/golden/costs.txt`, 38 counts: x2, K56flex,
+under qemu) against `test/golden/costs.txt`, 39 counts: x2, K56flex,
 V.34 and V.90 answering in data mode; the V.90 downstream receiver in
 data mode and over Sd and TRN1d; the V.90 and V.92 callers and the V.92
 answerer in data mode; Bell 103 and 212A (start-up and first second);

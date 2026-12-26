@@ -195,17 +195,19 @@ static void rebase(v92d_t *p)
 
 /* The echo path drifts by a few per cent over minutes. The canceller learnt it
  * while the caller was silent; in data mode it follows on the error e of each
- * decision, EC_TRACK of its taps a symbol. Only with linear samples: the
- * quantiser of a G.711 codec leaves more than the drift does. */
+ * decision, EC_TRACK of its taps every other symbol (lin_symbol), all of them
+ * within 24. Only with linear samples: the quantiser of a G.711 codec leaves
+ * more than the drift does. */
 #define EC_DATA_MU 3
 static void echo_follow(v92d_t *p, int32_t e)
 {
+    v92d_follow_t *f = &p->fo;
     int16_t x[EC_TRACK];
     int j, back = p->trn.k - p->data_k + 1;     /* data_k: the sample after the one decided */
-    if (!p->cfg.rx_linear) return;
-    for (j = 0; j < EC_TRACK; j++) x[j] = ecdly_ref(&p->ecd, back + p->ec_at + j);
-    ec_track(&p->ec, p->ec_at, x, e, EC_DATA_MU);
-    p->ec_at = (uint8_t)((p->ec_at + EC_TRACK) % EC_NTAP);
+    for (j = 0; j < EC_TRACK; j++) x[j] = ecdly_ref(&p->ecd, back + f->ec_at + j);
+    if (f->ec_at == 0) f->ec_inv = ec_track_inv(&p->ec);
+    ec_track(&p->ec, f->ec_at, x, e, f->ec_inv, EC_DATA_MU);
+    f->ec_at = (uint8_t)((f->ec_at + EC_TRACK) % EC_NTAP);
 }
 
 /* The slope of the received signal at sample k, per sample: the sum over n
@@ -217,7 +219,12 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
 {
     static const int16_t c[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };   /* Q14 */
     int32_t s = 0;
-    int n;
+    int n, at = k & 255;
+    if (at >= SLOPE_REACH && at < 256 - SLOPE_REACH) {      /* no wrap: the same sum, faster */
+        const int16_t *a = &trn->rb[at + 1], *b = &trn->rb[at - 1], *q = c;
+        for (n = SLOPE_REACH; n > 0; n--) s += ((int32_t)*a++ - *b--) / 2 * *q++;
+        return (s + 4096) >> 13;
+    }
     for (n = 1; n <= SLOPE_REACH; n++)
         s += ((int32_t)v92_trn_sample(trn, k + n) - v92_trn_sample(trn, k - n)) / 2 * c[n - 1];
     return (s + 4096) >> 13;
@@ -226,22 +233,22 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
 /* The time at which the caller's symbols are taken drifts too, by thousandths
  * of a sample a minute: eq.up_skew follows, each SKEW_BLK symbols by 1/256 of
  * what is left (least squares of the errors on the slope, line_fit's model). */
-#define SKEW_BLK 256
-static void skew_follow(v92d_t *p, int32_t k, int32_t e)
+#define SKEW_BLK 256        /* (every other one is measured) */
+/* s: the slope at the symbol's sample */
+static void skew_follow(v92d_t *p, int32_t e, int32_t s)
 {
-    int32_t s;
+    v92d_follow_t *f = &p->fo;
     if (p->up_equalized || !p->eq.up_skew) return;
-    s = slope(&p->trn, k);
-    p->sk_es += (int64_t)e * s; p->sk_ss += (int64_t)s * s;
-    if (++p->sk_n < SKEW_BLK) return;
-    if (p->sk_ss > 65536) {
-        int64_t a = p->sk_acc + p->sk_es * (1 << 20) / p->sk_ss;
+    f->sk_es += (int64_t)e * s; f->sk_ss += (int64_t)s * s;
+    if (++f->sk_n < SKEW_BLK / 2) return;
+    if (f->sk_ss > 65536) {
+        int64_t a = f->sk_acc + f->sk_es * (1 << 20) / f->sk_ss;
         if (a > SKEW_MAX * 256) a = SKEW_MAX * 256;
         if (a < -SKEW_MAX * 256) a = -SKEW_MAX * 256;
-        p->sk_acc = (int32_t)a;
+        f->sk_acc = (int32_t)a;
         p->eq.up_skew = (int16_t)(a / 256 ? a / 256 : 1);       /* (0 is "not corrected") */
     }
-    p->sk_es = p->sk_ss = 0; p->sk_n = 0;
+    f->sk_es = f->sk_ss = 0; f->sk_n = 0;
 }
 
 /* E2u is over: symbol m is the first of B1u */
@@ -249,9 +256,9 @@ static void upstream_start(v92d_t *p, int32_t m)
 {
     if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
-    p->base_q4 = 0; p->alt_q4 = 0; p->up_scale = 0;
-    p->lv_n = 0; p->lv_sum = p->lv_last = 0;
-    p->bh_n = p->bh_held = 0; p->bh_err = p->bh_slow = 0;
+    p->base_q4 = 0; p->fo.alt_q4 = 0; p->up_scale = 0;
+    p->fo.lv_n = 0; p->fo.lv_sum = p->fo.lv_last = 0;
+    p->fo.bh_n = p->fo.bh_held = 0; p->fo.bh_err = p->fo.bh_slow = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
@@ -362,9 +369,14 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
 
 static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
 
-static int32_t up_sample(const v92d_t *p, int32_t k, int16_t raw)
+/* (*sl: the slope at k where it is made, for skew_follow) */
+static int32_t up_sample(const v92d_t *p, int32_t k, int16_t raw, int32_t *sl)
 {
-    if (!p->up_equalized) return p->eq.up_skew ? raw - skew_part(p->eq.up_skew, slope(&p->trn, k)) : up_in(p, raw);
+    if (!p->up_equalized) {
+        if (!p->eq.up_skew) return up_in(p, raw);
+        *sl = slope(&p->trn, k);
+        return raw - skew_part(p->eq.up_skew, *sl);
+    }
     return raw + eq_sample(&p->trn, k, k - (p->m_b1u + p->dsn.dly), p->eq.up_eq_q14);
 }
 
@@ -624,7 +636,7 @@ static void up_measure(v92d_t *p, int32_t k0)
         v92_dec_any_start(&p->dec);
         p->up_equalized = 1;
         p->data_k = k0;
-        p->base_q4 = 0; p->alt_q4 = 0;
+        p->base_q4 = 0; p->fo.alt_q4 = 0;
         p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
         return;
     }
@@ -637,9 +649,9 @@ static void up_measure(v92d_t *p, int32_t k0)
             if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
             v92_dec_any_start(&p->dec);
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
-            p->sk_acc = p->eq.up_skew * 256; p->sk_es = p->sk_ss = 0; p->sk_n = 0;
+            p->fo.sk_acc = p->eq.up_skew * 256; p->fo.sk_es = p->fo.sk_ss = 0; p->fo.sk_n = 0;
             p->data_k = k0;
-            p->base_q4 = off * 16; p->alt_q4 = 0;
+            p->base_q4 = off * 16; p->fo.alt_q4 = 0;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
             return;
         }
@@ -660,7 +672,7 @@ static void up_measure(v92d_t *p, int32_t k0)
     p->up_scale = c;
     p->m_b1u -= V92_DFRAME * p->b1_leads;
     p->data_k = p->m_b1u + p->dsn.dly;
-    p->base_q4 = 0; p->alt_q4 = 0;
+    p->base_q4 = 0; p->fo.alt_q4 = 0;
     p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
     p->b1_sym = 0; p->b1_zero = 0; p->b1_leads = 0;
 }
@@ -971,10 +983,6 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
     int32_t h, a = e < 0 ? -e : e;
     uint32_t nz = p->noise > 0 ? p->noise : 1;
     int64_t st = (int64_t)e * 2;
-    if (p->cfg.rx_linear) {
-        h = half_gap(r);
-        return h && a > h ? (e < 0 ? -h : h) * 2 : (int32_t)st;
-    }
     lc = r.lc;
     if (e > 0) h = eta < lc - 1 ? (row_point(r, eta + 1) - tent) / 2 : INT32_MAX;
     else h = eta > -lc ? (tent - row_point(r, eta - 1)) / 2 : INT32_MAX;
@@ -989,44 +997,48 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
  * size drifts as the baseline does. With linear samples it is followed too,
  * by 1/8 of each error, up to 3/8 of the spacing: at half a spacing it could
  * settle with every other symbol one point off. */
-static int32_t alt_part(const v92d_t *p, int32_t k) { return (k & 1 ? -p->alt_q4 : p->alt_q4) >> 4; }
+static int32_t alt_part(const v92d_t *p, int32_t k) { return (k & 1 ? -p->fo.alt_q4 : p->fo.alt_q4) >> 4; }
 
 /* k: the symbol's sample, e: its error, h: half the spacing */
 static void alt_step(v92d_t *p, int32_t k, int32_t e, int32_t h)
 {
+    v92d_follow_t *f = &p->fo;
     int32_t most = h * 12;      /* 3/4 of h in Q4 */
     if (e > h) e = h;
     if (e < -h) e = -h;
-    p->alt_q4 += (k & 1 ? -e : e) * 2;
-    if (p->alt_q4 > most) p->alt_q4 = most;
-    if (p->alt_q4 < -most) p->alt_q4 = -most;
+    f->alt_q4 += (k & 1 ? -e : e) * 2;
+    if (f->alt_q4 > most) f->alt_q4 = most;
+    if (f->alt_q4 < -most) f->alt_q4 = -most;
 }
 
 /* Whether the decisions are guesses, for the baseline follower (linear samples
- * only). A guess is off by a quarter of the spacing on average, a good decision
+ * only: the caller sees to that). A guess is off by a quarter of the spacing on average, a good decision
  * by far less. Over about 128 symbols an error near that of guesses holds the
  * baseline at its slow mean (2048 symbols) of before, until the error has
  * fallen again, for HOLD_MAX symbols at most: a real move of the baseline has
  * to be followed. e: the error, h: half the spacing. */
+/* (bh_err: the mean error times 1024. Against half the spacing times HOLD_*
+ * / 256, which saves a division a symbol) */
 #define HOLD_ON    110      /* mean error that holds, 256 = half a spacing (guesses: 128) */
 #define HOLD_OFF   92       /* and that lets go */
 #define HOLD_START 1024     /* symbols of data mode before the first hold */
 #define HOLD_MAX   4000     /* half a second */
 static int base_held(v92d_t *p, int32_t e, int32_t h)
 {
+    v92d_follow_t *f = &p->fo;
     int32_t a = e < 0 ? -e : e;
-    if (!p->cfg.rx_linear || !h) return 0;
-    if (p->bh_n == 0) p->bh_slow = p->base_q4 * 2048;
-    p->bh_err += (a >= h ? 256 : a * 256 / h) * 8 - p->bh_err / 128;
-    if (p->bh_n < HOLD_START) p->bh_n++;
-    else if (p->bh_err > (p->bh_held ? HOLD_OFF : HOLD_ON) * 1024) {
-        if (p->bh_held < HOLD_MAX) {
-            p->bh_held++;
-            p->base_q4 = p->bh_slow / 2048;
+    if (!h) return 0;
+    if (f->bh_n == 0) f->bh_slow = p->base_q4 * 2048;
+    f->bh_err += (a > h ? h : a) * 8 - f->bh_err / 128;
+    if (f->bh_n < HOLD_START) f->bh_n++;
+    else if (f->bh_err > (f->bh_held ? HOLD_OFF : HOLD_ON) * 4 * h) {
+        if (f->bh_held < HOLD_MAX) {
+            f->bh_held++;
+            p->base_q4 = f->bh_slow / 2048;
             return 1;
         }
-    } else if (p->bh_err <= HOLD_OFF * 1024) p->bh_held = 0;
-    p->bh_slow += p->base_q4 - p->bh_slow / 2048;
+    } else if (f->bh_err <= HOLD_OFF * 4 * h) f->bh_held = 0;
+    f->bh_slow += p->base_q4 - f->bh_slow / 2048;
     return 0;
 }
 
@@ -1039,17 +1051,39 @@ static int base_held(v92d_t *p, int32_t e, int32_t h)
 #define LV_BLK 2048
 static void level_check(v92d_t *p, int32_t y, int32_t half)
 {
+    v92d_follow_t *f = &p->fo;
     int32_t m, d;
-    if (!p->cfg.rx_linear || !half) return;
-    p->lv_sum += y;
-    if (++p->lv_n < LV_BLK) return;
-    m = p->lv_sum / LV_BLK;
-    d = m - p->lv_last;
-    p->lv_sum = 0; p->lv_n = 0; p->lv_last = m;
+    if (!half) return;
+    f->lv_sum += y;
+    if (++f->lv_n < LV_BLK) return;
+    m = f->lv_sum / LV_BLK;
+    d = m - f->lv_last;
+    f->lv_sum = 0; f->lv_n = 0; f->lv_last = m;
     if ((m > half || m < -half) && d < half / 2 && d > -half / 2) {
         p->base_q4 += m * 16;
-        p->lv_last = 0;
+        f->lv_last = 0;
     }
+}
+
+/* Linear receive: all that follows the line, for the symbol just decided
+ * (y: as decided, e: its error, h: half the spacing, sl: the
+ * slope at its sample). A function of its own:
+ * inside v92d_tick's loop it cost G.711 receive its registers. The baseline's
+ * step is the plain eighth, of half a spacing at most (base_step). */
+static V90M_NOINLINE void lin_symbol(v92d_t *p, int32_t y, int32_t e, int32_t h, int32_t sl)
+{
+    int data = p->state == V92D_DATA && p->rx_ready;
+    int32_t c = !h ? e : e > h ? h : e < -h ? -h : e;
+    if (!p->up_equalized) {
+        if (!data || !base_held(p, e, h)) p->base_q4 += c * 2;
+        alt_step(p, p->data_k - 1, e, h);
+    }
+    if (!data) return;
+    if (c == e && (h || !e)) {      /* one of the two a symbol: they are the dear ones */
+        if ((p->fo.turn ^= 1) != 0) echo_follow(p, e);
+        else skew_follow(p, e, sl);
+    }
+    level_check(p, y, h);
 }
 
 /* The decisions' watch, once a data mode symbol (e = y - tent, as for
@@ -1205,12 +1239,12 @@ int v92d_slip_pick(const v92_map_t *m, const uint32_t *f)
  * window back, taken a window later */
 static int slip_test(const v92d_t *p)
 {
-    int32_t y[V92D_SL_TEST], k0 = p->data_k - V92D_SL_TEST;
+    int32_t sl, y[V92D_SL_TEST], k0 = p->data_k - V92D_SL_TEST;
     int j, d, e, i0 = ((int)p->dec.i_in - V92D_SL_TEST % V92_DFRAME + V92_DFRAME) % V92_DFRAME;
     uint32_t f[V92_DFRAME];
     for (j = 0; j < V92D_SL_TEST; j++) {
         int32_t k = k0 + j;
-        y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k)) - p->trn.sb[k & 255];
+        y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k), &sl) - p->trn.sb[k & 255];
     }
     for (d = V92D_SL_MIN; d <= V92D_SL_MAX; d++) {
         for (e = V92D_SL_MIN; e < d && !v92d_same_fit(p->dec.map, e, d); e++) continue;
@@ -1226,7 +1260,7 @@ static int slip_test(const v92d_t *p)
 static void slip_move(v92d_t *p, int d)
 {
     for (; d > 0; d--) v92_dec_erase(&p->dec);
-    for (; d < 0; d++) { p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4); p->data_k++; }
+    for (; d < 0; d++) { p->trn.sb[p->data_k & 255] = (int16_t)((p->base_q4 >> 4) + alt_part(p, p->data_k)); p->data_k++; }
 }
 
 /* the watch, after each symbol the decoder took in data mode: the best
@@ -1448,13 +1482,13 @@ static void ru_heard(v92d_t *p)
 {
     if (p->rx_ready && p->rx_on && !p->cd_quiet) {
         unsigned n = ru_run(p), j;
-        int32_t y[4 * V92_VIT_DEPTH + V92_TFRAME];
+        int32_t sl, y[4 * V92_VIT_DEPTH + V92_TFRAME];
         /* the decoder's inputs again, the newest first, each against the
          * baseline it was taken with (Ru, decided as data before it was
          * heard, has moved the baseline since by up to some 125) */
         for (j = 0; j < sizeof y / sizeof y[0]; j++) {
             int32_t k = p->data_k - 1 - (int32_t)j;
-            y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k)) - p->trn.sb[k & 255];
+            y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k), &sl) - p->trn.sb[k & 255];
         }
         if (n > 0) v92_dec_flush_before(&p->dec, n + V92_DFRAME, y);
     }
@@ -2040,15 +2074,19 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                  * the baseline by an eighth: slow against the symbols, fast
                  * against the wander; less where the error is the codec's
                  * quantiser or may be a wrong decision (base_step). */
-                int32_t y, tent;
+                int32_t y, tent, sl = 0;
                 int i, eta;
                 v92_row_t row;
                 uint32_t q;
-                /* the baseline this sample is taken against, kept for ru_heard
+                /* what this sample is taken against, kept for ru_heard
                  * (trn.sb is free in data mode: v92_trn_resume fills it
                  * again before the training receiver reads it) */
                 p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4);
-                y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k)) - (p->base_q4 >> 4) - alt_part(p, p->data_k);
+                y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k), &sl) - (p->base_q4 >> 4);
+                if (p->cfg.rx_linear) {
+                    int32_t a = alt_part(p, p->data_k);
+                    y -= a; p->trn.sb[p->data_k & 255] += (int16_t)a;
+                }
                 p->data_k++;
                 eta = v92_dec_put(&p->dec, y, &tent);
                 i = p->dec.i_in == 0 ? V92_DFRAME - 1 : p->dec.i_in - 1;    /* the interval of tent */
@@ -2056,22 +2094,9 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 q = q_at(p, tent);
                 /* The fit uses raw levels. Do not chase the remaining
                  * decision errors with a second, moving correction. */
-                if (!p->up_equalized && !p->cd_quiet &&
-                    !(p->state == V92D_DATA && p->rx_ready && base_held(p, y - tent, half_gap(row))))
-                    p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
-                if (p->cfg.rx_linear && !p->up_equalized && !p->cd_quiet)
-                    alt_step(p, p->data_k - 1, y - tent, half_gap(row));
-                if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) {
-                    on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q);
-                    if (p->cfg.rx_linear) {
-                        int32_t h = half_gap(row);
-                        if (y - tent <= h && tent - y <= h) {
-                            echo_follow(p, y - tent);
-                            skew_follow(p, p->data_k - 1, y - tent);
-                        }
-                        level_check(p, y, h);
-                    }
-                }
+                if (p->cfg.rx_linear) { if (!p->cd_quiet) lin_symbol(p, y, y - tent, half_gap(row), sl); }
+                else if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
+                if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;

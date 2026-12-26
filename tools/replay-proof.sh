@@ -64,7 +64,8 @@ if [ "${1:-}" = --job ]; then
     # -O: the codec's offset not learnt (#175), as they were answered; RP_O=
     # (empty) for a tool from before it (diff)
     # -S: SUVd not after the caller's SUVu (#177), likewise; RP_S=
-    q="$q ${RP_O--O} ${RP_S--S}"
+    # -J -J1: the 128 tap prefilter and TRN1d alone for the echo, likewise; RP_J=
+    q="$q ${RP_O--O} ${RP_S--S} ${RP_J--J -J1}"
     case $set in
     base) o="" ;;       v92) o="-9 $q" ;;
     x2) o="-x" ;;       x2-v92) o="-x -9 $q" ;;
@@ -294,6 +295,8 @@ diff)
     grep -q -- '"-Q"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_Q=; export RP_Q; }
     # nor -O up to 0.10.2: it always left the offset in
     grep -q -- '"-O"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_O=; export RP_O; }
+    # nor -J, -J1 up to 0.10.3: 128 taps, and TRN1d alone, were all it had
+    grep -q -- '"-J1"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_J=; export RP_J; }
     # nor -S: its SUVd never waited
     grep -q -- '"-S"' "$rd/tools/v90m_replay.c" 2>/dev/null || { RP_S=; export RP_S; }
     run_all "$rd/build/v90m-replay" "$ROUT" 0

@@ -23,8 +23,7 @@ void ec_init(ec_t *e)
  * returned error is held to 16 bits anyway): no change below that, and a
  * full-size step in the right direction above it. With energy > 65536 =
  * 2^16, |x[i]| / energy < 2^-8 (x[i]^2 <= energy), so |g * x[i]| <
- * |err| * 2^32 < 2^55. ec_track's reference is a few samples older than the
- * energy: then |g| < 2^47 and |x[i]| <= 2^15 give 2^62.
+ * |err| * 2^32 < 2^55.
  *
  * Each tap saturates at the int32 range (a gain of 128): a caller can make
  * the echo look louder than that (security pass, I1: a small UINFO, then a
@@ -92,9 +91,28 @@ void ec_adapt(ec_t *e, int32_t err, int mu_shift)
     if (mu_shift >= 0 && e->energy > 65536) update(e, x, err, mu_shift);
 }
 
-void ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int mu_shift)
+int32_t ec_track_inv(const ec_t *e)
 {
-    if (e->energy > 65536) step(e->h + first, x, EC_TRACK, e->energy, err, mu_shift);
+    return e->energy > 65536 ? (int32_t)(((int64_t)1 << 40) / e->energy) : 0;
+}
+
+/* step() without its division and its 64-bit clamp, which on an ARMv5 were
+ * most of it. inv < 2^24, so |g| < 2^39; held to 2^33 (a residual of 512 at
+ * the least energy, far more at any real one) a tap moves by less than 2^30.
+ * A tap beyond 2^30, a gain of 64, stays as it is: no line has one. */
+void ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int32_t inv, int mu_shift)
+{
+    const int64_t most = ((int64_t)1 << 33) - 4;
+    int32_t *h = e->h + first;
+    int64_t g = (int64_t)err * inv;
+    int32_t g32, half;
+    int i, sh = 16 + mu_shift - 2;
+    if (g > most) g = most;
+    if (g < -most) g = -most;
+    g32 = (int32_t)(g >> 2);
+    half = (int32_t)1 << (sh - 1);
+    for (i = 0; i < EC_TRACK; i++)
+        if (h[i] < (1 << 30) && h[i] > -(1 << 30)) h[i] += (int32_t)(((int64_t)g32 * x[i] + half) >> sh);
 }
 
 int ec_peak(const ec_t *e)
@@ -153,7 +171,8 @@ static int32_t allpass(int32_t *s, int32_t in, int sh)
     return s0 - s1 + (s1 >> sh);
 }
 
-static int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+/* (inline: ec_tail_tick, m NULL, then costs what it did without the second pair) */
+static inline int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
 {
     int32_t u1, u2, u3 = 0, u4 = 0, err = ec_tick(e, tx, rx, -1);
 #ifdef P34D_TRACE

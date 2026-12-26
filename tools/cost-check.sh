@@ -57,7 +57,7 @@ if [ "$mode" = since ]; then
 fi
 A5=${A5:-$(ls -d "$ROOT"/../toolchains/armv5-eabi--uclibc--*/bin/arm-linux-gcc 2>/dev/null | head -1)}
 [ -n "$A5" ] && [ -x "$A5" ] || { echo "cost-check: no armv5 compiler (A5=$A5)"; exit 1; }
-ALL="x2 k56 v34 v90a v90c v92c v92a bell hst hst-fwd hst-back v42 x2-v42 spec"
+ALL="x2 k56 v34 v90a v90c v92c v92a v92al bell hst hst-fwd hst-back v42 x2-v42 spec"
 TARGETS=${TARGETS:-$ALL}
 [ -n "$(echo $TARGETS)" ] || { echo "cost-check: no target in TARGETS"; exit 1; }
 JOBS=${JOBS:-4}
@@ -78,6 +78,7 @@ v90a.\1ppm.train \3/p' ;;
     v90c) sed -n 's/^V\.90 caller, \([0-9]*\) ppm: data mode \([0-9]*\) ARM.*/v90c.\1ppm \2/p' ;;
     v92c) sed -n 's/^V\.92 caller, \([0-9]*\) ppm: data mode \([0-9]*\) ARM.*/v92c.\1ppm \2/p' ;;
     v92a) sed -n 's/^V\.92 answering, PCM upstream: data mode \([0-9]*\) ARM.*/v92a \1/p' ;;
+    v92al) sed -n 's/^V\.92 answering, PCM upstream, linear receive: data mode \([0-9]*\) ARM.*/v92a.lin \1/p' ;;
     bell) sed -n 's/^Bell \([0-9A]*\) caller: \([0-9]*\) ARM instructions to data mode, \([0-9]*\) in its first second.*/bell\1.start \2\
 bell\1 \3/p' ;;
     # (cost-hst's 0x3R line is made of these and cost-hst-fwd's counts)
@@ -97,7 +98,7 @@ bell\1 \3/p' ;;
 # how many counts each target gives
 want() {
     case $1 in
-    k56|v92a|spec) echo 1 ;; x2|v90c|v92c|hst|hst-fwd) echo 2 ;; v42) echo 3 ;;
+    k56|v92a|v92al|spec) echo 1 ;; x2|v90c|v92c|hst|hst-fwd) echo 2 ;; v42) echo 3 ;;
     v34|v90a|bell|hst-back) echo 4 ;; x2-v42) echo 6 ;; *) echo 0 ;;
     esac
 }

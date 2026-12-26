@@ -45,6 +45,10 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   not hold coefficient 64 at the zero it is sent, and what it puts there
   disturbs data mode near 48000 bit/s.
 - Recordings of two such calls with a Conexant CX93001 are new test fixtures.
+- V.92 answering with linear receive takes 10 % more processor time in data mode
+  for the above (29.4 million ARM instructions a second, from 26.8), with G.711
+  receive 0.3 % more. `make cost-check` now counts linear receive too
+  (`cost-v92al`).
 - `v90m_mem_size()` is 512 octets more, under `V90M_MEM_SIZE` as before.
 
 ## 0.10.3 (2026-12-26)

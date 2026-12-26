@@ -27,9 +27,11 @@ int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift);
 void    ec_adapt(ec_t *e, int32_t err, int mu_shift);
 /* A slow step in data mode, on EC_TRACK taps from tap `first` (a multiple of
  * EC_TRACK): err is what a decision left of a received sample, x[0..EC_TRACK-1]
- * the reference those taps had for that sample. */
+ * the reference those taps had for that sample, inv ec_track_inv(), which may
+ * be some symbols old. |err| <= 32767. */
 #define EC_TRACK 8
-void    ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int mu_shift);
+void    ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int32_t inv, int mu_shift);
+int32_t ec_track_inv(const ec_t *e);    /* 2^40 / energy; 0 = too little to learn from */
 /* The strongest tap, 0..EC_NTAP-1: where in the window the echo sits; -1 while
  * the model is empty. */
 int     ec_peak(const ec_t *e);
