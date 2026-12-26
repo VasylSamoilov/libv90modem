@@ -207,6 +207,38 @@ int main(void)
         }
     }
 
+    printf("CP, SCR and E with 4 and 16 points, as Jd asks for them (bits 47 and 48)\n");
+    {
+        int i;
+        for (i = 0; i < 8; i++) {
+            int64_t f0, d0, u0;
+            c = base(); c.seed = (uint32_t)(40 + i); c.alaw = i >> 2;
+            vl_init(l, &c);
+            while (l->k < MS(20000) && l->dstate == 0) vl_tick(l);
+            l->p34.jd.cp16_train = i & 1; l->p34.jd.cp16_reneg = (i >> 1) & 1;
+            run_to(l, MS(30000), V90A_DATA);
+            run_for(l, MS(1000));
+            printf("  start-up %2d, renegotiation %2d points: state %d, retrains %d, down %d, up %d bit/s, %" PRId64 " failures; ",
+                   i & 1 ? 16 : 4, i & 2 ? 16 : 4, l->va.state, l->va.retrains, v90a_rx_rate(&l->va), v90a_tx_rate(&l->va), l->down.fails + l->up.fails);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->va.retrains, 0);
+            CHECK_EQ_I(l->down.fails + l->up.fails, 0);
+            CHECK_EQ_I(p34d_renegotiate(&l->p34), 0);
+            run_for(l, MS(100));
+            run_to(l, l->k + MS(6000), V90A_DATA);
+            run_for(l, MS(500));
+            f0 = l->down.fails + l->up.fails; d0 = l->down.got; u0 = l->up.got;
+            run_for(l, MS(1000));
+            printf("then renegotiations %d, retrains %d, %" PRId64 " and %" PRId64 " bits, %" PRId64 " failures\n",
+                   l->va.renegs, l->va.retrains, l->down.got - d0, l->up.got - u0, l->down.fails + l->up.fails - f0);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->va.renegs, 1);
+            CHECK_EQ_I(l->va.retrains, 0);
+            CHECK(l->down.got - d0 > 40000 && l->up.got - u0 > 20000);
+            CHECK_EQ_I(l->down.fails + l->up.fails - f0, 0);
+        }
+    }
+
     printf("our cleardown, answered by a retrain of the digital modem's (R3)\n");
     c = base(); c.seed = 3;
     vl_init(l, &c);
