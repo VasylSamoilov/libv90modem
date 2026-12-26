@@ -10,11 +10,16 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
-`v90m_mem_size()` is 48 octets more, under `V90M_MEM_SIZE` as before.
+`v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
 
 - V.92: in data mode the echo canceller and the timing correction follow the
   line, on the error of each decision. Both stayed as the start-up left them.
   The error grew during a call, until the upstream rate fell.
+- V.92: the echo canceller learns on in Jd, while the caller is silent, with two
+  more parts for the slow tail of the echo, and the upstream is planned on the
+  noise measured there. It was planned on the end of TRN1d, where most of that
+  noise was echo not yet learnt, the more so the louder we send. What we send
+  and when has not changed.
 - V.92: after a burst of noise the baseline follower could settle a whole
   number of point spacings off. The error then looked small and every bit was
   wrong until a retrain some 15 s later (`V90M_RULE_V92_GARBLED`). While the

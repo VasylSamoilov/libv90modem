@@ -15,13 +15,15 @@
 # that did not learn the codec's offset with the echo. Learning it changes the
 # upstream we plan, and these callers answered the plan they were sent. -J on
 # them too: that plan had a prefilter of 128 taps, not the 64 of today.
+# -J1 on every linear V.92 one here and below that reaches B1u: that plan was
+# made on the noise of TRN1d, and is now made on that of Jd.
 # -S on all that reach V.92's Phase 4: our SUVd went out when our design was
 # done, not after the caller's SUVu.
-cxa.raw.xz   -9 -S -Q -O -J -u 33600 modulation 7, 50666 bit/s down, 25333 up   Conexant CX93001 (USB), AT+PIG=0          2026-11-16
+cxa.raw.xz   -9 -S -Q -O -J -J1 -u 33600 modulation 7, 50666 bit/s down, 25333 up   Conexant CX93001 (USB), AT+PIG=0          2026-11-16
 v34a.raw.xz                modulation 5, 31200 bit/s down, 28800 up   Conexant CX93001 (USB), V.34 forced       2026-11-15
 v21a.raw.xz                modulation 1, 300 bit/s down, 300 up       Conexant CX93001 (USB), V.21 forced       2026-11-15
-usr7.raw.xz  -9 -S -Q -O -J         modulation 7, 54666 bit/s down, 40000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
-usr6.raw.xz  -9 -S -Q -O -J -u 32000 modulation 7, 54666 bit/s down, 32000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
+usr7.raw.xz  -9 -S -Q -O -J -J1         modulation 7, 54666 bit/s down, 40000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
+usr6.raw.xz  -9 -S -Q -O -J -J1 -u 32000 modulation 7, 54666 bit/s down, 32000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
 x2r2.raw.xz  -9 -Q -u 33600 modulation 4, 54666 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
 x2b.raw.xz   -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
 #
@@ -81,10 +83,10 @@ cxqc.raw.xz -W -9 -l -9 -s 0   modulation 0, 0 bit/s down, 0 up   Conexant CX930
 # and the answerer retrained. Corrected, all 144 are read as sent. The
 # recording ends inside B1u, before the caller heard the retrain.
 # -J on this one and the next: a prefilter of 128 taps, as above.
-cx93001-b1u.raw.xz -9 -S -J -s 0 -l -9 -u 48000 modulation 0, 0 bit/s down, 0 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+cx93001-b1u.raw.xz -9 -S -J -J1 -s 0 -l -9 -u 48000 modulation 0, 0 bit/s down, 0 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
 # cx93001-v92 is a call over the same line that connected, answered by a modem
 # that learns the codec's offset.
-cx93001-v92.raw.xz -9 -S -J -s 0 -l -9 -u 48000 modulation 7, 50666 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+cx93001-v92.raw.xz -9 -S -J -J1 -s 0 -l -9 -u 48000 modulation 7, 50666 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
 # cx93001-z64 is a call over the same line, answered with the prefilter of 64
 # taps that linear receive has now.
-cx93001-z64.raw.xz -9 -S -s 0 -l -9 -u 48000 modulation 7, 52000 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+cx93001-z64.raw.xz -9 -S -J1 -s 0 -l -9 -u 48000 modulation 7, 52000 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26

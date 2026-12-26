@@ -1,4 +1,5 @@
 /* Echo canceller. See ec.h. */
+#include <string.h>
 #include "ec.h"
 #include "probe.h"
 
@@ -142,9 +143,19 @@ void ec_tail_init(ec_t *e, ec_tail_t *t)
 extern int trace_no_offset;      /* tools/trace.c: v90m-replay -O */
 #endif
 
-int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+/* One low-pass with its pole at 1 - 2^-sh; returns the input through the
+ * all-pass of the same pole. |state| < 3^3 * 32124 * 2^9 * 4 < 2^31 at the
+ * end of three all-passes */
+static int32_t allpass(int32_t *s, int32_t in, int sh)
 {
-    int32_t u1, u2, err = ec_tick(e, tx, rx, -1);
+    int32_t s0 = *s, s1 = s0 - (s0 >> sh) + in;
+    *s = s1;
+    return s0 - s1 + (s1 >> sh);
+}
+
+static int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    int32_t u1, u2, u3 = 0, u4 = 0, err = ec_tick(e, tx, rx, -1);
 #ifdef P34D_TRACE
     if (trace_no_offset) offset = 0;
 #endif
@@ -153,6 +164,14 @@ int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx,
     u1 = t->s[0] >> 5; u2 = t->s[1] >> 6;
     err -= (int32_t)(((int64_t)t->g[0] * u1 + (int64_t)t->g[1] * u2 + 32768) >> 16);
     err -= (t->dc + 2048) >> 12;
+    if (m) {
+        int32_t v = allpass(&m->s[1], allpass(&m->s[0], (int32_t)far * 4, 7), 8);
+        (void)allpass(&m->s[3], allpass(&m->s[2], v, 6), 9);
+        /* sqrt(1 - a^2) of each pole a, Q16: the outputs have the input's power */
+        u3 = (int32_t)(((int64_t)m->s[2] * 11540) >> 18);
+        u4 = (int32_t)(((int64_t)m->s[3] * 4094) >> 18);
+        err -= (int32_t)(((int64_t)m->w[0] * u3 + (int64_t)m->w[1] * u4 + (1 << 23)) >> 24);
+    }
     t->pw += ((int64_t)u1 * u1 + (int64_t)u2 * u2 - t->pw) >> 10;
     if (mu_shift >= 0) {
         if (offset) t->dc += err * (mu_shift ? 4 : 32);     /* steps of 1/1024 and 1/128 */
@@ -161,6 +180,35 @@ int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx,
             t->g[0] += (int32_t)((int64_t)err * u1 * 1024 / t->pw);
             t->g[1] += (int32_t)((int64_t)err * u2 * 1024 / t->pw);
         }
+        if (m && m->on && e->energy > 65536) {
+            int64_t g = (int64_t)err * (1 << 24) / (e->energy / EC_NTAP);
+            m->w[0] += (int32_t)((g * u3) >> 8);
+            m->w[1] += (int32_t)((g * u4) >> 8);
+        }
     }
     return (int16_t)(err > 32767 ? 32767 : err < -32767 ? -32767 : err);
+}
+
+int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    return tail_tick(e, t, NULL, tx, far, rx, mu_shift, offset);
+}
+
+int16_t ec_tail2_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    return tail_tick(e, t, m, tx, far, rx, mu_shift, offset);
+}
+
+void ec_keep(ec_keep_t *k, const ec_t *e, const ec_tail_t *t, const ec_tail2_t *m)
+{
+    memcpy(k->h, e->h, sizeof k->h);
+    k->g[0] = t->g[0]; k->g[1] = t->g[1]; k->dc = t->dc;
+    k->w[0] = m->w[0]; k->w[1] = m->w[1];
+}
+
+void ec_back(const ec_keep_t *k, ec_t *e, ec_tail_t *t, ec_tail2_t *m)
+{
+    memcpy(e->h, k->h, sizeof k->h);
+    t->g[0] = k->g[0]; t->g[1] = k->g[1]; t->dc = k->dc;
+    m->w[0] = k->w[0]; m->w[1] = k->w[1];
 }

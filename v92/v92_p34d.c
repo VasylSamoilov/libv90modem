@@ -1335,6 +1335,7 @@ int v92d__try_frame(v92d_t *p)
 
 #ifdef P34D_TRACE
 extern int trace_long_z2;        /* tools/trace.c: v90m-replay -J */
+extern int trace_no_jd_learn;    /* ... -J1 */
 #endif
 
 static void design_start(v92d_t *p)
@@ -1549,6 +1550,52 @@ static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
 /* ---- the tick ---- */
 
 /* Phase 3's procedures (V92D_WAIT_RU to V92D_TRAIN) */
+/* Jd with linear receive. The caller stays silent until its Su, up to 5 s from
+ * the start of its silence (9.5.2.1.6), and Jd is a scrambled signal of TRN1d's
+ * level: the canceller learns on, and the noise the upstream is designed on is
+ * the mean of JD_AVG blocks rather than TRN1d's last 1000 samples, in which
+ * the slow tail of the echo is still being learnt. What is learnt counts only
+ * once its block has ended quiet: Su, when it comes, is not learnt from. */
+#define JD_BLOCK 800            /* samples */
+#define JD_AVG   8              /* blocks the noise is averaged over, */
+#define JD_MIN   4              /* ... and the fewest it is taken from */
+static void jd_learn_start(v92d_t *p)
+{
+    p->jd_blk = -1;
+    if (!p->cfg.rx_linear) return;
+#ifdef P34D_TRACE
+    if (trace_no_jd_learn) return;
+#endif
+    p->jd_blk = 0; p->jd_pw = 0; p->jd_ref = p->noise; p->jd_avg = 0;
+    p->nz_n = 0; p->acc.p3.nz = 0;
+    p->et2.on = 1;
+    ec_keep(&p->jd_keep, &p->ec, &p->et, &p->et2);
+    p->ec_mu = 3;
+}
+
+static void jd_learn(v92d_t *p, int16_t x, int heard)
+{
+    int32_t e = x;
+    p->jd_pw += ((int64_t)e * e * 64 - p->jd_pw) >> 5;
+    if (!heard && p->jd_pw <= (int64_t)64 * 12 * ((int64_t)p->jd_ref + 8)) {
+        uint32_t n;
+        p->acc.p3.nz += (int64_t)e * e;
+        if (++p->nz_n < JD_BLOCK) return;
+        n = (uint32_t)(p->acc.p3.nz / JD_BLOCK);
+        p->nz_n = 0; p->acc.p3.nz = 0;
+        if (n <= 3 * p->jd_ref + 8) {
+            int k = p->jd_blk < JD_AVG ? p->jd_blk + 1 : JD_AVG;
+            p->jd_blk++;
+            p->jd_avg = (uint32_t)((int64_t)p->jd_avg + ((int64_t)n * 16 - (int64_t)p->jd_avg) / k);
+            if (p->jd_blk >= JD_MIN) p->noise = p->jd_avg / 16;
+            ec_keep(&p->jd_keep, &p->ec, &p->et, &p->et2);
+            return;
+        }
+    }
+    ec_back(&p->jd_keep, &p->ec, &p->et, &p->et2);
+    p->ec_mu = -1; p->jd_blk = -1;
+}
+
 static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 {
     int r;
@@ -1585,7 +1632,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
     case V92D_SD:
         if (sig == V90TX_TRN1D) {
             int32_t n = (int32_t)v90tx_symbols(&p->tx), from = p->cfg.rtd + MS(EC_GUARD_MS), len;
-            if (n == 1) p->t_trn1d = p->now;
+            if (n == 1) { p->t_trn1d = p->now; p->et2.w[0] = p->et2.w[1] = 0; p->et2.on = 0; }
             if (p->cfg.echo_delay < 0) {
                 /* first find out how late the echo is (../modem/ecdly.h), on the
                  * change from sample to sample: 9.5.2.1.3 has the caller stop
@@ -1611,6 +1658,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
                 p->echo_rms = isqrt_u64((uint64_t)(p->acc.p3.ne / p->nz_n));
                 (void)v90tx_select(&p->tx, V90TX_JD);                   /* 9.5.1.1.4 */
                 v92_p6_init(&p->p6); p->revs = 0;
+                jd_learn_start(p);
                 enter(p, V92D_JD);
             }
         }
@@ -1619,6 +1667,7 @@ static void tick_ph3(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
     case V92D_JD:
         /* 9.5.1.1.6 to .8: Su, its reversal, then Jp with the phase */
         r = v92_p6_tick(&p->p6, x, RU_FLOOR);
+        if (p->jd_blk >= 0) jd_learn(p, x, r != 0);
         if (r & V92_P6_REV) {
             int n;
             /* The peak of the channel response sat peak1 / 256 samples from a
@@ -1892,8 +1941,10 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 #endif
     /* the echo of the first 12 ms and its slow tail (reading 53), with a
      * linear codec's offset (../modem/ec.h) */
-    x = ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu,
-                     p->cfg.rx_linear);
+    x = p->cfg.rx_linear
+        ? ec_tail2_tick(&p->ec, &p->et, &p->et2, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs,
+                        p->ec_mu, 1)
+        : ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu, 0);
     ecdly_next(&p->ecd);
 #ifdef P34D_TRACE
     v92d_trace(p, rxs, x);      /* live/replay.c: what the canceller left */

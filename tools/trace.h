@@ -14,6 +14,7 @@ extern int rec_tx92;            /* set by the V.92 engine reaching data mode: li
 extern int trace_no_offset;     /* the echo canceller does not learn the codec's offset */
 extern int trace_suvd_early;    /* V.92: a start-up's SUVd does not wait for the caller's SUVu */
 extern int trace_long_z2;       /* the prefilter for a linear codec as long as for a G.711 one */
+extern int trace_no_jd_learn;   /* V.92's echo canceller stops learning at the end of TRN1d */
 extern const char *trace_bits_path;
 
 void trace_reset(void);
