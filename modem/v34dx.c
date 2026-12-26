@@ -67,17 +67,15 @@ static void retrain(v34dx_t *p, int ours) { note_stop(p); stop(p); p->retrain_ou
 static int far_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPC : V34_GPA; }
 static int own_poly(const v34dx_t *p) { return p->cfg.answer ? V34_GPA : V34_GPC; }
 
-/* #133: at 3429 baud the far modem's MP asks us to precode (type 1, a
- * coefficient set). A Trust Communicator 28K8 that asks it at 31200 or
- * 33600 decodes nothing of ours, though 28800 with precoding and 31200
- * without it both work. With such a caller our MP offers at most 28800 for
- * the rest of the call, renegotiations included: a later MP of type 0 does
- * not lift it, since the Trust then renegotiates by itself every few
- * seconds, 31200 and 28800 in turn. At 3200 a precoding Conexant takes our
- * 31200 (fixture v34a), so other symbol rates are left alone. */
+/* DX_PRECODE_28800 (#133): at 3429 baud the far modem's MP asks us to
+ * precode (type 1, a coefficient set). Our MP then offers at most 28800
+ * for the rest of the call, renegotiations and MPs of type 0 included. */
 #define PRECODE_MAX_AC 12
 static int far_mp_precodes(const v34dx_t *p);
-static int far_precodes(const v34dx_t *p) { return p->far_precoded || far_mp_precodes(p); }
+static int precode_capped(const v34dx_t *p)
+{
+    return p->cfg.precode == DX_PRECODE_28800 && (p->far_precoded || far_mp_precodes(p));
+}
 static int far_mp_precodes(const v34dx_t *p)
 {
     int k, i;
@@ -210,7 +208,7 @@ static void set_mp_limits(v34dx_t *p, int measure)
     if (nrx > top) nrx = top;
     if (nrx < low) nrx = low;
     if (ntx > top) ntx = top;
-    if (ntx > PRECODE_MAX_AC && far_precodes(p)) { ntx = PRECODE_MAX_AC; if (!p->capped) p->capped = 1; }     /* #133 */
+    if (ntx > PRECODE_MAX_AC && precode_capped(p)) { ntx = PRECODE_MAX_AC; if (!p->capped) p->capped = 1; }     /* #133 */
     if (ntx < low) ntx = low;
     if (p->cfg.answer) { p->mp.max_ca = (uint8_t)nrx; p->mp.max_ac = (uint8_t)ntx; }
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
@@ -241,7 +239,8 @@ static int tx_begin_data(v34dx_t *p)
     c.symbol_rate = (uint16_t)p->cfg.sym_rate; c.data_rate = (uint16_t)p->tx_rate;
     c.trellis = p->far_mp.trellis; c.expanded = p->far_mp.shaping; c.nonlinear = p->far_mp.nonlinear;
     c.scrambler = (uint8_t)own_poly(p);
-    for (k = 0; k < 3; k++) { c.h[k][0] = p->far_h[k][0]; c.h[k][1] = p->far_h[k][1]; }
+    if (p->cfg.precode != DX_PRECODE_OFF)
+        for (k = 0; k < 3; k++) { c.h[k][0] = p->far_h[k][0]; c.h[k][1] = p->far_h[k][1]; }
     if (v34_params_init(&p->tpar, &c) != 0) return -1;
     p->tx_dg = (int32_t)v34_gain_q14(p->tpar.energy_tx_q8);
     return 0;
@@ -821,7 +820,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
              * carry the ceiling: a renegotiation of ours at once moves a
              * precoding caller to 28800 (it cannot repeat: we are then at
              * or under the ceiling) */
-            if (p->tx_rate > PRECODE_MAX_AC * 2400 && far_precodes(p) && !p->clearing && !p->far_clear) {
+            if (p->tx_rate > PRECODE_MAX_AC * 2400 && precode_capped(p) && !p->clearing && !p->far_clear) {
                 set_mp_limits(p, 0);
                 start_reneg_tx(p);
                 p->stop_note = (int16_t)(p->stop_note | DX_NOTE_EARLY);

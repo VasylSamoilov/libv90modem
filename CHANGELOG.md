@@ -12,7 +12,7 @@ this library's own answering modem, never against a real modem or server.
 
 What a call log or a status page can say of the line. Programs built against
 0.9.x and 0.10.x keep working: only additions, and the shared library is
-still `libv90modem.so.0.9`. Nothing we send changes.
+still `libv90modem.so.0.9`. These additions change nothing we send.
 
 - Added: `v90m_get_line`: the V.34 coding of both directions (carrier,
   trellis states, non-linear encoder, shaping, precoding, pre-emphasis), the
@@ -23,6 +23,14 @@ still `libv90modem.so.0.9`. Nothing we send changes.
 - Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
   of 64 bands now, once, for a display during a call. No samples are kept.
 - `v90m_ec_mem_size()` is 256 octets more, under `V90M_EC_MEM_SIZE` as before.
+- **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
+  for precoding is again sent what both ends offer, up to 33600 bit/s. Since
+  0.9.3 it was held at 28800, with a renegotiation of ours at the start, for
+  the sake of one modem (the Trust Communicator 28K8 of #133).
+- `v90m_set_v34_precoding` (`V90M_HAS_V34_PRECODING`), before the first
+  sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
+  `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
+  `V90M_V34_PRECODING_ON` is the default. No struct changes size.
 
 ## 0.10.3 (2026-12-26)
 

@@ -69,9 +69,10 @@ typedef struct {
     int ask_shaping;        /* MP bit 32 */
     int16_t ask_h[3][2];    /* precoder coefficients, 2.14; non-zero = MP Type 1 */
     int16_t reneg_type0;    /* send the MP of a rate renegotiation as Type 0 (coefficients not repeated) */
-    int16_t noisy_rt;       /* (0.9.0, #30) V90M_OPT_RETRAIN_CLEAN: the training watch (sup34.c,
-                               noisy_watch); 0 none, as before. (With reneg_type0, the int
-                               that was reneg_type0: v34dx_t keeps its size) */
+    uint8_t noisy_rt;       /* (0.9.0, #30) V90M_OPT_RETRAIN_CLEAN: the training watch (sup34.c,
+                               noisy_watch); 0 none, as before. (With reneg_type0 and precode,
+                               the int that was reneg_type0: v34dx_t keeps its size) */
+    uint8_t precode;        /* DX_PRECODE_*: what we do when the far modem asks us to precode */
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
@@ -112,6 +113,11 @@ enum {
 #define DX_STOPPED_TX  0x0100       /* our transmitter was sending data (B1 out) */
 #define DX_STOPPED_RX  0x0200       /* our receiver was delivering data (the far B1 passed) */
 #define DX_NOTE_FAR    0x0400       /* the far end's S began the renegotiation under way */
+/* v34dx_cfg.precode */
+#define DX_PRECODE_ON       0       /* with the coefficients asked for (9.6.2), at any rate */
+#define DX_PRECODE_OFF      1       /* never: the coefficients are taken as zero */
+#define DX_PRECODE_28800    2       /* as asked; answering at 3429 baud we then send 28800 at most */
+
 #define DX_NOTE_EARLY  0x0800       /* #133: a renegotiation of ours began as data mode did, before
                                        any data moved (the host saw none): set until the next
                                        renegotiation or stop, for v90m_get_restarts to count it */
@@ -275,8 +281,8 @@ typedef struct {
                                        sl) was last begun for, V34UP_SL_DATA or _SEQ; 0 none (in the
                                        tail's padding: v34dx_t keeps its size) */
     uint8_t     far_precoded;       /* (#133) a far MP of this call asked us to precode (answering at
-                                       3429): our MP offers at most 28800 from then on (also in the
-                                       tail's padding) */
+                                       3429): with DX_PRECODE_28800 our MP offers at most 28800
+                                       from then on (also in the tail's padding) */
 } v34dx_t;
 
 /* Returns 0, or -1 (state DX_FAILED, DX_ERR_CFG). */

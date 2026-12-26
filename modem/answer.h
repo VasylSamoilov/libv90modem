@@ -339,7 +339,7 @@ typedef struct {
                                 downstream to have: -0.5 dBm0 less 0.5 dB per step, 1..31;
                                 0 = the default, ANS_MAX_TX_CODE (-12 dBm0) (a byte since
                                 0.9.0: it was an int, and v8_opts took the room) */
-    uint8_t       spare;     /* (the octet v8_opts was, before 0.9.0's #31; 0) */
+    uint8_t       v34_precode; /* DX_PRECODE_*: V.34's precoding when the caller asks for it */
     int16_t       qc_level_db10; /* Quick Connect's ANSpcm level asked for (qc_lm_at), 0.1 dBm0;
                                 0: -15 dBm0, or the nearest to tx_dbm0 when that is lower.
                                 (The last two octets of the int max_tx_code was: answer_t

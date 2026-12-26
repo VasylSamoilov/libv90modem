@@ -102,8 +102,9 @@ alone cannot identify its cause.
   callers so far.** The answerer has reached data at 3429 with Motorola's
   SM56 soft modem over a local bridge (33600 down, 28800 up, 3 of 3;
   `docs/history/live-0.8.md` A7) and live with a Trust Communicator 28K8
-  (CHANGELOG 0.9.3, 0.9.4), which is why our MP stops at 28800 once a
-  caller's asks for precoding there. The calling side at 3429 has met our
+  (CHANGELOG 0.9.3, 0.9.4), which needs `V90M_V34_PRECODING_28800`: our MP
+  then stops at 28800 once a caller's asks for precoding there. With a
+  Conexant CX93001, which asks for precoding too, 33600 both ways. The calling side at 3429 has met our
   own answerer only.
   `V90M_OPT_V34_NO_3429` returns a call to 2400 / 3000 / 3200 sample for
   sample. Through G.711 at the default level the rate rule (TRN's 9 dB and
