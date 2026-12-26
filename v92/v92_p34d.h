@@ -300,6 +300,8 @@ typedef struct {
     int64_t    sk_es, sk_ss;        /* data mode, SKEW_BLK symbols: sum of error * slope, of slope^2 */
     int32_t    sk_acc;              /* ... eq.up_skew with 8 more fractional bits */
     int16_t    sk_n;
+    int16_t    lv_n;                /* data mode, LV_BLK symbols (level_check): how many so far, */
+    int32_t    lv_sum, lv_last;     /* ... their sum, the mean of the block before */
     ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */

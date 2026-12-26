@@ -158,6 +158,30 @@ static res_t drift_call(double echo, double late)
     return r;
 }
 
+/* a V.92 call in data mode, 1 s in: a burst of noise (ms long, RMS rms) at the
+ * codec, or the baseline put `off` spacings beside the right one; 10 s more.
+ * bad: the wrong bits of the last 8 s */
+static res_t upset_call(int ms, int rms, int off)
+{
+    res_t r = pcm_call(1, 1, 0);
+    uint32_t seed = 1;
+    uint8_t atx = last_tx;
+    long t;
+    for (t = 0; t < 8000L * 11; t++) {
+        int32_t in = v92call_tick_lin(&C, atx);
+        if (t == 8000 && off) A.u.v92.base_q4 += off * 16 * (A.u.v92.cpd.map.pt[0][1] - A.u.v92.cpd.map.pt[0][0]);
+        if (t >= 8000 && t < 8000 + 8L * ms) {
+            seed = seed * 1103515245u + 12345u;
+            in += (int32_t)((seed >> 16) & 0x7FFF) * (2 * rms) / 18918 - rms * 32767 / 18918;    /* uniform */
+        }
+        if (t == 8000L * 3) UA.n = UA.bad = 0;
+        atx = a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
+    }
+    r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 7L * A.rx_bitrate;
+    r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
+    return r;
+}
+
 /* (c) V.22bis and V.21 callers (sim/callpeer over sim/channel): the
  * channel's sample before its mu-law encoder is what a linear codec hands us */
 static void slow_call(int use_v8, unsigned caller_modes, int want_mod, int want_rate)
@@ -366,6 +390,19 @@ int main(void)
             printf("  drift over 40 s: echo %+.0f %%, timing %+.3f of a sample: retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
                    100 * d[i].echo, d[i].late, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up); CHECK(l.snr >= 550);
+        }
+    }
+
+    /* (f) what a burst or a run of wrong decisions leaves behind */
+    {
+        static const struct { int ms, rms, off; } d[] = {
+            { 1, 18000, 0 }, { 10, 12000, 0 }, { 100, 6000, 0 }, { 0, 0, 1 }, { 0, 0, 3 }, { 0, 0, -3 } };
+        unsigned i;
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            l = upset_call(d[i].ms, d[i].rms, d[i].off);
+            printf("  %d ms of noise of RMS %d, baseline %+d spacings: modulation %d, retrains %ld, %d bit/s up, %ld bad bits after 2 s\n",
+                   d[i].ms, d[i].rms, d[i].off, A.modulation, (long)A.retrains, l.up, l.bad);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
         }
     }
 

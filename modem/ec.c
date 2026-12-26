@@ -22,7 +22,8 @@ void ec_init(ec_t *e)
  * returned error is held to 16 bits anyway): no change below that, and a
  * full-size step in the right direction above it. With energy > 65536 =
  * 2^16, |x[i]| / energy < 2^-8 (x[i]^2 <= energy), so |g * x[i]| <
- * |err| * 2^32 < 2^55.
+ * |err| * 2^32 < 2^55. ec_track's reference is a few samples older than the
+ * energy: then |g| < 2^47 and |x[i]| <= 2^15 give 2^62.
  *
  * Each tap saturates at the int32 range (a gain of 128): a caller can make
  * the echo look louder than that (security pass, I1: a small UINFO, then a
