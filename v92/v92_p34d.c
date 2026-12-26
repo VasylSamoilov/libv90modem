@@ -1592,6 +1592,12 @@ static void tick_silence(v92d_t *p, v90tx_sig_t sig)
     }
 }
 
+#ifdef P34D_TRACE
+extern int trace_suvd_early;     /* tools/trace.c: v90m-replay -S */
+#else
+#define trace_suvd_early 0
+#endif
+
 /* Phase 4's (V92D_PH4, V92D_ED) */
 static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
 {
@@ -1635,8 +1641,13 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
             tick_silence(p, sig);
         } else if (p->dsn_state == 2) {
             if (sig == V90TX_TRN2D) {
-                /* 9.6.1.1.1: TRN2d for at least 2040 T, then SUVd */
-                if (v90tx_units(&p->tx) >= (uint32_t)(p->in_reneg ? RENEG_TRN2D : TRN2D_FRAMES)) sel(p, suvd);
+                /* 9.6.1.1.1: TRN2d for at least 2040 T, then SUVd; in a
+                 * start-up not before the caller's SUVu, which comes by
+                 * itself after 12000 T of TRN2u (9.6.2.1.1), or SUVD_HOLD_MS.
+                 * An Intel 537EP that met our SUVd first never sent its CPu
+                 * (#177: a design done before its SUVu was in, a clean line) */
+                if (v90tx_units(&p->tx) >= (uint32_t)(p->in_reneg ? RENEG_TRN2D : TRN2D_FRAMES)
+                    && (p->in_reneg || p->got_suvu || p->t >= MS(SUVD_HOLD_MS) || trace_suvd_early)) sel(p, suvd);
             } else if ((sig == V90TX_SUVD_ACK || sig == V90TX_CPD_ACK) && v90tx_units(&p->tx) >= 1
                        && (p->got_ack || p->got_e2u) && v90tx_pending(&p->tx) == V90TX_NONE) {
                 /* 9.6.1.1.4: Ed, then B1d and data by themselves. In our
