@@ -200,6 +200,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->up_scale = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
+    p->settle = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
     p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
@@ -507,6 +508,32 @@ static int b1u_shut(const v92d_t *p, int fit)
     return !p->in_reneg && (V92D_B1U_REJECT || (fit >= 0 && fit < V92D_B1U_MIN));
 }
 
+/* The line behind a codec's high-pass filter settles from the end of E2u into
+ * B1u: a level that falls to nothing, by 1/55 a sample behind an HT802. Where
+ * it began over half the spacing of the points, the first symbols were all
+ * decided a point off and so was the rest of B1u. The caller's encoder is
+ * silent for the samples of its filters' delay before B1u's first symbol
+ * (dsn.dly of them): the level is read there. */
+#define SETTLE_Q16 1192     /* 2^16 / 55 */
+#define SETTLE_MIN 16       /* a level under this is left to the baseline follower */
+static int32_t settle_next(int32_t a) { return a - (int32_t)(((int64_t)a * SETTLE_Q16) >> 16); }
+
+/* the level at sample k0, Q8; 0: small, or the caller was not silent */
+static int32_t settle_level(const v92d_t *p, int32_t k0)
+{
+    int32_t sum = 0, lo = INT32_MAX, hi = INT32_MIN, a;
+    int j;
+    if (p->dsn.dly < 16) return 0;
+    for (j = 1; j <= 8; j++) {
+        int32_t x = v92_trn_sample(&p->trn, k0 - j);
+        sum += x; if (x < lo) lo = x; if (x > hi) hi = x;
+    }
+    a = sum < 0 ? -sum / 8 : sum / 8;
+    if (a < SETTLE_MIN || hi - lo > a / 2 + 32) return 0;
+    for (sum *= 32, j = 0; j < 4; j++) sum = settle_next(sum);  /* the mean is 4.5 samples back */
+    return sum;
+}
+
 /* A linear line has no quantiser to hide two small errors of the caller's
  * symbols: a constant offset, and samples taken a little early or late,
  * which adds the signal's slope times that time. Both are fitted to B1u from
@@ -517,20 +544,27 @@ static int b1u_shut(const v92d_t *p, int fit)
  * of their own class, which chance gives one symbol in M, or -1 if there is
  * no fit: a skew over SKEW_MAX, which in these few symbols is how a caller
  * off the clock looks (1 ppm moves it 0.01 of a sample in 1.3 s), or a level
- * more than 1/64 off, which is v92d_up_scale's to find. */
-static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew)
+ * more than 1/64 off, which is v92d_up_scale's to find.
+ * *settle: in, the level at k0 as settle_level read it, Q8; out, as fitted
+ * with the two. */
+static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew, int32_t *settle)
 {
     const v92_map_t *m = &p->cpd.map;
     uint8_t ki[V92D_UP_EST];
-    int32_t e[V92D_UP_EST], s[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0;
+    int32_t e[V92D_UP_EST], s[V92D_UP_EST], w[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0, a = *settle, f = 1 << 14, wm = 0;
     int64_t dy = 0, yy = 0;
     int j, pass, on = 0;
     if (!b1u_ki(m, ki)) return -1;
     for (j = 0; j < V92D_UP_EST; j++) {
+        int32_t x = v92_trn_sample(&p->trn, k0 + j);
         s[j] = slope(&p->trn, k0 + j);
-        e[j] = -eq_error(m, j % V92_DFRAME, ki[j], v92_trn_sample(&p->trn, k0 + j));
+        /* the error, the level's part as read taken off it */
+        w[j] = f; wm += f; f = settle_next(f);
+        x -= (int32_t)(((int64_t)a * w[j]) >> 22);
+        e[j] = -eq_error(m, j % V92_DFRAME, ki[j], x);
     }
-    for (pass = 0; pass < 2; pass++) {
+    wm /= V92D_UP_EST;
+    for (pass = 0; pass < (*settle ? 4 : 2); pass++) {
         int64_t n = 0, ss = 0, se = 0, sss = 0, sse = 0, det, num, dev = 0;
         for (j = 0; j < V92D_UP_EST; j++) {
             int32_t d = e[j] - off - skew_part(sk, s[j]);
@@ -548,16 +582,29 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew)
             dev += d < 0 ? -d : d;
         }
         lim = (int32_t)(4 * dev / V92D_UP_EST) + 1;
+        if (a) {                /* what is left of the level: its shape less its mean, on what is left of the errors */
+            int64_t wr = 0, ww = 0;
+            int32_t c;
+            for (j = 0; j < V92D_UP_EST; j++) {
+                int32_t d = e[j] - off - skew_part(sk, s[j]);
+                if ((d < 0 ? -d : d) > lim) continue;
+                wr += (int64_t)(w[j] - wm) * d; ww += (int64_t)(w[j] - wm) * (w[j] - wm);
+            }
+            if (ww >> 22 == 0) return -1;
+            c = (int32_t)(wr / (ww >> 22));             /* Q8 */
+            a += c;
+            for (j = 0; j < V92D_UP_EST; j++) e[j] -= (int32_t)(((int64_t)c * w[j]) >> 22);
+        }
     }
     for (j = 0; j < V92D_UP_EST; j++) {
         int i = j % V92_DFRAME;
-        int32_t y = v92_trn_sample(&p->trn, k0 + j) - off - skew_part(sk, s[j]);
+        int32_t y = v92_trn_sample(&p->trn, k0 + j) - (int32_t)(((int64_t)a * w[j]) >> 22) - off - skew_part(sk, s[j]);
         int32_t pt = y + eq_error(m, i, ki[j], y);
         on += pt == v92_point(m, i, v92_slice(m, i, y));
         dy += (int64_t)(y - pt) * pt; yy += (int64_t)pt * pt;
     }
     if ((dy < 0 ? -dy : dy) > yy / 64) return -1;
-    *offset = off; *skew = sk;
+    *offset = off; *skew = sk; *settle = a;
     return on;
 }
 
@@ -591,8 +638,8 @@ static void up_measure(v92d_t *p, int32_t k0)
         return;
     }
     if (p->cfg.rx_linear) {
-        int32_t off = 0, skew = 0;
-        int on = line_fit(p, k0, &off, &skew);
+        int32_t off = 0, skew = 0, settle = settle_level(p, k0);
+        int on = line_fit(p, k0, &off, &skew, &settle);
         if (on >= V92D_UP_EST - V92D_UP_EST / 8) {
             if (!p->in_reneg) p->b1u_fit = (int16_t)on;
             if (b1u_shut(p, on)) { fail(p, V92D_ERR_B1_FIT); return; }
@@ -600,7 +647,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             v92_dec_any_start(&p->dec);
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
             p->data_k = k0;
-            p->base_q4 = off * 16;
+            p->base_q4 = off * 16 + settle / 16; p->settle = settle;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
             return;
         }
@@ -1888,6 +1935,12 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
                 if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
+                if (p->settle) {                /* the level at the next sample */
+                    int32_t was = p->settle;
+                    p->settle = settle_next(was);
+                    if (p->settle > -256 && p->settle < 256) p->settle = 0;
+                    p->base_q4 -= (was - p->settle) / 16;
+                }
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;
                 if (p->b1_sym >= 0) b1u_lead(p, (int16_t)(y > 32767 ? 32767 : y < -32767 ? -32767 : y));

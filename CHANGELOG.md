@@ -36,6 +36,13 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   after which the signal's part at 4000 Hz can hide the change, depending on how
   the two clocks stand. A U.S. Robotics modem behind an HT802 lost V.92 so in 14
   of 24 recorded calls. The change is now looked for without that part.
+- Fixed: answering V.92 with PCM upstream and linear samples
+  (`codec_linear_rx`), a call could fall back to V.90 at the end of its
+  start-up. A line still settling after the caller's training puts a level
+  under its first data symbols; over half the spacing of the points every
+  symbol was decided one point off. The level is now read in the silence before
+  them and taken off. Seven bench calls lost this way decode B1u without an
+  error when replayed; not yet tried in a new call.
 
 ## 0.10.3 (2026-12-26)
 
