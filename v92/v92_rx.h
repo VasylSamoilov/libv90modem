@@ -28,10 +28,12 @@
 
 typedef struct {
     int16_t x[64];
+    int16_t last;           /* the sample before: x[] holds means of two */
     uint8_t pos, run, armed;
+    uint8_t hold;           /* samples after an inverse before the next is looked for */
     int64_t c48, e48;       /* 2 * sum x(n) x(n-6) and sum x(n)^2 + x(n-6)^2, 48 samples */
     int64_t a48, e3;        /* 2 * sum x(n) x(n-3) and sum x(n)^2 + x(n-3)^2, 48 samples */
-    int64_t c6, e6;         /* as c48, e48 over 6 samples */
+    int64_t c5, e5;         /* as c48, e48 over 5 samples */
 } v92_p6_t;
 
 void v92_p6_init(v92_p6_t *d);

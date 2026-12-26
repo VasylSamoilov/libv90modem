@@ -65,6 +65,40 @@ static void test_p6(int su, double amp, int alaw)
     CHECK_EQ_I(on_at_end, 0);
 }
 
+/* Su with its line at 4000 Hz whole, as a linear codec hands it over, at every
+ * offset of the caller's clock from ours: 144T, the inverse for 24T, Su again
+ * and the inverse of that. The half symbol of 9.5.2.1.7 comes at the end of
+ * the inverse (early 0, as we read it) or at its start (early 1, what a U.S.
+ * Robotics modem's line at 4000 Hz looks like behind an HT802). Compared
+ * sample by sample, the second was missed at 19 of the 32 offsets: the caller
+ * went unanswered, and the call to V.90. */
+static double su_wave(double t)
+{
+    const double pi = 3.14159265358979;
+    return 2120 * cos(pi / 3 * (t - 1)) + 2700 * cos(pi * t);
+}
+
+static void test_p6_offsets(int early)
+{
+    int k, n, bad = 0;
+    for (k = 0; k < 32; k++) {
+        v92_p6_t d;
+        int nrev = 0, rev[2] = { 0, 0 };
+        v92_p6_init(&d);
+        for (n = -100; n < 144 + 24 + 480 + 24; n++) {
+            double late = k / 32.0;
+            int16_t x;
+            if (n >= 144) late += early || n >= 168 ? 0.5 : 0;
+            if ((n >= 144 && n < 168) || n >= 648) late += early && n < 168 ? 2 : 3;
+            x = n < 0 ? 0 : (int16_t)floor(su_wave(n - late) + 0.5);
+            if (v92_p6_tick(&d, x, 24) & V92_P6_REV) { if (nrev < 2) rev[nrev] = n; nrev++; }
+        }
+        if (nrev != 2 || rev[0] < 144 || rev[0] > 144 + 8 || rev[1] < 648 || rev[1] > 648 + 8) bad++;
+    }
+    printf("  Su, the half symbol %s: %d of 32 clock offsets missed\n", early ? "first" : "last", bad);
+    CHECK_EQ_I(bad, 0);
+}
+
 /* Ru at full scale, straight into the detector: + at hi, - at lo (32767 and
  * -32767, or -32768: the products of the correlations must not overflow) */
 static void test_p6_full(int16_t hi, int16_t lo)
@@ -201,6 +235,7 @@ static void test_dead(void)
 int main(void)
 {
     test_p6(0, 4000, 0); test_p6(1, 4000, 0); test_p6(0, -900, 1); test_p6(1, 12000, 1);
+    test_p6_offsets(0); test_p6_offsets(1);
     test_p6_full(32767, -32767); test_p6_full(32767, -32768);
     test_p6_quiet();
     test_trn(C1, 10, 2, 4000, 5, 0, 0);
