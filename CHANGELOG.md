@@ -10,16 +10,17 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
-`v90m_mem_size()` is 32 octets more, under `V90M_MEM_SIZE` as before.
+`v90m_mem_size()` is 48 octets more, under `V90M_MEM_SIZE` as before.
 
 - V.92: in data mode the echo canceller and the timing correction follow the
   line, on the error of each decision. Both stayed as the start-up left them.
   The error grew during a call, until the upstream rate fell.
 - V.92: after a burst of noise the baseline follower could settle a whole
   number of point spacings off. The error then looked small and every bit was
-  wrong until a retrain some 15 s later (`V90M_RULE_V92_GARBLED`). The mean of
-  the caller's symbols now shows it, and the baseline is put right within a
-  second.
+  wrong until a retrain some 15 s later (`V90M_RULE_V92_GARBLED`). While the
+  decisions are guesses the baseline is now held where it was before. Should it
+  still settle wrong, the mean of the caller's symbols shows it, and it is put
+  right within a second.
 - V.92: the prefilter sent to the caller has 64 taps, not 128. A CX93001 does
   not hold coefficient 64 at the zero it is sent, and what it puts there
   disturbs data mode near 48000 bit/s.

@@ -21,13 +21,14 @@
   drift over 40 s: echo +0 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.3 dB
   drift over 40 s: echo +0 %, timing -0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.8 dB
   drift over 40 s: echo +6 %, timing +0.008 of a sample: retrains 0, 42666 bit/s up, 0 bad bits, SNR 59.0 dB
-  1 ms of noise of RMS 18000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
-  10 ms of noise of RMS 12000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
-  100 ms of noise of RMS 6000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
-  0 ms of noise of RMS 0, baseline +1 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
-  0 ms of noise of RMS 0, baseline +3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
-  0 ms of noise of RMS 0, baseline -3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2 s
+  1 ms of noise of RMS 18000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
+  10 ms of noise of RMS 12000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
+  100 ms of noise of RMS 6000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 250 ms
+  200 ms of noise of RMS 5000, baseline +0 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 350 ms
+  0 ms of noise of RMS 0, baseline +1 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
+  0 ms of noise of RMS 0, baseline +3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
+  0 ms of noise of RMS 0, baseline -3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 135 checks, 0 failures
+answer_lin: 137 checks, 0 failures

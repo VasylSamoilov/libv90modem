@@ -302,6 +302,8 @@ typedef struct {
     int16_t    sk_n;
     int16_t    lv_n;                /* data mode, LV_BLK symbols (level_check): how many so far, */
     int32_t    lv_sum, lv_last;     /* ... their sum, the mean of the block before */
+    int32_t    bh_err, bh_slow;     /* data mode (base_held): mean error, 256 = half a spacing, Q10; slow mean of base_q4, Q11 */
+    int16_t    bh_n, bh_held;       /* ... symbols the slow mean has had, symbols the baseline has been held */
     ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */

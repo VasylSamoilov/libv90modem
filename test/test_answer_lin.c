@@ -160,8 +160,8 @@ static res_t drift_call(double echo, double late)
 
 /* a V.92 call in data mode, 1 s in: a burst of noise (ms long, RMS rms) at the
  * codec, or the baseline put `off` spacings beside the right one; 10 s more.
- * bad: the wrong bits of the last 8 s */
-static res_t upset_call(int ms, int rms, int off)
+ * bad: the wrong bits from `from` ms after the burst's start on */
+static res_t upset_call(int ms, int rms, int off, int from)
 {
     res_t r = pcm_call(1, 1, 0);
     uint32_t seed = 1;
@@ -174,7 +174,7 @@ static res_t upset_call(int ms, int rms, int off)
             seed = seed * 1103515245u + 12345u;
             in += (int32_t)((seed >> 16) & 0x7FFF) * (2 * rms) / 18918 - rms * 32767 / 18918;    /* uniform */
         }
-        if (t == 8000L * 3) UA.n = UA.bad = 0;
+        if (t == 8000 + 8L * from) UA.n = UA.bad = 0;
         atx = a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
     }
     r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 7L * A.rx_bitrate;
@@ -395,13 +395,14 @@ int main(void)
 
     /* (f) what a burst or a run of wrong decisions leaves behind */
     {
-        static const struct { int ms, rms, off; } d[] = {
-            { 1, 18000, 0 }, { 10, 12000, 0 }, { 100, 6000, 0 }, { 0, 0, 1 }, { 0, 0, 3 }, { 0, 0, -3 } };
+        static const struct { int ms, rms, off, from; } d[] = {
+            { 1, 18000, 0, 2000 }, { 10, 12000, 0, 2000 }, { 100, 6000, 0, 250 }, { 200, 5000, 0, 350 },
+            { 0, 0, 1, 2000 }, { 0, 0, 3, 2000 }, { 0, 0, -3, 2000 } };
         unsigned i;
         for (i = 0; i < sizeof d / sizeof d[0]; i++) {
-            l = upset_call(d[i].ms, d[i].rms, d[i].off);
-            printf("  %d ms of noise of RMS %d, baseline %+d spacings: modulation %d, retrains %ld, %d bit/s up, %ld bad bits after 2 s\n",
-                   d[i].ms, d[i].rms, d[i].off, A.modulation, (long)A.retrains, l.up, l.bad);
+            l = upset_call(d[i].ms, d[i].rms, d[i].off, d[i].from);
+            printf("  %d ms of noise of RMS %d, baseline %+d spacings: modulation %d, retrains %ld, %d bit/s up, %ld bad bits after %d ms\n",
+                   d[i].ms, d[i].rms, d[i].off, A.modulation, (long)A.retrains, l.up, l.bad, d[i].from);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
         }
     }

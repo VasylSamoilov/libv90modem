@@ -251,6 +251,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->up_scale = 0;
     p->lv_n = 0; p->lv_sum = p->lv_last = 0;
+    p->bh_n = p->bh_held = 0; p->bh_err = p->bh_slow = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
@@ -982,6 +983,34 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
     if (a >= h) return 0;
     if (a > h / 2) st = st * 2 * (h - a) / h;
     return (int32_t)st;
+}
+
+/* Whether the decisions are guesses, for the baseline follower (linear samples
+ * only). A guess is off by a quarter of the spacing on average, a good decision
+ * by far less. Over about 128 symbols an error near that of guesses holds the
+ * baseline at its slow mean (2048 symbols) of before, until the error has
+ * fallen again, for HOLD_MAX symbols at most: a real move of the baseline has
+ * to be followed. e: the error, h: half the spacing. */
+#define HOLD_ON    110      /* mean error that holds, 256 = half a spacing (guesses: 128) */
+#define HOLD_OFF   92       /* and that lets go */
+#define HOLD_START 1024     /* symbols of data mode before the first hold */
+#define HOLD_MAX   4000     /* half a second */
+static int base_held(v92d_t *p, int32_t e, int32_t h)
+{
+    int32_t a = e < 0 ? -e : e;
+    if (!p->cfg.rx_linear || !h) return 0;
+    if (p->bh_n == 0) p->bh_slow = p->base_q4 * 2048;
+    p->bh_err += (a >= h ? 256 : a * 256 / h) * 8 - p->bh_err / 128;
+    if (p->bh_n < HOLD_START) p->bh_n++;
+    else if (p->bh_err > (p->bh_held ? HOLD_OFF : HOLD_ON) * 1024) {
+        if (p->bh_held < HOLD_MAX) {
+            p->bh_held++;
+            p->base_q4 = p->bh_slow / 2048;
+            return 1;
+        }
+    } else if (p->bh_err <= HOLD_OFF * 1024) p->bh_held = 0;
+    p->bh_slow += p->base_q4 - p->bh_slow / 2048;
+    return 0;
 }
 
 /* The baseline follower takes its own decisions for right. After a burst of
@@ -1959,7 +1988,9 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 q = q_at(p, tent);
                 /* The fit uses raw levels. Do not chase the remaining
                  * decision errors with a second, moving correction. */
-                if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
+                if (!p->up_equalized && !p->cd_quiet &&
+                    !(p->state == V92D_DATA && p->rx_ready && base_held(p, y - tent, half_gap(row))))
+                    p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
                 if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) {
                     on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q);
                     if (p->cfg.rx_linear) {
