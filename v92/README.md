@@ -660,7 +660,8 @@ sample; both include the transmitter and the echo canceller).
     modem that picks differently sends another power and may leave the
     range in which the precoder stays bounded (see "Not done").
 43. The constellation is one set (all six intervals share it); LZ1 = LP2 =
-    0, LZ2 <= 128, LP1 <= 64, both within the caller's INFO1a limits.
+    0, LZ2 <= 128 (64 with linear receive), LP1 <= 64, both within the
+    caller's INFO1a limits.
 44. Noise allowance (our choice, `v92_design.c` ST_POINTS). Added to the
     measured noise floor: the error of the channel estimate (training
     residual / 64, the misadjustment of the NLMS estimate) and residual
@@ -687,9 +688,10 @@ sample; both include the transmitter and the echo canceller).
   directory either: from 0.7.4 the digital modem's side is in `modem/`
   (`qcd`, `ans_qc.c`, short Phase 2 in `p2d`; docs/answering.md, "V.92
   Quick Connect"); the analogue side has none.
-* No adaptation in data mode: the echo canceller is frozen after TRN1d,
-  there is no equaliser or gain tracking on the upstream data, and the
-  sampling phase is whatever Jp achieved. The simulated analogue clock is
+* No adaptation in data mode with G.711 receive (with linear receive the
+  echo canceller and the timing correction follow): the echo canceller is
+  frozen after TRN1d, there is no equaliser or gain tracking on the upstream
+  data, and the sampling phase is whatever Jp achieved. The simulated analogue clock is
   slaved to the network clock exactly; a real modem's loop jitter is not
   modelled. Slow drifts end in a rate renegotiation (bad frame watch).
 * (The bulk delay search came with stage 3, reading 46.)
@@ -923,12 +925,18 @@ done:
     modem sent E2u and then nothing; with p1 = 0 the response from u(n) to
     our samples, fitted over B1u, was that of h * z2 with z2(64) removed
     (to three decimals with LP1 = 48, and the same response with LP1 = 64);
-    with LZ2 = 96 (peak at z2(48)) it was h * z2 itself. The design keeps z2(64) at zero (the
-    conjugate gradient iteration runs without that coordinate) and puts
-    the cursor 16 taps before the end of z2 instead of in its middle, so
-    that the coefficient lost is one of the small ones in front. With 64
-    taps or fewer nothing changes. (A z2 of one tap, LZ2 = LP1 = 1, the
-    modem did not accept at all: no E2u, silence.)
+    with LZ2 = 96 (peak at z2(48)) it was h * z2 itself. The design keeps
+    z2(64) at zero (the conjugate gradient iteration runs without that
+    coordinate) and puts the cursor 16 taps before the end of z2 instead of
+    in its middle, so that the coefficient lost is one of the small ones in
+    front. Near 48000 bit/s with linear receive that is not enough: in
+    recorded data mode the received signal still carries a small copy of the
+    transmitted one at 64 less the cursor (at
+    -48, -32 and -16 symbols with the cursor at 112, 96 and 80), as a z2(64)
+    other than zero would make, and it changes during the call. With linear
+    receive the design therefore takes 64 taps, which have no z2(64), with
+    the cursor at 58. (A z2 of one tap, LZ2 = LP1 = 1, the modem did not
+    accept at all: no E2u, silence.)
 59. 8.7.1, "convolutional encoder ... initialized to zero". After the
     rate renegotiation it began, the CX93001's B1u had every Ki as
     expected (576 of 576 hard decisions) but our decoder, which took the

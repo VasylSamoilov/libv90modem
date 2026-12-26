@@ -296,6 +296,10 @@ typedef struct {
     /* echo */
     ec_t       ec;
     int        ec_mu;
+    uint8_t    ec_at;               /* data mode: the canceller's taps ec_track() moves next */
+    int64_t    sk_es, sk_ss;        /* data mode, SKEW_BLK symbols: sum of error * slope, of slope^2 */
+    int32_t    sk_acc;              /* ... eq.up_skew with 8 more fractional bits */
+    int16_t    sk_n;
     ec_tail_t  et;                  /* the echo's slow tail, the codec's offset */
     ecdly_t    ecd;                 /* what we sent; ecd.delay is the echo delay in use, given or measured */
     int32_t    base_q4;             /* data mode: the baseline under the caller's symbols, Q4 */

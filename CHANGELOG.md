@@ -32,6 +32,16 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
   `V90M_V34_PRECODING_ON` is the default. No struct changes size.
 
+`v90m_mem_size()` is 24 octets more, under `V90M_MEM_SIZE` as before.
+
+- V.92: in data mode the echo canceller and the timing correction follow the
+  line, on the error of each decision. Both stayed as the start-up left them.
+  The error grew during a call, until the upstream rate fell.
+- V.92: the prefilter sent to the caller has 64 taps, not 128. A CX93001 does
+  not hold coefficient 64 at the zero it is sent, and what it puts there
+  disturbs data mode near 48000 bit/s.
+- A recording of such a call with a Conexant CX93001 is a new test fixture.
+
 ## 0.10.3 (2026-12-26)
 
 Fixes for answered V.92 and V.90 calls, and one for V.42. Programs built

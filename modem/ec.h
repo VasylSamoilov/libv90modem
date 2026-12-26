@@ -25,6 +25,11 @@ int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift);
  * error computed elsewhere: for two cancellers in a row (near and far echo),
  * which must both learn from what is left after both. */
 void    ec_adapt(ec_t *e, int32_t err, int mu_shift);
+/* A slow step in data mode, on EC_TRACK taps from tap `first` (a multiple of
+ * EC_TRACK): err is what a decision left of a received sample, x[0..EC_TRACK-1]
+ * the reference those taps had for that sample. */
+#define EC_TRACK 8
+void    ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int mu_shift);
 /* The strongest tap, 0..EC_NTAP-1: where in the window the echo sits; -1 while
  * the model is empty. */
 int     ec_peak(const ec_t *e);
