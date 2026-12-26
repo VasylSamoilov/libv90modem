@@ -316,6 +316,9 @@ static uint8_t tick(v92call_t *c, uint8_t ds_octet)
         if (c->va.us == VA_DATA) frac += c->cfg.b1u_late;
         frac += c->cfg.up_ppm * 1e-6 * (double)(c->n - c->p3_n0);
         c->vch.cfg.offset = c->va.us == VA_DATA ? c->cfg.b1u_offset : 0;
+        if (c->va.us != VA_DATA) { c->settle = c->cfg.b1u_settle; c->settle_in = 60; }
+        else if (c->settle_in > 0) c->settle_in--;      /* E2u dies away first */
+        else { c->vch.cfg.offset += c->settle; c->settle -= c->settle / 55; }
         rx = v92chan_tick(&c->vch, ds_octet, valid, amp, frac);
         c->rx_lin = rx;
         if (c->va.tx_ready && c->va.rx_ready) c->retraining = 0;

@@ -44,6 +44,7 @@ typedef struct {
     double up_noise;        /* v92chan: line noise RMS; 0 = 3 */
     double b1u_late;        /* from B1u on the PCM upstream comes this part of a sample late */
     double b1u_offset;      /* ... and on this constant, linear units at the codec */
+    double b1u_settle;      /* ... and on this level from 60 samples after E2u's last symbol, which falls by 1/55 a sample */
     double up_ppm;          /* PCM upstream: the caller's clock off by this, from Phase 3 on */
     /* the V.92 modem */
     int dil_n;              /* DIL-segments asked for (0 = SCR instead) */
@@ -107,6 +108,8 @@ typedef struct {
     int       d_v92;            /* INFO0d bit 27 of the first Phase 2 */
     int       phase2s;          /* Phase 2 runs completed */
     int       pcm_starts, v90_starts;   /* times each Phase 3 was begun */
+    double    settle;                   /* cfg.b1u_settle, what is left of it */
+    int       settle_in;                /* samples until it is there */
     int       retrains;         /* retrains begun (either side's) */
     int       retraining;
     int       hung;             /* on hook */
