@@ -129,6 +129,8 @@ typedef struct {
     uint8_t rej_exc;         /* REJs sent for V(R), at most 2 */
     uint8_t rej_ofs;         /* rej_exc: the last out-of-sequence N(S),
                                 counted from V(R) */
+    uint8_t unheard;         /* polls without an answer in this recovery, since
+                                the line was last restored: rc, but for that */
     int rc;                  /* retransmission count */
     int np_wait;             /* ms until a REJ go-back counts in no_progress again */
     int no_progress;         /* recoveries (T401 polls, REJ go-backs) since

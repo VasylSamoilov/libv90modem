@@ -1240,7 +1240,7 @@ int v42lapm_get_break(v42lapm_t *l, int *opt, int *len10ms)
 static int enter_recovery(v42lapm_t *l)
 {
     if (!no_progress(l)) return 0;
-    l->timer_rec = 1; l->rc = 0;
+    l->timer_rec = 1; l->rc = 0; l->unheard = 0;
     return 1;
 }
 
@@ -1266,7 +1266,7 @@ static void t401_expired(v42lapm_t *l)
         break;
     case V42LAPM_CONNECTED:                                 /* 8.4.8 */
         if (!l->timer_rec) { if (!enter_recovery(l)) return; }
-        else l->rc++;
+        else { l->rc++; if (l->unheard < 255) l->unheard++; }
         if (l->rc < l->cfg.n400) {
             l->pend |= P_POLL;
             t401_start(l);
@@ -1284,6 +1284,7 @@ void v42lapm_line_restored(v42lapm_t *l)
     if (l->state != V42LAPM_CONNECTED) return;
     if (!l->timer_rec && l->va == l->vs) return;
     if (!l->timer_rec && !enter_recovery(l)) return;
+    l->unheard = 0;         /* those before the stop say nothing of the line now; rc, for N400, goes on */
     l->pend |= P_POLL;
     t401_start(l);
 }

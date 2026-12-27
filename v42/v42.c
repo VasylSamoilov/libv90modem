@@ -1125,7 +1125,7 @@ int v42ec_want_retrain(const v42ec_t *e)
 {
     return e->state == V42EC_CONNECTED && e->protocol == V42EC_PROTO_LAPM && !e->stopped
         && e->silent_asks < V42EC_SILENT_ASKS && e->l.lapm.cfg.n400 > V42EC_SILENT_POLLS
-        && e->l.lapm.timer_rec && e->l.lapm.rc >= V42EC_SILENT_POLLS;
+        && e->l.lapm.timer_rec && e->l.lapm.unheard >= V42EC_SILENT_POLLS;
 }
 
 void v42ec_retrain_asked(v42ec_t *e, int begun)
@@ -1133,7 +1133,7 @@ void v42ec_retrain_asked(v42ec_t *e, int begun)
     if (e->state != V42EC_CONNECTED || e->protocol != V42EC_PROTO_LAPM) return;
     e->silent_asks = begun ? (uint8_t)(e->silent_asks + 1) : V42EC_SILENT_ASKS;
     e->silent_ms = V42EC_SILENT_CLEAR_MS;
-    if (begun) e->l.lapm.rc = 0;
+    if (begun) e->l.lapm.rc = e->l.lapm.unheard = 0;
 }
 
 void v42ec_tick(v42ec_t *e, unsigned ms)

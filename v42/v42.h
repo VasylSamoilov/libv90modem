@@ -396,7 +396,8 @@ void   v42ec_line_stopped(v42ec_t *e);
 void   v42ec_line_restored(v42ec_t *e);
 /* The far end has gone deaf, or we have, with the line still up: a
  * connected LAPM link whose last V42EC_SILENT_POLLS polls (8.4.8) got no
- * answer at all, some 4 s after the first frame left unacknowledged. A
+ * answer at all, some 4 s after the first frame left unacknowledged; polls
+ * from before a stop of the line, whoever began it, do not count. A
  * retrain may bring the two ends back together where waiting ends the link
  * at N400 (V42LAPM_R_N400). 1: ask the modem for one now, and say with
  * v42ec_retrain_asked() whether it began. At most V42EC_SILENT_ASKS,
