@@ -44,6 +44,23 @@ x2 and K56flex calling:
   two menus, and did it with the last stop bit; now ten marks later. The menu
   takes 33 ms more. Simulation only.
 
+Fax, and the two libraries in one archive; only additions:
+
+- `make combined`: the modem's and the fax library in one archive,
+  `libv90modem-fax.a`, for a program that needs both and has little room.
+  Super G3 is left out unless `FAX_V34=1` is given. The two libraries
+  themselves are built as before. See [docs/fax.md](docs/fax.md).
+- Fax: `V90MFAX_CFG_MAX_RATE`, the fastest rate offered (2400 to 14400);
+  `v90mfax_dec_size` and `v90mfax_dec_init`, the page decoder in memory of
+  the program; `v90mfax_get_block`, a page with error correction while its
+  block is still being collected; `V90MFAX_ST_*`, where a call that is
+  received has got to and how many frames came right and wrong. Values in
+  fields that were reserved, so no struct changes size.
+- Fax: `v90mfax_on_event`, every frame, training check and page signal of a
+  call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
+  or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
+  while it comes. Two new structs with their size first; none changes.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller
@@ -123,21 +140,6 @@ For a call log or a status page; these change nothing we send:
   XID, when it sends one.
 - Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
   of 64 bands now, once, for a display during a call. No samples are kept.
-
-- `make combined`: the modem's and the fax library in one archive,
-  `libv90modem-fax.a`, for a program that needs both and has little room.
-  Super G3 is left out unless `FAX_V34=1` is given. The two libraries
-  themselves are built as before. See [docs/fax.md](docs/fax.md).
-- Fax: `V90MFAX_CFG_MAX_RATE`, the fastest rate offered (2400 to 14400);
-  `v90mfax_dec_size` and `v90mfax_dec_init`, the page decoder in memory of
-  the program; `v90mfax_get_block`, a page with error correction while its
-  block is still being collected; `V90MFAX_ST_*`, where a call that is
-  received has got to and how many frames came right and wrong. Values in
-  fields that were reserved, so no struct changes size.
-- Fax: `v90mfax_on_event`, every frame, training check and page signal of a
-  call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
-  or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
-  while it comes. Two new structs with their size first; none changes.
 
 ## 0.10.3 (2026-12-26)
 
