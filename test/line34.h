@@ -13,7 +13,8 @@
 #include "../v90/v90_pcm.h"
 
 #define L34_MAXD 4096
-#define L34_HILB 31
+#define L34_HILB 65             /* taps of the frequency shift's Hilbert filter: its mirror image is 54 dB
+                                   or more below the signal from 245 to 3674 Hz, the band at 3429 */
 typedef struct {
     int law;                    /* codec at the answer modem: 0 linear, 1 mu-law, 2 A-law */
     int rx_lin;                 /* with law 1 or 2: that codec's receive side is 16-bit linear

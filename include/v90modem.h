@@ -850,12 +850,11 @@ typedef struct {
                                        0 = the received samples went through G.711, also when
                                        they are handed over as linear values. Calling: unused */
     int            tx_level;        /* transmit RMS outside PCM modes, 16-bit units, 0 ..
-                                       V90M_TX_LEVEL_MAX (else V90M_EINVAL); default 3000. Near
-                                       the top the peaks of V.34-family signals clip: a calling
-                                       V.90 modem's V.34 upstream at 15360 or 16384 goes over
-                                       full scale some tens of samples a call, and whether its
-                                       B1 gets through depends on the upstream rate the answerer
-                                       picks (docs/api.md); 15360 is the level tested to connect */
+                                       V90M_TX_LEVEL_MAX (else V90M_EINVAL); default 3000. From
+                                       Phase 2 on V.34 and the upstream of V.90, V.92, x2 and
+                                       K56flex go at 7903 (-6 dBm0) at most, V.22 and V.22bis
+                                       at 11000, V.32, V.32bis and V.32terbo at 9000, whatever
+                                       is set above it: more would clip their peaks (docs/api.md) */
     int            max_tx_code;     /* answering, V.90 / V.92: the most downstream power the caller
                                        may ask for, -0.5 dBm0 less 0.5 dB per step, 1..31;
                                        0 = 23 (-12 dBm0). Calling: unused (0..31 accepted) */
@@ -1523,9 +1522,8 @@ typedef enum {
                                    (stage V90M_STAGE_RENEG_MP: the caller gone, noise or a
                                    tone in its place) */
     V90M_STOP_B1,               /* the far end's B1 more than one bit in eight wrong, in a
-                                   V.34 start-up's Phase 4 (in a renegotiation that is a
-                                   retrain from 0.7.5 on, answering V.90's start-up from
-                                   0.9.0) */
+                                   V.34 start-up's Phase 4. V.34 and answering V.90 retrain
+                                   there and never report this */
     V90M_STOP_RATE,             /* no data signalling rate in common, or one that cannot be
                                    set up */
     V90M_STOP_CLEARDOWN_FAR,    /* the far modem cleared down */
@@ -1790,8 +1788,8 @@ typedef enum {
     /* V.34's receiver, either role, and V.90's V.34 upstream */
     V90M_RULE_B1_OURS_STEP,     /* our renegotiation's B1 undecodable: a step under it */
     V90M_RULE_B1_FAR_RETRAIN,   /* the far end's renegotiation's (or our up-step's) B1: retrain */
-    V90M_RULE_B1_FAIL,          /* a start-up's B1 undecodable: the call ends (V.34), or the start-up
-                                   is tried again (V.90 / V.92 answering, its V.34 upstream) */
+    V90M_RULE_B1_FAIL,          /* a start-up's B1 undecodable: a retrain, in V.34 one step lower
+                                   (V.90 / V.92 answering: of its V.34 upstream) */
     V90M_RULE_DEAD,             /* nothing received: retrain */
     V90M_RULE_SLOW_FRAMES,      /* the error watch, the frames suspect: the same rates */
     V90M_RULE_RESYNC,           /* the error watch: a renegotiation at the same rates first */

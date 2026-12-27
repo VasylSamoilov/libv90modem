@@ -118,6 +118,23 @@ int main(void)
             for (i = 0; i < n; i++) any |= v8rx_tick(&rx, lvl[i]);
             CHECK_EQ_I(any, 0);
         }
+        /* a menu of 24 octets: its first 16 are kept, the rest only compared (V.8 6.6, 10) */
+        {
+            uint8_t o3[24];
+            int k, m;
+            for (k = 0; k < 24; k++) o3[k] = (uint8_t)(k < 5 ? oct[k] : 0x10 | (k & 7) << 5 | (k & 3));
+            for (k = 0; k < 2; k++) {
+                m = 0;
+                nb = v8_frame(V8_SYNC_CM_JM, o3, 24, bits, 2000);
+                if (k) o3[23] ^= 0x40;
+                nb += v8_frame(V8_SYNC_CM_JM, o3, 24, bits + nb, 2000 - nb);
+                for (i = 0; i < 20; i++) bits[nb++] = 1;
+                n = render(bits, nb, rates[0], 0, lvl, 60000);
+                v8rx_init(&rx, FS);
+                for (i = 0; i < n; i++) if (v8rx_tick(&rx, lvl[i]) & V8RX_MENU) { m++; CHECK_EQ_I(rx.nmsg, V8_MAX_OCTETS); CHECK(!memcmp(rx.msg, o3, V8_MAX_OCTETS)); }
+                CHECK_EQ_I(m, !k);
+            }
+        }
         /* a CI sequence (sync 0x00) is not a menu and one zero octet is not CJ */
         {
             int any = 0, rep2;

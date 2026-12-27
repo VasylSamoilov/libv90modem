@@ -86,8 +86,9 @@ holds 10 to 60 ms of fill on a 2 km line with the fill on the network side
 looks like fill; `test_v34dx` and `test_p34` renegotiate back up after a
 drop; edge_no_flap holds a line wandering under the up-step's threshold
 (no flap possible there), and burst_flap (a burst that crosses both
-thresholds every 12 s) makes the grace double to 60 s and bounds the
-up-steps; `test_slips` plays late packets 6 to 15 s apart (20 and 40 ms,
+thresholds every 12 s) lengthens the grace and bounds the up-steps, and
+swing (30 dB, up and down by 6 dB once a minute, 600 s) bounds the
+renegotiations; `test_slips` plays late packets 6 to 15 s apart (20 and 40 ms,
 120 s) to V.34 and V.90's upstream and checks the bits against 0.7.7's
 and the rate back within 25 s of each fall, and the restore after a drop
 (the far end's renegotiation, the grace); `test_p34` frames_rd checks that

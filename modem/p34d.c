@@ -86,10 +86,10 @@ int p34d_init(p34d_t *p, const p34d_cfg *cfg)
     if (p->state == P34_RETRAIN) {
         best = p->up_rate / 2400;
         if ((p->up_flags & P34_UP_DROPPED) && (p->up_flags >> 4) > best) best = p->up_flags >> 4;
-        /* and the grace, doubled when our own up-step brought the retrain
+        /* and the grace, longer when our own up-step brought the retrain
          * (as v34dx_init) */
         if (p->up_grace > grace) grace = p->up_grace;
-        if (p->in_reneg && (p->up_flags & P34_UP_LAST)) grace = grace >= 30 ? 60 : 2 * grace;
+        if (p->in_reneg && (p->up_flags & P34_UP_LAST)) grace = SUP_NEXT_GRACE(grace);
         /* (0.9.0, #30) and the training watch's memory (modem/suptrn.h) */
         best_db10 = p->best_db10; noisy_fl = sup_noisy_carry(p->noisy_fl, best);
     }
@@ -176,7 +176,7 @@ static void on_cp(p34d_t *p)
         if (r != 0) { fail(p, P34_ERR_CPT); return; }
         p->got_cpt = 1;
         /* what the equaliser made of the 4-point CPt: mse is |e|^2 / |d|^2 in Q16 */
-        p->snr_db10 = v34up_snr_db10(p->up.rx.mse);
+        p->snr_db10 = v34up_snr_db10(v34up_trn_mse(&p->up));
         return;
     }
     if (!p->got_cp) {
@@ -324,8 +324,9 @@ static void start_rd(p34d_t *p)
  * path's gain is the canceller's taps' (ec_norm, learnt on TRN1d with the
  * caller silent); our TRN2d's power and the caller's are measured over
  * TRN2d. The noise data mode adds: Q_CODEC of the echo's growth. snr2 when
- * there is no quantiser (cfg.rx_linear) or nothing to add */
-static int32_t data_snr(const p34d_t *p, int32_t snr2)
+ * there is no quantiser (cfg.rx_linear) or nothing to add. e: TRN2d's error
+ * over its signal, 2^24 = 1 */
+static int32_t data_snr(const p34d_t *p, int32_t snr2, int64_t e)
 {
     int64_t c, g, ed, e2, n;
     int64_t drms = p->cfg.down_rms > 0 ? p->cfg.down_rms : DOWN_RMS;
@@ -339,7 +340,8 @@ static int32_t data_snr(const p34d_t *p, int32_t snr2)
     ed = (g * (drms * drms)) >> 28;
     e2 = (g * (p->trn2_tpw / p->trn2_n)) >> 28;
     if (ed <= e2) return snr2;
-    n = ((c * p->up.rx.mse) >> 16) + (((ed - e2) * Q_CODEC) >> 16);
+    if (e > (int64_t)1 << 32) e = (int64_t)1 << 32;     /* (c is under 2^30) */
+    n = ((c * e) >> 24) + (((ed - e2) * Q_CODEC) >> 16);
     s = probe_db10(c, n > 0 ? n : 1);
     return s < snr2 ? s : snr2;
 }
@@ -347,12 +349,12 @@ static int32_t data_snr(const p34d_t *p, int32_t snr2)
 /* S in data mode (9.6.1.2.1): stop delivering data, follow S to its S-bar.
  * What the caller sent before S is data, every whole mapping frame of it:
  * the decoder's decision delay still holds some (V34_VIT_DEPTH 4D symbols,
- * S among the newest), and they go on now. Called on each sample from S
- * heard on, until S is followed (an S too new in the decoder is waited
- * for, SDET_RUN_WAIT) */
+ * S among the newest), and they go on at the end of S-bar (v34up_s_sym).
+ * Called on each sample from S heard on, until S is followed (an S too new
+ * in the decoder is waited for, SDET_RUN_WAIT) */
 static void s_heard(p34d_t *p)
 {
-    if (!v34up_s_flush(&p->up, &p->sdet)) return;
+    if (!v34up_s_heard(&p->up, &p->sdet)) return;
 #ifdef P34D_XID_TRACE
     fprintf(stderr, "P34 S heard in data mode (state %d), mse %d\n", (int)p->state, (int)p->up.rx.mse);
 #endif
@@ -371,7 +373,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
 
     switch (p->rxmode) {
     case RX_KNOWN:
-        if (v34up_known(&p->up, TRN_KNOWN)) { p->rxmode = RX_SEQ; seq_reset(p, 0); }
+        if (v34up_known(&p->up, TRN_KNOWN, 0)) { p->rxmode = RX_SEQ; seq_reset(p, 0); }
         break;
 
     case RX_SEQ: {
@@ -386,8 +388,10 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
         break;
     }
 
-    case RX_SRES:
-        if (sres_symbol(&p->sres, r)) {
+    case RX_SRES: {
+        int end = sres_symbol(&p->sres, r);
+        v34up_s_sym(&p->up, end);
+        if (end) {
             if (p->in_reneg) {
                 /* CP follows. 8.5.2 resets the caller's scrambler and
                  * differential encoder before the first CPt only, so here they
@@ -397,6 +401,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
                 seq_reset(p, 1);
                 p->got_cp = p->got_cp_ack = p->got_e = 0;
                 p->got_cps = p->got_cps_ack = 0;
+                v34up_trn_begin(&p->up);
                 p->rxmode = RX_SEQ;
                 break;
             }
@@ -412,6 +417,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
             }
         }
         break;
+    }
 
     case RX_DATA: {
         /* the error watch's symbols over the limit in a row, as they stood
@@ -623,11 +629,18 @@ uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
              * trellis code, a margin of 3 dB) */
             /* measured now, at the end of TRN2d, not when CPt arrived: the
              * loops have had 0.3 s more to settle after the re-acquisition */
-            p->snr_db10 = v34up_snr_db10(p->up.rx.mse);
+            p->snr_db10 = v34up_snr_db10(v34up_trn_mse(&p->up));
             /* (0.8.0 F20: less the noise data mode adds, data_snr) */
-            p->snr_data_db10 = data_snr(p, p->snr_db10);
+            p->snr_data_db10 = data_snr(p, p->snr_db10, (int64_t)p->up.rx.mse << 8);
             if (p->cfg.noisy_rt) sup90d_trained(p);     /* (0.9.0, #30: the raw measure) */
             int drn = v34up_rate_n(p->snr_data_db10, p->cfg.sym_rate);
+            /* 33600 at its measured limit (V34DX_33600_DB10), by the plain mean
+             * over the last 1024 symbols */
+            if (p->cfg.sym_rate == 3429) {
+                int32_t mean = data_snr(p, v34up_trn_mean_db10(&p->up), v34up_trn_mean_q24(&p->up));
+                if (mean >= V34DX_33600_DB10) { drn = 14; p->snr_data_db10 = mean; }
+                else if (drn > 13) drn = 13;
+            }
 #ifdef V34UP_RATE_PLUS
             drn += V34UP_RATE_PLUS;         /* (tools/burst-sweep.sh only: past the rule's rate) */
 #endif

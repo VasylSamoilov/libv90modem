@@ -107,11 +107,22 @@ alone cannot identify its cause.
   Conexant CX93001, which asks for precoding too, 33600 both ways. The calling side at 3429 has met our
   own answerer only.
   `V90M_OPT_V34_NO_3429` returns a call to 2400 / 3000 / 3200 sample for
-  sample. Through G.711 at the default level the rate rule (TRN's 9 dB and
-  3 dB a bit per symbol, about 3 dB in hand) stops at 31200 at 3429 (28800
-  at 3200); 33600 is carried through mu-law and A-law without an error
-  when both MPs ask for it (`test_v34_3429`, which asks past the rule),
-  and taken by the rule itself on a line without a codec. The probing's
+  sample. Through G.711 at the default level the rate rule (TRN's 6.7 dB and
+  3 dB a bit per symbol) takes 33600 at 3429 on a clean line and 31200 at
+  3200. 33600 needs 35.6 dB, at the start and to
+  come back to it after a drop, and is given up at 33.2 dB. The decoder alone loses 1 block of
+  1000 bits in 5000 at 35.05 dB and 1 in 30 at 33.2 (errors of four digital captures, scaled;
+  A-law, the worse of the two). In a renegotiation 33600 that is in force, or
+  that data mode's mean supports, is given up only when the mean of its TRN is
+  three standard deviations under 34.95 dB (34.3 over 448 symbols); otherwise
+  TRN has to be as far over 35.15. No TRN heard yet: no change. A call at 31200
+  goes up when data mode's mean has been 35.6 dB or more for 5 s. V.90's V.34
+  upstream has the same limits for 33600, with the codec's noise from the echo of
+  the PCM downstream counted in; its other rates, and x2's and K56flex's upstream
+  (3200 symbols/s), keep 9 dB, for that echo. V.90 gives 33600 up at 33.7 dB. Under 35.6 dB
+  the other rates' rule decides, which wants 36.3 dB for 31200: such a start gets 28800, two
+  steps less, as the loss at 31200 is not measured. V.90 comes back to 33600 only after a
+  drop of ours: a start at 31200 stays. The probing's
   choice of 3429 rests on the L2 tones within half a symbol rate and 75 Hz
   of its carrier, 170 to 3748 Hz (p2ans `band_snr`, p2common `band`): the
   top witness is the 3600 Hz tone, while the signal reaches 3845 Hz (Table
@@ -150,8 +161,8 @@ alone cannot identify its cause.
   wants calibrating on a real line with a caller that takes 3429 (an
   Agere SV92 or a PCtel), the gate off and on. Between our
   own ends every rate 4800 to 33600 is carried at 3429 through mu-law and
-  A-law (`test_v90_3429`; 33600 with our MP set past TRN2d's rule, which
-  stops at 31200 through G.711). Our upstream receiver is a linear
+  A-law (`test_v90_3429`). TRN2d's rule takes 33600 from 35.6 dB on; between our
+  own ends it reads 37.1 to 38.0 dB through G.711 alone. Our upstream receiver is a linear
   equaliser and the caller's signal is not precoded, so a line whose top
   falls off does worse at 3429 than at 3200; INFO1d projects 3429 under
   3000 / 3200 unless the probing's 3750 Hz tone is within 3 dB of the band

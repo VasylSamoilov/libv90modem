@@ -554,12 +554,22 @@ static void t_loud(int part)
     static const int lvl[3] = { 11300, 11600, 11900 };
     call_t k;
     int i;
+    /* the most that V.34 is sent at: no peak clips, whatever the data */
+    for (i = 0; i < 12; i++) {
+        plain(&k, part); k.blocks = 1;
+        k.line.loss_db = 0; k.line.near_db = k.line.c_near_db = 40;
+        k.cfg.level = k.cfg2.level = V34_LEVEL_MAX; k.line.seed = i + 1;
+        run(&k);
+        CHECK_EQ_I(trouble(), 0);
+    }
     for (i = 0; i < 3; i++) {
         plain(&k, part); k.blocks = 1;
         k.line.loss_db = 0; k.line.near_db = k.line.c_near_db = 40;
         k.cfg.level = k.cfg2.level = lvl[i];
         run(&k);
-        CHECK_EQ_I(trouble(), 0);
+        /* (above V34_LEVEL_MAX the block itself may come with errors: its peaks clip) */
+        CHECK_EQ_I(S.ok + S.bad, 1); CHECK_EQ_I(A.cce + C.cce, 0); CHECK_EQ_I(A.dead + C.dead, 0);
+        CHECK_EQ_I(A.cnt[FP34_EV_RETRAIN] + C.cnt[FP34_EV_RETRAIN], 0);
     }
 }
 

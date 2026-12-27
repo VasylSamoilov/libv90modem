@@ -294,6 +294,42 @@ int main(void)
     CHECK(O.e.v34.retrains >= 1);
     CHECK_EQ_I(O.e.v34.error, V34O_ERR_PHASE2); CHECK_EQ_I(O.e.v34.p2.error, P2L_ERR_REV);
 
+    /* ---- the first start-up's B1 cut short, so that the far receiver cannot
+     * decode it: by the caller (k 0), by the answerer (k 1). The end that
+     * could not asks for a retrain; its B1 passes at one step less, and an
+     * up-step brings the rate back. Cut in every start-up (k 2): the call
+     * ends at the limit of retrains ---- */
+    for (k = 0; k < 3; k++) {
+        int first = 0;
+        start(&good, 0, 0, 0);
+        while (L.n < 8000L * 90 && !both_moving() && A.phase != ANS_FAILED && O.phase != ORIG_FAILED) {
+            v34dx_t *far = k == 1 ? &A.v34.dx : &O.e.v34.dx;
+            run(1);
+            if ((k == 2 || O.e.v34.retrains == 0) && far->tx_starts == 1 && far->vtx.b1 && far->vtx.mf >= 2) {
+                far->vtx.b1 = 0;
+                if (!first) first = far->tx_rate;
+            }
+        }
+        if (k == 2) {
+            printf("  every B1 cut short: orig end %d after %.1f s, %d retrains\n", O.end, L.n / 8000.0, O.e.v34.retrains);
+            CHECK_EQ_I(both_moving(), 0); CHECK_EQ_I(A.connected, 0);
+            CHECK(A.phase == ANS_FAILED || O.phase == ORIG_FAILED);
+            CHECK_EQ_I(A.v34.retrains, V34A_MAX_RETRAINS + 1);
+            continue;
+        }
+        CHECK_EQ_I(both_moving(), 1);
+        if (!both_moving()) { printf("  first B1 cut short: orig end %d, answer end %d\n", O.end, answer_end(&A)); continue; }
+        CHECK_EQ_I(A.v34.retrains, 1); CHECK_EQ_I(O.e.v34.retrains, 1);
+        CHECK_EQ_I(k ? O.e.v34.retrains_ours : A.v34.retrains_ours, 1);
+        CHECK_EQ_I(k ? O.rx_bitrate : A.rx_bitrate, first - 2400);
+        printf("  first B1 cut short: data after %.1f s;", L.n / 8000.0);
+        data_ok(3);
+        report(k ? "the answerer's" : "the caller's");
+        run(8000L * 30);
+        CHECK_EQ_I(k ? O.rx_bitrate : A.rx_bitrate, first);
+        data_ok(3);
+    }
+
     /* ---- ceilings: what we send, what we receive ---- */
     start(&good, 14400, 9600, 0);
     CHECK_EQ_I(to_data(30000), 1);

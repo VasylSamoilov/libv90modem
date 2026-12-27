@@ -2,6 +2,7 @@
 #include <string.h>
 #include "p2ans.h"
 #include "p2common.h"
+#include "v34dx.h"
 #include "sintab.h"
 
 #define TX_FLUSH 60             /* samples from the start of the last bit to its end on the line */
@@ -313,8 +314,7 @@ static int decide(p2ans_t *p)
             /* the high carrier must be better by 1 dB to be chosen */
             if (snr < 0 || v > snr + 10) { snr = v; hi = c; }
         }
-        /* 9 dB for the first bit, 3 dB for each further bit per symbol */
-        fine = (int)((int64_t)(snr - 90) * p2_sr[k] * 16 / (30 * 2400));
+        fine = v34dx_rate16(snr, p2_sr[k], V34DX_SNR0_DB10);        /* as Phase 4 takes it */
         rate = fine >> 4;
         top = p2_top[k] < cap ? p2_top[k] : cap;
         if (p->cfg.max_rate && top > p->cfg.max_rate / 2400) top = p->cfg.max_rate / 2400;

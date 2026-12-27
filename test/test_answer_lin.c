@@ -304,8 +304,8 @@ int main(void)
     c = v34_call(0); l = v34_call(1);
     show("V.34 call:", c, l);
     CHECK(c.ok); CHECK(l.ok); CHECK_EQ_I(c.bad, 0); CHECK_EQ_I(l.bad, 0);
-    CHECK(c.up >= 21600 && c.up <= 26400);          /* what the unit gets today */
-    CHECK(l.up >= c.up + 4800);
+    CHECK(c.up >= 21600 && c.up <= 28800);          /* what the unit gets today */
+    CHECK(l.up >= c.up + 2400);
     CHECK(l.down >= c.down);
 
     /* (a) the V.34 upstream of a V.90 call */

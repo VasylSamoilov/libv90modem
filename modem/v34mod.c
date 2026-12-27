@@ -106,3 +106,8 @@ int32_t v34mod_delay_q8(const v34mod_t *m)
     return (int32_t)(((int64_t)V34MOD_SPAN * 8000 * 256 * v34sr_den(m->sym_rate)) / v34sr_num(m->sym_rate))
            + (m->pre ? (V34MOD_NPRE / 2) * 256 : 0);
 }
+
+int32_t v34mod_lead(int sym_rate, int preemph)
+{
+    return v34sr_samples(sym_rate, V34MOD_SPAN) + (preemph ? V34MOD_NPRE / 2 : 0) - v34sr_samples(sym_rate, 1) / 2;
+}

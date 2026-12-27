@@ -421,15 +421,22 @@ unsigned v34_rx_s_run(const v34_rx_t *rx);
  * have just reached the decoder, too new for v34_rx_s_run() */
 int v34_rx_s_begins(const v34_rx_t *rx);
 
-/* Force out the whole mapping frames that end at least one mapping frame
- * (8 symbols) before the n newest inputs (n = v34_rx_s_run(): the data the
- * far end sent before S). The margin covers a start of S found late (its
- * first points turned by the channel): no frame that S cut, or that holds S,
- * is delivered; an S that began on a frame boundary costs the frame before
- * it. The path through them is the survivor that
+/* Force out the whole mapping frames before the n newest inputs (n =
+ * v34_rx_s_run(): the data the far end sent before S). The start of S can be
+ * found late (its first points turned by the channel), so the last of them
+ * is delivered only if its points lie about as near the constellation as
+ * those before it do. The path through them is the survivor that
  * costs least over them, not the one through what followed. Inputs through
  * v34_rx_put() only; with v34_rx_put_y(), or hard decisions, nothing. */
 void v34_rx_flush_before(v34_rx_t *rx, unsigned n);
+
+/* The same once S's end is known: n is the number of the newest inputs that
+ * are S by the count of symbols, S being 128 symbols long and followed by
+ * S-bar (10.1.3.6, 11.6). Where the start v34_rx_s_run() finds leaves the same
+ * whole mapping frames, they are all delivered. Where the two differ, the
+ * count holds if the points agree with it; else (a far end whose S has
+ * another length) as v34_rx_flush_before() with v34_rx_s_run(). */
+void v34_rx_flush_s(v34_rx_t *rx, unsigned n);
 
 /* Smoothed squared distance between the received points and the decoded
  * path, per 2D symbol, in units^2 * 256 (so it estimates the noise variance

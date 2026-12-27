@@ -7,7 +7,7 @@
 
 void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
 {
-    c->level = a->cfg.level;
+    c->level = v34_nominal_level(a->cfg.level);
     c->law = a->p2cfg.alaw ? 2 : 1;
     c->io_delay = a->echo_delay;
     c->max_tx_rate = a->max_down; c->max_rx_rate = a->max_up;

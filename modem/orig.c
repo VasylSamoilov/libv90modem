@@ -110,7 +110,7 @@ static void start_v34(orig_t *o)
 {
     v34orig_cfg c;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.law = o->cfg.law;
     c.io_delay = o->cfg.echo_delay;
     c.max_tx_rate = o->cfg.max_tx_bps; c.max_rx_rate = o->cfg.max_rx_bps;
@@ -134,7 +134,7 @@ static void start_k56(orig_t *o)
     k56c_cfg c;
     const p2call_t *p = &o->e.v34.p2;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.alaw = k56c_info1a_alaw(p->info1a.freq_off);
     c.opts = o->cfg.opts;
     c.version = o->k56_ver;
@@ -154,7 +154,7 @@ static void start_v90(orig_t *o)
 {
     v90a_cfg c;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.law = o->cfg.law;
     c.echo_delay = o->cfg.echo_delay;  /* (-1: measured in Phase 3) */
     c.max_tx_bps = o->cfg.max_tx_bps; c.max_rx_bps = o->cfg.max_rx_bps;
@@ -179,7 +179,7 @@ static void start_x2(orig_t *o)
     x2c_cfg c;
     const p2call_t *p = &o->e.v34.p2;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.alaw = o->cfg.law == 2;
     c.opts = o->cfg.opts;
     c.rtd = p->rtd;

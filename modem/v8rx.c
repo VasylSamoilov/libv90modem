@@ -8,7 +8,7 @@
 void v8rx_init(v8rx_t *r, int fs)
 {
     arx_init(&r->u, fs, 300);
-    r->ncur = r->in_msg = r->overflow = 0;
+    r->ncur = r->in_msg = 0; r->more = r->more_msg = 0;
     r->nmsg = 0; r->matches = 0; r->zeros = 0;
     r->jm_flip = 0; r->carry = 0;
 }
@@ -16,12 +16,12 @@ void v8rx_init(v8rx_t *r, int fs)
 static int finalize(v8rx_t *r)
 {
     r->in_msg = 0;
-    if (r->ncur == 0 || r->overflow) return 0;
-    if (r->ncur == r->nmsg && !memcmp(r->cur, r->msg, (size_t)r->ncur)) {
+    if (r->ncur == 0) return 0;
+    if (r->ncur == r->nmsg && r->more == r->more_msg && !memcmp(r->cur, r->msg, (size_t)r->ncur)) {
         r->matches++;
     } else {
         memcpy(r->msg, r->cur, (size_t)r->ncur);
-        r->nmsg = r->ncur;
+        r->nmsg = r->ncur; r->more_msg = r->more;
         r->matches = 1;
     }
     return r->matches >= 2 ? V8RX_MENU : 0;
@@ -67,10 +67,10 @@ static int step(v8rx_t *r, int level, int *ch, int *pre_out)
     if (pre >= PREAMBLE_BITS) {
         if (r->in_msg) ev |= finalize(r);
         r->in_msg = (c == V8_SYNC_CM_JM);
-        r->ncur = 0; r->overflow = 0;
+        r->ncur = 0; r->more = 0;
     } else if (r->in_msg) {
         if (r->ncur < V8_MAX_OCTETS) r->cur[r->ncur++] = (uint8_t)c;
-        else r->overflow = 1;
+        else r->more = (uint16_t)(r->more * 31u + (unsigned)c + 1u);      /* reserved octets (V.8 10): only compared */
     }
     return ev;
 }

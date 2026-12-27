@@ -140,7 +140,8 @@ typedef struct {
     int      max_width;         /* 1728, 2048 or 2432 */
     unsigned resolutions;       /* V90MFAX_RES_* */
     int      tep;               /* talker echo protection ahead of V.17's and V.29's training */
-    int      tx_level;          /* RMS on the line, 16-bit units: 1 .. 11000; 3000 is about -14 dBm0 */
+    int      tx_level;          /* RMS on the line, 16-bit units: 1 .. 11000; 3000 is about -14 dBm0;
+                                   V.34 goes at 7903 (-6 dBm0) at most: more would clip its peaks */
     char     id[21];            /* our number for the far end's display: digits, +, spaces; "" none */
     void    *user;              /* the callbacks' first argument */
     /* Sending. next_page, want NULL: go on to the next page and give its

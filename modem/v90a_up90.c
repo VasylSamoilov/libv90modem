@@ -106,7 +106,8 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
     pt.re = pt.im = 0;
     switch (a->us) {
     case U_SIL:
-        if (++a->un >= a->p2.sym_rate * 70 / 1000) ugo(a, U_S1);    /* 9.3.2.1: 70 ms */
+        /* 9.3.2.1: 70 ms on the line */
+        if (v34sr_samples(a->p2.sym_rate, ++a->un) >= MS(70) - v34mod_lead(a->p2.sym_rate, a->p2.tx_preemph)) ugo(a, U_S1);
         return;
     case U_S1: case U_S2: case U_S4: case U_RS:
         v34_s(n, V34_S_LEN, re, im);

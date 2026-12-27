@@ -1,12 +1,12 @@
 /* S in data mode (a rate renegotiation, a cleardown): v34_rx_s_run finds
  * the run of S at the end of the inputs, v34_rx_flush_before delivers the
- * whole mapping frames that end at least one mapping frame before it, and
- * nothing that S cut or that is S. The far end starts S on any symbol of a
- * mapping frame (0: on its boundary), its first symbols clean or turned
- * about 30 degrees and shrunk (a channel's onset, as a real modem's S came
- * in a recording: 17 to 37 degrees off for the first four); every bit
- * delivered must be right, and no more than the frame S cut and one more
- * may be missing. With no S at the end (data, two points that are not 90
+ * whole mapping frames before it, and nothing that S cut or that is S. The
+ * far end starts S on any symbol of a mapping frame (0: on its boundary),
+ * its first symbols clean or turned about 30 degrees and shrunk (a channel's
+ * onset, as a real modem's S came in a recording: 17 to 37 degrees off for
+ * the first four); every bit delivered must be right, and only the frame S
+ * cut may be missing (noise, or data that looks like S, may cost one more in
+ * under 1 % of the runs). With no S at the end (data, two points that are not 90
  * degrees apart, or not of one size) nothing is found, so nothing is
  * flushed: what the decoder held is dropped, as before. S just reaching
  * the decoder (2 or 3 symbols of it, too few for the run) is seen coming
@@ -18,6 +18,7 @@
 static v34_params_t p;
 static v34_tx_t tx;
 static v34_rx_t rx;
+static uint32_t seed;       /* another source and noise for each run */
 static int begins;          /* v34_rx_s_begins() at the end of the last run / no_s */
 
 /* point 0 of S and its turn, near the data's mean power */
@@ -35,6 +36,7 @@ static void s_point(int n, int distort, int32_t a, v34_pt_t *o)
 /* data for `mf` mapping frames and `o` symbols of the next, then `ns` symbols
  * of S (the first `nd` distorted); returns the run found, *lost the bits
  * taken from the source that were not delivered, *errs the wrong ones */
+static int counted;         /* run(): S's start is taken from the count of symbols too, counted - 1 symbols off */
 static unsigned run(unsigned S, unsigned R, int trellis, unsigned mf, unsigned o, unsigned ns, unsigned nd,
                     unsigned long *lost, unsigned long *errs)
 {
@@ -50,8 +52,8 @@ static unsigned run(unsigned S, unsigned R, int trellis, unsigned mf, unsigned o
     c.symbol_rate = (uint16_t)S; c.data_rate = (uint16_t)R;
     c.trellis = (uint8_t)trellis; c.scrambler = V34_GPA;
     if (v34_params_init(&p, &c)) { CHECK(0); return 0; }
-    tu_pair_init(&src, &sink, 0x5EEDu + mf * 8 + o);
-    tu_seed = 0x2468ACE1u + o;
+    tu_pair_init(&src, &sink, 0x5EEDu + mf * 8 + o + (seed << 8));
+    tu_seed = 0x2468ACE1u + o + (seed << 8);
     v34_tx_init(&tx, &p, tu_getbit, &src);
     v34_rx_init(&rx, &p, tu_putbit, &sink);
     a = (int32_t)lrint(sqrt(p.energy_q8 / 512.0) * V34_ONE);
@@ -67,7 +69,8 @@ static unsigned run(unsigned S, unsigned R, int trellis, unsigned mf, unsigned o
     }
     run = v34_rx_s_run(&rx);
     begins = v34_rx_s_begins(&rx);
-    if (run > 0) v34_rx_flush_before(&rx, run);
+    if (counted) v34_rx_flush_s(&rx, ns + (unsigned)counted - 1);
+    else if (run > 0) v34_rx_flush_before(&rx, run);
     *lost = src.n - sink.n;
     *errs = sink.errs;
     return run;
@@ -116,27 +119,46 @@ int main(void)
 
     for (k = 0; k < sizeof cf / sizeof cf[0]; k++) {
         for (d = 0; d < 2; d++) {
-            unsigned long worst = 0, bad = 0;
+            unsigned long bad = 0, more = 0, runs = 0;
             unsigned rmin = 99, rmax = 0;
+            for (seed = 0; seed < 100; seed++)
             for (o = 0; o < 8; o++) {
                 unsigned long lost, errs;
                 unsigned r = run(cf[k].S, cf[k].R, cf[k].tr, 40, o, 14, d ? 5 : 0, &lost, &errs);
-                /* a mapping frame carries b or b - 1 bits */
-                unsigned long frame = p.map.b;
-                CHECK(r > 0);
-                CHECK_EQ_I(errs, 0);                        /* nothing but data delivered */
-                CHECK(lost <= (o ? 3 : 2) * frame);         /* the cut frame, the margin's, one more */
-                if (!d && !o) CHECK(lost >= frame - 1 && lost <= frame);   /* aligned, clean: the margin's frame */
-                if (lost > worst) worst = lost;
+                unsigned long cut = o ? p.map.b : 0;        /* a mapping frame carries b or b - 1 bits */
                 bad += errs;
+                runs++;
+                more += lost > cut;
+                if (r == 0 || lost > cut + p.map.b) CHECK(0);
                 if (r < rmin) rmin = r;
                 if (r > rmax) rmax = r;
             }
-            printf("  %u sym/s %u bit/s, %d states, S %s: S found %u..%u of 14, at most %lu bits lost (%u a frame), %lu wrong\n",
-                   cf[k].S, cf[k].R, 16 << cf[k].tr, d ? "turned 30 deg for 5" : "clean", rmin, rmax, worst,
-                   (unsigned)p.map.b, bad);
+            seed = 0;
+            CHECK_EQ_I(bad, 0);                             /* nothing but data delivered */
+            CHECK(more * 100 < runs);
+            printf("  %u sym/s %u bit/s, %d states, S %s: S found %u..%u of 14, a frame more lost in %lu of %lu runs, %lu bits wrong\n",
+                   cf[k].S, cf[k].R, 16 << cf[k].tr, d ? "turned 30 deg for 5" : "clean", rmin, rmax, more, runs, bad);
         }
     }
+    /* the end of S-bar known: no frame lost but the one S cut, S clean or
+     * turned; the count 6 symbols off (a far end whose S has 122): nothing wrong delivered */
+    for (k = 0; k < sizeof cf / sizeof cf[0]; k++)
+        for (d = 0; d < 3; d++) {
+            unsigned long bad = 0, more = 0, runs = 0;
+            counted = d == 2 ? 7 : 1;
+            for (seed = 0; seed < 100; seed++)
+            for (o = 0; o < 8; o++) {
+                unsigned long lost, errs;
+                (void)run(cf[k].S, cf[k].R, cf[k].tr, 40, o, 14, d == 1 ? 5 : 0, &lost, &errs);
+                bad += errs; runs++;
+                more += lost > (o ? p.map.b : 0);
+            }
+            seed = 0; counted = 0;
+            CHECK_EQ_I(bad, 0);
+            if (d < 2) CHECK_EQ_I(more, 0);
+            printf("  %u sym/s %u bit/s, S %s: a frame more lost in %lu of %lu runs, %lu bits wrong\n", cf[k].S, cf[k].R,
+                   d == 2 ? "6 symbols shorter than counted" : d ? "counted, turned 30 deg for 5" : "counted, clean", more, runs, bad);
+        }
     {
         unsigned r0, r1, r2; int b0, b1, b2;
         r0 = no_s(0); b0 = begins; r1 = no_s(1); b1 = begins; r2 = no_s(2); b2 = begins;

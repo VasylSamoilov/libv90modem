@@ -26,6 +26,7 @@
 #include "tonedet.h"
 #include "callev.h"
 #include "supnote.h"
+#include "supup.h"
 #include "resync.h"
 #include "v34up.h"
 #include "../v90/v90_tx.h"
@@ -121,12 +122,12 @@ enum {
 
 /* Renegotiating the upstream back up (0.8.0, audit §6), as v34dx (its
  * V34DX_UP_*): after a drop of ours (rate_down), the receiver's error good
- * for a higher rate by TRN2d's own rule (v34up_rate_n) for P34_UP_SYMS
+ * for a higher rate by TRN2d's own rule (v34up_rate_n) for SUP_UP_WINS
  * (5 s), and our last Rd at least the grace old, our Rd with that ceiling
  * (mp.max_rate), no higher than the rate the drop came from. reneg_limit
- * still only lowers it within a renegotiation the caller began */
+ * still only lowers it within a renegotiation the caller began.
+ * After an up-step that did not hold: supup.h */
 #define P34_UP_GRACE_MS 10000
-#define P34_UP_SYMS(sym_rate) (5 * (sym_rate))
 #define P34_UP_DROPPED 0x01
 #define P34_UP_LAST    0x02
 #define P34_RN_FRAMES  0x04     /* our Rd under way is for the frames (0.7.7's watch): a renegotiation
@@ -175,9 +176,8 @@ typedef struct {
     int        fn;                  /* bits collected, 0 = hunting for a frame sync */
     seqhunt_t  sh;                  /* run of ones */
     int16_t    want_cp;             /* 0: DIL descriptor, 1: CP sequences */
-    int16_t    up_good;             /* renegotiating back up (0.8.0, as v34dx's): symbols in a row with the
-                                       line good for a higher upstream rate (with want_cp: the int
-                                       that was want_cp) */
+    int16_t    up_good;             /* renegotiating back up: the window (1024 samples) since when there is
+                                       room for a higher rate, 0 there is none */
     uint8_t    got_cpt, got_cp;
     /* (0.9.0, #30) the training watch (cfg.noisy_rt; modem/suptrn.h), kept
      * through retrains but for noisy_at and clean_db10: its flags (SUP_NF_*), the
@@ -201,8 +201,8 @@ typedef struct {
     /* data mode */
     int        b1_left;             /* symbols of B1 still to come, <0 = not started */
     int16_t    tx_ready;
-    uint8_t    up_grace;            /* ... s since our last Rd before an up-step (P34_UP_GRACE_MS, doubled
-                                       after each up-step a drop followed within it, to 60 s) */
+    uint8_t    up_grace;            /* ... s since our last Rd before an up-step (P34_UP_GRACE_MS, longer
+                                       after an up-step that did not hold: supup.h) */
     uint8_t    up_flags;            /* P34_UP_*, and in bits 4:7 the upstream rate a drop of ours came
                                        from, units of 2400 bit/s (with tx_ready and up_grace: the
                                        int that was tx_ready) */

@@ -84,6 +84,6 @@ int     v34orig_cleardown(v34orig_t *o);
 int     v34orig_retrain(v34orig_t *o);
 
 /* Configuration of the Phase 3 / 4 engine from the outcome of p2call. */
-void    v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, int peer_1664, v34dx_cfg *dx);
+void    v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, const info0_t *far, v34dx_cfg *dx);
 
 #endif

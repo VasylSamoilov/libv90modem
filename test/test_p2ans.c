@@ -404,7 +404,7 @@ int main(void)
     /* signal 240 RMS, noise 6 RMS over 4 kHz: 32 dB, 33 dB in 3200 Hz */
     CHECK_NEAR(r.a.rx_snr_db10 / 10.0, 33.0, 3.0);
     CHECK(r.c.info1a.max_rate < clean_rate);
-    CHECK(r.c.info1a.max_rate >= 7 && r.c.info1a.max_rate <= 10);
+    CHECK(r.c.info1a.max_rate >= 7 && r.c.info1a.max_rate <= 11);
     /* our own sample path is slow (a driver that buffers): told so, the
      * modem still turns round in 40 ms at the line and measures the line */
     s.io_tx = 90; s.io_rx = 70; ac.io_delay = 160;

@@ -238,16 +238,24 @@ int main(void)
     call_cfg(&cc);
     p2call_init(&u, &cc); full_info0a(&u.info0a); flat(&u, 500);
     p2call_decide(&u);
-    /* 50 dB everywhere: the floor of what follows the signal (36 dB) decides;
-     * the top of Table 8 at 2400, 26400 at 3000, 28800 at 3200 */
-    CHECK_EQ_I(u.info1c.sr[0].max_rate, 9); CHECK_EQ_I(u.info1c.sr[3].max_rate, 11); CHECK_EQ_I(u.info1c.sr[4].max_rate, 12);
+    /* 50 dB everywhere: the floor of what follows the signal (37 dB) decides;
+     * the top of Table 8 at 2400, 28800 at 3000, 31200 at 3200 */
+    CHECK_EQ_I(u.info1c.sr[0].max_rate, 9); CHECK_EQ_I(u.info1c.sr[3].max_rate, 12); CHECK_EQ_I(u.info1c.sr[4].max_rate, 13);
     CHECK_EQ_I(u.info1c.sr[1].max_rate, 0); CHECK_EQ_I(u.info1c.sr[2].max_rate, 0); CHECK_EQ_I(u.info1c.sr[5].max_rate, 0);
     for (k = 0; k < 6; k++) CHECK_EQ_I(u.info1c.sr[k].preemph, 0);
     CHECK_EQ_I(u.info1c.min_pwr_red, 0); CHECK_EQ_I(u.info1c.md_len, 0);
     CHECK(u.info1c.add_pwr_red >= 1);       /* SNR to spare at the top rates */
+    /* an answerer that takes 3429: more is projected there than at 3200, or
+     * it has no reason to choose it */
+    {
+        int was = u.cfg.sr_mask;
+        u.cfg.sr_mask = 0x39; u.info0a.sr3429 = u.info0a.allow3429 = 1; p2call_decide(&u);
+        CHECK_EQ_I(u.info1c.sr[4].max_rate, 13); CHECK_EQ_I(u.info1c.sr[5].max_rate, 14);
+        u.cfg.sr_mask = was; full_info0a(&u.info0a); p2call_decide(&u);
+    }
     /* less SNR, lower rates */
     flat(&u, 250); p2call_decide(&u);
-    CHECK(u.info1c.sr[4].max_rate >= 3 && u.info1c.sr[4].max_rate <= 5);
+    CHECK(u.info1c.sr[4].max_rate >= 4 && u.info1c.sr[4].max_rate <= 7);
     CHECK(u.info1c.sr[0].max_rate < 9);
     CHECK(u.info1c.add_pwr_red <= 2);
     flat(&u, 150); p2call_decide(&u);
@@ -257,7 +265,7 @@ int main(void)
     CHECK(u.info1c.sr[4].max_rate <= 12);
     /* nor transmit at 3200 at all; then on the low carrier only, the high only */
     full_info0a(&u.info0a); u.info0a.lo3200 = u.info0a.hi3200 = 0; p2call_decide(&u);
-    CHECK_EQ_I(u.info1c.sr[4].max_rate, 0); CHECK_EQ_I(u.info1c.sr[3].max_rate, 11);
+    CHECK_EQ_I(u.info1c.sr[4].max_rate, 0); CHECK_EQ_I(u.info1c.sr[3].max_rate, 12);
     full_info0a(&u.info0a); u.info0a.hi3200 = 0; p2call_decide(&u);
     CHECK_EQ_I(u.info1c.sr[4].hi_carrier, 0); CHECK(u.info1c.sr[4].max_rate > 0);
     full_info0a(&u.info0a); u.info0a.lo3200 = 0; u.info0a.lo3000 = 0; p2call_decide(&u);
@@ -280,6 +288,24 @@ int main(void)
            u.info1c.sr[0].max_rate, u.info1c.sr[3].max_rate, u.info1c.sr[4].max_rate);
     CHECK(u.info1c.sr[4].preemph >= 2 && u.info1c.sr[4].preemph <= 10);
     CHECK(u.info1c.sr[3].preemph >= 2 && u.info1c.sr[3].preemph <= 10);
+    /* two measurements of one signal through A-law, 0.2 and 0.3 dB to be had from a filter at
+     * 3429: the highest rates are projected without one, and none is asked for */
+    {
+        static const int sdr[2] = { 466, 444 };
+        static const int lv[2][21] = {
+            { 580,580,578,577,576,576,583,578,578,573,578,578,585,579,571,548,505,445,374,295,203 },
+            { 582,575,585,580,577,586,580,582,578,578,573,578,587,588,572,546,504,447,371,287,204 } };
+        int was = u.cfg.sr_mask, n, i;
+        u.cfg.sr_mask = 0x39; u.info0a.sr3429 = u.info0a.allow3429 = 1;
+        for (i = 0; i < 2; i++) {
+            for (m = 1, n = 0; m <= PROBE_NBIN; m++) if (probe_has_tone(m)) { u.snr[m] = 600; u.rx_level[m] = lv[i][n++]; }
+            CHECK_EQ_I(n, 21);
+            u.sdr_db10 = sdr[i]; p2call_decide(&u);
+            for (k = 0; k < 6; k++) CHECK_EQ_I(u.info1c.sr[k].preemph, 0);
+            CHECK_EQ_I(u.info1c.sr[5].max_rate, 14); CHECK_EQ_I(u.info1c.sr[4].max_rate, 13);
+        }
+        u.cfg.sr_mask = was; full_info0a(&u.info0a);
+    }
     /* strong distortion in the gaps: ask for less power, unless the answerer cannot reduce it */
     flat(&u, 400); u.sdr_db10 = 220; p2call_decide(&u);
     printf("  distortion 22 dB down: power reduction %d (+ %d), rate at 3200 %d\n",

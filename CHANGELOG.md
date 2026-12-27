@@ -181,6 +181,69 @@ Bell 103 to V.32terbo, V.FC and V.8:
   it was `V90M_EINVAL`. V.FC starts from the caller's 800 Hz, not from V.8.
 - Fixed: a V.8 menu longer than 16 octets was never accepted.
 
+V.34:
+
+- **Changed:** V.34's receive rate, calling and answering, comes some 2 dB nearer
+  the line's limit: 6.7 dB and 3 dB a bit per symbol (it was 9 dB). 33600 bit/s
+  has a limit of its own, 35.6 dB (it needed 38.4): our decoder alone loses 1 in
+  5000 blocks of 1000 bits at 35.05 dB, from the errors of four calls through
+  G.711. The error is the plain mean over 1024 symbols of training, in the place
+  of one reading over 64, so that calls no longer start one rate lower by chance.
+  V.90's upstream has a mean over 256; x2's, K56flex's and the fax's limits are
+  as before.
+- V.34: a call that receives 31200 bit/s at 3429 symbols/s goes up to 33600
+  when data mode's mean error has allowed it (35.6 dB) for 5 s, 10 s after the
+  start at the earliest. Simulation only.
+- V.34: a renegotiation at 3429 symbols/s gives up 33600 bit/s only when the
+  mean of its training shows that 1 in 5000 blocks would be lost, with the
+  uncertainty of that mean counted in favour of the rate in force. Simulation
+  only.
+- V.34, calling and answering: a call whose start-up was measured in noise that
+  has gone since renegotiates to the rate the line now gives. It kept the low
+  rate for good, as only a drop of ours was followed by an up-step. The mean
+  SNR must be 3 dB over that measure for 5 s; three drops from a rate raised
+  so are the last (a grace of 1, 2 and 4 minutes).
+- V.34, calling and answering, and the upstream of a V.90 answerer: on a line
+  whose noise comes and goes the rate went up on every better stretch and down
+  again on the next worse one. After an up-step that did not hold, the line
+  must now be good for the higher rate through the whole wait before the next
+  one, 20 s and then twice as long each time, up to four minutes. Over 48 such
+  calls of 10 minutes each: V.34 238 interruptions in the place of 435, 1
+  retrain in the place of 5, the mean rate 2 % lower; V.90 376 in the place of
+  665, 12 retrains in the place of 25, the mean rate the same. Simulation only.
+- V.34, calling and answering: the receiver's equaliser trains by the symbols
+  it has seen, and not in steps at fixed ones. Through G.711 alone it has 0.2
+  to 0.3 dB less error where the receive rate is chosen at 3429 symbols/s,
+  and up to 9 dB less where pre-emphasis has left the band's edge weak.
+  Simulation only.
+- V.34, and the upstream of V.90, x2 and K56flex: the transmit pulse is 19
+  symbols long each side in the place of 10. The short one's cut tails folded
+  back into the band at 8 kHz, 45.5 dB below the signal at 3429 symbols/s,
+  where the far receiver cannot remove them; now 68 dB or more below at every
+  symbol rate.
+- V.34, and the upstream of V.90, V.92, x2 and K56flex, go at -6 dBm0
+  (`tx_level` 7903) at most. At a higher `tx_level` their peaks went over full
+  scale: V.34 back to back at 16384 connected in 12 of 16 simulated calls,
+  most at 24000 to 28800, and now in all 16 at 33600.
+- V.34 fax goes at -6 dBm0 (`tx_level` 7903) at most, as V.34 does. At a higher
+  `tx_level` the peaks of its pages went over full scale: 83 samples of one
+  page at 11000, and now none.
+- **Changed:** no V.34 data is lost where a rate renegotiation or a cleardown
+  begins: the last mapping frame before the far end's S is delivered (V.34,
+  V.90, x2 and K56flex upstream), also where the data before S looks like S. S is
+  128 symbols long, so its end tells where it began: the frames are delivered at
+  the end of S-bar, some 42 ms after S begins at 3429 symbols/s. Simulation only.
+- V.34, both roles: a first start-up whose B1 cannot be decoded is tried again
+  one step lower, as a retrain's is. It ended the call.
+- Fixed: V.34 calling told the answerer the same rate for 3200 and 3429 baud,
+  which left it no reason to take 3429: such calls stopped at 31200.
+- Fixed: V.34 answering projects in INFO1a the rate its receiver then asks for.
+- Fixed: V.34 waits 30 s for the far end's E in Phase 4 and in a rate
+  renegotiation when its INFO0 has the CME bit (11.4.2, 11.6.2), and three
+  round trips, not two, in a renegotiation the far end began.
+- Fixed: V.34 answering went on with J through the MD of a caller that
+  announces one; it is silent there (11.3.1.2.4).
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

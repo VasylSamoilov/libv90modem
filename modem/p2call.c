@@ -2,6 +2,7 @@
 #include <string.h>
 #include "p2call.h"
 #include "p2common.h"
+#include "v34dx.h"
 
 #define TX_FLUSH 60             /* samples from the start of the last bit to its end on the line */
 /* time limits: the Recommendation's where it gives one */
@@ -15,7 +16,7 @@
 #define T_TONE_A_MS  2000       /* ... then this long for Tone A before we begin the retrain */
 #define MAX_RESTARTS 4          /* returns to the start of the exchange (timed out, or an INFO0 again) */
 /* the INFO1c decision */
-#define FLOOR_DB10    360       /* signal-dependent noise assumed as a floor, as p2ans: a G.711
+#define FLOOR_DB10    370       /* signal-dependent noise assumed as a floor, as p2ans: a G.711
                                    codec's, and what our own receiver leaves */
 #define HI_DB10        10       /* the high carrier must be better by 1 dB to be asked for */
 #define PRE_DB10        2       /* a pre-emphasis filter must gain 0.2 dB over none */
@@ -115,6 +116,27 @@ static int floor_db10(const p2call_t *p, int r)
     return probe_db10((int64_t)1 << 40, q + ovl / db10_lin(20 * r));
 }
 
+/* the highest rate for symbol rate k (2400 bit/s): Table 8, 28800 unless the
+ * answerer can do 1664 points (Table 15 NOTE), our ceiling */
+static int top_rate(const p2call_t *p, int k)
+{
+    int top = p2_top[k], cap = p->info0a.c1664 ? 14 : 12;
+    if (top > cap) top = cap;
+    if (p->cfg.max_rate && top > p->cfg.max_rate / 2400) top = p->cfg.max_rate / 2400;
+    return top < 1 ? 1 : top;
+}
+
+/* the projected rate from that SNR, 16ths of 2400 bit/s within the caps:
+ * v34dx_rate16, as Phase 4 takes it;
+ * Table 8's top for the symbol rate; above 28800 only when the answerer can
+ * do 1664 points (Table 15 NOTE); our ceiling; 2400 at least */
+static int fine_rate(const p2call_t *p, int k, int snr)
+{
+    int fine = v34dx_rate16(snr, p2_sr[k], V34DX_SNR0_DB10), top = top_rate(p, k);
+    if (fine > top * 16 + 15) fine = top * 16 + 15;
+    return fine < 16 ? 16 : fine;
+}
+
 /* Symbol rate k at r dB less power: the carrier the answerer shall use and,
  * with filters != 0, its pre-emphasis filter; returns the SNR so projected,
  * or -1 when k "cannot be used": a rate we do not implement or do not
@@ -133,7 +155,9 @@ static int choose(const p2call_t *p, int k, int r, const int *share, int filters
         int none;
         if (!ok[c]) continue;
         cs[c] = none = band(p->snr, p->rx_level, k, c, 0, r, f, share);
-        /* the filter that gives most, if it gives something over none */
+        /* the filter that gives most, if it gives something over none; none
+         * where the highest rate for k is projected without one */
+        if (fine_rate(p, k, none) >> 4 >= top_rate(p, k)) continue;
         for (idx = 1; filters && idx <= 10; idx++) {
             int v = band(p->snr, p->rx_level, k, c, idx, r, f, share);
             if (v > cs[c]) { cs[c] = v; cp[c] = idx; }
@@ -143,21 +167,6 @@ static int choose(const p2call_t *p, int k, int r, const int *share, int filters
     *hi = !ok[0] || (ok[1] && cs[1] > cs[0] + HI_DB10);
     *pre = cp[*hi];
     return cs[*hi];
-}
-
-/* the projected rate from that SNR, 16ths of 2400 bit/s within the caps:
- * 9 dB for the first bit, 3 dB for each further bit per symbol (as p2ans);
- * Table 8's top for the symbol rate; above 28800 only when the answerer can
- * do 1664 points (Table 15 NOTE); our ceiling; 2400 at least */
-static int fine_rate(const p2call_t *p, int k, int snr)
-{
-    int fine = (int)((int64_t)(snr - 90) * p2_sr[k] * 16 / (30 * 2400));
-    int top = p2_top[k], cap = p->info0a.c1664 ? 14 : 12;
-    if (top > cap) top = cap;
-    if (p->cfg.max_rate && top > p->cfg.max_rate / 2400) top = p->cfg.max_rate / 2400;
-    if (top < 1) top = 1;
-    if (fine > top * 16 + 15) fine = top * 16 + 15;
-    return fine < 16 ? 16 : fine;
 }
 
 void p2call_decide(p2call_t *p)

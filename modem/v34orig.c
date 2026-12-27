@@ -28,7 +28,7 @@ void v34orig_init(v34orig_t *o, const v34orig_cfg *cfg)
     o->state = V34O_PHASE2;
 }
 
-void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, int peer_1664, v34dx_cfg *dx)
+void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, const info0_t *far, v34dx_cfg *dx)
 {
     memset(dx, 0, sizeof *dx);
     dx->answer = 0;
@@ -45,7 +45,7 @@ void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, int peer_1664, v
     dx->echo_delay = cfg->io_delay;
     dx->rtd_has_io = cfg->io_delay < 0;
     dx->md_len = p2->md_len;
-    dx->peer_1664 = peer_1664;
+    dx->peer_1664 = far->c1664; dx->far_cme = far->cme;
     dx->max_rx_rate = cfg->max_rx_rate;
     /* Not capped at INFO1a's projection (bits 30:33), unlike the answering
      * side (v34_tx_ceiling): this library's own answerer projects 28800 on
@@ -80,7 +80,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34orig_t *o, int16_t rx, v34slip_t *sl)
             if (!o->have0a || o->p2.n_info0c > 0) { o->info0a = o->p2.info0a; o->have0a = 1; }
             o->retrains += P2CALL_RETRAINS(&o->p2);
             o->retrains_ours += P2CALL_RETRAINS(&o->p2) - P2CALL_RETRAINS_FAR(&o->p2);
-            v34orig_dx_cfg(&o->p2, &o->cfg, o->info0a.c1664, &c);
+            v34orig_dx_cfg(&o->p2, &o->cfg, &o->info0a, &c);
             /* 11.3.1.1.1: silent, waiting for the answerer's S */
             if (v34dx_init(&o->dx, &c) != 0) end(o, V34O_ERR_TRAINING);
             else o->state = V34O_TRAINING;

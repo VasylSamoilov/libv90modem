@@ -379,7 +379,7 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 107992, was = 119472;
+        size_t expect = 108312, was = 119472;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
@@ -390,12 +390,12 @@ static void test_cfg(void)
          * x86-64) with the watch of the line itself (modem/linegone.h) and
          * the SNR's history; 48 more on both with the carrier kept for a
          * hit (modem/v34up.h) */
-        size_t expect = 107672, was = 119152;
+        size_t expect = 107992, was = 119152;
 #else
         size_t expect = v90m_mem_size(), was = expect + 11480;
 #endif
         CHECK_EQ_I((int)v90m_mem_size(), (int)expect);   /* (prints the size on a mismatch) */
-        CHECK(v90m_mem_size() <= was - 11480);
+        CHECK(v90m_mem_size() <= was - 11160);
     }
     /* the public structs whose size the header promises to keep (API-T1),
      * pinned by the widths of their types, not by the CPU: v90m_cfg holds
@@ -2304,7 +2304,7 @@ static void test_v34_precoding(void)
     precoded = p.dx.up.par.precode; moving = st.moving;
     printf("  a precoding caller at 3429 baud asking %d: %d bit/s to it, precoded %d, renegotiations ours %u far %u, ceilings %d\n",
            vc.ask_bps, st.tx_bps, precoded, r.reneg_ours, r.reneg_far, capped);
-    CHECK_EQ_I(moving, 1); CHECK_EQ_I(vc.ask_bps, 31200); CHECK_EQ_I(st.tx_bps, vc.ask_bps); CHECK_EQ_I(precoded, 1);
+    CHECK_EQ_I(moving, 1); CHECK_EQ_I(vc.ask_bps, 33600); CHECK_EQ_I(st.tx_bps, vc.ask_bps); CHECK_EQ_I(precoded, 1);
     CHECK_EQ_I(r.reneg_ours, 0); CHECK_EQ_I(r.reneg_far, 0); CHECK_EQ_I(capped, 0);
     CHECK_EQ_I(v90m_set_v34_precoding(m, V90M_V34_PRECODING_OFF), V90M_ESTATE);
     v90m_destroy(m);
@@ -2686,12 +2686,13 @@ static void test_null(void)
 }
 
 /* ---- configuration ranges (include/v90modem.h, next to each field) ---- */
-/* an API caller at c_level and an API answerer at the highest transmit
- * level, back to back: 1 when both reach data mode within secs */
-static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *sc, v90m_state *sa)
+/* an API caller and an API answerer, both at the highest transmit level,
+ * back to back: 1 when both reach data mode within secs. full gets the
+ * samples either end sent at full scale up to 1 s after that */
+static int lvl_pair(unsigned mods, int alaw, int secs, v90m_state *sc, v90m_state *sa, long *full)
 {
     static end_t e[2];
-    long k; int j, ok = 0;
+    long k, stop = 8000L * secs; int j, ok = 0;
     int16_t c_rx = 0, a_rx = 0;
     for (j = 0; j < 2; j++) {
         v90m_cfg c; int err;
@@ -2699,20 +2700,21 @@ static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *
         e[j].a = v90m_async_create(&err);
         v90m_cfg_default(&c);
         c.role = j ? V90M_ROLE_ANSWER : V90M_ROLE_ORIGINATE; c.modulations = mods; c.alaw = alaw;
-        c.tx_level = j ? V90M_TX_LEVEL_MAX : c_level;
+        c.tx_level = V90M_TX_LEVEL_MAX;
         c.getbit = end_get; c.putbit = end_put; c.on_event = end_event; c.user = &e[j];
         e[j].m = v90m_create(&c, &err);
         CHECK(e[j].m != NULL);
     }
-    memset(sc, 0, sizeof *sc); memset(sa, 0, sizeof *sa);
-    for (k = 0; e[0].m && e[1].m && k < 8000L * secs; k++) {
+    memset(sc, 0, sizeof *sc); memset(sa, 0, sizeof *sa); *full = 0;
+    for (k = 0; e[0].m && e[1].m && k < stop; k++) {
         int16_t c_tx, a_tx;
         v90m_process_linear(e[0].m, &c_rx, &c_tx, 1);
         v90m_process_linear(e[1].m, &a_rx, &a_tx, 1);
+        *full += (c_tx == INT16_MAX || c_tx == INT16_MIN) + (a_tx == INT16_MAX || a_tx == INT16_MIN);
         a_rx = c_tx; c_rx = a_tx;
-        if ((k & 255) == 0) {
+        if (!ok && (k & 255) == 0) {
             v90m_get_state(e[0].m, sc); v90m_get_state(e[1].m, sa);
-            if (sc->moving && sa->moving) { ok = 1; break; }
+            if (sc->moving && sa->moving) { ok = 1; stop = k + 8000; }
             if (sc->end || sa->end) break;
         }
     }
@@ -2723,18 +2725,14 @@ static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *
 static void test_cfg_ranges(void)
 {
     static union { v90m_align a; uint8_t b[V90M_EC_MEM_SIZE]; } ecmem;
-    /* (a calling V.90 modem's V.34 upstream clips at the top: some tens of
-     * samples a call over full scale at 15360 and at 16384. At 16384 on a
-     * mu-law line its B1 failed when the answerer picked 26400 up, up to
-     * 0.5.0; since 0.6.0's start-up (Task 21b) it picks 24000 and connects:
-     * luck of the measurement, so 15360 stays the level checked) */
-    static const struct { unsigned mods; int alaw, c_level; const char *what; } lvl[] = {
-        { V90M_MOD_V21, 0, 16384, "V.21" }, { V90M_MOD_V22, 0, 16384, "V.22bis" },
-        { V90M_MOD_V32BIS, 0, 16384, "V.32bis" }, { V90M_MOD_V34, 0, 16384, "V.34" },
-        { V90M_MOD_V90 | V90M_MOD_V34, 0, 15360, "V.90" }, { V90M_MOD_V90 | V90M_MOD_V34, 1, 16384, "V.90 A-law" },
+    static const struct { unsigned mods; int alaw; const char *what; } lvl[] = {
+        { V90M_MOD_V21, 0, "V.21" }, { V90M_MOD_V22, 0, "V.22bis" },
+        { V90M_MOD_V32BIS, 0, "V.32bis" }, { V90M_MOD_V34, 0, "V.34" },
+        { V90M_MOD_V34, 1, "V.34 A-law" },
+        { V90M_MOD_V90 | V90M_MOD_V34, 0, "V.90" }, { V90M_MOD_V90 | V90M_MOD_V34, 1, "V.90 A-law" },
     };
     v90m_cfg c, bad; v90m_t *m; v90m_ec_cfg ec, eb; v90m_ec_t *e; v90m_state sc, sa;
-    int err, k, j;
+    int err, k, j; long full;
 
     /* tx_level: 0..V90M_TX_LEVEL_MAX */
     CHECK_EQ_I(V90M_TX_LEVEL_MAX, 16384);
@@ -2746,12 +2744,13 @@ static void test_cfg_ranges(void)
         bad = c; bad.tx_level = 16384;    m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m);
         bad = c; bad.tx_level = 0;        m = v90m_create(&bad, &err); CHECK(m != NULL); v90m_destroy(m);
     }
-    /* ... at which every modulation connects */
+    /* ... at which every modulation connects and no sample reaches full scale */
     for (k = 0; k < (int)(sizeof lvl / sizeof lvl[0]); k++) {
-        int ok = lvl_pair(lvl[k].mods, lvl[k].alaw, lvl[k].c_level, 40, &sc, &sa);
-        printf("  tx_level %d (the caller %d), %s back to back: %s (%d / %d bit/s)\n", V90M_TX_LEVEL_MAX, lvl[k].c_level,
-               lvl[k].what, ok ? "data mode" : "no data mode", sa.tx_bps, sa.rx_bps);
+        int ok = lvl_pair(lvl[k].mods, lvl[k].alaw, 40, &sc, &sa, &full);
+        printf("  tx_level %d both, %s back to back: %s (%d / %d bit/s), %ld samples at full scale\n", V90M_TX_LEVEL_MAX,
+               lvl[k].what, ok ? "data mode" : "no data mode", sa.tx_bps, sa.rx_bps, full);
         CHECK(ok);
+        CHECK_EQ_I(full, 0);
     }
     {
         /* V.22 at 1200 bit/s: the answerer at 16384, a V.22 caller (sim) */
@@ -2769,19 +2768,6 @@ static void test_cfg_ranges(void)
                sa.modulation == V90M_CONN_V22 ? "V.22" : "?", sa.tx_bps);
         CHECK_EQ_I(sa.connected, 1); CHECK_EQ_I(sa.modulation, V90M_CONN_V22); CHECK_EQ_I(sa.tx_bps, 1200);
         v90m_destroy(k.m); v90m_async_destroy(k.a);
-    }
-    {
-        /* the mu-law V.90 caller at 16384 too: clipped, not wrapped; the call
-         * connects (since Task 21b: the answerer picks 24000 up; it picked
-         * 26400 before and B1 failed) or ends with a defined end code. With
-         * the upstream at 3429 (0.9.0) its first B1 is wrong and it connects
-         * after one retrain of ours (it ended there, end 1, before a wrong B1 in
-         * the start-up was a retrain); the A-law pair above connects at
-         * 36000 / 24000 there (56000 / 28800 at 3200) */
-        int ok = lvl_pair(V90M_MOD_V90 | V90M_MOD_V34, 0, 16384, 40, &sc, &sa);
-        printf("  tx_level %d both, V.90 back to back: %s, answerer end %d\n", V90M_TX_LEVEL_MAX,
-               ok ? "data mode" : "no data mode", (int)sa.end);
-        CHECK(ok || sa.end != V90M_END_NONE || sc.end != V90M_END_NONE);
     }
     /* x2, K56flex: an upstream ceiling under 2400 leaves the client no rate */
     for (j = 0; j < 2; j++) {

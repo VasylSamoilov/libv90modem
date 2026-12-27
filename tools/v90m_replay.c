@@ -2,7 +2,7 @@
  * it made of it, phase by phase. The tool to run on a recording that comes
  * with a bug report (README: "Reporting a bug").
  *
- *   v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-J2] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING
+ *   v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-J2] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--no-v32] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING
  *
  *   -a          A-law line (mu-law otherwise)
  *   -V          V.90 not offered (V.34 and below)
@@ -99,6 +99,8 @@
  *               we grant: our LNA out, then the switch and how long
  *               after that LNA our forward carrier stopped
  *   --v23       offer V.23 in V.8
+ *   --no-v32    V.32bis not offered: a silent caller then hears no AC of V.32bis
+ *               A.2.2 before V.21
  *   --v34-tx-cap  limit our MP to the caller's INFO1 projection
  *   -C          V.FC offered (V90M_MOD_VFC, experimental, 0.9.0). When the
  *               caller's 800 Hz came, lines after the modulation line from
@@ -410,7 +412,7 @@ static void hst_report(const v90m_state *st)
 }
 
 static int opt_k56_real, opt_k56_alaw, opt_linhost;
-static int opt_vfc, opt_v23, opt_v34_tx_cap;
+static int opt_vfc, opt_v23, opt_nov32, opt_v34_tx_cap;
 static int opt_no3429, opt_echosrch, opt_v32slip, opt_upslip, opt_nov8, opt_alaw, opt_nov90, opt_v92, opt_noqc, opt_x2, opt_x2a, opt_k56, opt_k56_v2, opt_k56_v1, opt_bell, opt_hst, opt_hund = -1200, opt_up, opt_down = 56000, opt_echo = -1, opt_code, opt_qclevel;
 /* -X with -F: the hst-xid report, gathered as the call goes (u.hst holds
  * the mailbox from the V.22bis connection on, the engine from the commit).
@@ -558,7 +560,7 @@ static void vfc_report(const v90m_t *m)
 static void configure(v90m_cfg *c, int lin)
 {
     v90m_cfg_default(c);
-    c->modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | (opt_nov90 ? 0 : V90M_MOD_V90) | (opt_v92 ? V90M_MOD_V92 : 0)
+    c->modulations = V90M_MOD_V21 | V90M_MOD_V22 | (opt_nov32 ? 0 : V90M_MOD_V32BIS) | V90M_MOD_V34 | (opt_nov90 ? 0 : V90M_MOD_V90) | (opt_v92 ? V90M_MOD_V92 : 0)
                      | (opt_x2 ? V90M_MOD_X2 : 0) | (opt_k56 ? V90M_MOD_K56 : 0)
                      | (opt_bell ? V90M_MOD_BELL103 | V90M_MOD_BELL212A : 0) | (opt_hst ? V90M_MOD_HST : 0)
                      | (opt_k56_v2 ? V90M_OPT_K56_V2_ONLY : 0) | (opt_k56_v1 ? V90M_OPT_K56_V1 : 0)
@@ -662,6 +664,7 @@ int main(int argc, char **argv)
         else if (!strcmp(o, "-H")) opt_hst = 1;
         else if (!strcmp(o, "-C")) opt_vfc = 1;
         else if (!strcmp(o, "--v23")) opt_v23 = 1;
+        else if (!strcmp(o, "--no-v32")) opt_nov32 = 1;
         else if (!strcmp(o, "--v34-tx-cap")) opt_v34_tx_cap = 1;
         else if (!strcmp(o, "-X")) opt_xid = 1;
         else if (!strcmp(o, "-W")) opt_linhost = 1;
@@ -681,13 +684,13 @@ int main(int argc, char **argv)
         else break;
     }
     if (bad || arg >= argc || (len = load_recording(argv[arg], &file)) < 0) {
-        fprintf(stderr, "usage: v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-J2] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING\n"
+        fprintf(stderr, "usage: v90m-replay [-a] [-V] [-3] [-E | -E0] [-T] [-U] [-N] [-9] [-Q] [-O] [-J] [-J1] [-J2] [-x [-A]] [-k | -K] [-1] [-R] [-L] [-W] [-B] [-H] [-C] [-M] [-F] [-X] [--v23] [--no-v32] [--v34-tx-cap] [-u BPS] [-d BPS] [-l DBM0 | -r RMS] [-e SAMPLES] [-P CODE] [-q DB10] [-s SAMPLE] [-b FILE] RECORDING\n"
                         "  -l: a number with up to two decimals, e.g. -14.4; -r: the transmit rms, 1..16384;\n"
                         "  -s: a sample index, 0 or more; -B: Bell 103 and 212A offered too;\n"
                         "  -K: K56flex as 0.7.1 offered it (version 2 alone); -1: K56flex version 1 accepted;\n"
                         "  -R: K56flex's real-server training profile; -L: K56flex on an A-law line;\n"
                         "  -H: HST offered, the V.42 endpoint linked (MNP on); -X: with -H, HST through the V.42 XID too;\n"
-                        "  -C: V.FC offered, its frames printed; --v23: offer V.23; --v34-tx-cap: use the caller's INFO1 limit;\n"
+                        "  -C: V.FC offered, its frames printed; --v23: offer V.23; --no-v32: V.32bis not offered; --v34-tx-cap: use the caller's INFO1 limit;\n"
                         "  -W: the host linear both ways (v90m_process_linear), a linear recording only;\n"
                         "  -M: mark only in data mode; -F: print the caller's V.42 frames\n");
         return 2;

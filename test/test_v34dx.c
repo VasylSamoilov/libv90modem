@@ -5,10 +5,13 @@
  * and the conditions that must end in a retrain. */
 #include "test.h"
 #include "dxline.h"
+#include "../sim/g711.h"
 #include "../modem/v34ans.h"
 #include "../modem/clock.h"
 #include <inttypes.h>
 #include "wctr.h"
+#include "../modem/v34dxi.h"
+#include "../modem/sup34.h"
 
 typedef struct {
     v34dx_t a, c; bend_t ua, uc; dxline_t line;
@@ -115,6 +118,57 @@ static int w_get(void *u) { return wctr_get(&((wend_t *)u)->out); }
 static void w_put(void *u, int bit) { wctr_put(&((wend_t *)u)->in, bit); }
 
 static const dxline_cfg CLEAN = { 20, 24, 0.5, 0.5, 0.3, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+/* one end's user data as bits counted: sent, received, received wrong */
+typedef struct { bsrc_t out, ref; long sent, got, bad; } cend_t;
+static cend_t CE[2];
+static int c_get(void *u) { cend_t *e = (cend_t *)u; e->sent++; return bsrc_bit(&e->out); }
+static void c_put(void *u, int bit) { cend_t *e = (cend_t *)u; e->got++; if (bsrc_bit(&e->ref) != bit) e->bad++; }
+
+/* a rate renegotiation begun after each of `places` mapping frames of one
+ * data mode at 3429 symbols/s, through G.711: every bit sent before S is received,
+ * wherever S falls on the symbol clock and whatever data it follows */
+static void s_places(int law, int from, int places)
+{
+    static pair_t keep;
+    static cend_t kc[2];
+    v34dx_cfg a, c;
+    v34dx_t *t = from ? &P.c : &P.a, *r = from ? &P.a : &P.c;
+    int16_t at[24], ct[24];
+    int i, k, pos = 0, lost = 0, bad = 0;
+
+    mkcfg(&a, &c, 5, 1, 1, &CLEAN);
+    a.rtd = c.rtd = 48;
+    a.getbit = c.getbit = c_get; a.putbit = c.putbit = c_put; a.user = &CE[0]; c.user = &CE[1];
+    pair_init(&a, &c, &CLEAN);
+    memset(CE, 0, sizeof CE); memset(at, 0, sizeof at); memset(ct, 0, sizeof ct);
+    CE[0].out.s = CE[1].ref.s = 0x1234567; CE[1].out.s = CE[0].ref.s = 0x7654321;
+#define S_STEP() do { int16_t ya = v34dx_tick(&P.a, ct[pos]), yc = v34dx_tick(&P.c, at[pos]); \
+        at[pos] = (int16_t)(law ? alaw_to_linear(linear_to_alaw(ya)) : ulaw_to_linear(linear_to_ulaw(ya))); \
+        ct[pos] = (int16_t)(law ? alaw_to_linear(linear_to_alaw(yc)) : ulaw_to_linear(linear_to_ulaw(yc))); \
+        pos = (pos + 1) % 24; } while (0)
+    for (k = 0; k < 8 * 8000 && (P.a.state != DX_DATA || P.c.state != DX_DATA); k++) S_STEP();
+    CHECK(P.a.state == DX_DATA && P.c.state == DX_DATA);
+    for (k = 0; k < 4000; k++) S_STEP();
+    for (i = 0; i < places; i++) {
+        int16_t ka[24], kt[24]; int kp;
+        long sent, bad0 = CE[!from].bad;
+        while (t->vtx.pos < 8) S_STEP();
+        while (t->vtx.pos >= 8) S_STEP();
+        keep = P; memcpy(kc, CE, sizeof kc); memcpy(ka, at, sizeof ka); memcpy(kt, ct, sizeof kt); kp = pos;
+        CHECK_EQ_I(v34dx_renegotiate(t, 0), 0);
+        for (k = 0; k < 100 && t->tx_next; k++) S_STEP();
+        sent = CE[from].sent;
+        for (k = 0; k < 800; k++) S_STEP();         /* S, S-bar and the way there: some 50 ms */
+        CHECK_EQ_I(r->in_reneg, 1);
+        lost += CE[!from].got != sent; bad += CE[!from].bad != bad0;
+        P = keep; memcpy(CE, kc, sizeof kc); memcpy(at, ka, sizeof ka); memcpy(ct, kt, sizeof kt); pos = kp;
+    }
+#undef S_STEP
+    printf("  %s-law, renegotiation begun by the %s modem after %d mapping frames in turn: data missing in %d, wrong in %d\n",
+           law ? "A" : "mu", from ? "call" : "answer", places, lost, bad);
+    CHECK_EQ_I(lost, 0); CHECK_EQ_I(bad, 0);
+}
 
 static void report(const char *what)
 {
@@ -385,9 +439,8 @@ int main(void)
     /* ---- the data whole across a rate renegotiation (11.6), begun by either
      * end: counter words each way. Each transmitter sends its mapping frame
      * under way whole before its S; each receiver delivers the frames its
-     * decoder still held at the far S but one, the margin against an S
-     * found late (v34_rx_flush_before): exactly one mapping frame is lost
-     * each way, nothing repeated or wrong ---- */
+     * decoder still held at the far S (v34_rx_flush_before): nothing lost,
+     * repeated or wrong ---- */
     for (k = 0; k < 2; k++) {
         static const char *const who[2] = { "the answer modem", "the call modem" };
         wend_t *rx[2] = { &WC, &WA };   /* A -> C, C -> A */
@@ -417,12 +470,13 @@ int main(void)
                    w->lost - l0[d], w->again, w->breaks - b0[d], gap, frame[d]);
             CHECK(w0[d] > 1000); CHECK(w->words - w0[d] > 1000);
             CHECK_EQ_I(w->again, 0);
-            CHECK_EQ_I(w->breaks - b0[d], 1);
-            CHECK(gap >= frame[d] - 1 && gap <= frame[d]);
-            CHECK(16 * (w->lost - l0[d]) >= gap && 16 * (w->lost - l0[d]) < gap + 32);
+            CHECK_EQ_I(w->breaks - b0[d], 0);
+            CHECK_EQ_I(gap, 0);
+            CHECK_EQ_I(w->lost - l0[d], 0);
             CHECK_EQ_I(w->locked, 1);
         }
     }
+    s_places(0, 0, 500); s_places(0, 1, 500); s_places(1, 0, 500); s_places(1, 1, 500);
     {
         /* A renegotiation whose MP is Type 0 (a Conexant CX93001 does that) leaves the
          * precoding coefficients of the first MP in force (10.1.3.9). */
@@ -451,7 +505,7 @@ int main(void)
         pair_run(8000L * 4);
         CHECK_EQ_I(P.a.state, DX_DATA); CHECK_EQ_I(P.c.state, DX_DATA);
         CHECK(P.a.rate_drops >= 1); CHECK(P.a.n_reneg >= 1);
-        CHECK(P.a.rx_rate <= 21600 && P.a.rx_rate >= 14400); CHECK_EQ_I(P.a.tx_rate, 31200);
+        CHECK(P.a.rx_rate <= 24000 && P.a.rx_rate >= 14400); CHECK_EQ_I(P.a.tx_rate, 31200);
         sinks_reset(); pair_run(8000L * 4);
         CHECK_EQ_I(P.a.state, DX_DATA);
         CHECK(P.ua.sink.errs * 100000 <= P.ua.sink.n); CHECK_EQ_I(P.uc.sink.errs, 0);
@@ -493,13 +547,13 @@ int main(void)
         CHECK_EQ_I(P.ua.sink.errs, 0); CHECK_EQ_I(P.uc.sink.errs, 0);
     }
     /* ---- edge_no_flap (Review Focus 3): after a drop, the answerer's line
-     * 0.5 dB above where the up-step to its old rate is taken (Phase 4's
-     * rule for 31200 at 3200 baud), wandering +-1 dB (a 40 s period), for
+     * 0.5 dB above where the up-step to its old rate is taken (31200 at
+     * 3200 baud), wandering +-1 dB (a 40 s period), for
      * 300 s: at most 2 up-steps. (The line stays above where it drops, so
      * this cannot flap: it checks the up-step's side alone; burst_flap
      * below crosses both) ---- */
     {
-        double edge = V34UP_SNR0_DB10 / 10.0 + 3.0 * 31200 / 3200;
+        double edge = (V34DX_SNR0_DB10 - V34DX_RAISE_DB10) / 10.0 + 3.0 * 31200 / 3200;
         int ups = 0, last_rate;
         long end;
         mkcfg(&a, &c, 4, 1, 0, &CLEAN);
@@ -524,15 +578,13 @@ int main(void)
     }
     /* ---- burst_flap (line E review I3): the answerer's line 0.5 dB above
      * the up-step's threshold for 31200 with a 3 s burst at 20 dB (under
-     * where it drops) every 12 s, for 300 s: each burst drops the rate,
-     * and an up-step a burst follows within the grace doubles it, to 60 s.
-     * The grace reaches 60 s; the up-steps are bounded by it (each needs 5
-     * s of good line and the grace since the last drop): at most 8 in
-     * 300 s; and our renegotiations (drops, up-steps; a turned-down
-     * up-step doubles the grace too, review I2) at most 14 (measured: 6 and
-     * 6, against 25 bursts) ---- */
+     * where it drops) every 12 s, for 300 s. A drop that follows an up-step
+     * lengthens the wait for the next one, and all through that wait the
+     * line has to be good, which here it never is: at most 8 up-steps, and
+     * at most 14 renegotiations of ours (measured: 1 and 3, against 25
+     * bursts) ---- */
     {
-        double good = V34UP_SNR0_DB10 / 10.0 + 3.0 * 31200 / 3200 + 0.5;
+        double good = (V34DX_SNR0_DB10 - V34DX_RAISE_DB10) / 10.0 + 3.0 * 31200 / 3200 + 0.5;
         int ups = 0, last_rate, max_grace = 0, bursts = 0;
         long end, t0;
         mkcfg(&a, &c, 4, 1, 0, &CLEAN);
@@ -554,9 +606,34 @@ int main(void)
                " our renegotiations %d (all %d), state %d\n", bursts, P.a.rate_drops, ups, P.a.up_grace, max_grace,
                P.a.rate_drops + ups, P.a.n_reneg, (int)P.a.state);
         CHECK_EQ_I(P.a.state, DX_DATA);
-        CHECK_EQ_I(max_grace, 60);
+        CHECK(max_grace >= SUP_NEXT_GRACE(0));
         CHECK(ups <= 8);
         CHECK(P.a.rate_drops + ups <= 14);
+    }
+    /* ---- swing: the answerer's SNR 30 dB, up and down by 6 dB once a
+     * minute, for 600 s. The higher rate holds for the better half of each
+     * minute only: after the first tries the call stays at a rate it can
+     * keep (measured: 13 renegotiations; 52 where 5 s of good error are
+     * enough for each up-step) ---- */
+    {
+        int ups = 0, last_rate;
+        long end, t0;
+        mkcfg(&a, &c, 4, 1, 0, &CLEAN);
+        pair_init(&a, &c, &CLEAN);
+        CHECK_EQ_I(pair_to_data(8000), 1);
+        last_rate = P.a.rx_rate;
+        t0 = P.n; end = P.n + 8000L * 600;
+        while (P.n < end) {
+            P.line.c.noise_a = 1500.0 / pow(10, (30 + 6 * sin(6.283185307179586 * (double)(P.n - t0) / (8000.0 * 60))) / 20.0);
+            pair_run(80);
+            if (P.a.state == DX_DATA && P.a.rx_rate > last_rate) ups++;
+            if (P.a.state == DX_DATA) last_rate = P.a.rx_rate;
+        }
+        printf("  swing: 600 s at 30 +- 6 dB, once a minute: %d drops, %d up-steps, our renegotiations %d, %d bit/s, state %d\n",
+               P.a.rate_drops, ups, P.a.n_reneg, P.a.rx_rate, (int)P.a.state);
+        CHECK_EQ_I(P.a.state, DX_DATA);
+        CHECK(P.a.n_reneg <= 20);
+        CHECK(P.a.rx_rate >= 14400);
     }
     /* ---- the far modem renegotiates (to lower our transmit, as an Agere
      * caller behind a FRITZ!Box did, 2026-11-28) just as our receiver's line
@@ -573,7 +650,7 @@ int main(void)
         CHECK_EQ_I(pair_to_data(4000), 1);
         CHECK_EQ_I(P.a.n_reneg, 1); CHECK_EQ_I(P.c.n_reneg, 1); CHECK_EQ_I(P.a.rate_drops, 0);
         CHECK_EQ_I(P.a.tx_rate, 26400);
-        CHECK(P.a.rx_rate <= 21600 && P.a.rx_rate >= 14400); CHECK_EQ_I(P.c.tx_rate, P.a.rx_rate);
+        CHECK(P.a.rx_rate <= 24000 && P.a.rx_rate >= 14400); CHECK_EQ_I(P.c.tx_rate, P.a.rx_rate);
         sinks_reset(); pair_run(8000L * 3);
         CHECK_EQ_I(P.a.state, DX_DATA);
         CHECK(P.ua.sink.n > 2 * P.a.rx_rate); CHECK(P.ua.sink.errs * 100000 <= P.ua.sink.n);
@@ -695,7 +772,8 @@ int main(void)
      * 2026-11: 10 of 15, then V.42 idle). V.34 asks no receiver to reject
      * it: data mode and the data clean, where 0.8.15 failed the whole
      * frame's count (DX_ERR_B1). Ones for 2 frames: more than 1 in 8 wrong
-     * at every boundary from half the frame on, DX_ERR_B1 as before. And a
+     * at every boundary from half the frame on, a retrain, whose receive
+     * ceiling is a step under the rate that failed. And a
      * renegotiation's B1 short (the call modem's second data start): data
      * again at once, where 0.8.15 retrained */
     for (k = 0; k < 5; k++) {
@@ -709,9 +787,11 @@ int main(void)
         pair_init(&a, &c, &CLEAN);
         if (k == 2 || k == 3) {
             CHECK_EQ_I(pair_to_data(8000), 0);
-            CHECK_EQ_I(rx->state, DX_FAILED); CHECK_EQ_I(rx->error, DX_ERR_B1);
+            CHECK_EQ_I(rx->state, DX_RETRAIN); CHECK_EQ_I(rx->error, DX_OK); CHECK_EQ_I(rx->retrain_ours, WHY_RX_ERRORS);
+            CHECK_EQ_I(rx->note.rule, SUPR_B1_FAIL); CHECK_EQ_I(rx->note.action, SUPA_RETRAIN);
+            CHECK_EQ_I(rx->rx_cap, rx->rx_rate / 2400 - 1);
             CHECK_EQ_I(rx->up.vrx.b1_ok, 0);
-            printf("  %-40s B1 %d of %d bits wrong: DX_ERR_B1\n", name[k], (int)rx->up.vrx.b1_errors, (int)rx->up.vrx.b1_bits);
+            printf("  %-40s B1 %d of %d bits wrong: retrain\n", name[k], (int)rx->up.vrx.b1_errors, (int)rx->up.vrx.b1_bits);
             continue;
         }
         CHECK_EQ_I(pair_to_data(8000), 1);
@@ -754,6 +834,23 @@ int main(void)
     CHECK_EQ_I(P.ua.sink.errs, 0); CHECK_EQ_I(P.uc.sink.errs, 0);
     report("peer B1 retry");
 
+    /* the same at other delays of the line */
+    for (k = 6; k < 48; k += 7) {
+        lc = CLEAN; lc.d_ca += 5 * k; lc.d_ac += 3 * k;
+        mkcfg(&a, &c, 5, 1, 0, &lc);
+        a.max_tx_rate = 28800;
+        sb_cfg(&a, &c, 0, 1, 2, 2);
+        pair_init(&a, &c, &lc);
+        CHECK_EQ_I(pair_to_data(8000), 1);
+        pair_run(8000L * 2 + 37 * k);
+        CHECK_EQ_I(v34dx_renegotiate(&P.c, 0), 0);
+        pair_run(80);
+        CHECK_EQ_I(pair_to_data(3500), 1);
+        CHECK_EQ_I(P.c.tx_starts, 3);
+    }
+    mkcfg(&a, &c, 5, 1, 0, &CLEAN);
+    a.max_tx_rate = 28800;
+
     /* Corrupt both attempts. The second failure must still retrain. */
     sb_cfg(&a, &c, 0, 1, 2, 2);
     pair_init(&a, &c, &CLEAN);
@@ -788,7 +885,7 @@ int main(void)
         sb_cfg(&a, &c, 0, 1, 2, 2);
         pair_init(&a, &c, &lc);
         CHECK_EQ_I(pair_to_data(15000), 1);
-        CHECK_EQ_I(P.a.rx_rate, 16800); CHECK_EQ_I(P.a.was_data, 1); CHECK_EQ_I(P.a.rx_cap, 0);
+        CHECK_EQ_I(P.a.rx_rate, 16800); CHECK_EQ_I(P.a.rx_cap, 0);
         P.a.cfg.max_rx_rate = 0; P.a.up_flags = 8 << 4 | DX_UP_DROPPED;     /* as if dropped from 19200 */
         a.max_rx_rate = 0;
         while (P.n < 8000L * 60 && P.a.state < DX_RETRAIN) pair_run(1);
@@ -819,7 +916,7 @@ int main(void)
     /* another call: nothing of it kept */
     P.a.rx_cap = 6; P.a.up_fail = DX_UPF_TWICE;
     CHECK_EQ_I(v34dx_init(&P.a, &a), 0);
-    CHECK_EQ_I(P.a.rx_cap, 0); CHECK_EQ_I(P.a.up_fail, DX_UPF_NONE); CHECK_EQ_I(P.a.was_data, 0);
+    CHECK_EQ_I(P.a.rx_cap, 0); CHECK_EQ_I(P.a.up_fail, DX_UPF_NONE);
 
     /* #133's renegotiation as data mode begins, its B1 undecodable: our drop
      * there stays marked as before any data (DX_NOTE_EARLY), for the API to
@@ -967,6 +1064,36 @@ int main(void)
         CHECK_EQ_I(v34dx_init(&P.a, &a), -1); CHECK_EQ_I(P.a.error, DX_ERR_CFG);
     }
 
+    /* ---- the far end silent after its J: E is waited for 2500 ms and the
+     * round trips, 30 s with the CME bit in its INFO0 (11.4.2.1.2, 11.4.2.2.2) ---- */
+    for (k = 0; k < 4; k++) {
+        v34dx_t *d = k & 1 ? &P.c : &P.a;
+        int cme = k >> 1, want = cme ? 30000 : 2500;
+        long t = 0;
+        mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.far_cme = c.far_cme = (int16_t)cme;
+        pair_init(&a, &c, &CLEAN);
+        while (d->state < DX_P4_MP && P.n < 8000L * 10) pair_run(1);
+        CHECK_EQ_I(d->state, DX_P4_MP); CHECK_EQ_I(d->rx_starts, 0);
+        while (d->state < DX_RETRAIN && t < 8000L * 40) { (void)v34dx_tick(d, 0); t++; }
+        t = (long)(d->now - d->t_neg);
+        CHECK_EQ_I(d->state, DX_RETRAIN); CHECK(t >= 8L * want && t < 8L * want + 4 * d->cfg.rtd + 8);
+    }
+    /* ... and with the bit a call and a renegotiation as without */
+    mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.far_cme = c.far_cme = 1;
+    pair_init(&a, &c, &CLEAN);
+    CHECK_EQ_I(pair_to_data(8000), 1);
+    CHECK_EQ_I(v34dx_renegotiate(&P.c, 0), 0);
+    pair_run(8000L * 2);
+    CHECK_EQ_I(P.a.state, DX_DATA); CHECK_EQ_I(P.c.state, DX_DATA); CHECK_EQ_I(P.a.n_reneg, 1);
+
+    /* ---- the caller announced MD: our J ends at its first S-bar, silence through the MD (11.3.1.2.4) ---- */
+    mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.md_len = 20;
+    pair_init(&a, &c, &CLEAN);
+    while (P.a.md_wait == 0 && P.n < 8000L * 10) pair_run(1);
+    CHECK(P.a.md_wait > 0); CHECK_EQ_I(P.a.txsig, DXS_J);
+    pair_run(8L * 8000 / 3200 + 2);
+    CHECK_EQ_I(P.a.state, DX_P3_J); CHECK_EQ_I(P.a.txsig, DXS_SIL); CHECK_EQ_I(P.a.tx_count[DXS_J] % 8, 0);
+
     /* ---- V.90 9.2.1.1.8: after V.90 Phase 2 the caller's INFO1a selects V.34; we
      * are then the CALL modem of V.34 Phase 3. The configuration from INFO1a. ---- */
     {
@@ -995,6 +1122,34 @@ int main(void)
         CHECK_EQ_I(P.ua.sink.errs, 0); CHECK_EQ_I(P.uc.sink.errs, 0);
         CHECK(P.c.tx_rate >= 24000 && P.c.rx_rate >= 24000);
         report("as call modem after V.90 Phase 2");
+    }
+    {
+        /* a renegotiation's ceiling at 3429 from the mean over n symbols of
+         * TRN: tenths of a dB, 33600 in force, data mode's mean, kept? */
+        static const struct { int n, trn, rate, data, keep; } r[] = {
+            {  448, 343, 33600, 370, 1 }, {  448, 342, 33600, 370, 0 },
+            { 1024, 345, 33600, 370, 1 }, { 1024, 344, 33600, 370, 0 },
+            {   64, 333, 33600, 370, 1 }, {   64, 332, 33600, 370, 0 },
+            {  448, 343, 31200, 357, 1 }, {  448, 342, 31200, 357, 0 },
+            {  448, 358, 31200, 354, 1 }, {  448, 357, 31200, 354, 0 },
+            { 1024, 356, 31200,   0, 1 }, { 1024, 355, 31200,   0, 0 },
+            {    0, 300, 31200,   0, 1 }, {    0, 300, 33600, 370, 1 },
+        };
+        static v34dx_t d;
+        size_t i;
+        int j;
+        for (i = 0; i < sizeof r / sizeof r[0]; i++) {
+            memset(&d, 0, sizeof d);
+            d.cfg.sym_rate = 3429; d.cfg.peer_1664 = 1;
+            d.rxmode = RX_SEQ; d.in_reneg = 1; d.line_n = 14; d.rx_rate = r[i].rate;
+            d.up.trn_n = r[i].n; d.up.rx.mse = (int32_t)(65536 * pow(10, -r[i].trn / 100.0));
+            for (j = 0; j < V34UP_TRN_BLOCKS; j++)
+                d.up.trn_e[j] = (int32_t)(2.0 * QRX_REF * QRX_REF * pow(10, -(r[i].trn + 0.5) / 100));
+            if (r[i].data) d.up.mse_m = (int64_t)(65536 * 256 * pow(10, -(r[i].data + 0.5) / 100)) - 128;
+            sup34_reneg_limits(&d);
+            CHECK_EQ_I(d.line_n, r[i].keep ? 14 : 13);
+            CHECK_EQ_I(d.mp.max_ac, r[i].keep ? 14 : 13);
+        }
     }
     T_REPORT("v34dx");
 }

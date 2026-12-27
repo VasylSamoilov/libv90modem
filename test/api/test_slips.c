@@ -459,7 +459,8 @@ static void one_slip(int mi)
     print_run(&r);
     CHECK(!r.ended);
     CHECK(r.ra.reneg_ours + r.ra.retrain_ours >= 1);
-    CHECK_EQ_I(r.stopped_bits, 0);
+    CHECK_EQ_I(r.ber.errs, 0);
+    CHECK(r.stopped_bits <= r.rate / 400);      /* one mapping frame at most */
     CHECK(r.rate >= r.r0);
     cp_free(&p);
 }

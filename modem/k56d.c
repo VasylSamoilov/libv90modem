@@ -319,7 +319,7 @@ static void seq_bit(k56d_t *d, int bit)
 static void reneg_begin(k56d_t *d)
 {
     /* the frames its V.34 decoder still holds from before S are data: they
-     * go on now, but for a frame of margin (as p34d's s_heard). Called on
+     * go on at the end of S-bar (v34up_s_sym, as p34d). Called on
      * each sample from S heard on: an S too new in the decoder is waited
      * for (SDET_RUN_WAIT). Catching up, the decoder is behind the line (its
      * newest input is a stored point, S is still in the ring): the stored
@@ -327,7 +327,7 @@ static void reneg_begin(k56d_t *d)
      * S begins (s_drain). B1 not passed: nothing of it is data */
     if (d->catchup) {
         d->catchup = K56D_DRAIN;
-    } else if (!v34up_s_flush(&d->up, &d->sdet)) {
+    } else if (!v34up_s_heard(&d->up, &d->sdet)) {
         return;
     }
     d->tx_ready = 0;
@@ -461,7 +461,7 @@ static void rx_symbol(k56d_t *d)
     if (d->catchup == K56D_DRAIN) s_drain(d);
     switch (d->rxmode) {
     case RX_KNOWN:
-        if (v34up_known(u, TRN_KNOWN)) {
+        if (v34up_known(u, TRN_KNOWN, 0)) {
             v34_tdem_init(&u->tdem, V34_GPC, 4);
             d->jsr = 0; d->jbits = d->j_at = 0; d->j_seen = 0;
             d->rxmode = RX_J;
@@ -476,7 +476,9 @@ static void rx_symbol(k56d_t *d)
     }
 
     case RX_SRES:
-        if (!sres_symbol(&d->sres, r)) break;
+        k = sres_symbol(&d->sres, r);
+        v34up_s_sym(u, k);
+        if (!k) break;
         /* its TRN, MP, MP' and E on 4 points; the descrambler finds its way
          * within 23 bits */
         v34_tdem_init(&u->tdem, V34_GPC, 4);

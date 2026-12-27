@@ -11,16 +11,73 @@ void v34up_sync_pp(v34up_t *u, const sdet_t *sd, int sym_rate)
 {
     int32_t d = (int32_t)(((int64_t)132000 * 256 * v34sr_den(sym_rate)) / v34sr_num(sym_rate)) - (SDET_DELAY(sd) + 1) * 256;
     qamrx_sync(&u->rx, d);
+    v34up_trn_begin(u);
 }
 
-int v34up_known(v34up_t *u, int n_trn)
+/* The equaliser's step in a V.34 start-up, as qamrx_update's shift, after the
+ * symbols seen so far. The taps span 24 symbols, so what they adapt are
+ * spectral lines S / 24 apart. A line settles to 1/e in
+ * 2^(shift + 20) / (1.5 g p) symbols: p the signal's power in the taps, 1.5
+ * the share of a flat band S wide sampled at 3 S, g the band's edge there. The
+ * slowest line with signal lies S / 48 outside S / 2, where a pulse of 10 %
+ * excess band has g = (1 - sin(pi / 48 / 0.1)) / 2 = 0.196. The first step is
+ * held for two of its settling times; then the step falls as the symbols seen
+ * grow, half for twice as many, down to that of data mode */
+#define EDGE_Q10 300            /* 1.5 g */
+static int start_shift(const qamrx_t *r)
+{
+    int64_t p = ((r->pw * r->gain) >> 8) * r->gain >> 8;
+    int64_t seen = ((r->nsym < 1 << 16 ? r->nsym : 1 << 16) * p * EDGE_Q10) >> 10;
+    int shift = 10;
+    while (shift < 13 && seen >= (int64_t)2 << (shift + 20)) shift++;
+    return shift;
+}
+
+int v34up_known(v34up_t *u, int n_trn, unsigned flags)
 {
     qamrx_t *r = &u->rx;
     int32_t dr, di;
     int n = r->nsym - 1;
     if (n < V34_PP_LEN) v34_pp(n, &dr, &di); else v34trn_next(&u->ref, &dr, &di);
-    qamrx_update(r, dr, di, QRX_EQ | QRX_CARRIER | (n > 300 ? QRX_TIMING : 0), n < 600 ? 10 : 11);
+    qamrx_update(r, dr, di, QRX_EQ | QRX_CARRIER | (n > 300 ? QRX_TIMING : 0),
+                 flags & V34UP_START ? start_shift(r) : n < 600 ? 10 : 11);
     return n >= V34_PP_LEN + n_trn - 1;
+}
+
+/* a reading for v34up_trn_mse, each 64 symbols */
+static inline void trn_read(v34up_t *u)
+{
+    u->trn_sum += (int64_t)u->rx.er * u->rx.er + (int64_t)u->rx.ei * u->rx.ei;
+    if (u->trn_n % 64 == 63) {
+        int64_t mean = u->trn_sum / 64;
+        u->trn_e[u->trn_n / 64 % V34UP_TRN_BLOCKS] = mean > INT32_MAX ? INT32_MAX : (int32_t)mean;
+        u->trn_sum = 0;
+    }
+    if (++u->trn_n % 64 == 0) u->trn_mse[(u->trn_n / 64 - 1) % V34UP_TRN_READS] = (int32_t)u->rx.mse_acc;
+    if (u->trn_n == INT32_MAX - INT32_MAX % (64 * V34UP_TRN_READS)) u->trn_n = 64 * V34UP_TRN_READS;
+}
+
+int v34up_trn_mean_db10(const v34up_t *u)
+{
+    int64_t s = 0;
+    int i, n = v34up_trn_count(u) / 64;
+    if (n == 0) return v34up_snr_db10(u->rx.mse);
+    for (i = 0; i < n; i++) s += u->trn_e[i];
+    return probe_db10((int64_t)2 * QRX_REF * QRX_REF * n, s > 0 ? s : 1);
+}
+
+int64_t v34up_trn_mean_q24(const v34up_t *u)
+{
+    int64_t s = 0;
+    int i, n = v34up_trn_count(u) / 64;
+    if (n == 0) return (int64_t)u->rx.mse << 8;
+    for (i = 0; i < n; i++) s += u->trn_e[i];
+    return s / (2 * n);                     /* the signal is 2 QRX_REF^2 = 2^25 */
+}
+
+int v34up_data_mean_db10(const v34up_t *u)
+{
+    return u->mse_m <= 0 ? 0 : probe_db10((int64_t)65536 << 8, u->mse_m + 128);
 }
 
 unsigned v34up_dec4(v34up_t *u, unsigned upd_flags)
@@ -28,7 +85,8 @@ unsigned v34up_dec4(v34up_t *u, unsigned upd_flags)
     qamrx_t *r = &u->rx;
     v34_pt_t pt;
     int32_t dr = r->zr < 0 ? -QRX_REF : QRX_REF, di = r->zi < 0 ? -QRX_REF : QRX_REF;
-    qamrx_update(r, dr, di, upd_flags, 12);
+    qamrx_update(r, dr, di, (int)(upd_flags & ~V34UP_START), upd_flags & V34UP_START ? start_shift(r) : 12);
+    trn_read(u);
     pt.re = (int16_t)(dr < 0 ? -V34_ONE : V34_ONE); pt.im = (int16_t)(di < 0 ? -V34_ONE : V34_ONE);
     return v34_tdem_put(&u->tdem, pt);
 }
@@ -69,6 +127,7 @@ unsigned v34up_dec16(v34up_t *u, int gate_eq)
         }
     }
     qamrx_update(r, dr, di, eq | QRX_CARRIER | QRX_TIMING | QRX_DENSE, 12);
+    trn_read(u);
     pt.re = (int16_t)(qr * V34_ONE); pt.im = (int16_t)(qi * V34_ONE);
     return v34_tdem_put(&u->tdem, pt);
 }
@@ -139,18 +198,20 @@ static void hit_forget(v34up_t *u)
     u->hit_kept = u->hit_run = 0;
 }
 
+void v34up_set_limit(v34up_t *u, const v34_cfg_t *c, int32_t zero_db10)
+{
+    int32_t d = zero_db10 + 30 * c->data_rate / c->symbol_rate;
+    u->mse_limit = 65536 >> (d / 30);           /* 3 dB is a factor of two */
+    u->mse_limit -= u->mse_limit * (d % 30) / 60;
+}
+
 int v34up_data_begin(v34up_t *u, const v34_cfg_t *c, v34_putbit_fn put, void *user)
 {
-    int32_t d;
     if (v34_params_init(&u->par, c) != 0) return -1;
     v34_rx_init(&u->vrx, &u->par, put, user);
     u->gain = (int32_t)v34_gain_q14(u->par.energy_tx_q8);
     sure_set(u);
-    /* the error this rate tolerates: SNR = 9 dB + 3 dB per bit per symbol,
-     * less the slack; 3 dB is a factor of two */
-    d = V34UP_SNR0_DB10 + 30 * c->data_rate / c->symbol_rate - V34UP_SLACK_DB10;
-    u->mse_limit = 65536 >> (d / 30);
-    u->mse_limit -= u->mse_limit * (d % 30) / 60;
+    v34up_set_limit(u, c, V34UP_SNR0_DB10 - V34UP_SLACK_DB10);
     u->q_bad = u->q_dead = u->q_slow = 0;
     u->run = u->run_good = 0;
     u->since_hole = V34UP_NO_HOLE; u->hole_len = 0;
@@ -321,15 +382,27 @@ int v34up_replay_sym(v34up_t *u, int16_t re, int16_t im)
     return v34up_b1_in(u);
 }
 
-int v34up_s_flush(v34up_t *u, const sdet_t *sd)
+int v34up_s_heard(v34up_t *u, const sdet_t *sd)
 {
     if (u->rx_ready) {
-        unsigned n = v34_rx_s_run(&u->vrx);
-        if (n == 0 && v34_rx_s_begins(&u->vrx) && sd->present < SDET_PRESENT + SDET_RUN_WAIT) return 0;
-        if (n > 0) v34_rx_flush_before(&u->vrx, n);
+        if (v34_rx_s_run(&u->vrx) == 0 && sd->present < SDET_PRESENT + SDET_RUN_WAIT) return 0;
+        u->s_hold = 1; u->s_syms = 0;
     }
     u->rx_ready = 0;
     return 1;
+}
+
+void v34up_s_sym(v34up_t *u, int end)
+{
+    unsigned run;
+    if (!u->s_hold) return;
+    u->s_syms++;
+    if (!end && u->s_syms < V34_S_LEN + V34_SBAR_LEN) return;
+    u->s_hold = 0;
+    u->rx_ready = 1;            /* (what is delivered here is data) */
+    if (end) v34_rx_flush_s(&u->vrx, (unsigned)(V34_S_LEN + V34_SBAR_LEN - u->s_syms));
+    else if ((run = v34_rx_s_run(&u->vrx)) > 0) v34_rx_flush_before(&u->vrx, run);
+    u->rx_ready = 0;
 }
 
 int v34up_ec_schedule(ec_t *ec, ecdly_t *ecd, int measure, int diff, int16_t rxs,

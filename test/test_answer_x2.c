@@ -853,7 +853,10 @@ static void x2_tests(void)
             CHECK(o.x2_at > 0); CHECK(o.end_at > o.x2_at);
             CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(o.x2_failed, 1); CHECK_EQ_I(o.connected_once, 0);
             CHECK_EQ_I(o.error, no[j].err);
-            CHECK(X.mp_count >= 2 && X.mp_count <= 4);     /* at its second MP */
+            /* by its fourth MP, of 26 symbols; those behind it are on the
+             * way, a pulse delay and the line's 41 samples */
+            CHECK(X.mp_count >= 2);
+            CHECK(X.mp_count * 26 + X.mpn / 4 <= 4 * 26 + V34MOD_SPAN + 41 * 3200 / 8000 + 1);
             CHECK_EQ_I(X.seen.rec_good, 0);
         }
     }
@@ -928,9 +931,8 @@ static void x2_tests(void)
 
     /* 4b. the upstream whole across the client's rate change: counter words.
      *    A client that sends its mapping frame under way whole before its S
-     *    loses exactly the one frame x2d keeps as a margin against an S
-     *    found late (v34_rx_flush_before); one that cuts it loses that one
-     *    too. Nothing repeated or wrong either way. */
+     *    loses nothing (v34_rx_flush_before); one that cuts it loses that
+     *    one. Nothing repeated or wrong either way. */
     for (pad = 0; pad < 2; pad++) {
         int64_t frame, gap;
         const int j = pad;
@@ -944,9 +946,8 @@ static void x2_tests(void)
         CHECK(o.ok); CHECK_EQ_I(X.renegs, 1); CHECK_EQ_I(o.renegs, 1);
         CHECK(UP.n - o.up0 >= 50000);
         CHECK_EQ_I(WU.again, 0);
-        CHECK_EQ_I(WU.breaks, 1);
-        if (!j) CHECK(gap >= frame - 1 && gap <= frame);
-        else CHECK(gap >= frame - 1 && gap <= 2 * frame);
+        CHECK_EQ_I(WU.breaks, j);
+        CHECK(j ? gap > 0 && gap <= frame : gap == 0);
         CHECK(16 * WU.lost >= gap && 16 * WU.lost < gap + 32);
         CHECK_EQ_I(WU.locked, 1);
     }
@@ -958,21 +959,21 @@ static void x2_tests(void)
      *    inserted; before the first lock only the tail of the word before
      *    it), nothing repeated; its S before its B1 is decided (40 ms; some
      *    55 ms after its E) drops what came before it (nothing of it is
-     *    known to be data), later ones lose the margin frame. Data moves
+     *    known to be data), later ones lose nothing. Data moves
      *    again only once our marker, records and start segment at the new
      *    rate are out (none of our data before) */
     {
-        static const struct { int ms, kept; } st[] = { { 40, 0 }, { 50, 1 }, { 60, 1 }, { 70, 1 }, { 150, 1 }, { 450, 1 } };
+        static const int st[] = { 40, 50, 60, 70, 150, 450 };
         int k;
         for (k = 0; k < (int)(sizeof st / sizeof st[0]); k++) {
-            int64_t frame = 24000 * 8 / 3200, gap;
-            RN.ms = st[k].ms; RN.index = 8; RN.mask = 0x1FFE; RN.whole = 1; RN.words = 1; RN.up = 1;
+            int64_t gap;
+            RN.ms = st[k]; RN.index = 8; RN.mask = 0x1FFE; RN.whole = 1; RN.words = 1; RN.up = 1;
             x2_call(0, 1, 0x03FE, X2C_SIL_NONE, 0, 40, 50000, &o);
             gap = WU.gap_bits;
             printf("  x2 rate change, the client's S %d ms into its upstream data, counter words up: %ld words, lost %" PRId64
                    ", again %" PRId64 "; breaks %" PRId64 " (%" PRId64 " bits missing), %" PRId64 " bits before the first;"
                    " our marker %d, data again in segment %d\n",
-                   st[k].ms, (long)WU.words, WU.lost, WU.again, WU.breaks, gap, WU.lead, o.marked, o.back_seg);
+                   st[k], (long)WU.words, WU.lost, WU.again, WU.breaks, gap, WU.lead, o.marked, o.back_seg);
             CHECK(o.ok); CHECK_EQ_I(X.renegs, 1); CHECK_EQ_I(o.renegs, 1);
             CHECK(UP.n - o.up0 >= 50000);
             CHECK_EQ_I(o.marked, 1);
@@ -981,13 +982,7 @@ static void x2_tests(void)
             CHECK_EQ_I(WU.again, 0);
             CHECK(WU.lead >= 0 && WU.lead < 16); CHECK_EQ_I(WU.lead_tail, 1);
             CHECK_EQ_I(WU.locked, 1);
-            if (st[k].kept) {
-                CHECK_EQ_I(WU.breaks, 1);
-                CHECK(gap >= frame - 1 && gap <= frame);
-                CHECK(16 * WU.lost >= gap && 16 * WU.lost < gap + 32);
-            } else {
-                CHECK_EQ_I(WU.breaks, 0); CHECK_EQ_I(WU.lost, 0);
-            }
+            CHECK_EQ_I(WU.breaks, 0); CHECK_EQ_I(WU.lost, 0);
         }
     }
 
@@ -1088,7 +1083,8 @@ static void x2_tests(void)
      *      watchdog). Now the receiver's error over the rate's limit for
      *      5 s is a deaf upstream: our retrain within 6 s of data mode, and
      *      on a line that stays so the end at the retrain limit
-     *      (X2D_ERR_RETRAINS) or a lower upstream; never more than 5 s deaf
+     *      (X2D_ERR_RETRAINS), or in a retrain whose B1 is wrong
+     *      (X2D_ERR_B1), or a lower upstream; never more than 5 s deaf
      *      in a row, nor 16 s in all;
      *    - not_deaf: the lowest SNR at which the upstream is clean (rms 68,
      *      some 27 dB) stays up and clean, no watchdog (its error is over
@@ -1112,7 +1108,7 @@ static void x2_tests(void)
                 CHECK(DF.fire0 >= 0 && DF.d0 >= 0 && DF.fire0 - DF.d0 <= 8000L * 6);
                 CHECK(DF.maxrun <= 8000L * 51 / 10);
                 CHECK(DF.over <= 8000L * 16);
-                CHECK((A.phase == ANS_FAILED && o.error == X2D_ERR_RETRAINS) || (o.ok && o.up < 24000));
+                CHECK((A.phase == ANS_FAILED && (o.error == X2D_ERR_RETRAINS || o.error == X2D_ERR_B1)) || (o.ok && o.up < 24000));
                 fires_all -= DF.fires;
             } else {
                 CHECK(o.ok); CHECK(UP.n >= 60L * 24000);

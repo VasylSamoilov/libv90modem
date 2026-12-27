@@ -168,6 +168,7 @@ typedef struct {
     int rate, end;              /* wanted: at least this rate; v90mfax_end */
     int slip, burst;            /* a sample lost every so many s; a click of 30 ms every so many */
     int hide;                   /* the second page's first 0.7 s are noise, its training among them */
+    int level;                  /* tx_level of both, 0: the default */
 } kase;
 
 #define N -200                  /* no noise */
@@ -175,22 +176,22 @@ typedef struct {
 #define DEAF_MS 5000            /* longer than ANSam, and gone before the DIS */
 static const kase K[] = {
     /* name                      dir ecm  rates           coding      pg yres  width rows noise near far ppm foff dly mu a lp rate end */
-    { "14400 ECM MMR",             1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 14400, 0, 0, 0, 0 },
-    { "14400 ECM, network calls",   0, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 1000, -55, 20, 20, 50, 1, 400, 1,0,1, 14400, 0, 0, 0, 0 },
-    { "14400 no ECM MH",           1, 1, 0, V90MFAX_RATES_ALL, V90MFAX_MH, 2, F, 1728, 800, -60, 16, 16,-50, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
-    { "14400 no ECM MR",           0, 0, 1, V90MFAX_RATES_ALL, V90MFAX_MR, 1, 3850, 1728, 500, -60, 16, 16, 0, 0, 2400, 0,1,1, 14400, 0, 0, 0, 0 },
-    { "9600 V.29 ECM MR",          1, 1, 1, V90MFAX_V27TER|V90MFAX_V29, V90MFAX_MR, 1, F, 1728, 700, -55, 16, 16, 100, 2, 800, 1,0,1, 9600, 0, 0, 0, 0 },
-    { "9600 V.29 no ECM",          0, 0, 0, V90MFAX_V27TER|V90MFAX_V29, V90MFAX_MH, 2, 3850, 1728, 400, -60, 16, 16, -100, 0, 80, 1,0,1, 9600, 0, 0, 0, 0 },
-    { "4800 V.27ter ECM",          1, 1, 1, V90MFAX_V27TER, V90MFAX_MMR, 1, 3850, 1728, 500, -45, 12, 12, 50, 3, 400, 1,0,1, 4800, 0, 0, 0, 0 },
-    { "4800 V.27ter no ECM",       0, 0, 0, V90MFAX_V27TER, V90MFAX_MH, 1, 3850, 1728, 300, -55, 12, 12, 0, 0, 400, 1,0,1, 4800, 0, 0, 0, 0 },
-    { "a noisy line falls back",   1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, 3850, 1728, 500, -33, 16, 16, 20, 0, 400, 1,0,0, 2400, 0, 0, 0, 0 },
-    { "clicks, ECM mends them",    1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 900, -60, 16, 16, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0 },
-    { "slips, ECM mends them",     0, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, F, 1728, 900, -60, 16, 16, 20, 0, 800, 1,0,1, 2400, 0, 9, 0, 0 },
-    { "300 ms each way",           1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 500, -60, 16, 16, 20, 0, 2400, 1,0,1, 14400, 0, 0, 0, 0 },
-    { "MMR has to become MH",      1, 0, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, F, 1728, 500, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
-    { "large page, three blocks",  1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MH, 1, 15400, 1728, 2600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
+    { "14400 ECM MMR",             1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 14400, 0, 0, 0, 0, 0 },
+    { "14400 ECM, network calls",   0, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 1000, -55, 20, 20, 50, 1, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
+    { "14400 no ECM MH",           1, 1, 0, V90MFAX_RATES_ALL, V90MFAX_MH, 2, F, 1728, 800, -60, 16, 16,-50, 0, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
+    { "14400 no ECM MR",           0, 0, 1, V90MFAX_RATES_ALL, V90MFAX_MR, 1, 3850, 1728, 500, -60, 16, 16, 0, 0, 2400, 0,1,1, 14400, 0, 0, 0, 0, 0 },
+    { "9600 V.29 ECM MR",          1, 1, 1, V90MFAX_V27TER|V90MFAX_V29, V90MFAX_MR, 1, F, 1728, 700, -55, 16, 16, 100, 2, 800, 1,0,1, 9600, 0, 0, 0, 0, 0 },
+    { "9600 V.29 no ECM",          0, 0, 0, V90MFAX_V27TER|V90MFAX_V29, V90MFAX_MH, 2, 3850, 1728, 400, -60, 16, 16, -100, 0, 80, 1,0,1, 9600, 0, 0, 0, 0, 0 },
+    { "4800 V.27ter ECM",          1, 1, 1, V90MFAX_V27TER, V90MFAX_MMR, 1, 3850, 1728, 500, -45, 12, 12, 50, 3, 400, 1,0,1, 4800, 0, 0, 0, 0, 0 },
+    { "4800 V.27ter no ECM",       0, 0, 0, V90MFAX_V27TER, V90MFAX_MH, 1, 3850, 1728, 300, -55, 12, 12, 0, 0, 400, 1,0,1, 4800, 0, 0, 0, 0, 0 },
+    { "a noisy line falls back",   1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, 3850, 1728, 500, -33, 16, 16, 20, 0, 400, 1,0,0, 2400, 0, 0, 0, 0, 0 },
+    { "clicks, ECM mends them",    1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 900, -60, 16, 16, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0, 0 },
+    { "slips, ECM mends them",     0, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, F, 1728, 900, -60, 16, 16, 20, 0, 800, 1,0,1, 2400, 0, 9, 0, 0, 0 },
+    { "300 ms each way",           1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 2, F, 1728, 500, -60, 16, 16, 20, 0, 2400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
+    { "MMR has to become MH",      1, 0, 1, V90MFAX_RATES_ALL, V90MFAX_MMR, 1, F, 1728, 500, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
+    { "large page, three blocks",  1, 1, 1, V90MFAX_RATES_ALL, V90MFAX_MH, 1, 15400, 1728, 2600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
     /* its receiver never knows page 2, and the MPS after it must not pass for page 1's again */
-    { "a short page unheard",      1, 0, 0, V90MFAX_RATES_ALL, V90MFAX_MH, 3, 3850, 1728, 100, -60, 16, 16, 0, 0, 400, 1,0,1, 2400, 0, 0, 0, 1 },
+    { "a short page unheard",      1, 0, 0, V90MFAX_RATES_ALL, V90MFAX_MH, 3, 3850, 1728, 100, -60, 16, 16, 0, 0, 400, 1,0,1, 2400, 0, 0, 0, 1, 0 },
 };
 #define NCASE (int)(sizeof K / sizeof K[0])
 #define NONE_HOME (NCASE + 1)
@@ -202,18 +203,19 @@ static const kase K[] = {
 #define V34 (V90MFAX_RATES_ALL | V90MFAX_V34)
 static const kase K34[] = {
     /* name                      dir ecm  rates  coding      pg yres  width rows noise near far ppm foff dly mu a lp rate end; one side only */
-    { "V.34",                      1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 31200, 0, 0, 0, 0 },
-    { "V.34, network calls",       0, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, -60, 20, 20, 50, 1, 400, 1,0,1, 24000, 0, 0, 0, 0 },
-    { "V.34, 300 ms each way",     1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 2400, 0,1,1, 24000, 0, 0, 0, 0 },
-    { "V.34, three blocks",        1, 1, 1, V34, V90MFAX_MH, 1, 15400, 1728, 2600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
-    { "V.34, a noisy line",        1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -38, 20, 20, 20, 0, 400, 1,0,0, 2400, 0, 0, 0, 0 },
-    { "V.34, clicks",              1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 900, -60, 20, 20, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0 },
-    { "V.34 at the caller only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
-    { "V.34 at the called only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0 },
+    { "V.34",                      1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, N, 200,200, 0, 0,  80, 1,0,0, 31200, 0, 0, 0, 0, 0 },
+    { "V.34, network calls",       0, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 1000, -60, 20, 20, 50, 1, 400, 1,0,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, 300 ms each way",     1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 2400, 0,1,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, three blocks",        1, 1, 1, V34, V90MFAX_MH, 1, 15400, 1728, 2600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, a noisy line",        1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -38, 20, 20, 20, 0, 400, 1,0,0, 2400, 0, 0, 0, 0, 0 },
+    { "V.34, clicks",              1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 900, -60, 20, 20, 20, 0, 400, 1,0,1, 2400, 0, 0, 7, 0, 0 },
+    { "V.34 at the caller only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
+    { "V.34 at the called only",   1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 16, 16, 20, 0, 400, 1,0,1, 14400, 0, 0, 0, 0, 0 },
     /* V.8 fails at first, and the DIS says that it is there: CI, and V.34 after all (T.30 6.1.4) */
-    { "V.34, ANSam unheard",       1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
-    { "V.34, ANSam unheard, network calls", 0, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
-    { "V.34, CM unheard",          1, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0 },
+    { "V.34, ANSam unheard",       1, 1, 1, V34, V90MFAX_MMR, 2, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, ANSam unheard, network calls", 0, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, CM unheard",          1, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0, 0 },
+    { "V.34, the highest tx_level", 1, 1, 1, V34, V90MFAX_MMR, 1, F, 1728, 600, -60, 20, 20, 20, 0, 400, 1,0,1, 24000, 0, 0, 0, 0, 11000 },
 };
 #ifdef V90MFAX_NO_V34
 #define N34 0                   /* a build without Super G3: args() has it refused */
@@ -223,13 +225,14 @@ static const kase K34[] = {
 enum { ONLY_CALLER = 6, ONLY_CALLED, DEAF_CALLER, DEAF_CALLED = DEAF_CALLER + 2 };
 #define LAST      (PIPES + N34)
 
-typedef struct { v90mfax_t *f; int deaf; } caller;
+typedef struct { v90mfax_t *f; int deaf; long full; } caller;
 static double peer(void *u, double rx)
 {
     caller *c = u;
     int16_t x = (int16_t)(rx > 32767 ? 32767 : rx < -32768 ? -32768 : rx), y;
     if (c->deaf) x = 0;
     v90mfax_run(c->f, &x, &y, 1);
+    c->full += y >= 32767 || y <= -32767;
     return y;
 }
 
@@ -278,10 +281,11 @@ static void fax_case(const kase *k)
     ca.page_end = cc.page_end = page_end; ca.ended = cc.ended = ended;
     if (k == K34 + ONLY_CALLER) ca.rates = V90MFAX_RATES_ALL;
     if (k == K34 + ONLY_CALLED) cc.rates = V90MFAX_RATES_ALL;
-    if (k >= K34 + DEAF_CALLER && k < K34 + N34) deaf = k == K34 + DEAF_CALLED ? 2 : 1;
+    if (k >= K34 + DEAF_CALLER && k <= K34 + DEAF_CALLED) deaf = k == K34 + DEAF_CALLED ? 2 : 1;
+    if (k->level) ca.tx_level = cc.tx_level = k->level;
     a = v90mfax_create(&ca, &err); CHECK(a && err == V90MFAX_OK);
     c.f = v90mfax_create(&cc, &err); CHECK(c.f && err == V90MFAX_OK);
-    c.deaf = 0;
+    c.deaf = 0; c.full = 0;
     sa.size = sizeof sa; sc.size = sizeof sc;
     sa.bitrate = 0;
     /* on until both are done, and a second more: nothing may follow */
@@ -298,11 +302,13 @@ static void fax_case(const kase *k)
             c.deaf = on && (deaf == 1) == k->caller_sends;
         }
         v90mfax_run(a, &in, &ay, 1);
+        c.full += ay >= 32767 || ay <= -32767;
         ax = v32line_tick(l, ay, peer, &c);
         if (k->slip && t % (8000L * k->slip) == 4000) { v90mfax_run(a, &ax, &ay, 1); }
         if (v90mfax_ended(a) != V90MFAX_RUNNING && v90mfax_ended(c.f) != V90MFAX_RUNNING) over++;
     }
     CHECK(v90mfax_get_status(a, &sa) == V90MFAX_OK && v90mfax_get_status(c.f, &sc) == V90MFAX_OK);
+    CHECK_EQ_I(c.full, 0);      /* no sample at full scale: no peak clipped */
     fell = sa.bitrate;
     printf("  %-26s %3ld s, %5d bit/s, ecm %d, pages %d/%d of %d, end %d/%d, snr %.1f, rewound %d\n", k->name, t / 8000, fell,
            sa.ecm, sc.pages, sa.pages, k->pages, sc.ended, sa.ended, (k->caller_sends ? sa : sc).snr_db10 / 10.0, tx->rewound);

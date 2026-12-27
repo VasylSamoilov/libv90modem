@@ -15,6 +15,7 @@
 #include "t30_frame.h"
 #ifndef V90MFAX_NO_V34
 #include "fp34.h"
+#include "../modem/v34mod.h"
 #endif
 
 #define LEVEL_MAX 11000         /* V.17's peaks still fit 16 bits */
@@ -69,7 +70,7 @@ static void start34(v90mfax_t *f, int ci)
     static const fp34_cb cb = { t30_cc_get, t30_cc_put, t30_getbit, t30_putbit_page, on_event34 };
     fp34_cfg c;
     memset(&c, 0, sizeof c);
-    c.level = f->cfg.tx_level;
+    c.level = v34_nominal_level(f->cfg.tx_level);
     c.modes = f->modes;
     c.cng = !ci; c.ci = ci;
     c.tone_ms = ci ? 8000 : 60000;

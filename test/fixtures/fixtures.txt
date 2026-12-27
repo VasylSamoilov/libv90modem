@@ -19,13 +19,18 @@
 # made on the noise of TRN1d, and is now made on that of Jd.
 # -S on all that reach V.92's Phase 4: our SUVd went out when our design was
 # done, not after the caller's SUVu.
+# -u 28800 on v34a and ht802-move: the rate their callers sent at, which our
+# receiver would now ask to be higher. -p10 on them and x2b: they hold the echo of the
+# V.34 pulse of 10 symbols each side, sent up to 0.10.4.
+# --no-v32 on v21a: its caller answered the V.21 signal at the time it came
+# without V.32bis' AC (A.2.2) before it.
 cxa.raw.xz   -9 -S -Q -O -J -J1 -u 33600 modulation 7, 50666 bit/s down, 25333 up   Conexant CX93001 (USB), AT+PIG=0          2026-11-16
-v34a.raw.xz                modulation 5, 31200 bit/s down, 28800 up   Conexant CX93001 (USB), V.34 forced       2026-11-15
-v21a.raw.xz                modulation 1, 300 bit/s down, 300 up       Conexant CX93001 (USB), V.21 forced       2026-11-15
+v34a.raw.xz  -p10 -u 28800      modulation 5, 31200 bit/s down, 28800 up   Conexant CX93001 (USB), V.34 forced       2026-11-15
+v21a.raw.xz  --no-v32      modulation 1, 300 bit/s down, 300 up       Conexant CX93001 (USB), V.21 forced       2026-11-15
 usr7.raw.xz  -9 -S -Q -O -J -J1         modulation 7, 54666 bit/s down, 40000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
 usr6.raw.xz  -9 -S -Q -O -J -J1 -u 32000 modulation 7, 54666 bit/s down, 32000 up   U.S. Robotics 5686, firmware 5.4.62       2026-11-16
 x2r2.raw.xz  -9 -Q -u 33600 modulation 4, 54666 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
-x2b.raw.xz   -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
+x2b.raw.xz   -p10 -9 -Q -u 33600 modulation 5, 28800 bit/s down, 28800 up   U.S. Robotics 56K of 1998, flash 5.1.4    2026-11-16
 #
 # usrc1 is a call that did not connect, kept for what the modem makes of its
 # Phase 3: the caller's S in answer to Jd came half a symbol late on a line
@@ -52,7 +57,7 @@ usrc1.raw.xz -r 3000 -d 0 -s 0   modulation 0, 0 bit/s down, 0 up   U.S. Robotic
 # renegotiation; with the search the SNR stays at 37.7 dB. Recorded by Will
 # Sowerbutts (2026-11-26), who gave leave to distribute it under this
 # repository's licence (issue #23, 2026-12-03); see test/fixtures/README.md.
-ht802-move.raw.xz -W -V -r 3000 -s 0   modulation 5, 31200 bit/s down, 28800 up   U.S. Robotics 56K FAX EXT (Sportster), HT802V2   2026-11-26
+ht802-move.raw.xz -p10 -W -V -r 3000 -s 0 -u 28800   modulation 5, 31200 bit/s down, 28800 up   U.S. Robotics 56K FAX EXT (Sportster), HT802V2   2026-11-26
 #
 # usrb1 is a call that did not connect, kept for what the modem makes of its
 # B1: the caller's E comes 0.237 s after our MP' (0.004 s in calls that go

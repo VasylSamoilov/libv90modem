@@ -16,8 +16,7 @@ enum {
      * v34dx and p34d: sup34.c, sup90d.c) */
     SUPR_B1_OURS_STEP,      /* our renegotiation's B1 undecodable: a step under it */
     SUPR_B1_FAR_RETRAIN,    /* the far end's renegotiation's (or our up-step's) B1: retrain */
-    SUPR_B1_FAIL,           /* a start-up's B1 undecodable: the call ends (v34dx's first), or the start-up
-                               again (v34dx's once the call has had data; p34d) */
+    SUPR_B1_FAIL,           /* a start-up's B1 undecodable: a retrain (v34dx, p34d) */
     SUPR_DEAD,              /* nothing received: retrain */
     SUPR_SLOW_FRAMES,       /* the error watch, the frames suspect: renegotiate at the same rate */
     SUPR_RESYNC,            /* the error watch: renegotiate at the same rate first */
