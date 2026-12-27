@@ -96,7 +96,7 @@ static void next_symbol(v32tx_t *t)
     case V32_TX_ONES:
     case V32_TX_DATA:
         if (t->nsym == 0) { t->enc.st = 0; t->enc.y = v32_abcd_label[t->abcd]; }
-        n = 2 + t->rate;
+        n = V32_RATE_BITS(t->rate);
         for (q = 0, i = 0; i < n; i++)
             q = (q << 1) | sbit(t, t->mode == V32_TX_DATA ? (t->getbit(t->user) & 1) : 1);
         if (t->rate == 2 && t->uncoded) v32_nr_encode(&t->enc, q, &x, &y);

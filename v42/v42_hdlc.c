@@ -284,6 +284,11 @@ static int rx_flag(v42hdlc_rx_t *r)
         if (len == 0) return 0;           /* debris between flags */
         r->misaligned++; return V42HDLC_RX_ALIGN;
     }
+    if (r->short_rep && len == 3 && ((r->buf[0] & 0x0F) == 0x0C || (r->buf[0] & 0x0F) == 0x0D)) {
+        uint8_t b[4];
+        b[0] = r->buf[0]; b[1] = 0xFF; b[2] = r->buf[1]; b[3] = r->buf[2];
+        if (v42_fcs16(V42_FCS16_INIT, b, 4) == V42_FCS16_GOOD) { r->last_fcs32 = 0; r->good++; return 1; }
+    }
     /* 8.1.3 b): at least address, control and FCS */
     if (len < 4) { r->runts++; return V42HDLC_RX_SHORT; }
     if (r->fcs_mode != V42HDLC_FCS16 && len >= 6 &&
@@ -306,6 +311,13 @@ static int rx_flag(v42hdlc_rx_t *r)
     }
     r->bad_fcs++;
     return V42HDLC_RX_BAD_FCS;
+}
+
+void v42hdlc_rx_cut(v42hdlc_rx_t *r)
+{
+    r->ones = 8;
+    r->synced = 0; r->flag_run = 0; r->tent = 0;
+    rx_restart(r);
 }
 
 int v42hdlc_rx_bit_full(v42hdlc_rx_t *r, int bit)

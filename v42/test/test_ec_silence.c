@@ -3,8 +3,9 @@
  * endpoints back to back, 56 line bits a millisecond each way; "deaf": the
  * caller (A) gets marks in the place of our bits from a given moment, and
  * goes on sending. B, the answerer, is the one watched.
- *   - a retrain is wanted once V42EC_SILENT_POLLS polls went unanswered, in
- *     4 to 6 s, early in the link and late;
+ *   - a retrain is wanted once V42EC_SILENT_HEARD polls went unanswered while
+ *     the far end goes on sending frames, in 3 to 4 s, early in the link and
+ *     late; V42EC_SILENT_POLLS where it sends none, in 4 to 6 s;
  *   - the line stopped 15 s for it: no T401, the link up; heard again after
  *     it, every octet of both ends right and nothing more wanted;
  *   - deaf for good: two retrains asked for, then N400, in bounded time;
@@ -26,7 +27,7 @@
 static v42ec_t A, B;
 static int T;                   /* ms */
 static int deaf;                /* A hears marks */
-static int a_reads;
+static int a_reads, a_writes;
 static uint32_t wa, wb, ra, rb; /* counters: octet n of a stream is n * 7 + n / 256 */
 static long wrong;
 
@@ -53,7 +54,7 @@ static void ms(int data)
             v42ec_rx_bit(&A, deaf ? 1 : b);
         }
     v42ec_tick(&A, 1); v42ec_tick(&B, 1);
-    if (data) { put(&A, &wa); put(&B, &wb); }
+    if (data) { if (a_writes) put(&A, &wa); put(&B, &wb); }
     if (a_reads) get(&A, &ra);
     get(&B, &rb);
     T++;
@@ -65,7 +66,7 @@ static void start(int n400)
     ca.lapm.n400 = 1000;        /* the far end never gives up first */
     cb.lapm.n400 = n400;
     v42ec_init(&A, &ca); v42ec_init(&B, &cb);
-    T = 0; deaf = 0; a_reads = 1; wa = wb = ra = rb = 0; wrong = 0;
+    T = 0; deaf = 0; a_reads = a_writes = 1; wa = wb = ra = rb = 0; wrong = 0;
     while (T < 5000 && (v42ec_state(&A) != V42EC_CONNECTED || v42ec_state(&B) != V42EC_CONNECTED)) ms(0);
     CHECK_EQ_I(v42ec_state(&B), V42EC_CONNECTED);
 }
@@ -125,7 +126,7 @@ int main(void)
         run_ms(early ? 50 : 120000);
         deaf = 1;
         t = wait_want(20000);
-        CHECK(t >= 3900 && t <= 6000);
+        CHECK(t >= 2900 && t <= 4000);
         r0 = ra; r1 = rb;
         retrain(15000);
         deaf = 0;
@@ -142,6 +143,11 @@ int main(void)
     CHECK_EQ_I(B.silent_asks, 1);
     run_ms(45000);
     CHECK_EQ_I(B.silent_asks, 0);
+
+    start(10); a_writes = 0; run_ms(5000); deaf = 1;
+    t = wait_want(20000);
+    printf("  a far end that sends no frames: wanted after %d ms\n", t);
+    CHECK(t >= 3900 && t <= 6000);
 
     start(10); run_ms(5000); deaf = 1;
     t = wait_want(20000); retrain(15000);
@@ -184,10 +190,11 @@ int main(void)
     while (t < 60000 && v42ec_state(&B) != V42EC_DISCONNECTED) { ms(0); t++; }
     CHECK(t < 15000);
 
-    /* the far end's retrain after three expiries; it hears again only after
-     * the first poll behind it */
+    /* the far end's retrain one expiry before we want one (it goes on
+     * sending: V42EC_SILENT_HEARD); it hears again only after the first poll
+     * behind it */
     start(10); run_ms(5000); deaf = 1;
-    CHECK(!expiries(3));
+    CHECK(!expiries(V42EC_SILENT_HEARD));
     far_retrain(12000);
     t = expiries(1);
     deaf = 0;
@@ -202,7 +209,7 @@ int main(void)
 
     /* still deaf after it */
     start(10); run_ms(5000); deaf = 1;
-    CHECK(!expiries(3));
+    CHECK(!expiries(V42EC_SILENT_HEARD));
     far_retrain(12000);
     t = wait_want(20000);
     CHECK(t > 2500 && t < 6000);

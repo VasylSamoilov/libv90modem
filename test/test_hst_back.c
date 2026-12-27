@@ -57,6 +57,8 @@
  *                -16 dBm0, 17 dB over the back channel at -33 dBm0): locked,
  *                no bit in error, no loss of lock, at both speeds. With
  *                HST_VERBOSE, the margin: ERL 6 dB and down, 4 lines a step
+ *   train_tone   the far end's tone for a training (hst_btone_tick): found
+ *                in its 100 ms, not in 40 ms, and not in random data
  *
  * The output (the golden file) holds exact integers and one pass or fail
  * line per bound; the measured values, from the test's own floating-point
@@ -1507,12 +1509,82 @@ static void lasting_drop(void)
     }
 }
 
+/* the tone for a training (hst_btone_tick; hst-facts `Rate changes`): 100 ms
+ * of 450 Hz (450 bit/s) or 400 Hz (300), or 300 Hz for either, in place of
+ * data, +-7 Hz off, at -12 and -38 dBm0, noise 12 dB down: found once within
+ * the 100 ms; 40 ms of it not found; and never in random data, 20 minutes
+ * (TEST_SHORT: 2) at each speed, noise 15 dB down and an echo of a forward
+ * channel at the level of the data */
+#ifdef TEST_SHORT
+#define TONE_SECS 120L
+#else
+#define TONE_SECS 1200L
+#endif
+static void train_tone(void)
+{
+    static hst_det_t d;
+    static hst_btone_t bt;
+    static echo_t E;
+    static const double hz[2][2] = { { 450, 300 }, { 400, 300 } };
+    int s, k, o, l, len;
+    for (s = 0; s < 2; s++) {
+        int bps = s ? 300 : 450, missed = 0, early = 0, false_n = 0;
+        long n, late = 0, half = HST_BL / 2 * (s ? 80 : 160) / (s ? 1 : 3);
+        hst_btx_t tx;
+        src_t src;
+        rng_t g;
+        for (k = 0; k < 2; k++) for (o = -1; o <= 1; o++) for (l = 0; l < 2; l++) for (len = 40; len <= 100; len += 60) {
+            double lev = v32line_rms(l ? -38 : -12), w = 2 * PI * (hz[s][k] + 7 * o) / FS;
+            long t0 = FS, t1 = FS + len * FS / 1000, at = -1;
+            int hits = 0;
+            rng_seed(&g, (uint32_t)(100 * s + 10 * k + 3 * o + l + 50));
+            memset(&src, 0, sizeof src);
+            src.random = 1;
+            prbs_seed(77u);
+            hst_det_init(&d);
+            hst_btone_init(&bt, s);
+            hst_btx_init(&tx, bps, (int)lrint(lev), getbit, &src);
+            hst_btx_preamble(&tx);
+            for (n = 0; n < 2 * FS; n++) {
+                double v;
+                /* a symbol's centre is half a pulse after its start */
+                if (n == t0 - half) hst_btx_stop(&tx);
+                if (n == t1 - half) hst_btx_preamble(&tx);
+                v = hst_btx_tick(&tx) + rng_gauss(&g) * lev * pow(10, -12 / 20.0);
+                if (n >= t0 && n < t1) v += lev * sqrt(2) * sin(w * (double)n);
+                if (hst_det_rx(&d, (int16_t)lrint(v)) && hst_btone_tick(&bt, d.rx[0].y)) { hits++; at = n; }
+            }
+            if (len < 100) early += hits;
+            else if (hits != 1) { missed++; if (verbose) printf("  (%.0f Hz %+d, level %d: found %d times)\n", hz[s][k], 7 * o, l, hits); }
+            else if (at - t0 > late) late = at - t0;
+        }
+        rng_seed(&g, 4000u + (uint32_t)bps);
+        memset(&src, 0, sizeof src);
+        src.random = 1;
+        prbs_seed(991u + (uint32_t)bps);
+        echo_init(&E, -10, 2, 2, 5u);
+        hst_det_init(&d);
+        hst_btone_init(&bt, s);
+        hst_btx_init(&tx, bps, (int)lrint(v32line_rms(-12)), getbit, &src);
+        hst_btx_preamble(&tx);
+        for (n = 0; n < TONE_SECS * FS; n++) {
+            double v = hst_btx_tick(&tx) + echo_tick(&E) + rng_gauss(&g) * v32line_rms(-27);
+            if (hst_det_rx(&d, (int16_t)lrint(v)) && hst_btone_tick(&bt, d.rx[0].y)) false_n++;
+        }
+        printf("train_tone %d: 12 tones of 100 ms, 12 of 40 ms\n", bps);
+        if (verbose) printf("  (missed %d, found by %.1f ms, of 40 ms %d, in data %d)\n", missed, late * 1000.0 / FS, early, false_n);
+        bound("100 ms found once, within it", missed == 0 && late <= 100 * FS / 1000);
+        bound("40 ms not found", early == 0);
+        bound("never in random data", false_n == 0);
+    }
+}
+
 static void loop_450(int c) { loop_case(450, c, 0); }
 static void loop_300(int c) { loop_case(300, c, 0); }
 
 int main(int argc, char **argv)
 {
-    int only = t_case_arg(argc, argv, 33), c;
+    int only = t_case_arg(argc, argv, 34), c;
     verbose = getenv("HST_VERBOSE") != NULL;
     if (T_CASE(only, 1)) steps();
     if (T_CASE(only, 2)) scr17();
@@ -1541,5 +1613,6 @@ int main(int argc, char **argv)
     if (T_CASE(only, 31)) echo_fwd();
     if (T_CASE(only, 32)) stop_tail();
     if (T_CASE(only, 33)) lasting_drop();
+    if (T_CASE(only, 34)) train_tone();
     T_REPORT("test_hst_back");
 }

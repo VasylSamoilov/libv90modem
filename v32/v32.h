@@ -18,6 +18,12 @@
  * cfg.rates asks for them (V32_RTERBO); V32_RALL is V.32bis's five */
 #define V32_NRATES      7
 #define V32_NRATES_BIS  5       /* V.32bis's rates: 0 .. 4 */
+/* HST's own 16800 for the encoder, the transmitter's data and the Viterbi
+ * decoder: 7 bits a symbol as rate 5, on another set of points (hst_c16800,
+ * modem/hst_tabs.h). Not a V.32 rate: never in a rate signal. The low three
+ * bits of every rate index are the bits a symbol less 2 */
+#define V32_RATE_HST16800 13
+#define V32_RATE_BITS(rate) (2 + ((rate) & 7))
 #define V32_R4800    (1u << 0)
 #define V32_R7200    (1u << 1)
 #define V32_R9600    (1u << 2)

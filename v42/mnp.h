@@ -69,7 +69,8 @@
  *  - from an attention we send or grant until the pump's epoch changes
  *    (at most MNP_HST_HOLD_MAX_MS) no LT goes, the control frames do; at
  *    the epoch's change an LA goes first (the LAs in flight at a reversal's
- *    switch are lost, hst-facts.md `Reversal`);
+ *    switch are lost, hst-facts.md `Reversal`), but not after a change that
+ *    stopped neither channel (`kept`), where none is lost;
  *  - holding the back channel, we ask for the forward one (0x1R at the
  *    current forward rate) when our backlog, the octets not yet
  *    transmitted (queued; the patent's "untransmitted data", not the
@@ -80,6 +81,12 @@
  *    loss draws on the slow channel come one after another, each of them
  *    a go-back under A.7.3.5 a's literal reading; a loss of the frame
  *    sent again is T401's (A.7.3.5 b) [OURS];
+ *  - holding the back channel, an LT taken before that comes again draws
+ *    no LA at once, though A.7.3.2.2 asks for one: each such LA repeats the
+ *    last N(R) and sends the far end back once more (A.7.3.5 a), and its LTs
+ *    draw the next. The LA for the next new LT answers it; when no LT comes
+ *    for the time of the longest one received, the far end waits, and the LA
+ *    goes; no LT of ours before it [OURS];
  *  - through the XID, our first LA is the confirming one: N(R) 0 whatever
  *    has been taken (A.7.1.2), the LTs taken acknowledged by the LA after
  *    it [OURS]. It does not stop a Courier answering from sending its
@@ -111,8 +118,15 @@
 /* Trt of the T401 formula, the round trip with the far end's processing
  * (`Timers`) [OURS] */
 #define MNP_TRT_MS  1000
+/* added to T401 outside HST: the typical values of Table A.9 are the formula's
+ * with a Trt of 2 s. T402, after which our own LA goes, is half of the T401
+ * without it, for a far end that waits less. */
+#define MNP_T401_MORE_MS 1000
 /* establishment T401 (`Establishment`) [OURS] */
 #define MNP_T401_EST_MS 2000
+/* Initiator: how often the LR goes out before the far end counts as having
+ * no MNP; A.7.1.2 asks for two and allows more [OURS] */
+#define MNP_LR_TRIES 3
 /* HST started by the V.42 XID (mnp_start_xid): k, the caller's LA credit
  * as recorded, whatever mnp.link.k says [REC] */
 #define MNP_XID_K   8
@@ -193,6 +207,10 @@ typedef struct {
     int tx_framing;              /* framing of the frame mnp_tx_frame just gave */
     mnp_lr_t lr;                 /* our reply LR */
     int lr_due, lr_tries;
+    uint8_t initiator;           /* we sent the first LR (mnp_start_lr) */
+    uint8_t answered;            /* initiator: a usable LR has come back */
+    uint8_t confirm_due;         /* initiator: the LA that ends the establishment is to be sent */
+    uint8_t confirming;          /* initiator: only LRs heard since; that LA may have been lost */
     int est_fail;                /* T401 expiries and bad frames in establishment */
     int tx_bps, rx_bps, t401_ms, t404_ms;
 
@@ -242,6 +260,13 @@ typedef struct {
     int hst, streamlined, back300;
     uint8_t hst_rates;           /* the agreed rate mask */
     int rx_layout;               /* mnp_hdr_parse's agreed_layout for what comes */
+    uint8_t again_n[MNP_MAX_K];  /* times the LT in each slot was sent again (A.7.3.6) */
+    uint8_t again_to;            /* last LT of the latest retransmission, never below ack */
+    int again_past;              /* LTs acknowledged beyond it */
+    int rounds;                  /* retransmissions in a row (go_back) */
+    int idle_ms;                 /* since an LT was last sent */
+    int rtt_ms;                  /* time from an LT to its LA, the longest lately, 0 unknown */
+    int rtt_ns, rtt_t;           /* N(S) of the LT being timed, -1 none; its time so far */
     int gb_nr;                   /* N(R) of the last go-back on a repeated LA, -1 none */
     int hst_role, hst_cap;       /* the pump's role and cap_up_code, as last polled */
     unsigned hst_epoch;          /* its epoch, as last polled */
@@ -271,11 +296,16 @@ typedef struct {
      * LRs); rx_n401, the longest LT taken (n401 on the LR path; 256 here,
      * while we send at most n401) */
     int xid, heard, rx_n401;
+    /* HST: the data of the last LT taken with fewer than 5 octets, which the
+     * frames xC and xD repeat (usr_short); short_n 0: none yet */
+    uint8_t short_n, short_d[4];
     /* the caller's LR's 0xC0 (v42ec_get_hst_info): there, its flags, rates */
     uint8_t lr_c0_have, lr_c0_flags, lr_c0_rates;
 
     /* timers, ms left, 0 stopped; held while the line is stopped */
     int t401, t402, t404, ln_t, est_t;
+    int old_t;                   /* HST: ms until the LA for LTs taken before, 0 none due */
+    int rx_longest;              /* octets of data in the longest LT received */
     int stopped;
 
     /* framing mode 2, for the caller */
@@ -300,6 +330,11 @@ void mnp_init(mnp_t *m, const mnp_cfg_t *c);
  * MNP_R_* reason with an LD queued and MNP_S_DISCONNECTED. */
 int  mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int allow_mnp5);
 int  mnp_accept_lr(mnp_t *m, const uint8_t *f, int len, int framing_in);
+/* Initiator (A.7.1.2): offer the configuration in an LR of start-stop
+ * framing, from MNP_S_IDLE; MNP_S_CONFIRMING until the reply LR, which is
+ * answered with an LA, in start-stop framing too (A.6.4). allow_mnp5: parameter 9 is offered. No reply to
+ * MNP_LR_TRIES of them: MNP_S_DISCONNECTED, MNP_R_N400 and no LD. */
+void mnp_start_lr(mnp_t *m, int allow_mnp5);
 /* a frame body with a good FCS */
 void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len);
 /* a frame dropped by the framer (bad FCS, too long) in a framing heard */

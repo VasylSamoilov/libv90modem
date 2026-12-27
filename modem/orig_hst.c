@@ -62,7 +62,7 @@ void orig_hst_xid_open(orig_t *o)
      * the pump's ceiling and max_tx_bps */
     memset(h, 0, sizeof *h);
     o->e.hst.retraining = o->e.hst.retrains = 0;
-    h->link.offer_rates = rates_under(o->cfg.max_rx_bps);
+    h->link.offer_rates = offer_under(o, o->cfg.max_rx_bps);
     h->link.cap_up_code = (uint8_t)(cap ? cap : 2);
     h->link.cap_fwd_code = (uint8_t)(up && up < fwd ? up : fwd);
     h->link.role = HST_ROLE_BACK;
@@ -137,6 +137,7 @@ static int16_t tick_switch(orig_t *o, int16_t rx)
          * the answerer's training is awaited (back_getbit); the forward
          * transmitter silent and the back receivers ready, for a reversal */
         h->cut = 0;
+        rx_abort(o);                      /* V.22bis's bits end here, the forward channel's follow */
         hst_frx_init(&h->frx);
         hst_frx_set_code(&h->frx, h->code);
         hst_btx_init(&h->btx, back_bps(h), hst_level(o), back_getbit, o);

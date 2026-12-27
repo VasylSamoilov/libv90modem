@@ -790,7 +790,7 @@ static mnp_peer_cfg hst_cfg(int originator, int flags, int rates, int opt)
 
 static void loop_hst(void)
 {
-    mnp_peer_cfg a = hst_cfg(1, 0x01, 0xFC, 3), b = hst_cfg(0, 0x09, 0x7C, 2);
+    mnp_peer_cfg a = hst_cfg(1, 0x07, 0xFC, 3), b = hst_cfg(0, 0x03, 0x7C, 2);
     loop_t l;
     int ok, c1, c2, rst, t401, nob0, sa_ok;
     loop_init(&l, &a, &b);
@@ -818,7 +818,7 @@ static void loop_hst(void)
     CHECK_EQ_I(l.a.resets + l.b.resets, rst);
     CHECK_EQ_I(l.a.ln_code, -1);
     CHECK_EQ_I(l.b.ln_code, -1);
-    printf("loop_hst: 0xC0 01/FC and 09/7C: hst %d/%d, rates %02X, back300 %d, streamlined both ways, "
+    printf("loop_hst: 0xC0 07/FC and 03/7C: hst %d/%d, rates %02X, back300 %d, streamlined both ways, "
            "4096 octets each way %s; LN 14 and 01 delivered as codes, resets %d\n",
            l.a.hst, l.b.hst, l.a.hst_rates, l.a.back300,
            l.ab.h_out == l.ab.h_in && l.ba.h_out == l.ba.h_in ? "intact" : "DAMAGED", l.a.resets + l.b.resets);

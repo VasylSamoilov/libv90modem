@@ -278,6 +278,12 @@ static void xid_call(void)
     v90m_get_diag(C.m, &d);
     printf("xid_call: caller stats %d %d/%d, retrains %d; answerer %d %d/%d; caller's diag phase %d, selection %d\n",
            sc.modulation, sc.tx_bps, sc.rx_bps, sc.retrains, sa.modulation, sa.tx_bps, sa.rx_bps, d.phase, d.selected);
+    {
+        v90m_ec_status ec, ea;
+        v90m_ec_get_status(C.ec, &ec); v90m_ec_get_status(A.ec, &ea);
+        printf("xid_call: frames bad, the caller's %lu, the answerer's %lu\n", ec.rx_frames_bad, ea.rx_frames_bad);
+        bound("the switch counts no bad frame at either end", ec.rx_frames_bad == 0 && ea.rx_frames_bad == 0);
+    }
     printf("xid_call: holding back, an LA owed %ld ms at most; our longest LT %d octets of information\n", owe_max, slow_lt_max);
     bound("holding back: every LT taken acknowledged before our next LT (owed under 1.2 s), ours 57 octets at most",
           owe_max > 0 && owe_max < 1200 && slow_lt_max > 0 && slow_lt_max <= 57);
@@ -374,7 +380,7 @@ static void cfg_checks(void)
 
 /* opts_wiring: the answerer's HST options on our caller (orig_cfg.hst_opts):
  * the ADAPT rules' set (hst_t.ad) as the answerer's ad_rules gives it, the
- * forward ceiling's code (14400 with FWD_FULL, else HST_FWD_MAX_CODE), and
+ * forward ceiling's code (16800 with FWD_FULL, else HST_FWD_MAX_CODE), and
  * our HST at the configured level with FULL_LEVEL, half its RMS without */
 static double wiring_run(unsigned opts, int *ad, int *cap)
 {
@@ -402,7 +408,7 @@ static void opts_wiring(void)
            ad0, adl, adf, ada, adaf, adal, cap0, capl, capf, capa, capaf, capal, r0, rl, rl > 0 ? r0 / rl : 0, C.bad + A.bad);
     ok = ad0 == 0 && adl == 0 && adf == 0 && ada == (HST_AD_CAP | HST_AD_LVL) && adaf == HST_AD_LVL && adal == HST_AD_CAP;
     bound("ADAPT's rules: both; the ceiling's not with FWD_FULL, the level's not with FULL_LEVEL; none without ADAPT", ok);
-    bound("the forward ceiling: 14400 with FWD_FULL, else HST_FWD_MAX_CODE", capf == 6 && capaf == 6 && cap0 == HST_FWD_MAX_CODE
+    bound("the forward ceiling: 16800 with FWD_FULL, else HST_FWD_MAX_CODE", capf == 7 && capaf == 7 && cap0 == HST_FWD_MAX_CODE
           && capa == HST_FWD_MAX_CODE && capl == HST_FWD_MAX_CODE && capal == HST_FWD_MAX_CODE);
     bound("our HST at half its RMS without FULL_LEVEL (6 dB under), within 3 %", rl > 0 && fabs(r0 / rl - 0.5) < 0.015);
 }

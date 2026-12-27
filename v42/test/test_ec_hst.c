@@ -38,6 +38,7 @@ static mnppeer_t P;
 
 /* ---- the line ---- */
 static int fwd_bps, back_bps, acc_f, acc_b, clock_on;
+static uint8_t uq[450]; static int uq_len, uq_pos;         /* our bits' delay (back_role) */
 static uint8_t dq[256];                /* the back channel's delay, dq_len bits */
 static int dq_len, dq_pos;
 static uint32_t rng;
@@ -67,6 +68,7 @@ static void step(void)
             acc_f -= 1000;
             if (ob_n < (int)sizeof ob) ob[ob_n++] = (uint8_t)y;
             if (flip()) y ^= 1;
+            if (uq_len > 0) { int d = uq[uq_pos]; uq[uq_pos] = (uint8_t)y; uq_pos = (uq_pos + 1) % uq_len; y = d; }
             mnppeer_rx_bit(&P, y);
             if (watch_rev && S.L.rev_lna_sent && !rev_seen) {
                 rev_seen = 1;
@@ -114,7 +116,7 @@ static mnp_peer_cfg peer_bm(int flags)
  * (the patent), so which layout a Courier sends is open (question 5) */
 static mnp_peer_cfg peer_courier(void)
 {
-    mnp_peer_cfg c = peer_bm(0x01);
+    mnp_peer_cfg c = peer_bm(0x07);
     c.send_opt = 0; c.opt = 0;
     c.stream_always = 1;
     c.layout_rx_any = 1;
@@ -129,6 +131,7 @@ static void hst_setup(mnp_peer_cfg pc, int fb, int bb, int hold_ms, uint8_t offe
     int i;
     v42ec_cfg_default(&C, 0);
     C.mnp.enable = 1;
+    if (pc.n401 > 64) C.mnp.link.n401 = pc.n401;
     v42ec_init(&E, &C);
     memset(&S, 0, sizeof S);
     S.state = HST_LINK_ON;
@@ -145,6 +148,7 @@ static void hst_setup(mnp_peer_cfg pc, int fb, int bb, int hold_ms, uint8_t offe
     if (dq_len > (int)sizeof dq) dq_len = (int)sizeof dq;
     for (i = 0; i < dq_len; i++) dq[i] = 1;
     dq_pos = 0;
+    uq_len = 0;
     rng = 0x9E3779B9u; fwd_err_ppm = 0;
     now = 0; ob_n = 0;
     watch_rev = rev_early = rev_seen = rate_early = rate_seen = 0;
@@ -237,12 +241,12 @@ static void offer(void)
     uint8_t f[300];
     int n, c;
     v42ec_status_t s;
-    hst_setup(peer_bm(0x01), 14400, 450, 0, 0x3C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 0, 0x3C, 6);
     c = connect(5000);
     CHECK(c > 0);
     n = first_frame(ob, ob_n, f, (int)sizeof f) - 2;           /* less the FCS */
     CHECK(n > 4 && f[1] == 0x01);
-    CHECK(n > 4 && f[n - 4] == 0xC0 && f[n - 3] == 0x02 && f[n - 2] == 0x01 && f[n - 1] == 0x3C);
+    CHECK(n > 4 && f[n - 4] == 0xC0 && f[n - 3] == 0x02 && f[n - 2] == 0x07 && f[n - 1] == 0x3C);
     s = st();
     CHECK_EQ_I(s.hst, 1);
     CHECK_EQ_I(s.hst_rates, 0x3C);
@@ -250,7 +254,7 @@ static void offer(void)
     CHECK_EQ_I(S.L.agreed_rates, 0x3C);
     CHECK_EQ_I(P.hst, 1);
     CHECK_EQ_I(P.hst_rates, 0x3C);
-    printf("offer: offer_rates 3C, the caller 01/FC: our LR ends %02X %02X %02X %02X; hst %d, rates %02X\n",
+    printf("offer: offer_rates 3C, the caller 07/FC: our LR ends %02X %02X %02X %02X; hst %d, rates %02X\n",
            f[n - 4], f[n - 3], f[n - 2], f[n - 1], s.hst, s.hst_rates);
 }
 
@@ -259,7 +263,7 @@ static void offer(void)
 static void streamlined_rule(void)
 {
     int ok_a, ok_b, sa, sb, la, lb;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     data_reset();
     ok_a = data_run(6000, 300, 30000);
@@ -292,7 +296,7 @@ static void streamlined_rule(void)
 static void mailbox(void)
 {
     int ag = 0, la_then = -1, c;
-    hst_setup(peer_bm(0x09), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x03), 14400, 450, 127, 0x7C, 6);
     while (now < 3000 && !S.L.agreed) step();
     ag = S.L.agreed;
     la_then = S.L.la_rx;
@@ -330,7 +334,7 @@ static void attn_in(void)
 {
     unsigned long n0, viol;
     int acked, held, early, r23, r35;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     data_reset();
     run(100);
@@ -391,7 +395,7 @@ static void attn_0r(void)
 {
     unsigned long viol;
     int acked;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     data_reset();
     run(100);
@@ -501,7 +505,7 @@ static void attn_out(void)
 {
     unsigned long n0, la0;
     int code = -1, t, held, lna_ok, c16, at16;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     data_reset();
     run(100);
@@ -560,7 +564,7 @@ static void attn_out(void)
 static void ask_at_switch(void)
 {
     int code = -1, t, kept, held, later = -1;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     S.L.role = HST_ROLE_BACK;            /* we hold back, as our caller did */
     run(100);
@@ -591,7 +595,7 @@ static void hold_bound(void)
 {
     unsigned long n0;
     int t, t_free = -1;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     data_reset();
     run(100);
@@ -672,7 +676,7 @@ static int read_all(uint8_t *b, int max)
  * standard LTs 1-6, then a standard LNA (also a streamlined LT 7) */
 static void layout_learn(void)
 {
-    mnp_peer_cfg std = peer_bm(0x01), str = peer_courier();
+    mnp_peer_cfg std = peer_bm(0x07), str = peer_courier();
     uint8_t b[64];
     int la, lc, ld, na, nc, nd, i, st_c, ok_a, ok_d;
     std.send_opt = 0; std.opt = 0;
@@ -725,7 +729,7 @@ static void layout_learn(void)
  * comes one T401 later in the ordinary LT */
 static void unknown(void)
 {
-    mnp_peer_cfg pc = peer_bm(0x01);
+    mnp_peer_cfg pc = peer_bm(0x07);
     uint8_t b[16];
     long t_unk = -1, t_data = -1;
     unsigned long la0 = 0;
@@ -761,7 +765,7 @@ static int policy_run(int octets, int ms)
 {
     uint8_t b[128];
     int i;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     run(200);
     clock_on = 0;                        /* nothing goes or comes: the backlog stays */
@@ -798,7 +802,7 @@ static void max_up(void)
 {
     int c1 = -1, c2 = -1, t;
     unsigned long viol;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 4);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 4);
     CHECK(connect(5000) > 0);
     run(100);
     CHECK(peer_ln(0x16, 3000));
@@ -840,7 +844,7 @@ static void lost_one(int fb, int bb, int annex_a, int *ok_order, long *ms, int *
 {
     int got[4], n = 0, t, c;
     long t0;
-    hst_setup(peer_bm(0x01), fb, bb, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), fb, bb, 127, 0x7C, 6);
     CHECK(connect(8000) > 0);
     run(100);
     S.L.role = HST_ROLE_BACK;
@@ -911,7 +915,7 @@ static void attn_lost(void)
 static void attn_stale(void)
 {
     int got[4], n = 0, t, c, ok, cleared;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 4);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 4);
     CHECK(connect(5000) > 0);
     run(100);
     S.L.role = HST_ROLE_BACK;
@@ -945,7 +949,7 @@ static void attn_stale(void)
 /* the far end's LD into the mailbox */
 static void far_ld(void)
 {
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     run(100);
     mnppeer_release(&P);
@@ -962,7 +966,7 @@ static void far_ld(void)
 static void t401(void)
 {
     int a, b, c, d;
-    hst_setup(peer_bm(0x01), 14400, 450, 127, 0x7C, 6);
+    hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
     CHECK(connect(5000) > 0);
     a = E.l.mnp.t401_ms;
     S.L.tx_bps = 9600;                   /* a retrain at 9600, no epoch */
@@ -971,7 +975,7 @@ static void t401(void)
     S.L.tx_bps = 450; S.L.rx_bps = 9600; S.L.role = HST_ROLE_BACK; S.L.epoch++;
     run(1);
     c = E.l.mnp.t401_ms;
-    hst_setup(peer_bm(0x09), 9600, 300, 180, 0x7C, 6);
+    hst_setup(peer_bm(0x03), 9600, 300, 180, 0x7C, 6);
     CHECK(connect(8000) > 0);
     d = E.l.mnp.t401_ms;
     /* 1560 + 1245 + 127; 1716 + 1245 + 127; 2 (4 x 8 x 70 / 450 + 8 x 7 /
@@ -995,7 +999,7 @@ static void t401(void)
  * printed (before: some 2.1 s a loss, 4032 octets, 80 sent again) */
 static void rej_03(void)
 {
-    mnp_peer_cfg pc = peer_bm(0x01);
+    mnp_peer_cfg pc = peer_bm(0x07);
     long t0, gaps = 0, sum = 0, worst = 0, last_rej = -1;
     int rej = 0, waiting = 0;
     unsigned long retx = 0, g0;
@@ -1021,6 +1025,41 @@ static void rej_03(void)
     printf("rej_03: the peer's 03 frames %d; our going back after them %ld, %ld ms on average, %ld at worst; "
            "%lu octets in 30 s, LTs sent again %lu\n", rej, gaps, gaps ? sum / gaps : -1L, worst,
            up_got - g0, E.l.mnp.tx_retx);
+}
+
+/* short LTs on the back channel (hst-facts `MNP frames`): keys as a user
+ * types them, each write one LT of the peer's (mnppeer short_lt): 1 to 3
+ * octets, the last short data again (`xC`) and twice (`xD`), with one LT of
+ * 4 octets and one of 6 between. Checked: every octet in order, no frame
+ * bad or unknown, nothing sent again */
+static void short_lts(void)
+{
+    static const char *const w[] = { "a", "a", "aa", "a", "[A", "[A", "[A[A", "+++", "+++", "+++ ++", "+++",
+                                     "+++ ", "+++ ", "+++ +++ ", "b", "bb", "bb" };
+    mnp_peer_cfg pc = peer_bm(0x07);
+    char want[128], got[128];
+    size_t n = 0, k = 0;
+    unsigned i;
+    v42ec_status_t s;
+    pc.short_lt = 1;
+    hst_setup(pc, 14400, 450, 0, 0x7C, 6);
+    CHECK(connect(8000) > 0);
+    for (i = 0; i < sizeof w / sizeof w[0]; i++) {
+        size_t l = strlen(w[i]);
+        memcpy(want + n, w[i], l); n += l;
+        CHECK(mnppeer_write(&P, (const uint8_t *)w[i], l) == l);
+        run(500);
+        k += v42ec_read(&E, (uint8_t *)got + k, sizeof got - k);
+    }
+    s = st();
+    printf("short_lts: %d LTs in short forms, %u of %u octets in order %s; frames bad %lu, unknown %lu; sent again %d\n",
+           P.tx_short, (unsigned)k, (unsigned)n, k == n && !memcmp(want, got, n) ? "intact" : "WRONG",
+           (unsigned long)s.rx_frames_bad, E.l.mnp.rx_unknown, P.tx_retx);
+    CHECK(k == n && !memcmp(want, got, n));
+    CHECK_EQ_I(P.tx_short, 15);
+    CHECK_EQ_I(s.rx_frames_bad, 0);
+    CHECK_EQ_I(E.l.mnp.rx_unknown, 0);
+    CHECK_EQ_I(P.tx_retx, 0);
 }
 
 /* throughput, our LTs at the forward rate, the caller's LAs on the back
@@ -1054,10 +1093,10 @@ static void throughput(void)
     int secs = 30;
 #endif
     long p1, p2, p3, p4, r1, r2, r3, r4;
-    tput_run(14400, 450, 127, 0x01, 0, secs, &p1, &r1);
-    tput_run(9600, 300, 180, 0x09, 0, secs, &p2, &r2);
-    tput_run(14400, 450, 127, 0x01, 20, secs, &p3, &r3);
-    tput_run(9600, 300, 180, 0x09, 20, secs, &p4, &r4);
+    tput_run(14400, 450, 127, 0x07, 0, secs, &p1, &r1);
+    tput_run(9600, 300, 180, 0x03, 0, secs, &p2, &r2);
+    tput_run(14400, 450, 127, 0x07, 20, secs, &p3, &r3);
+    tput_run(9600, 300, 180, 0x03, 20, secs, &p4, &r4);
     /* the bounds: k 8 frames of 64 octets per round trip (the caller's LA
      * at 450 or 300 bit/s and its hold-back) is about 77 % of the line;
      * go-back-N sends again what was in flight behind a loss, at most a
@@ -1080,6 +1119,84 @@ static void throughput(void)
            p3 >= 550 && p4 >= 550 && r3 > 0 && r3 <= 800 && r4 > 0 && r4 <= 800 ? "yes" : "NO");
 }
 
+/* holding the back channel (450 bit/s), the caller's LTs at 9600: a change
+ * that stopped neither channel (kept) draws no LA that repeats an N(R), so
+ * the caller sends nothing again (A.7.3.5 a) */
+static void back_role(int delay_ms, int n401)
+{
+    int i;
+    mnp_peer_cfg pc = peer_bm(0x07);
+    pc.t401_ms = 4000;
+    pc.n401 = n401;
+    hst_setup(pc, 9600, 450, 0, 0x7C, 6);
+    CHECK(connect(5000) > 0);
+    data_reset();
+    run(300);
+    fwd_bps = 450; back_bps = 9600; acc_f = acc_b = 0;
+    uq_len = delay_ms * 450 / 1000; uq_pos = 0;
+    for (i = 0; i < uq_len; i++) uq[i] = 1;
+    S.L.role = HST_ROLE_BACK; S.L.tx_bps = 450; S.L.rx_bps = 9600; S.L.fwd_code = 4;
+    S.L.kept = 0; S.L.epoch++;
+}
+
+static void back_kept(void)
+{
+    int off, ok = 1, most = 0;
+    /* the change at each phase of the LA stream */
+    for (off = 0; off < 200; off += 10) {
+        back_role(off, 256);
+        CHECK(data_run(0, 2000, 10000));
+        data_run(0, 100000, 500 + off);
+        P.tx_retx = 0;
+        back_bps = 12000; S.L.rx_bps = 12000; S.L.fwd_code = 5; S.L.kept = 1; S.L.epoch++;
+        ok &= data_run(0, dn_got + 6000, 20000);
+        if (P.tx_retx > most) most = P.tx_retx;
+    }
+    CHECK(ok);
+    CHECK_EQ_I(dn_bad, 0);
+    CHECK_EQ_I(most, 0);
+    printf("back_kept: 9600 to 12000 by marks while we hold the back channel: at most %d LTs again, data %s\n",
+           most, ok && dn_bad == 0 ? "intact" : "LOST");
+}
+
+/* the caller goes back once (its T401), so that LTs we have taken come
+ * again: our LAs for them must not send it back again and again, at most a
+ * window comes again. And with our LAs lost, the caller's LTs that come
+ * again at its T401 still draw an LA */
+static void back_old(void)
+{
+    int off, ok = 1, most = 0, slow = 0;
+    long t0;
+    for (off = 0; off < 200; off += 10) {
+        back_role(off, 64);
+        CHECK(data_run(0, 2000, 10000));
+        data_run(0, 100000, 500 + off);
+        P.tx_retx = 0;
+        P.nxt = (uint8_t)(P.ack + 1);        /* the caller goes back once */
+        ok &= data_run(0, dn_got + 20000, 40000);
+        if ((int)P.tx_retx > most) most = (int)P.tx_retx;
+    }
+    CHECK(ok);
+    CHECK_EQ_I(dn_bad, 0);
+    CHECK(most <= P.k);
+    for (off = 0; off < 200; off += 10) {
+        back_role(off, 64);
+        CHECK(data_run(0, 2000, 10000));
+        data_run(0, 100000, 500 + off);
+        fwd_err_ppm = 200000;                /* no frame of ours arrives */
+        data_run(0, 100000, 3000);
+        fwd_err_ppm = 0;
+        t0 = now;
+        ok &= data_run(0, dn_got + 4000, 20000);
+        if (now - t0 > slow) slow = (int)(now - t0);
+    }
+    CHECK(ok);
+    CHECK_EQ_I(dn_bad, 0);
+    CHECK(slow < 2 * 4000 + 6000);           /* within two of the caller's T401 and the data's time */
+    printf("back_old: the caller back once: at most %d LTs again; our LAs lost for 3 s: 4000 octets more within %d ms, data %s\n",
+           most, slow, ok && dn_bad == 0 ? "intact" : "LOST");
+}
+
 int main(void)
 {
     offer();
@@ -1099,8 +1216,11 @@ int main(void)
     attn_lost();
     attn_stale();
     rej_03();
+    short_lts();
     far_ld();
     t401();
     throughput();
+    back_kept();
+    back_old();
     T_REPORT("test_ec_hst");
 }

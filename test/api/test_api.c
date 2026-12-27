@@ -2875,10 +2875,10 @@ static void test_ec_mnp_cfg(void)
         /* pinned as v90m_mem_size is (x86-64 and 32-bit ARM; elsewhere the
          * check holds by construction, so every target counts the same) */
 #if defined(__x86_64__)
-        size_t expect = 54896;
+        size_t expect = 54920;
 #elif defined(__arm__)
         /* ARMv5, ARMv7 and CI's armv7hf */
-        size_t expect = 54652;
+        size_t expect = 54676;
 #else
         size_t expect = v90m_ec_mem_size();
 #endif

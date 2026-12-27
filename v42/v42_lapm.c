@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <string.h>
 #include "v42_lapm.h"
+#include "mnp_frame.h"
 #include "v42_util.h"
 
 #if V42_MAX_K < V42_DEFAULT_K || V42_MAX_K > 127
@@ -100,6 +101,8 @@ void v42lapm_init(v42lapm_t *l, int originator, const v42lapm_cfg_t *cfg)
     l->t401 = l->t403 = l->brk_timer = -1;
 }
 
+#define AGAIN_HOLD 5          /* l->again: see go_back */
+
 /* ----------------------------------------------------------------- timers */
 static void t401_start(v42lapm_t *l)
 {
@@ -141,7 +144,7 @@ static void data_reset(v42lapm_t *l)
     l->vs = l->va = l->vr = l->vq = l->vh = 0;
     l->slot_head = 0;
     l->hold_len = l->hold_pos = 0;
-    l->peer_busy = 0; l->rej_exc = 0; l->timer_rec = 0; l->busy_discard = 0;
+    l->peer_busy = 0; l->rej_exc = 0; l->timer_rec = 0; l->busy_discard = 0; l->again = 0;
     l->data_seen = 0;
     l->rc = 0;                /* no_progress kept: no data moved (D9) */
     l->own_busy &= OWN_BUSY_USER;
@@ -427,7 +430,7 @@ static int build_hst(uint8_t *p, const v42lapm_hst_t *h)
 void v42lapm_hst_allow(v42lapm_t *l, uint8_t offer_rates)
 {
     l->hst_allow = offer_rates != 0;
-    l->hst_offer_rates = (uint8_t)(offer_rates & 0x7C);
+    l->hst_offer_rates = (uint8_t)(offer_rates & MNP_C0_RATES);
 }
 
 /* 9.2.3, 9.2.4: the responder's value lies between the initiator's value
@@ -563,7 +566,7 @@ static void rx_xid_cmd(v42lapm_t *l, const uint8_t *info, int len)
         if (l->hst_allow && !l->originator && x.hst && x.hst_c0 && (x.hst_flags & 1)
             && ((x.hst_rates & l->hst_offer_rates) & V42LAPM_HST_OPEN)) {
             l->hst_ours.have = l->hst_ours.c0 = 1;
-            l->hst_ours.flags = (uint8_t)(x.hst_flags & 0x0F);
+            l->hst_ours.flags = (uint8_t)(x.hst_flags & V42LAPM_HST_CALL_FLAGS);
             l->hst_ours.rates = (uint8_t)(x.hst_rates & l->hst_offer_rates);
             l->hst_ours.f1 = x.hst_f1;
             l->v44_tx = l->v44_rx = 0;
@@ -701,7 +704,7 @@ static int process_nr(v42lapm_t *l, uint8_t nr, int from_i)
         /* NOTE 1: not while a poll is outstanding; NOTE 2: an I frame does
          * not stop the timer while the peer is busy */
         if (!l->timer_rec && !(from_i && l->peer_busy)) {
-            if (l->va != l->vs) t401_start(l); else t401_stop(l);
+            if (l->va != l->vs || l->again == AGAIN_HOLD) t401_start(l); else t401_stop(l);
         }
     }
     return d;
@@ -754,6 +757,22 @@ void v42lapm_rx_consume(v42lapm_t *l, int n)
         l->hold_len = l->hold_pos = 0;
         if (l->own_busy & OWN_BUSY_HOLD) busy_update(l, l->own_busy & ~OWN_BUSY_HOLD);
     }
+}
+
+/* 8.4.4, 8.4.8: V(S) back to N(R). What was sent from there on goes again,
+ * and may reach a peer that has it: it answers the first such repeat with a
+ * REJ too (8.5.1), whose N(R) is the frame after those sent before. Going back
+ * for that REJ sends repeats once more if new frames had followed, and so on
+ * for ever. At the fifth go-back of such a run (AGAIN_HOLD) no new frame
+ * follows the repeats (8.4.4: they "may") until the REJ for them has come,
+ * which then finds nothing to repeat, or T401 has expired */
+static void go_back(v42lapm_t *l, uint8_t nr)
+{
+    if (nr == l->vh) l->again = 0;
+    else if (l->again && nr == l->again_to) l->again = (uint8_t)imin(l->again + 1, AGAIN_HOLD);
+    else l->again = 1;
+    l->again_to = l->vh;
+    l->vs = nr;
 }
 
 /* common entry for I and S frames; returns 0 if the frame is to be ignored */
@@ -844,7 +863,7 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
         if (final && was_rec) {
             /* 8.4.8: checkpoint reply; resume from N(R) */
             l->timer_rec = 0;
-            l->vs = nr;
+            go_back(l, nr);
             t401_stop(l);
         } else if (!was_rec && l->va == l->vs) {
             t401_stop(l);
@@ -853,7 +872,7 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
     case C_RNR:
         if (process_nr(l, nr, 0) < 0) return;       /* 8.4.6 */
         l->peer_busy = 1;
-        if (final && was_rec) { l->timer_rec = 0; l->vs = nr; }
+        if (final && was_rec) { l->timer_rec = 0; go_back(l, nr); }
         if (!l->timer_rec) t401_start(l);
         break;
     default:                                        /* REJ, 8.4.4 */
@@ -866,7 +885,7 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
         if (d == 0 && !was_rec && l->np_wait <= 0 && !no_progress(l)) return;
         if (!was_rec || final) {
             l->timer_rec = 0;
-            l->vs = nr;
+            go_back(l, nr);
             t401_stop(l);
         }
         break;
@@ -1179,7 +1198,7 @@ int v42lapm_tx_frame(v42lapm_t *l, uint8_t *f, int *fcs32)
 
 int v42lapm_can_send(const v42lapm_t *l)
 {
-    if (!i_allowed(l) || l->vs != l->vq || l->brk_tx != 0) return 0;
+    if (!i_allowed(l) || l->vs != l->vq || l->brk_tx != 0 || l->again == AGAIN_HOLD) return 0;
     return l->n401_tx;
 }
 
@@ -1246,6 +1265,7 @@ static int enter_recovery(v42lapm_t *l)
 
 static void t401_expired(v42lapm_t *l)
 {
+    l->again = 0;
     l->t401 = -1;
     l->t401_expiries++;
     switch (l->state) {

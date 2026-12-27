@@ -44,10 +44,10 @@
 #                        V.8 asking for ACK(1) replays otherwise since 0.7.4)
 #   make hst-wsize       sizing W, HST's wait after ANSam: detection times over levels,
 #                        dropouts and a line's lower edge (rig/hst_wsize.c), for docs/limits.md
-#   make hst-thresh      HST's thresholds of "good": BER against SNR at codes 3..6
+#   make hst-thresh      HST's thresholds of "good": BER against SNR at codes 3..7
 #                        (test_hst_fwd thresholds, -DTEST_FULL), and the error read a
 #                        rate lower (test_hst_fwd upshift), for docs/limits.md
-#   make hst-drift       HST's forward receiver in long calls: 300 s at codes 3..6, 1 and
+#   make hst-drift       HST's forward receiver in long calls: 300 s at codes 3..7, 1 and
 #                        3 dB over BER 1e-5 (test_hst_fwd long_drift, -DTEST_FULL)
 #   make bearer-soak     a packet bearer's faults (sim/impair's profiles) through 900 s
 #                        of data mode of V.32bis, V.22bis, V.34 and V.90 (test_bearer
@@ -1381,7 +1381,7 @@ cost-hst-fwd: $(BUILD)/bench_hst $(BUILD)/bench_hst.arm $(CNT_DEP)
 	    | awk '{ print $$2 + 0 }'); \
 	 echo "HST forward receiver, a switch by marks 12000 -> 14400, the 20 ms from the parallel decode's start: $$c ARM instructions, $$((c * 50 - loop)) a second ($$((c * 50)) with the bench's loop)"; echo "  ($$h)"
 # ---- HST's thresholds of "good" (hst_good_mse): test_hst_fwd's sweep of
-# BER against SNR at codes 3..6, built with -DTEST_FULL (a few minutes on
+# BER against SNR at codes 3..7, built with -DTEST_FULL (a few minutes on
 # the host; docs/limits.md, "HST") ----
 .PHONY: hst-thresh
 hst-thresh: $(BUILD)/libtest.a
@@ -1389,7 +1389,7 @@ hst-thresh: $(BUILD)/libtest.a
 	$(BUILD)/test_hst_fwd_full thresholds
 	$(BUILD)/test_hst_fwd_full upshift
 # ---- HST's forward receiver in long calls: test_hst_fwd's long_drift, the
-# full set (300 s of data at codes 3..6, 1 and 3 dB over their SNR of BER
+# full set (300 s of data at codes 3..7, 1 and 3 dB over their SNR of BER
 # 1e-5; about 20 s on the host) ----
 .PHONY: hst-drift
 hst-drift: $(BUILD)/libtest.a

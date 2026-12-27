@@ -364,7 +364,7 @@ typedef char orig_hst_size_check[sizeof(((orig_t *)0)->e.hst) <= sizeof(v90a_t) 
 #define ORIG_USB1_MS 200
 #define ORIG_USB1_DPH 0x48000000u   /* 2250 / 8000 of a turn */
 /* orig_cfg.hst_opts: V90M_OPT_HST_FWD_FULL (our forward channel up to
- * 14400 once we hold it), V90M_OPT_HST_FULL_LEVEL (HST at the configured
+ * 16800 once we hold it), V90M_OPT_HST_FULL_LEVEL (HST at the configured
  * level, not 6 dB under) and V90M_OPT_HST_ADAPT (the supervisor's ceiling
  * and level rules, holding forward: orig_hst.c's tick_ad), as answering */
 #define ORIG_HST_OPT_FWD_FULL   0x01u

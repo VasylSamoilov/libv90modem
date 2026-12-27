@@ -597,8 +597,8 @@ the detection within W, our two trainings (code 4, then code 6 after the
 caller's confirming LA), 9600 at CONNECTED and 14400 / 450 after, MNP's
 rates 0x7C, and follows the recording until the endpoint starts; without
 `-H` the same caller gets V.22bis; `hst-scan -b` finds its back channel
-and `hst-scan -f` our trainings' segments (180, 72, 3096 and 200 symbols,
-within 10) and constellations (32 points at 9600, 128 at 14400).
+and `hst-scan -f` our trainings' segments (AB 72 and TRN 200 and 3096 symbols,
+within 14) and constellations (32 points at 9600, 128 at 14400).
 `tools/rtp2rec.py --self-test` checks the RTP converter for R1 and R2 on
 captures it makes itself (pcap and pcapng, IPv4 and IPv6, loss,
 reordering, RFC 2198 with one or two layers, from the first packet on, an

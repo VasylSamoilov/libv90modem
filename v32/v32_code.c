@@ -2,6 +2,7 @@
  * signal mapping (2.3), rate sequences (5.3). */
 #include "v32_priv.h"
 #include "v34.h"
+#include "../modem/hst_tabs.h"     /* hst_c16800 */
 
 /* the scrambler of V.34 clause 7 (v34.h), the same polynomials: GPA
  * (1 + x^-5 + x^-23) for the answering modem, GPC (1 + x^-18 + x^-23) for
@@ -44,12 +45,13 @@ const int16_t (*v32_constel_q(int rate))[2]
     switch (rate) {
     case 5:  return v32_c16800;
     case 6:  return v32_c19200;
+    case V32_RATE_HST16800: return hst_c16800;
     default: return NULL;
     }
 }
 
 /* labels at a rate: 4 at 4800, 2^(3 + rate) coded */
-static int npoints(int rate) { return rate == 0 ? 4 : 1 << (3 + rate); }
+static int npoints(int rate) { return rate == 0 ? 4 : 2 << V32_RATE_BITS(rate); }
 
 void v32_point(int rate, int label, int *x, int *y)
 {
@@ -89,7 +91,7 @@ int v32_trellis_next(int st, int y12)
 
 int v32_encode(v32_enc_t *e, int rate, int q, int *x, int *y)
 {
-    int n = 2 + rate, q12 = (q >> (n - 2)) & 3, rest = q & ((1 << (n - 2)) - 1);
+    int n = V32_RATE_BITS(rate), q12 = (q >> (n - 2)) & 3, rest = q & ((1 << (n - 2)) - 1);
     int label;
     if (rate == 0) {
         /* Table 2: phase quadrant change +90, 0, +180, +270 for 00, 01, 10, 11 */

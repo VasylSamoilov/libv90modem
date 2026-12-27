@@ -7,7 +7,7 @@
 #   bench_hst -c  replays it into the answerer alone: our transmit is the
 #                 recording's to the last sample, its hashes are rec_hst's
 #   -H            v90m-replay's HST section: the detector heard 450 bit/s
-#                 within W; our training's segments (S1, S2, S3, data) at
+#                 within W; our training's segments (S1, S3, data) at
 #                 code 4, then again at code 6 after the caller's
 #                 confirming LA; connected at 9600, the rates 14400 / 450,
 #                 MNP's agreed rates 0x7C, no reversal; our transmit is the
@@ -17,9 +17,9 @@
 #                 after ANSam, as for any caller without CM or AA)
 #   hst-scan -b   the caller's back channel detected, 450 bit/s, on what
 #                 the answerer heard
-#   hst-scan -f   on what the answerer sent: two trainings, AB, CD and TRN
-#                 within 10 symbols of 180, 72 and 3096 (the long one) and
-#                 200 (the short one), and the data's constellation 32
+#   hst-scan -f   on what the answerer sent: two trainings, AB within
+#                 14 symbols of 72 and TRN of 200 (code 4) and 3096 (code
+#                 6): TRN's first 12 symbols may read as AB's; and the data's constellation 32
 #                 points (code 4, 9600) then 128 (code 6, 14400)
 R=$1; H=${2:-}; S=${3:-}; B=${4:-}
 [ $# -eq 4 ] || { echo "usage: test/fixtures/replay-hst.sh REPLAY REC_HST HST_SCAN BENCH_HST" >&2; exit 2; }
@@ -44,7 +44,7 @@ want '^HST: the wait began at [0-9.]* s; after [0-9]* ms, the detector heard a b
 w=$(sed -n 's/^HST: the wait began .*; after \([0-9]*\) ms, the detector.*/\1/p' h.txt)
 [ -n "$w" ] && [ "$w" -le 650 ] || bad "-H: detected after ${w:-?} ms, W is 650"
 for c in 4 6; do
-    for g in 'S1 (AB)' 'S2 (CD)' 'S3 (TRN)' 'data'; do want "^HST: *[0-9.]* s  our forward transmitter: $g, code $c\$"; done
+    for g in 'S1 (AB)' 'S3 (TRN)' 'data'; do want "^HST: *[0-9.]* s  our forward transmitter: $g, code $c\$"; done
 done
 want '^HST: *[0-9.]* s  connected: modulation 12, tx 9600$'
 want '^HST: *[0-9.]* s  MNP agreed: rates 0x7C, back channel 450$'
@@ -67,11 +67,11 @@ echo "  without -H: HST not offered, V.22bis after ANSam"
 grep -q '^hst.raw: back channel detected at [0-9.]* s, 450 bit/s' b.txt || bad "hst-scan -b: no back channel at 450"
 "$S" -f hst.raw > f.txt; [ $? -eq 1 ] || bad "hst-scan -f: exit not 1"
 grep '^hst.raw: sent:' f.txt > fs.txt
-near() {    # near SEG WANT N: the Nth SEG segment's length within 10 symbols of WANT
+near() {    # near SEG WANT N: the Nth SEG segment's length within 14 symbols of WANT
     l=$(sed -n "s/^hst.raw: sent:   $1 from [0-9.]* s, \([0-9]*\) symbols$/\1/p" fs.txt | sed -n "$3p")
-    [ -n "$l" ] && [ "$l" -ge $(($2 - 10)) ] && [ "$l" -le $(($2 + 10)) ] || bad "hst-scan -f: $1 number $3 is ${l:-none} symbols, want $2"
+    [ -n "$l" ] && [ "$l" -ge $(($2 - 14)) ] && [ "$l" -le $(($2 + 14)) ] || bad "hst-scan -f: $1 number $3 is ${l:-none} symbols, want $2"
 }
-near AB 180 1; near CD 72 1; near TRN 3096 1; near AB 180 2; near CD 72 2; near TRN 200 2
+near AB 72 1; near TRN 200 1; near AB 72 2; near TRN 3096 2
 grep -q '^hst.raw: sent: [0-9.]* s, 2 forward trainings heard$' fs.txt || bad "hst-scan -f: not 2 trainings on what we sent"
 c=$(sed -n 's/^hst.raw: sent:   constellation: \([0-9]*\) points, code \([0-9]\), \([0-9]*\) bit\/s$/\1 \2 \3/p' fs.txt | tr '\n' ' ')
 [ "$c" = "32 4 9600 128 6 14400 " ] || bad "hst-scan -f: constellations '$c'"

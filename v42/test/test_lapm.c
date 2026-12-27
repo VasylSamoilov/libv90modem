@@ -1754,6 +1754,52 @@ static void test_repeat_acked(void)
 #undef SAYS
 }
 
+/* A peer that answers every I frame out of sequence with a REJ (8.5.1), one it
+ * has already among them, at 33600 bit/s and 90 ms there and back. It is busy
+ * for 3 s while its user does not read, then answers our poll before it has
+ * taken all it holds, so that we send some of it again. */
+static void test_strict_peer(void)
+{
+    enum { WAY = 45, Q = 64 };
+    struct { uint8_t f[V42HDLC_MAX_PAYLOAD + 8]; int len, at; } up[Q], dn[Q];
+    int uh = 0, ut = 0, dh = 0, dt = 0, line = 0, now, vr = 0, exc = 0, held = 0, take = 0, rej = 0, fcs = 0, k, sent, n;
+    uint8_t info[128];
+    setup(); CHECK(connect_pair());
+    memset(info, 0x55, sizeof info);
+#define SAY(c, a, pf) (dn[dh % Q].f[0] = (a), dn[dh % Q].f[1] = (c), dn[dh % Q].f[2] = (uint8_t)(vr << 1 | (pf)), \
+                       dn[dh % Q].len = 3, dn[dh++ % Q].at = now + WAY)
+    for (now = 0; now < 30000; now++) {
+        const int busy = now >= 2000 && now < 5000;
+        v42lapm_tick(&A, 1);
+        while (v42lapm_can_send(&A) >= (int)sizeof info && v42lapm_unacked(&A) < A.k_tx) v42lapm_send(&A, info, sizeof info);
+        if (now >= line && (n = v42lapm_tx_frame(&A, up[uh % Q].f, &fcs)) > 0) {
+            up[uh % Q].len = n; line = now + (n + 4) * 8 * 1000 / 33600 + 1; up[uh++ % Q].at = line + WAY;
+        }
+        while (dt != dh && dn[dt % Q].at <= now) { v42lapm_rx_frame(&A, dn[dt % Q].f, dn[dt % Q].len, 0); dt++; }
+        while (ut != uh && up[ut % Q].at <= now) {
+            const uint8_t *f = up[ut++ % Q].f;
+            if (f[1] & 1) {                                     /* our poll */
+                if ((f[1] & 3) == 1 && (f[2] & 1)) {
+                    SAY(busy ? 0x05 : 0x01, 0x03, 1);
+                    if (!busy && held && !take) take = now + 2 * WAY;
+                }
+            } else if (f[1] >> 1 == ((vr + held) & 127)) {
+                exc = 0;
+                if (busy || held) held++;
+                else { vr = (vr + 1) & 127; SAY(0x01, 0x03, 0); }
+            } else if (!exc) { exc = 1; rej++; SAY(0x09, 0x03, 0); }
+        }
+        if (take && now >= take) { vr = (vr + held) & 127; held = take = 0; SAY(0x01, 0x03, 0); }
+    }
+#undef SAY
+    k = (int)A.tx_i_retx; sent = (int)A.tx_i;
+    printf("  strict peer: %d I frames sent, %d of them again, %d REJ\n", sent, k, rej);
+    CHECK_EQ_I(A.state, V42LAPM_CONNECTED);
+    CHECK(sent - k > 600);
+    CHECK(rej <= 6);
+    CHECK(k <= 2 * A.k_tx);
+}
+
 int main(void)
 {
     test_establish_encodings();
@@ -1770,6 +1816,7 @@ int main(void)
     test_rej_again();
     test_rej_wide(32); test_rej_wide(113); test_rej_wide(127);
     test_repeat_acked();
+    test_strict_peer();
     test_t401_recovery();
     test_line_restored();
     test_n400();

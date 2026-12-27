@@ -328,6 +328,31 @@ void    hst_btx_stop(hst_btx_t *t);
 #define HST_DET_YL  (HST_DBPF_N + 32) /* the 1600 Hz band-passed input, likewise */
 #define HST_DET_BLKS 10               /* 10 ms blocks: 100 ms */
 
+/* The request for a training on the back channel (hst-facts `Rate
+ * changes`, [IM]): one plain tone for 100 ms, half the symbol rate above the
+ * carrier: 450 Hz at 450 bit/s, 400 Hz at 300. The same distance below the
+ * carrier, 300 Hz for both, is taken too [OURS]: the sign was worked out,
+ * not heard. Blocks of 10 ms, one begun every 5 ms: a block is on when it
+ * is over HST_DET_ON, the tone has 80 % of the band's power and its phase is
+ * within 45 degrees of the block's 10 ms before; 70 ms on in a row at 450
+ * bit/s, 60 at 300 (its filter's slopes take more of the 100 ms) are the
+ * request. Data at 300 looks so once in some 10 hours, at 450 not in 5 */
+#define HST_BTONE_RUN(lane) ((lane) ? 6 : 7)   /* blocks end to end */
+#define HST_BTONE_N    16             /* samples at 1600 Hz in a block */
+typedef struct {
+    uint32_t ph[2];                   /* the oscillators: above, below the carrier */
+    int32_t  re[2], im[2];            /* this half block's sums, Q15 of the input */
+    int32_t  hre[2], him[2];          /* the half block's before */
+    int64_t  pw, hpw;                 /* the sums of squares of the two */
+    int32_t  pre[2][2], pim[2][2];    /* [half][]: the last block that ended on this half */
+    int32_t  run[2][2];               /* ... blocks on in a row, end to end */
+    int32_t  n, half, lane;
+} hst_btone_t;
+void hst_btone_init(hst_btone_t *t, int lane);
+/* one sample of the band at 1600 Hz (hst_brx_t.y); 1 at the request, and
+ * the count starts again */
+int  hst_btone_tick(hst_btone_t *t, int32_t y);
+
 typedef struct {
     hst_brx_t rx[2];                  /* 450, 300; on one band-pass (this struct's) */
     int32_t  nb[2];                   /* the bits each gave at the last tick (0 or 3) */
@@ -349,21 +374,23 @@ int  hst_det_tick(hst_det_t *d, int16_t x);
 /* after it has fired (ANS_HST): the two receivers alone, on the one
  * band-pass, carrying on (their bits in nb[]); the energy stage and the
  * lock window are no longer kept, nor the input the high band reads:
- * hst_det_tick may not follow it until hst_det_init */
-void hst_det_rx(hst_det_t *d, int16_t x);
+ * hst_det_tick may not follow it until hst_det_init. 1 at each new sample
+ * of the band (rx[0].y, at 1600 Hz) */
+int  hst_det_rx(hst_det_t *d, int16_t x);
 /* the energy stage alone, over the last 100 ms (stage 1 above): 1 while it
  * holds. ANS_HST_WAIT listens past HST_W_MS only while it does */
 int  hst_det_energy(const hst_det_t *d);
 
 /* ---------------- the forward channel's transmitter ----------------
  * 2400 baud on 1800 Hz, v32tx on hst_fpulse; GPC scrambler; data through
- * v32_encode at rate index code - 2 (code 2..6: 4800..14400). The training
- * is provisional (hst-facts.md "Training", [OURS]): V.32's S, S-bar and TRN
- * generators with the firmware's lengths 180 + 72 + (3096 or 200). */
-#define HST_S1_SYMS   180    /* AB (V.32's S); provisional: Task 20 / R1 */
-#define HST_S2_SYMS    72    /* CD (V.32's S-bar); provisional: Task 20 / R1 */
-#define HST_S3_LONG  3096    /* TRN, the long form; provisional: Task 20 / R1 */
-#define HST_S3_SHORT  200    /* TRN, the short form; provisional: Task 20 / R1 */
+ * v32_encode at rate index code - 2 (code 2..6: 4800..14400) or, for
+ * code 7 (16800), V32_RATE_HST16800. The training of a call is
+ * hst_ftx_train_courier's (HST_CR_*, below); hst_ftx_train's V.32 S, S-bar
+ * and TRN are for test signals (hst-facts.md "Training", [OURS]) */
+#define HST_S1_SYMS   180    /* AB (V.32's S) */
+#define HST_S2_SYMS    72    /* CD (V.32's S-bar) */
+#define HST_S3_LONG  3096    /* TRN, the long form */
+#define HST_S3_SHORT  200    /* TRN, the short form */
 
 /* V.17's long train (hst-facts.md "V.17 long train", [PUB]): the BinModem
  * profile's long form */
@@ -401,19 +428,19 @@ enum {
     HST_SEG_OFF,                      /* silent: before the first training, after hst_ftx_stop */
     HST_SEG_S1, HST_SEG_S2, HST_SEG_S3,
     HST_SEG_S4,                       /* the V.17 long train's scrambled ones (HST_LONG_V17) */
-    HST_SEG_DATA,
-    HST_SEG_ACCB                      /* the Courier's training: its 4 symbols A C C B between CD
-                                       * and TRN (hst_ftx_train_courier) */
+    HST_SEG_DATA
 };
 
-/* The Courier's short training, as recorded opening an HST call started by
- * the V.42 XID (the recording report, "Forward channel"; the HST-XID spec,
- * "The switch") [REC]: AB, CD, the 4 symbols A C C B, TRN of scrambled
- * ones (V.32's Table 4, all 4 points from its first symbol), then data */
-#define HST_CR_AB    72
-#define HST_CR_CD     8
-#define HST_CR_MARK   4
-#define HST_CR_TRN  189
+/* HST's own training (hst-facts `Training`, [IM], the 9600 one also
+ * [REC]): AB, TRN of scrambled ones (V.32's Table 4, all 4 points from its
+ * first symbol) of a length set by the rate, ones at the rate (HST_ONES_N),
+ * then data. TRN's scrambler starts from HST_CR_SCR0 (GPC, the newest bit
+ * in bit 0), which makes its first 12 symbols C D C D C D C D A C C B */
+#define HST_CR_AB        72
+#define HST_CR_TRN_LOW  200           /* 4800 to 9600 bit/s */
+#define HST_CR_TRN_HIGH 3096          /* 12000 to 16800 */
+#define HST_CR_TRN(code) ((code) >= 5 ? HST_CR_TRN_HIGH : HST_CR_TRN_LOW)
+#define HST_CR_SCR0 0x4677Cu
 
 typedef struct {
     v32tx_t  tx;                      /* answer = 0: GPC (hst_fwd.c) */
@@ -421,7 +448,7 @@ typedef struct {
     int32_t  len[4];                  /* and their lengths, 0 = none */
     int32_t  seg;                     /* HST_SEG_* of the symbol begun last */
     int32_t  left;                    /* symbols of it still to begin */
-    int32_t  code;                    /* rate code of the data, 2..6 */
+    int32_t  code;                    /* rate code of the data, 2..7 */
     int32_t  d0;                      /* V.17: the state of the bridge's first symbol */
     int32_t  marks;                   /* a switch by marks: its symbols still to begin, 0 none */
     int32_t  mcode;                   /* ... and the code it switches to */
@@ -436,15 +463,13 @@ typedef struct {
 void    hst_ftx_init(hst_ftx_t *t, int level, v32_getbit_fn getbit, void *user);
 /* (0.9.0, #51) the level from the next sample, as hst_ftx_init's */
 void    hst_ftx_set_level(hst_ftx_t *t, int level);
-/* from the next symbol: the Courier's training (HST_CR_*) at `code`: AB
- * (A B A B ... from A), CD (C D ... from C), A C C B, TRN, then data. The
- * GPC scrambler is not reset: each AB, CD and A C C B symbol's dibit (A 00,
- * B 01, C 11, D 10, the left digit first) is shifted into its register as
- * line bits, so TRN's scrambler carries on from them [REC]. Never V.17's.
- * hst_ftx_seg gives HST_SEG_S1, S2, ACCB, S3, then DATA */
+/* from the next symbol: HST's own training (HST_CR_*) at `code`: AB
+ * (A B A B ... from A), TRN, then data; the ones before the first data bit
+ * are the caller's (HST_ONES_N). Never V.17's. hst_ftx_seg gives
+ * HST_SEG_S1, S3, then DATA */
 void    hst_ftx_train_courier(hst_ftx_t *t, int code);
 /* from the next symbol: the training, long or short (under HST_LONG_V17
- * always V.17's long train), then data at `code` (2..6; outside, the
+ * always V.17's long train), then data at `code` (2..7; outside, the
  * nearest). The scrambler starts from zero; the pulses
  * already sent ring out under it. */
 void    hst_ftx_train(hst_ftx_t *t, int code, int long_form);
@@ -460,8 +485,8 @@ int     hst_ftx_seg(const hst_ftx_t *t);
  * called meanwhile (the caller has finished its frame first). The
  * scrambler, the differential encoder and the trellis encoder run on
  * through the change [OURS]; hst_ftx_in_data stays 1 throughout (no
- * retrain). Codes 3..6 both: outside data, or with code 2 on either side
- * (no trellis to carry on), the short training at new_code instead
+ * retrain). Codes 3..7 both: outside data, or with code 2 on either side
+ * (no trellis to carry on), the training at new_code instead
  * (outside data: the code the data will be sent at, as hst_ftx_train's) */
 #define HST_MARKS_SYMS 72
 void    hst_ftx_marks_switch(hst_ftx_t *t, int new_code);
@@ -526,7 +551,7 @@ int16_t hst_gf_tick(hst_gf_t *g, int16_t in);
  *          equaliser line and the points scaled; at most 4 such
  *          measures a training): AB may come louder or quieter than the rest
  *          (test_hst_fwd ab_loud, ab_sweep; Task 23e)
- *   DATA   at code 3..6, once more than 3 of the last 8 points are off the
+ *   DATA   at code 3..7, once more than 3 of the last 8 points are off the
  *          4 points: the rate's set through v32_vit_t; at code 2, the 4
  *          points, once S and S-bar are over. Either only when the error
  *          (before those 8) was under -14 dB, or the hold was reached. At
@@ -551,12 +576,12 @@ int16_t hst_gf_tick(hst_gf_t *g, int16_t in);
  *   UNLOCKED   in data mode the error over 256 symbols above the rate's
  *          lock threshold (lock_mse in hst_fwd.c: 1 dB under the noise
  *          floor of its hard decisions; the thresholds are -5.8, -12.8,
- *          -15.8, -19.0, -21.9 dB at codes 2..6) for HST_FRX_LOCK_SYMS
+ *          -15.8, -19.0, -21.9, -25.1 dB at codes 2..7) for HST_FRX_LOCK_SYMS
  *          symbols, the gain loop's freezes included
  *   TRAINFAIL  no data mode HST_FRX_TRAIN_SYMS symbols after the start
  *          (S1's rest, S2 and the long S3 are 3220 or so)
  * The data bits come descrambled (GPC), in the order sent (HST sends each
- * octet's LSB first); at code 3..6 V32_VDEPTH symbols late. The power the
+ * octet's LSB first); at code 3..7 V32_VDEPTH symbols late. The power the
  * carrier detect measures is the guard's output (560 Hz up), not 600-3000
  * Hz alone. The point scale: HST_FRX_U per signal space unit. */
 #include "qamrx.h"
@@ -605,7 +630,7 @@ typedef struct {
     hst_eqstore_t eq;                 /* to start the next training from, when valid */
     int32_t    state;                 /* HST_FRX_* */
     int32_t    listen;                /* the listening state AB falls back to */
-    int32_t    code;                  /* rate code in force, 2..6 */
+    int32_t    code;                  /* rate code in force, 2..7 */
     /* AB: 600 and 3000 Hz, a sample's phase from n40 (both repeat in 40 samples) */
     int32_t    n40;
     uint32_t   ph6;                   /* 600 Hz's phase */
@@ -619,7 +644,7 @@ typedef struct {
     /* training and data */
     int32_t    off;                   /* samples the carrier has been off */
     int64_t    pref;                  /* the signal's level (see NOCARRIER) */
-    int32_t    mlock;                 /* data mode: the error over 256 symbols */
+    int32_t    mlock;                 /* data mode: the error over 256 symbols, 2^24 = 0 dB */
     int32_t    bad;                   /* data symbols it has been poor (lock_mse) */
     int32_t    g;                     /* the data mode's gain on qamrx's input, Q14 */
     int64_t    pz, pz8, pzl;          /* the points' power, over 32, 8 and 128 symbols */
@@ -679,7 +704,7 @@ typedef struct {
 } hst_frx_t;
 
 void hst_frx_init(hst_frx_t *r);
-/* the rate code in force, 2..6 (outside, the nearest). In data mode a new
+/* the rate code in force, 2..7 (outside, the nearest). In data mode a new
  * one takes the next symbol, and the decoder starts again: the
  * V32_VDEPTH symbols in it are lost. A switch armed (hst_frx_arm_switch)
  * is off */
@@ -721,10 +746,10 @@ int32_t hst_frx_mse(const hst_frx_t *r);
 /* "Good" at a code (spec "Rate changes", [OURS]): hst_frx_mse under
  * hst_good_mse[code], our receiver's error on v32line 3 dB above the SNR at
  * which it gives a BER of 1e-5 at that code (make hst-thresh; the table in
- * docs/limits.md); codes 3..6, 0 at 0..2 */
-extern const int32_t hst_good_mse[7];
+ * docs/limits.md); codes 3..7, 0 at 0..2 */
+extern const int32_t hst_good_mse[8];
 /* 0x3R received (we asked and got the LNA; spec "Rate changes", [OURS]).
- * In data mode at code 3..6, new_code 3..6 and not the code in force:
+ * In data mode at code 3..7, new_code 3..7 and not the code in force:
  * armed. The decoder's ones at the code in force are watched for; after
  * HST_SW_ONES symbols of them in a row, where they end the last
  * V32_VDEPTH points are decoded again at new_code as well, and both codes
@@ -833,7 +858,10 @@ void hst_frx_arm_train(hst_frx_t *r, int code);
 enum { HST_XS_NONE = 0, HST_XS_CUT, HST_XS_GAP, HST_XS_WAIT };
 #define HST_ONES_N   160              /* samples of scrambled ones after each training of ours
                                          (48 symbols, V.17's segment 4) before the first data
-                                         bit: the far receiver enters data on them [OURS] */
+                                         bit: the far receiver enters data on them [OURS]. HST
+                                         itself has 16 symbols up to 9600 bit/s and 24 above
+                                         [IM]; the rest reads as an idle line */
+typedef char hst_ones_cover_24_symbols[(HST_ONES_N * 3 >= 24 * 10) ? 1 : -1];
 
 #define HST_REV_DRAIN_MS  100         /* a rate change by training (0x2R): our granting LNA
                                          drained, then this of ones, then the training. A Courier
@@ -966,7 +994,7 @@ enum {
                                          endpoint's frame finishing */
     HST_RC_ONES,                      /* ... between frames: ones, HST_REV_DRAIN_MS, then the training */
     HST_RC_MARKS,                     /* ... the switch by marks going out */
-    HST_RC_TRAIN,                     /* ... the short training at R going out (a retrain) */
+    HST_RC_TRAIN,                     /* ... the training at R going out (a retrain) */
     HST_RC_ASK,                       /* holding back: our 0x2R/0x3R asked, its LNA awaited */
     HST_RC_FOLLOW                     /* ... the holder's change: the forward receiver follows */
 };
@@ -987,11 +1015,12 @@ typedef struct {
                                          not _FWD_FULL), the level's (not _FULL_LEVEL); 0 both off.
                                          Not 0: ANS_HST runs the scheme ans_hst_ad (tick_ad) */
     hst_det_t     det;                /* ANS_HST_WAIT's detector; its receivers are the back channel's */
+    hst_btone_t   btone;              /* holding forward: the far end's tone for a training */
     hst_btx_t     btx;                /* holding the back channel (a reversal, Task 21) */
     hst_ftx_t     ftx;                /* the forward transmitter */
     hst_frx_t     frx;                /* holding the back channel: the forward receiver (Task 21) */
     hst_eqstore_t eq_fwd;             /* the forward receiver's equaliser across reversals (Task 21) */
-    int32_t       code;               /* the forward rate code in force, 2..6 */
+    int32_t       code;               /* the forward rate code in force, 2..7 */
     int32_t       next;               /* retraining: the code being trained to */
     int32_t       lane;               /* the back receiver whose bits we hand on: 0 (450), 1 (300) */
     int32_t       quiet;              /* samples without a back carrier (connected) */

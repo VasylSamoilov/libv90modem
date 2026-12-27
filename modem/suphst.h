@@ -21,7 +21,7 @@
 
 /* our HST level from the configured one (V90M_OPT_HST_FULL_LEVEL: full) */
 int     suphst_level(int level, int full);
-/* our forward channel's ceiling, a code (V90M_OPT_HST_FWD_FULL: 14400) */
+/* our forward channel's ceiling, a code (V90M_OPT_HST_FWD_FULL: 16800) */
 uint8_t suphst_fwd_cap(int full);
 
 /* the rules' state at a call's start in HST (ans_start_hst, _xid) */
@@ -62,7 +62,7 @@ int     suphst_up(hst_t *h);
 static inline int suphst_code_up(const hst_t *h)
 {
     int c;
-    for (c = h->code + 1; c <= 6 && c <= h->link.cap_up_code; c++) if (h->link.agreed_rates & (1u << c)) return c;
+    for (c = h->code + 1; c <= 7 && c <= h->link.cap_up_code; c++) if (h->link.agreed_rates & (1u << c)) return c;
     return 0;
 }
 /* holding back, each sample with no change pending: st the forward

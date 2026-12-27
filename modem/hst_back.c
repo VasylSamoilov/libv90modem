@@ -926,10 +926,65 @@ static void det_input(hst_det_t *d, int16_t x, int32_t n)
 /* (the receivers' band-pass alone reads xh: the moves keep its length, not
  * the high band's, and come every HST_DET_XL - HST_BBPF_N + 1 samples;
  * audit 2, HST-P2) */
-void hst_det_rx(hst_det_t *d, int16_t x)
+int hst_det_rx(hst_det_t *d, int16_t x)
 {
     det_input(d, x, HST_BBPF_N);
-    (void)det_band(d);
+    return det_band(d);
+}
+
+/* -------------------- the tone for a training -------------------- */
+
+/* the tone above and below the carrier, by lane, in turns of 1600 Hz */
+#define BT_HZ(hz) ((uint32_t)(hz) * 2684354u + (uint32_t)(hz) * 14u / 25u)
+static const uint32_t bt_dph[2][2] = {
+    { BT_HZ(450), BT_HZ(300) }, { BT_HZ(400), BT_HZ(300) }
+};
+
+void hst_btone_init(hst_btone_t *t, int lane)
+{
+    memset(t, 0, sizeof *t);
+    t->lane = lane;
+}
+
+int hst_btone_tick(hst_btone_t *t, int32_t y)
+{
+    int k, on = 0, loud;
+    int64_t pw;
+    if (y > 32767) y = 32767;
+    if (y < -32767) y = -32767;
+    t->pw += (int64_t)y * y;
+    for (k = 0; k < 2; k++) {
+        int32_t c, s;
+        sincos_q15(t->ph[k], &c, &s);
+        t->ph[k] += bt_dph[t->lane][k];
+        t->re[k] += y * c / 32768;
+        t->im[k] -= y * s / 32768;
+    }
+    if (++t->n < HST_BTONE_N / 2) return 0;
+    t->n = 0;
+    t->half ^= 1;
+    pw = t->pw + t->hpw;
+    t->hpw = t->pw;
+    t->pw = 0;
+    loud = pw > (int64_t)DET_ON_MS * HST_BTONE_N;
+    for (k = 0; k < 2; k++) {
+        /* a tone alone: the sum's square is N / 2 of the sum of squares. The
+         * turn since the block before, from the product of the two sums */
+        int32_t *run = &t->run[t->half][k], *pre = &t->pre[t->half][k], *pim = &t->pim[t->half][k];
+        int32_t re = t->re[k] + t->hre[k], im = t->im[k] + t->him[k];
+        int64_t e = (int64_t)re * re + (int64_t)im * im;
+        int64_t c = (int64_t)re * *pre + (int64_t)im * *pim;
+        int64_t s = (int64_t)im * *pre - (int64_t)re * *pim;
+        if (!loud || 5 * e < 4 * pw * (HST_BTONE_N / 2)) *run = 0;
+        else if (*run > 0 && c > (s < 0 ? -s : s)) ++*run;
+        else *run = 1;
+        if (*run >= HST_BTONE_RUN(t->lane)) on = 1;
+        *pre = re; *pim = im;
+        t->hre[k] = t->re[k]; t->him[k] = t->im[k];
+        t->re[k] = t->im[k] = 0;
+    }
+    if (on) hst_btone_init(t, t->lane);
+    return on;
 }
 
 int hst_det_tick(hst_det_t *d, int16_t x)

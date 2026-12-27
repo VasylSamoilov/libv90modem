@@ -42,8 +42,8 @@
  * loss, a mild loop, 25 ms, noise 30 dB under the signal), the receiver;
  * each case its own seeds. "No error" is in NB data bits from the 300th
  * (10^5: BER < 1e-5; 10^4 in the short set).
- *   acq_long      the long training at codes 2..6: data mode, no error
- *   acq_short     the short one (nothing stored) at codes 2..6: the same
+ *   acq_long      the long training at codes 2..7: data mode, no error
+ *   acq_short     the short one (nothing stored) at codes 2..7: the same
  *   acq_offset    the long one at 14400 with +-7 Hz and +-100 ppm
  *   stored_eq     a long training, its equaliser stored, 2 s of silence,
  *                 restored, a short training: the fast steps over before
@@ -75,7 +75,7 @@
  *   harsh_dropout 100 ms at 9600 on an 8-tap line with 16 dB of loss, at
  *                 +-7 Hz x +-100 ppm, 3 seeds each (1 in the short set):
  *                 every run recovered
- *   marks_switch  6 -> 5 and 4 -> 6 by marks (hst_ftx_marks_switch, the
+ *   marks_switch  6 -> 5, 4 -> 6, 6 -> 7, 7 -> 4 (hst_ftx_marks_switch, the
  *                 receiver armed by hst_frx_arm_switch) in data mode: data
  *                 mode kept, the new code, no bit lost outside the 72 mark
  *                 symbols (only ones between the data before and after)
@@ -88,7 +88,7 @@
  *                 data mode's gain within 1 dB of its value at 10 s, no
  *                 more errors in the last 20 s than in the first; the full
  *                 set, `test_hst_fwd long_drift` built with -DTEST_FULL
- *                 (make hst-drift; not a case): codes 3..6, 1 and 3 dB
+ *                 (make hst-drift; not a case): codes 3..7, 1 and 3 dB
  *                 over their SNR of BER 1e-5, 300 s each
  *   ab_loud       AB 4 dB over the rest of the training (codes 4, 6), then
  *                 the line 6.5 dB down in data mode: data mode kept, no error
@@ -98,9 +98,11 @@
  *                 training takes the level again)
  *   fast_paths    (Task 23c) v32_vit_step gives v32_vit_search's output, hard
  *                 decision, metrics and history on 50 000 random points a
- *                 code (3..6; near the points, ties, past the clamp); a
+ *                 code (3..7; near the points, ties, past the clamp); a
  *                 stopped transmitter's ticks give v32tx_tick's samples and
  *                 state, through trainings, stops and silence
+ *   error_mean    30 s of data at 14400 on a 28 dB line: hst_frx_mse within
+ *                 0.5 dB of the mean error of the points themselves
  *   courier_keq   a bench recording (test/data/hst_courier_keq.txt): a
  *                 Courier's short training and 9600 data after a reversal,
  *                 from the equaliser our caller kept: data mode not before
@@ -111,7 +113,7 @@
  *                 2..6: passes, the time to data mode, or how it failed
  *   thresholds    (`test_hst_fwd thresholds`, built with -DTEST_FULL: make
  *                 hst-thresh; not a case) the SNR of BER 1e-5 at codes
- *                 3..6 and the receiver's error there: hst_good_mse
+ *                 3..7 and the receiver's error there: hst_good_mse
  *   upshift       (`test_hst_fwd upshift`, -DTEST_FULL, make hst-thresh after
  *                 thresholds; not a case) the error at c - 1 and c on the
  *                 line where c is good, and how much of the time it is
@@ -1080,13 +1082,13 @@ static void acq_one(const char *what, int code, int long_form, double hz, double
 static void acq_long(void)
 {
     int code;
-    for (code = 2; code <= 6; code++) acq_one("acq_long", code, 1, 0, 0, 100u + (uint32_t)code);
+    for (code = 2; code <= 7; code++) acq_one("acq_long", code, 1, 0, 0, 100u + (uint32_t)code);
 }
 
 static void acq_short(void)
 {
     int code;
-    for (code = 2; code <= 6; code++) acq_one("acq_short", code, 0, 0, 0, 200u + (uint32_t)code);
+    for (code = 2; code <= 7; code++) acq_one("acq_short", code, 0, 0, 0, 200u + (uint32_t)code);
 }
 
 static void acq_offset(void)
@@ -1419,16 +1421,16 @@ static long errs_in(long off, long a, long b)
     return e;
 }
 
-/* Our transmitter switches 6 -> 5 and 4 -> 6 by marks in data mode, the
+/* Our transmitter switches 6 -> 5, 4 -> 6, 6 -> 7 and 7 -> 4 by marks in data mode, the
  * receiver armed for it: the receiver at the new code, never out of data
  * mode, and no bit lost outside the 72 mark symbols: the data before them
  * (from its 300th bit) and NB bits after them without error, and between
  * the two only ones, no more than the marks' bits */
 static void marks_switch(void)
 {
-    static const int from[2] = { 6, 4 }, to[2] = { 5, 6 };
+    static const int from[4] = { 6, 4, 6, 7 }, to[4] = { 5, 6, 7, 4 };
     int c;
-    for (c = 0; c < 2; c++) {
+    for (c = 0; c < 4; c++) {
         long d, n, offb, offa, eb = -1, ea = -1, gap = -1, zeros = 0, k;
         int left = 0;
         fdata(from[c], 1500u + (uint32_t)c, 4000);
@@ -1519,7 +1521,7 @@ static void marks_missed(void)
 }
 
 /* ---- long calls: the data mode's gain loop against the equaliser ----
- * Codes 3..6, each 1 dB over its SNR of BER 1e-5 (docs/limits.md: 13.5,
+ * Codes 3..7, each 1 dB over its SNR of BER 1e-5 (docs/limits.md: 13.5,
  * 16.5, 21.0, 23.5 dB) and 3 dB over it (hst_good_mse's level): a long
  * training on a 40 dB line, then the line's noise raised to the SNR, and
  * `secs` of data. From `win` s on, the gain (R.g) within 1 dB of its value
@@ -1586,9 +1588,9 @@ static void long_drift(void)
  * with the host's golden file) */
 static void long_drift_full(void)
 {
-    static const int snr10[7] = { 0, 0, 0, 135, 165, 210, 235 };
+    static const int snr10[8] = { 0, 0, 0, 135, 165, 210, 235, 265 };
     int code, lv;
-    for (code = 3; code <= 6; code++)
+    for (code = 3; code <= 7; code++)
         for (lv = 0; lv < 2; lv++)
             drift_one(code, snr10[code] + (lv ? 30 : 10), 300, 60, 2400u + 10u * (uint32_t)code + (uint32_t)lv);
 }
@@ -1597,7 +1599,7 @@ static void long_drift_full(void)
 #ifdef TEST_FULL
 /* ---- the thresholds of "good" (hst_good_mse; spec "Rate changes"):
  * `test_hst_fwd thresholds`, built with -DTEST_FULL (make hst-thresh).
- * Each code 3..6: a long training on a 40 dB line, then white noise added
+ * Each code 3..7: a long training on a 40 dB line, then white noise added
  * after the line to the SNR asked for (against the signal's power at the
  * receiver, over 0-4 kHz, as fline's), 1 s to settle, then TH_SEG s of
  * data; runs so (each its own seeds) until TH_NB data bits or TH_ERRS
@@ -1667,11 +1669,11 @@ static void th_point(int code, double snr, uint32_t seed, th_t *o)
 
 static void thresholds(void)
 {
-    static const double start[7] = { 0, 0, 0, 18.0, 21.5, 24.5, 28.0 };
+    static const double start[8] = { 0, 0, 0, 18.0, 21.5, 24.5, 28.0, 33.5 };
     int code;
-    printf("thresholds: BER against SNR at codes 3..6 (TH_NB %ld bits a point, TH_ERRS %ld, runs of TH_SEG %ld s)\n",
+    printf("thresholds: BER against SNR at codes 3..7 (TH_NB %ld bits a point, TH_ERRS %ld, runs of TH_SEG %ld s)\n",
            TH_NB, TH_ERRS, TH_SEG);
-    for (code = 3; code <= 6; code++) {
+    for (code = 3; code <= 7; code++) {
         th_t pt[64];
         int np = 0, fails = 0, hi = -1, lo = -1, i;
         double t, lb_hi, lb_lo, s5, m3 = 0, g;
@@ -1719,12 +1721,12 @@ static void thresholds(void)
 #define UP_BITS 400000L
 static void upshift(void)
 {
-    static const double up_snr[7] = { 0, 0, 0, 16.5, 19.5, 24.0, 26.5 };
+    static const double up_snr[8] = { 0, 0, 0, 16.5, 19.5, 24.0, 26.5, 29.5 };
     static const double over[4] = { 0, 1, 2, 4 };
     int c, k, run, j;
     printf("upshift: the receiver's error at codes c - 1 and c on the line where c is good (%d runs of %ld bits)\n",
            UP_RUNS, UP_BITS);
-    for (c = 3; c <= 6; c++) {
+    for (c = 3; c <= 7; c++) {
         double m[2];
         for (j = 0; j < 4; j++) {
             for (k = 0; k < 2; k++) {
@@ -1885,8 +1887,9 @@ static void fast_paths(void)
     static v32tx_t ref;
     src_t s = { 0x0badcafeu, 0 };
     long n, diff = 0, steps = 0, sdiff = 0, quiet = 0;
-    int rate, i, k;
-    for (rate = 1; rate <= 4; rate++) {
+    int code, i, k;
+    for (code = 3; code <= 7; code++) {
+        int rate = code == 7 ? V32_RATE_HST16800 : code - 2;
         v32_vit_init(&a, rate);
         v32_vit_init(&b, rate);
         for (n = 0; n < 50000; n++) {
@@ -1908,8 +1911,8 @@ static void fast_paths(void)
             steps++;
         }
     }
-    printf("fast_paths: v32_vit_step against v32_vit_search, codes 3..6: %ld steps, %ld different\n", steps, diff);
-    bound("v32_vit_step gives v32_vit_search's decisions, metrics and history", steps == 200000 && diff == 0);
+    printf("fast_paths: v32_vit_step against v32_vit_search, codes 3..7: %ld steps, %ld different\n", steps, diff);
+    bound("v32_vit_step gives v32_vit_search's decisions, metrics and history", steps == 250000 && diff == 0);
     /* the transmitter stopped and rung out: the same samples and state as
      * v32tx_tick's, through a training, a stop, silence and a training again */
     hst_ftx_init(&t, 3000, src_bit, &s);
@@ -2053,12 +2056,14 @@ static void ab_loud(void)
 
 
 #ifndef HST_PROFILE_BM
-/* The Courier's short training (hst_ftx_train_courier; the recording
- * report's "Forward channel", [REC]): AB 72 from A, CD 8 from C, A C C B,
- * TRN 189, data from symbol 273; the scrambler not reset but carried on
- * from the dibits of AB, CD and A C C B, so TRN descrambles to ones with
- * them as its history; and sim/hstcall's receiver (written from the
- * facts) reaches data on it at code 4 and decodes 4096 PRBS9 bits at 30 dB */
+/* HST's own training (hst_ftx_train_courier; hst-facts `Training`): AB
+ * 72 from A, TRN 200 symbols at codes 2 to 4 and 3096 at 5 and 6, data after
+ * it. TRN is scrambled ones from the scrambler's fixed start, which a shift
+ * register of the test's own makes here (the start's bits given oldest
+ * first), so its first 12 symbols are the C D C D C D C D A C C B of the
+ * recording [REC]; and sim/hstcall's receiver (written from the
+ * facts) reaches data on it at codes 4 to 6 and decodes 4096 PRBS9 bits at
+ * 30 dB */
 typedef struct { unsigned r; } cr_prbs_t;
 static int cr_prbs(void *u)
 {
@@ -2073,80 +2078,63 @@ static void train_courier(void)
     static hst_ftx_t t;
     static rec_t r;
     static hc_frx fr;
-    static const int accb[4] = { 0, 2, 2, 1 }, lab[4] = { 0, 1, 3, 2 };
-    src_t s = { 0x1357u, 0 };
-    cr_prbs_t pr = { 0x1FF };
-    int seg[5], len[5], k, i, bad_pt = 0, idle = 0, not_ones = 0, data_at = 273;
-    uint32_t reg = 0;
-    long n, nb = 0, checked = 0, err = 0, in_data = -1;
-    uint32_t nr = 12345u;
-    uint8_t h[16] = { 0 };
-    hst_ftx_init(&t, 3000, src_bit, &s);
-    hst_ftx_train_courier(&t, 4);
-    (void)run(&t, &s, &r, data_at + 8);
-    k = seg_runs(&r, seg, len);
-    printf("train_courier, code 4:");
-    for (i = 0; i < k; i++) printf(" %s %d", seg[i] == HST_SEG_DATA ? "data" : seg[i] == HST_SEG_S1 ? "S1" :
-                                   seg[i] == HST_SEG_S2 ? "S2" : seg[i] == HST_SEG_S3 ? "S3" :
-                                   seg[i] == HST_SEG_ACCB ? "ACCB" : "?", len[i]);
-    printf("; data from symbol %d\n", data_at);
-    CHECK_EQ_I(k, 5);
-    CHECK(k == 5 && seg[0] == HST_SEG_S1 && seg[1] == HST_SEG_S2 && seg[2] == HST_SEG_ACCB
-          && seg[3] == HST_SEG_S3 && seg[4] == HST_SEG_DATA);
-    CHECK_EQ_I(len[0], 72); CHECK_EQ_I(len[1], 8); CHECK_EQ_I(len[2], 4); CHECK_EQ_I(len[3], 189);
-    for (i = 0; i < data_at; i++) idle += r.calls[i] != 0;
-    CHECK_EQ_I(idle, 0);
-    CHECK_EQ_I(r.calls[data_at], 4);
-    /* the points: A B ... from A, C D ... from C, A C C B */
-    for (i = 0; i < 84; i++) {
-        int want = i < 72 ? (i & 1) : i < 80 ? 2 + (i & 1) : accb[i - 80];
-        bad_pt += state_of(&r, i) != want;
-    }
-    /* TRN through our own GPC descrambler, the first 84 symbols' dibits as
-     * its history (line bits) */
-    for (i = 0; i < 84; i++) {
-        int q = lab[state_of(&r, i) & 3];
-        reg = ((reg << 1) | (uint32_t)(q >> 1)) & 0x7FFFFFu;
-        reg = ((reg << 1) | (uint32_t)(q & 1)) & 0x7FFFFFu;
-    }
-    for (i = 84; i < data_at; i++) {
-        int st = state_of(&r, i), q, b;
-        if (st < 0) { not_ones++; continue; }
-        q = lab[st];
-        for (b = 1; b >= 0; b--) {
-            int in = (q >> b) & 1, out = in ^ (int)((reg >> 17) & 1) ^ (int)((reg >> 22) & 1);
-            reg = ((reg << 1) | (uint32_t)in) & 0x7FFFFFu;
-            not_ones += out != 1;
+    static const char scr0[] = "00001000110011101111100";   /* bit 23 back first */
+    static const int state[4] = { 0, 1, 3, 2 };             /* dibit 00 A, 01 B, 10 D, 11 C */
+    static const int rec12[12] = { 2, 3, 2, 3, 2, 3, 2, 3, 0, 2, 2, 1 };
+    int code;
+    for (code = 2; code <= 7; code++) {
+        src_t s = { 0x1357u, 0 };
+        cr_prbs_t pr = { 0x1FF };
+        int trn = code >= 5 ? 3096 : 200, data_at = 72 + trn, seg[5], len[5], k, i, bad_pt = 0, bad12 = 0, idle = 0;
+        int hist[23 + 2 * 3096];
+        long n, nb = 0, checked = 0, err = 0, in_data = -1;
+        uint32_t nr = 12345u;
+        uint8_t h[16] = { 0 };
+        hst_ftx_init(&t, 3000, src_bit, &s);
+        hst_ftx_train_courier(&t, code);
+        (void)run(&t, &s, &r, data_at + 8);
+        k = seg_runs(&r, seg, len);
+        CHECK_EQ_I(k, 3);
+        CHECK(k == 3 && seg[0] == HST_SEG_S1 && seg[1] == HST_SEG_S3 && seg[2] == HST_SEG_DATA);
+        CHECK_EQ_I(len[0], 72); CHECK_EQ_I(len[1], trn);
+        for (i = 0; i < data_at; i++) idle += r.calls[i] != 0;
+        CHECK_EQ_I(idle, 0);
+        CHECK_EQ_I(r.calls[data_at], code);
+        for (i = 0; i < 72; i++) bad_pt += state_of(&r, i) != (i & 1);
+        for (i = 0; i < 12; i++) bad12 += state_of(&r, 72 + i) != rec12[i];
+        for (i = 0; i < 23; i++) hist[i] = scr0[i] - '0';
+        for (i = 0; i < 2 * trn; i++) hist[23 + i] = 1 ^ hist[23 + i - 18] ^ hist[i];
+        for (i = 0; i < trn; i++) bad_pt += state_of(&r, 72 + i) != state[2 * hist[23 + 2 * i] + hist[24 + 2 * i]];
+        printf("train_courier, code %d: AB %d, TRN %d, data from symbol %d; points wrong %d, of the recorded 12 %d",
+               code, len[0], len[1], data_at, bad_pt, bad12);
+        CHECK_EQ_I(bad_pt, 0);
+        CHECK_EQ_I(bad12, 0);
+        if (code < 4) { printf("\n"); continue; }
+        /* hc_frx (sim/hstcall, its AB criterion 20 ms) on it at 30 dB */
+        hst_ftx_init(&t, 3000, cr_prbs, &pr);
+        hst_ftx_train_courier(&t, code);
+        hc_frx_init(&fr, code);
+        hc_frx_ab_ms(&fr, 20);
+        for (n = 0; n < 5 * FS && checked < 4096; n++) {
+            double x = hst_ftx_tick(&t), u1, u2;
+            int j, nbits;
+            nr = nr * 1664525u + 1013904223u; u1 = ((nr >> 8) + 0.5) / 16777216.0;
+            nr = nr * 1664525u + 1013904223u; u2 = ((nr >> 8) + 0.5) / 16777216.0;
+            x += 3000.0 / 31.6227766 * sqrt(-2 * log(u1)) * cos(2 * PI * u2);
+            nbits = hc_frx_tick(&fr, x);
+            if (in_data < 0 && hc_frx_state(&fr) == HC_FRX_DATA) in_data = n;
+            for (j = 0; j < nbits; j++) {
+                int b = fr.bits[j], m;
+                for (m = 15; m > 0; m--) h[m] = h[m - 1];
+                h[0] = (uint8_t)b;
+                if (++nb > 300 && checked < 4096) { checked++; if (b != (h[9] ^ h[5])) err++; }
+            }
         }
+        printf("; sim/hstcall's receiver: %ld PRBS bits, %ld wrong\n", checked, err);
+        CHECK(in_data > 0);
+        CHECK_EQ_I(checked, 4096);
+        CHECK_EQ_I(err, 0);
     }
-    printf("train_courier: the points (%d wrong); TRN descrambled with that history: %d bits not ones\n", bad_pt, not_ones);
-    CHECK_EQ_I(bad_pt, 0);
-    CHECK_EQ_I(not_ones, 0);
-    /* hc_frx (sim/hstcall, code 4, its AB criterion 20 ms) on it at 30 dB */
-    hst_ftx_init(&t, 3000, cr_prbs, &pr);
-    hst_ftx_train_courier(&t, 4);
-    hc_frx_init(&fr, 4);
-    hc_frx_ab_ms(&fr, 20);
-    for (n = 0; n < 4 * FS && checked < 4096; n++) {
-        double x = hst_ftx_tick(&t), u1, u2;
-        int j, nbits;
-        nr = nr * 1664525u + 1013904223u; u1 = ((nr >> 8) + 0.5) / 16777216.0;
-        nr = nr * 1664525u + 1013904223u; u2 = ((nr >> 8) + 0.5) / 16777216.0;
-        x += 3000.0 / 31.6227766 * sqrt(-2 * log(u1)) * cos(2 * PI * u2);
-        nbits = hc_frx_tick(&fr, x);
-        if (in_data < 0 && hc_frx_state(&fr) == HC_FRX_DATA) in_data = n;
-        for (j = 0; j < nbits; j++) {
-            int b = fr.bits[j], m;
-            for (m = 15; m > 0; m--) h[m] = h[m - 1];
-            h[0] = (uint8_t)b;
-            if (++nb > 300) { checked++; if (b != (h[9] ^ h[5])) err++; }
-        }
-    }
-    printf("train_courier: sim/hstcall's receiver in data after %ld samples; %ld PRBS bits checked, %ld wrong\n",
-           in_data, checked, err);
-    CHECK(in_data > 0);
-    CHECK_EQ_I(checked, 4096);
-    CHECK_EQ_I(err, 0);
 }
 
 /* A Courier's short training and 9600 data after a reversal, heard by our
@@ -2212,6 +2200,29 @@ static void courier_keq(void)
     bound("data mode held to the end", data_at >= 0 && lost_at < 0);
     bound("the error at the end under -20 dB", hst_frx_state(&R) == HST_FRX_DATA && R.mse < 655);
 }
+
+/* the receiver's error, that the lock and the rate policy read, against the
+ * mean of the squared distances of the points from their decisions (R.err
+ * over R.sig, fine enough to have no rounding of its own here), over the last
+ * 10 s of 30 s of data on a line of 28 dB */
+static void error_mean(void)
+{
+    double m = 0, d = 0, md, dd;
+    long n, k = 0;
+    fsnr = 40;
+    fdata(6, 2901u, 20000);
+    fsnr = 30;
+    L.ch.cfg.us_noise_dbfs = fsig_dbm0() - 28 - 3.17;
+    for (n = 0; n < 30L * FS && hst_frx_state(&R) == HST_FRX_DATA; n++) {
+        ftick();
+        if (n < 20L * FS) continue;
+        m += hst_frx_mse(&R) / 65536.0; d += (double)R.err / R.sig; k++;
+    }
+    md = 10 * log10(m / (k ? k : 1) + 1e-12); dd = 10 * log10(d / (k ? k : 1) + 1e-12);
+    printf("error_mean: the receiver's error %.1f dB, the points' %.1f dB\n", md, dd);
+    bound("data mode kept", n == 30L * FS);
+    bound("within 0.5 dB of each other", fabs(md - dd) < 0.5);
+}
 #endif
 
 int main(int argc, char **argv)
@@ -2253,7 +2264,7 @@ int main(int argc, char **argv)
         return 2;
 #endif
     }
-    only = t_case_arg(argc, argv, 28);
+    only = t_case_arg(argc, argv, 29);
 #endif
     verbose = getenv("HST_VERBOSE") != NULL;
     if (T_CASE(only, 1)) pulse_points();
@@ -2290,6 +2301,7 @@ int main(int argc, char **argv)
     if (T_CASE(only, 26)) fast_paths();
     if (T_CASE(only, 27)) train_courier();
     if (T_CASE(only, 28)) courier_keq();
+    if (T_CASE(only, 29)) error_mean();
 #endif
     T_REPORT("test_hst_fwd");
 }

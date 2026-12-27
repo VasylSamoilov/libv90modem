@@ -292,15 +292,30 @@ them.
 while its carrier stays good: it answers no poll, neither modem sees
 anything to repair, and after `n400` polls the link ends. With the modem
 at hand, the endpoint has it retrain first: after 3 polls in a row without
-any answer (some 4 s with the defaults), data mode up and our own receiver
-not lost. That takes `v90m_ec_tick_modem` in the place of `v90m_ec_tick`
+any answer (some 4 s with the defaults), or 2 (3 s) where the far end goes on
+sending good frames, data mode up and our own receiver not lost. That takes `v90m_ec_tick_modem` in the place of `v90m_ec_tick`
 (an endpoint linked with `v90m_ec_link_hst` needs no change), and both
 calls above. `v90m_get_restarts` gives the cause as `V90M_CAUSE_EC_SILENT`.
 At most 2 such retrains, forgotten after a minute of data with the polls
 answered; then, or when the modem refuses (`v90m_retrain`'s limits, or a
 modulation without one), `n400` ends the link. Not asked for: a far end
 that answers but acknowledges nothing ("Bounded waits"), one that is busy,
-MNP, or `n400` of 3 or less.
+or `n400` of 3 or less.
+
+**A link that lives on repeats.** A receiver out of step can still read a few
+frames: the polls are answered, REJs come, and next to nothing gets through.
+The endpoint asks for the same retrain, with the same cause and limits, when
+recoveries fill more than three quarters of the time: a level rises by the
+time spent in recovery, falls by three times the rest, and the retrain comes
+at eight full windows and T401s (12 s at 33600 bit/s, 62 s at 2400). A
+recovery of ours lasts from the last acknowledgement before a frame is sent
+again until all that was sent then is acknowledged. LAPM watches the far
+end's frames too, by the time a REJ of ours is open. MNP also asks when one
+LT has been sent again `mnp.n400` - 2 times. In simulated links at 33600 and
+2400 bit/s nothing is asked for at bit error rates up to 3e-5 in 20 minutes,
+nor after single bursts of up to 1 s; at 33600 bit/s and 1e-5 not once in 20
+hours, also where the far end sends no REJ; half of the eight would be
+reached there once or twice an hour.
 
 **The end.** `v90m_ec_release` is orderly (DISC, then wait for UA);
 `v90m_ec_abort` stops without a word when the line is gone, in every
@@ -343,6 +358,14 @@ or a frame, a later LR cannot change the protocol. This choice is
 independent of `cfg.fallback`, which controls uncorrected start-stop
 operation at T400.
 
+Calling, `v90m_ec_set_mnp_call(ec, V90M_MNP_CALL_AFTER)` asks for MNP with
+an LR of our own when T400 ends and the far end has shown no V.42
+(7.2.1.2 leaves this to the originator); `V90M_MNP_CALL_DIRECT` does so at
+once and looks for no V.42. The LR goes out in start-stop, up to three
+times. A reply LR gives MNP, an LD ends the link, and with no reply
+`cfg.fallback` decides between start-stop with what has arrived and
+`V90M_EC_R_NO_EC`. Set `cfg.mnp.enable = 1` and call it after each reset.
+
 Breaks are LNs (types 1 to 3, the three `V90M_BRK_*`); `v90m_ec_release`
 sends LD 255 and the state is `V90M_EC_DISCONNECTED` at once: keep the bits
 moving until `v90m_ec_tx_busy` is 0.
@@ -374,13 +397,18 @@ moving until `v90m_ec_tx_busy` is 0.
   first octets: an LR begun in the last ~165 ms before T400 at 300 bit/s
   falls to start-stop.
 - *The start-stop FCS.* The FCS of framing mode 2 (its initial value and
-  octet order) is not given by any public text; the code takes CRC-16/ARC
-  (initial 0, low octet first) and the test peer was written from the same
-  reading, so nothing here verifies it. No recording of an MNP-only caller
-  exists yet: if the reading is wrong, a mode 2 LR is dropped as a bad
-  frame and the call falls back to start-stop without error control
+  octet order) is not given by the text; the code takes CRC-16/ARC
+  (initial 0, low octet first), as the framing code of a U.S. Robotics
+  modem does. No recording of an MNP-only caller exists yet
   ([limits.md](limits.md), "Not checked against a specification"). HST
   calls are not affected (MNP in HDLC, mode 3).
+- *Repeats.* An LA with an unchanged N(R) starts a retransmission
+  (A.7.3.5 a); one that comes while that retransmission is still going out
+  is met by it. From the third retransmission in a row on, no new LT follows
+  until all are acknowledged and one round trip has passed: the far end
+  answers each LT it already has with such an LA, and repeats would feed
+  themselves otherwise. N400 counts how often one LT is sent again
+  (A.7.3.6). HST goes back once for each N(R).
 - *Bounded waits.* As LAPM's: `mnp.n400` go-backs and T401 recoveries with
   N(R) not moving end the link (`V90M_EC_R_N400`), and so do `mnp.n400`
   retransmissions of our LN, on T401 or on an LNA with the wrong N(RA). Not
@@ -388,11 +416,12 @@ moving until `v90m_ec_tx_busy` is 0.
   (as LAPM's RNR), and on an HST call a T401 that runs out while an
   attention holds our LTs (at most 12 s). MNP has no inactivity timer: a
   far end gone silent with nothing of ours outstanding gets an LA every 3 s
-  (T404; 7 s below 2400 bit/s) for ever, and the modem's loss of carrier is
+  (T404; 7 s below 2400 bit/s, and below 1200, for which the table has no
+  value, longer in proportion) for ever, and the modem's loss of carrier is
   what ends the call.
 
 **Memory.** At most `V90M_EC_MEM_SIZE` (56 KiB; `v90m_ec_mem_size()` gives
-the exact size, 54896 octets on x86-64, 54652 on i386 and 32-bit ARM).
+the exact size, 54920 octets on x86-64, 54676 on i386 and 32-bit ARM).
 
 More on the V.42 code, the compression and the readings taken where the
 Recommendations leave a choice: `v42/README.md`.
@@ -412,7 +441,7 @@ Events must be at least 400 ms apart within a window of three T401 periods
 plus 500 ms, with a minimum window of 3.5 s. Busy indications, zero credit,
 HST attention holds and line stops interrupt the observation.
 
-HST uses its own short training after two T401 periods without an ACK.
+HST uses its own training after two T401 periods without an ACK.
 The supervisor reports HST stalls and leaves frame sizes alone so the
 two recovery mechanisms do not compete.
 

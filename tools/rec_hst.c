@@ -151,7 +151,7 @@ int main(int argc, char **argv)
     lc.far_db = lc.c_far_db = 300; lc.noise_a_dbm0 = lc.noise_c_dbm0 = noise;
     lc.freq_offset = 1; lc.ppm = 30; lc.seed = (uint32_t)seed;
     v32line_init(&L, &lc);
-    hstcall_defaults(&hc);
+    hstcall_defaults(&hc); hc.short_ab = 1;
     hc.level_dbm0 = (int)lrint(back + lc.loss_db);
     hc.back_bps = hc.start_bps = bps;
     if (rev) hc.rev_backlog = 64;

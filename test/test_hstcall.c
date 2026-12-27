@@ -394,7 +394,7 @@ static void fwd_from_ours_one(int code, double hz, double ppm, uint32_t seed)
 static void fwd_from_ours(void)
 {
     int code;
-    for (code = 2; code <= 6; code++) fwd_from_ours_one(code, 0, 0, 30u + (uint32_t)code);
+    for (code = 2; code <= 7; code++) fwd_from_ours_one(code, 0, 0, 30u + (uint32_t)code);
     fwd_from_ours_one(6, 7, 100, 37u);
     fwd_from_ours_one(6, -7, -100, 38u);
 }
@@ -453,7 +453,7 @@ static void fwd_to_ours_one(const char *what, int code, int long_form, int v17, 
 static void fwd_to_ours(void)
 {
     int code;
-    for (code = 2; code <= 6; code++) fwd_to_ours_one("long", code, 1, 0, 0, 40u + (uint32_t)code);
+    for (code = 2; code <= 7; code++) fwd_to_ours_one("long", code, 1, 0, 0, 40u + (uint32_t)code);
     fwd_to_ours_one("short", 6, 0, 0, 0, 47u);
     fwd_to_ours_one("V.17", 3, 1, 1, 0, 48u);
     fwd_to_ours_one("V.17", 6, 1, 1, 0, 49u);
@@ -875,7 +875,7 @@ static void ans_init(ans_t *a)
     hst_brx_init(&a->b450, 450);
     hst_brx_init(&a->b300, 300);
     memset(&m, 0, sizeof m);
-    m.originator = 0; m.framing = 3; m.c0 = 1; m.c0_flags = 1; m.c0_rates = 0x7C;
+    m.originator = 0; m.framing = 3; m.c0 = 1; m.c0_flags = 7; m.c0_rates = 0x7C;
     m.layout_rx_any = 1; m.t401_ms = 3000; m.n400 = 15; m.seed = 99u;
     mnppeer_init(&a->m, &m);
     a->lna_done = -1; a->my_ln = -1;

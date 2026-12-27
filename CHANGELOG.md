@@ -76,6 +76,54 @@ V.42:
   count that ends the link (N400) goes on over such retrains as before. Seen in
   a call log; the fix is tried in simulation only.
 
+V.42 and MNP:
+
+- Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
+  the far end has no V.42 or at once. Class 5 then works calling as well.
+- MNP: T401 is 1 s longer, for the round trip of V.42 Table A.9. It ran out
+  before an acknowledgement that a USR Courier I-Modem sends every 1.85 s.
+- V.42 and MNP with `v90m_ec_tick_modem`: a link that lives but sends nearly
+  everything again asks for a retrain (`V90M_CAUSE_EC_SILENT`), as a far end
+  that answers no polls does; that one is asked for after 2 polls (3 s) in the
+  place of 3 where the far end goes on sending frames. Simulation only.
+- Fixed: V.42 went on sending blocks twice for the rest of a call, with a far
+  end that answers a repeated block with REJ, once a few had been repeated.
+- Fixed: `rx_frames_bad` was 1 in many calls without any bad frame: the end of
+  the answering modem's detection pattern was read as a broken frame.
+- Fixed: MNP, except with HST, went on sending blocks again after one lost
+  block on a line with delay, at a fraction of the speed or until the link
+  dropped.
+- `v90m_ec_mem_size()` is 24 octets more, under `V90M_EC_MEM_SIZE` as before.
+
+HST:
+
+- HST: after a rate change by marks our LA was sent a second time, which asks
+  a far end that keeps V.42 A.7.3.5 a) to send its blocks again. It is now
+  repeated only after a change that stopped a channel.
+- HST on the slow channel: a block taken before that came again drew an LA
+  at once, which sent the far end back again, without end. That LA now waits
+  for the next new block, or until no block has come for the time of the
+  longest one received.
+- HST: `rx_frames_bad` counted a frame at the switch from V.22bis and at a
+  reversal, where the bits of one channel ran into those of the next.
+- HST's back channel ran at 450 bit/s with a far end that asks for 300:
+  the wrong flag of its HST parameter was read. `v90m_hst_info`'s flags: bit 2
+  is 450 bit/s, clear 300; bit 3 has no meaning.
+- HST: a key repeated at the far end came late: the frames that repeat
+  the last short data (first octet `xC`, `xD`) were dropped as broken.
+- HST's training is a Courier's in every call and at every rate:
+  1.3 s at 12000 and 14400 (it was 0.1 to 0.2 s after the first), 0.1 s at 9600
+  and below.
+- HST at 16800 bit/s, both ways, asked for on a line of about 30 dB of
+  SNR or better, only with `V90M_OPT_HST_FWD_FULL`; without it nothing changes.
+  The points were read in a real modem's firmware; simulation and own answerer only.
+- HST holding the fast channel answers the far end's 100 ms tone on the
+  slow channel, a request for a training without a frame, with the training at
+  the rate in force; it is a retrain of the far end's in `v90m_get_restarts`.
+- HST's receiver took its error as higher than it was, by some 4 dB on
+  a 28 dB line at 14400: a rounding in its average. The far end is asked for
+  12000 and 14400 on lines up to 3 dB worse than before.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

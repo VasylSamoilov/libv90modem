@@ -1837,11 +1837,21 @@ void   v90m_ec_line_stopped(v90m_ec_t *e) { if (e) v42ec_line_stopped(&e->e); }
 void   v90m_ec_line_restored(v90m_ec_t *e) { if (e) v42ec_line_restored(&e->e); }
 int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)
 {
-    if (!e || !e->e.cfg.mnp.enable || (enable != 0 && enable != 1)
+    if (!e || (!e->e.cfg.mnp.enable && !e->e.mnp_orig) || (enable != 0 && enable != 1)
         || (enable && e->e.cfg.comp_policy == V42COMP_NEVER)) return V90M_EINVAL;
     if (e->e.tx_seen || e->e.protocol == V42EC_PROTO_MNP ||
         (e->e.state != V42EC_DETECT && e->e.state != V42EC_ESTABLISH)) return V90M_ESTATE;
     e->e.mnp5_enabled = (uint8_t)enable;
+    return V90M_OK;
+}
+
+int v90m_ec_set_mnp_call(v90m_ec_t *e, int mode)
+{
+    if (!e || !e->e.hst_orig || mode < V90M_MNP_CALL_OFF || mode > V90M_MNP_CALL_DIRECT) return V90M_EINVAL;
+    if (e->e.tx_seen || e->e.state != V42EC_DETECT) return V90M_ESTATE;
+    e->e.mnp_orig = (uint8_t)mode;
+    e->e.t400 = mode == V90M_MNP_CALL_DIRECT ? 1 : e->e.cfg.t400_ms > 0 ? e->e.cfg.t400_ms : V42EC_T400_DEFAULT_MS;
+    if (mode == V90M_MNP_CALL_OFF) e->e.mnp5_enabled = 0;
     return V90M_OK;
 }
 

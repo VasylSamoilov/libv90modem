@@ -378,10 +378,10 @@ static void hst_call(void)
     lc.mulaw = 1; lc.loss_db = 6; lc.delay = 200; lc.near_db = 20; lc.c_near_db = 20; lc.far_db = lc.c_far_db = 300;
     lc.noise_a_dbm0 = -60; lc.noise_c_dbm0 = -60; lc.seed = 5;
     v32line_init(&HL, &lc);
-    hstcall_defaults(&hc);
+    hstcall_defaults(&hc); hc.short_ab = 1;
     hstcall_init(&HCK, &hc);
     memset(&mc, 0, sizeof mc);
-    mc.originator = 0; mc.framing = 3; mc.c0 = 1; mc.c0_flags = 1; mc.c0_rates = 0x7C;
+    mc.originator = 0; mc.framing = 3; mc.c0 = 1; mc.c0_flags = 7; mc.c0_rates = 0x7C;
     mc.layout_rx_any = 1; mc.t401_ms = 3000; mc.n400 = 15; mc.seed = 99u;
     mnppeer_init(&HM, &mc);
     memset(&ac, 0, sizeof ac);

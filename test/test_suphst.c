@@ -53,7 +53,7 @@ static void begin(const char *name, int code, unsigned rates, int cap_up, int32_
     h.link.agreed_rates = (uint8_t)rates;
     h.link.cap_up_code = (uint8_t)cap_up;
     h.frx.state = HST_FRX_DATA;
-    h.frx.mlock = mse;
+    h.frx.mlock = mse * 256;
     suphst_start(&h);
 }
 
@@ -80,7 +80,7 @@ static void level_cap(void)
     CHECK_EQ_I(suphst_level(2001, 0), 1000);
     CHECK_EQ_I(suphst_fwd_cap(0), HST_FWD_MAX_CODE);
     CHECK_EQ_I(HST_FWD_MAX_CODE, 4);
-    CHECK_EQ_I(suphst_fwd_cap(1), 6);
+    CHECK_EQ_I(suphst_fwd_cap(1), 7);
 }
 
 static void up(void)
@@ -99,7 +99,7 @@ static void up(void)
         int dec = 0;
         for (k = 1; k <= MS(30000) && !dec; k++) {
             /* bad for 11 ms in each 100: 89 % of the ms good */
-            h.frx.mlock = (k / 8) % 100 < 11 ? hst_good_mse[5] : hst_good_mse[5] - 1;
+            h.frx.mlock = (k / 8) % 100 < 11 ? hst_good_mse[5] * 256 : hst_good_mse[5] * 256 - 1;
             suphst_clock(&h);
             dec = suphst_back(&h, HST_FRX_DATA, 0);
         }

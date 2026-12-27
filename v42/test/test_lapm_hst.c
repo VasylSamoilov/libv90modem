@@ -9,7 +9,7 @@
  *   not_allowed     the 43-octet response of 0.7 (V.42 bis), no set
  *   no_common_rate  theirs 0x0C with 0x7C, theirs 0xFC with 0x0C: 0.7's
  *   flags_no_hst    their flags without bit 0: 0.7's
- *   flags, rates    0x09 -> 0x09, 0x1F -> 0x0F; offer 0x3C -> 0x3C
+ *   flags, rates    0x03 -> 0x03, 0x1F -> 0x07; offer 0x3C -> 0x3C
  *   no_f1           their set without 0xF1: ours without it, 35 octets
  *   other_sets      "HSX", 0xC0 inside the V.44 set, 0xC0 of PL 1: no set;
  *                   the HST set and a V.44 one: ours, no V.44
@@ -126,13 +126,13 @@ static void flags_no_hst(void)
 
 static void flags_rates(void)
 {
-    uint8_t u[] = { 0xFF, 0xFF, 0x03, 'H', 'S', 'T', 0xC0, 0x02, 0x09, 0xFC, 0xF1, 0x01, 0x06 };
-    int f9, f1f, r3c;
-    ep(0x7C); (void)xid(u, (int)sizeof u); f9 = L.hst_ours.flags;
+    uint8_t u[] = { 0xFF, 0xFF, 0x03, 'H', 'S', 'T', 0xC0, 0x02, 0x03, 0xFC, 0xF1, 0x01, 0x06 };
+    int f3, f1f, r3c;
+    ep(0x7C); (void)xid(u, (int)sizeof u); f3 = L.hst_ours.flags;
     u[8] = 0x1F; ep(0x7C); (void)xid(u, (int)sizeof u); f1f = L.hst_ours.flags;
     ep(0x3C); (void)xid(NULL, -1); r3c = L.hst_ours.rates;
-    CHECK_EQ_I(f9, 0x09); CHECK_EQ_I(f1f, 0x0F); CHECK_EQ_I(r3c, 0x3C);
-    printf("flags, rates: 0x09 -> 0x%02X, 0x1F -> 0x%02X; offer 0x3C -> 0x%02X\n", f9, f1f, r3c);
+    CHECK_EQ_I(f3, 0x03); CHECK_EQ_I(f1f, 0x07); CHECK_EQ_I(r3c, 0x3C);
+    printf("flags, rates: 0x03 -> 0x%02X, 0x1F -> 0x%02X; offer 0x3C -> 0x%02X\n", f3, f1f, r3c);
 }
 
 static void no_f1(void)

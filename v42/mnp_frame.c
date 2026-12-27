@@ -520,12 +520,12 @@ int mnp_lr_merge(const mnp_lr_t *ours, const mnp_lr_t *theirs, int hst_profile, 
         reply->have_opt = 1;
         reply->opt = (ours->have_opt ? ours->opt : 0) & theirs->opt & 3;
     }
-    /* USR's 0xC0: HST needs bit 0 from both, 300 if either asks, the
-     * rates in common less 16800 (`LR and 0xC0`) */
+    /* 0xC0: HST needs bit 0 from both ends, the back channel at 450
+     * bit/s needs bit 2 from both; the rates are those in common
+     * (`LR and 0xC0`) */
     if (hst_profile && ours->have_c0 && theirs->have_c0 && (theirs->c0_flags & MNP_C0_HST)) {
         reply->have_c0 = 1;
-        reply->c0_flags = (uint8_t)((ours->c0_flags & theirs->c0_flags & MNP_C0_HST)
-                                    | ((ours->c0_flags | theirs->c0_flags) & MNP_C0_BACK300));
+        reply->c0_flags = (uint8_t)(ours->c0_flags & theirs->c0_flags & MNP_C0_FLAGS);
         reply->c0_rates = (uint8_t)(ours->c0_rates & theirs->c0_rates & MNP_C0_RATES);
     }
     if (reply->framing < 2 || reply->k < 1 || reply->n401 < 1) return -1;

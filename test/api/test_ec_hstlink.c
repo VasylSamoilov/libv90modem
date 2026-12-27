@@ -507,7 +507,7 @@ static void hst_offered_now(void)
 
 
 /* v90m_ec_get_hst_info on the LR path (0.8.0): an HST call of sim/hstcall's
- * defaults (its LR with 0xC0 flags 0x01, rates 0x7C), straight onto our
+ * defaults (its LR with 0xC0 flags 0x07, rates 0x7C), straight onto our
  * samples, the documented host; the info once MNP is agreed */
 static hstcall_t HC;
 static void info_lr(void)
@@ -518,7 +518,7 @@ static void info_lr(void)
     int16_t x = 0;
     now_ms = 0;
     ans_init(a, V90M_MOD_V22 | V90M_MOD_V21 | V90M_MOD_HST, 1, 0);
-    hstcall_defaults(&hc);
+    hstcall_defaults(&hc); hc.short_ab = 1;
     hstcall_init(&HC, &hc);
     memset(&i, 0, sizeof i);
     while (now_ms < 20000) {
@@ -537,8 +537,8 @@ static void info_lr(void)
     printf("info_lr: an LR-path HST call: via %d, theirs 0x%02X / 0x%02X f1 %d, ours 0x%02X / 0x%02X f1 %d, trigger %d (%ld ms)\n",
            i.via, i.their_flags, i.their_rates, i.their_f1, i.our_flags, i.our_rates, i.our_f1, i.trigger, now_ms);
     CHECK_EQ_I(i.via, V90M_HST_VIA_LR);
-    CHECK_EQ_I(i.their_flags, 0x01); CHECK_EQ_I(i.their_rates, 0x7C);
-    CHECK_EQ_I(i.our_flags, 0x01); CHECK_EQ_I(i.our_rates, 0x7C);
+    CHECK_EQ_I(i.their_flags, 0x07); CHECK_EQ_I(i.their_rates, 0x7C);
+    CHECK_EQ_I(i.our_flags, 0x07); CHECK_EQ_I(i.our_rates, 0x7C);
     CHECK_EQ_I(i.their_f1, -1); CHECK_EQ_I(i.our_f1, -1);
     CHECK_EQ_I(i.trigger, V90M_HST_BY_NONE);
     v90m_destroy(a->m);

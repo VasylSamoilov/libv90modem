@@ -142,6 +142,8 @@ enum {
  * over 750 ms), and hardware answerers wait longer for it. A caller with
  * no error control gets start-stop this much later. [OURS] */
 #define V42EC_T400_ANS_MS 3000
+/* T400 with cfg.t400_ms 0 (V.42 9.1.1) */
+#define V42EC_T400_DEFAULT_MS 750
 #define V42EC_T400_LR_HOLD_MS 2000
 
 /* HST link (hst_link.h), state HST_LINK_ON: with no LR, the endpoint ends
@@ -178,6 +180,9 @@ typedef struct {
 
 /* the protocol detection chose: none yet, LAPM (an ODP, flags or a frame
  * that is not an LR), MNP (an LR) or start-stop */
+/* the originator's MNP (v42ec_t.mnp_orig): not asked for, after a detection
+ * phase without an ADP, or at once in the place of the detection phase */
+enum { V42EC_MNP_ORIG_OFF = 0, V42EC_MNP_ORIG_AFTER, V42EC_MNP_ORIG_DIRECT };
 enum { V42EC_PROTO_NONE = 0, V42EC_PROTO_LAPM, V42EC_PROTO_MNP, V42EC_PROTO_ASYNC };
 
 /* the compression procedure in use on the connection */
@@ -279,6 +284,14 @@ typedef struct v42ec {
      * forgotten (in what stop_cut took as an int: no size change) */
     uint8_t  silent_asks;
     uint16_t silent_ms;
+    uint32_t poll_good;      /* the good frames in, as the second poll went out */
+    /* frames lost all the time (v42ec_want_retrain): the frames sent again
+     * so far, whether a recovery is under way and the V(A) that ends it, the
+     * last V(A) and the ms since it moved, and the two levels in ms, 0 our
+     * frames, 1 the far end's */
+    uint32_t loss_retx;
+    uint8_t  loss_on, loss_end, loss_va;
+    int32_t  loss_still, loss_ms[2];
     unsigned long stop_frames;
 
     int protocol;            /* V42EC_PROTO_* */
@@ -291,7 +304,8 @@ typedef struct v42ec {
     union { mnp2_rx_t hunt2; v42watch_t watch; } phase;
     int tx_bps, rx_bps;      /* v42ec_set_rates; 0 = not given */
     uint8_t watch_live;       /* phase.watch initialized, kept through disconnect */
-    uint8_t mnp5_enabled;        /* ordinary MNP answer, off after reset */
+    uint8_t mnp5_enabled;        /* ordinary MNP, off after reset */
+    uint8_t mnp_orig;            /* originator: V42EC_MNP_ORIG_*, off after reset */
     uint8_t t400_held;           /* One hold for an incomplete LR or ODP, never both. */
     /* (in the octet after t400_held: no size change) answerer
      * establishing on flags alone, before LAPM's first frame: 1, an ODP
@@ -396,16 +410,36 @@ void   v42ec_line_stopped(v42ec_t *e);
 void   v42ec_line_restored(v42ec_t *e);
 /* The far end has gone deaf, or we have, with the line still up: a
  * connected LAPM link whose last V42EC_SILENT_POLLS polls (8.4.8) got no
- * answer at all, some 4 s after the first frame left unacknowledged; polls
- * from before a stop of the line, whoever began it, do not count. A
+ * answer at all, some 4 s after the first frame left unacknowledged, or
+ * V42EC_SILENT_HEARD where it goes on sending good frames (3 s) and the
+ * line was not stopped since the first of them; polls from before a stop
+ * of the line, whoever began it, do not count. A
  * retrain may bring the two ends back together where waiting ends the link
  * at N400 (V42LAPM_R_N400). 1: ask the modem for one now, and say with
  * v42ec_retrain_asked() whether it began. At most V42EC_SILENT_ASKS,
  * then N400 decides; forgotten after V42EC_SILENT_CLEAR_MS of data with
  * the polls answered. Never with N400 at V42EC_SILENT_POLLS or less, while
- * the line is stopped, or for MNP. */
+ * the line is stopped, or for MNP, which has no polls.
+ *
+ * Also 1, for LAPM and MNP: frames of ours, or for LAPM the far end's, get
+ * lost all the time, though some come through and the link lives. A level
+ * rises by the time the link recovers and falls by three times the time it
+ * does not, so it stays up only where more than three quarters of the time
+ * go into recoveries: such a link carries a quarter of its data or less.
+ * Ours last from the last acknowledgement before a frame is sent again until
+ * all that was sent then is acknowledged; the far end's as long as a REJ of
+ * ours is open. The retrain at V42EC_LOSS_N times what one recovery can
+ * take, a full window and T401. A poll after which nothing is sent again is
+ * no loss: at the slow rates T401 is shorter than a window. MNP asks as
+ * well once one LT has been sent again N400 - 2 times, as N400 end the link
+ * (V.42 A.7.3.6). The same count of retrains as above. Not on HST, which has
+ * rates of its own to fall back to. */
 #define V42EC_SILENT_POLLS    3
+#define V42EC_SILENT_HEARD    2     /* polls, with a good frame of the far end's since the second:
+                                       it sends, and must answer "at the earliest opportunity" (8.4.8) */
 #define V42EC_SILENT_ASKS     2
+#define V42EC_LOSS_N          8     /* none reached in 20 simulated hours at a bit error rate of 1e-5,
+                                       with REJs or T401 alone; 4 is, 1 to 2 times an hour */
 #define V42EC_SILENT_CLEAR_MS 60000
 int    v42ec_want_retrain(const v42ec_t *e);
 /* begun 1: the modem retrains, and the polls start their count again once

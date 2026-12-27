@@ -518,7 +518,7 @@ typedef enum {
 #define V90M_OPT_NO_V8          0x8000u
 /* Not a modulation (EXPERIMENTAL, added in 0.9.0): an option bit, in
  * .options only. Answering HST: our forward channel (what we send when we
- * hold it) up to 14400 bit/s, as before 0.9.0. Without it, from 0.9.0, at
+ * hold it) up to 16800 bit/s. Without it, from 0.9.0, at
  * most 9600 from the first rate change on: one a far end asks above it
  * (0x3R by marks) is acknowledged and left at 9600 (from above, a switch by
  * marks to 9600), a retrain (0x2R) above it is at 9600, and our reversal
@@ -526,7 +526,8 @@ typedef enum {
  * rate agreed, which the far end's receiver expects (the XID start opens
  * at 9600 and has none). What the far end sends forward is not held by it
  * (max_up_bps holds that), nor are the rates agreed in the LRs
- * (max_down_bps, which holds both). Why: a USR Courier V.Everything lost some 80 % of our LTs at
+ * (max_down_bps, which holds both), but for 16800: we offer it, for either
+ * direction, only with this option. Why: a USR Courier V.Everything lost some 80 % of our LTs at
  * 12000 and 14400 on the bench (15 to 40 % at 9600) while asking to go up,
  * where its own forward channel at 12000 and 14400 reached us with none
  * lost (docs/history/hst-facts.md, [REC] 2026-12-05..08). max_down_bps
@@ -699,7 +700,7 @@ typedef enum {
  * end's next 0x3R takes us up. Above 9600, 10 s and 20 LTs sent at 10 %
  * or more: the ceiling back at 9600 (action V90M_ACT_RATE_DOWN, cause
  * V90M_CAUSE_TX_AGAIN), and our own 0x2R at 9600 as holder: our LN, then
- * our short training there (a retrain counted ours; simulation only,
+ * our training there (a retrain counted ours; simulation only,
  * untried on a real modem); not lifted again for 1 min, doubled at each
  * such fall up to 16 min, halved at each window above 9600 under 2 %.
  * Our level too, holding forward, unless V90M_OPT_HST_FULL_LEVEL: from 6
@@ -707,7 +708,7 @@ typedef enum {
  * 20 s and 20 LTs sent with 2 % or more of them resends tries a step (the
  * way the last went, back when that step left more resent, the other way
  * at a bound; a step that did not help doubles the next window, to 320
- * s), carried by our short training at the rate in force (rule
+ * s), carried by our training at the rate in force (rule
  * V90M_RULE_HST_QUIETER or _LOUDER, action V90M_ACT_REPAIR, cause
  * V90M_CAUSE_TX_AGAIN). Calling HST (#66): the same, once a reversal gives
  * us the forward channel. Off by default (docs/api.md "HST's forward
@@ -988,7 +989,7 @@ int      v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n
 int      v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n);
 
 /* Ask for a retrain. Answering: in data mode of V.92, V.90, V.34, V.32bis,
- * HST (holding the fast channel our short training; holding the back
+ * HST (holding the fast channel our training; holding the back
  * channel our MNP attention 0x2R at the rate in force, the far modem's
  * training answering it) (x2, K56flex: V90M_ESTATE); V.92, V.90 (and
  * V.34 after a V.90 Phase 2): V90M_ESTATE when three have run without a
@@ -1347,7 +1348,8 @@ typedef enum {
                                only) the far end took too many of our frames badly: they
                                were sent again (HST's forward ceiling and level) */
     V90M_CAUSE_EC_SILENT    /* (appended, 0.9.7) ours: LAPM's polls went unanswered on
-                               a line that was up, and v90m_ec_tick_modem (or
+                               a line that was up, or frames got lost all the time
+                               (LAPM, MNP), and v90m_ec_tick_modem (or
                                v90m_ec_tick on a linked endpoint) asked for a retrain
                                in place of losing the link at N400. In retrain_ours,
                                not in retrain_host */
@@ -2517,8 +2519,9 @@ typedef struct {
     /* MNP (V.42 Annex A), answering: a caller's LR, in start-stop or HDLC,
      * leads to MNP. After an ODP, a valid start-stop LR can still select
      * MNP during detection, before LAPM establishment begins.
-     * Calling (0.9.0): no LR of ours; enable lets v90m_ec_link_hst link the
-     * endpoint for HST through the XID (V90M_MOD_HST) */
+     * Calling: our own LR with v90m_ec_set_mnp_call; enable also lets
+     * v90m_ec_link_hst link the endpoint for HST through the XID
+     * (V90M_MOD_HST) */
     struct {
         int enable;        /* 0..1, default 0: MNP off, the endpoint is 0.6.0's */
         int k;             /* 1..8, default 8 */
@@ -2594,7 +2597,23 @@ size_t      v90m_ec_mem_size(void);
 v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err);
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
 
-/* Permit bidirectional MNP5 only on an ordinary answering MNP link.
+/* Calling: ask for MNP (V.42 Annex A) with a link request of our own.
+ * AFTER does it when the detection phase finds no V.42 in the far end;
+ * DIRECT does it at once and does not look for V.42 (not for an HST
+ * call, which needs the detection phase). With no reply the endpoint goes on
+ * without error control, or ends with V90M_EC_R_NO_EC, as cfg.fallback
+ * says. cfg.mnp's k, n401, opt and framing are what is offered.
+ * After each create/init/reset and before the first bits. EINVAL for NULL,
+ * a bad mode, an answering endpoint or cfg.mnp.enable 0; ESTATE once bits
+ * have gone or without the detection phase (cfg.detect 0). */
+#define V90M_HAS_MNP_CALL 1
+#define V90M_MNP_CALL_OFF    0
+#define V90M_MNP_CALL_AFTER  1
+#define V90M_MNP_CALL_DIRECT 2
+int         v90m_ec_set_mnp_call(v90m_ec_t *e, int mode);
+
+/* Permit bidirectional MNP5 only on an ordinary MNP link: answering, or
+ * calling after v90m_ec_set_mnp_call.
  * Opt in after each create/init/reset and before the first bits, before or
  * after v90m_ec_link_hst (which keeps it). Requires
  * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
@@ -2617,9 +2636,10 @@ typedef struct {
 int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status);
 /* Like v90m_ec_tick, with the paired modem available for physical
  * adjustments: V.FC's gain trial, and (0.9.7) a retrain when the far
- * end leaves 3 LAPM polls in a row unanswered with data mode up
- * (V90M_CAUSE_EC_SILENT; at most 2 until a minute of answered data, then
- * lapm.n400 ends the link). Use one tick function per interval. No pointer retained.
+ * end leaves 3 LAPM polls in a row unanswered with data mode up (2 where
+ * it goes on sending good frames), or when more than three quarters of the
+ * time go into sending frames again (V90M_CAUSE_EC_SILENT; at most 2 until
+ * a minute of data without either, then N400 ends the link). Use one tick function per interval. No pointer retained.
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
@@ -2662,8 +2682,9 @@ int         v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m);
  * set), the caller's 0xC0 flags and rates and 0xF1 (their_), ours (our_),
  * and on the XID path what committed the call: the caller's DM, or its
  * carrier lost (the DM lost). An absent value is -1; on the LR path the
- * 0xF1 values are -1 and trigger V90M_HST_BY_NONE. Flags: bit 0 HST, bit 3
- * the back channel at 300; rates: bit n is 2400n bit/s. */
+ * 0xF1 values are -1 and trigger V90M_HST_BY_NONE. Flags: bit 0 HST, bit 1
+ * rate changes during the call, bit 2 the back channel at 450 bit/s (clear:
+ * 300); rates: bit n is 2400n bit/s. */
 #define V90M_HST_VIA_NONE   0
 #define V90M_HST_VIA_LR     1
 #define V90M_HST_VIA_XID    2

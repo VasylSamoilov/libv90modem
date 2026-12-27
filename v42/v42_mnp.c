@@ -66,6 +66,22 @@ void v42ec__mnp_pick(v42ec_t *e, const uint8_t *f, int len, int fr)
     v42ec__mnp_sync(e);
 }
 
+/* Originator, no ADP within T400 or no detection wanted (V.42 7.2.1.2):
+ * MNP is asked for with our LR. */
+void v42ec__mnp_call(v42ec_t *e)
+{
+    e->protocol = V42EC_PROTO_MNP;
+    e->state = V42EC_ESTABLISH;
+    e->t400 = e->t_est = -1;
+    e->want_async = 0;
+    e->seen_resets = 0;
+    e->mnp_brk = 0;
+    mnp_init(&e->l.mnp, &e->cfg.mnp.link);
+    if (e->tx_bps > 0) mnp_set_rates(&e->l.mnp, e->tx_bps, e->rx_bps);
+    v42hdlc_rx_set_fcs(&e->hrx, V42HDLC_FCS16);
+    mnp_start_lr(&e->l.mnp, e->mnp5_enabled);
+}
+
 /* a break is handed up once everything received before it is in the
  * user's buffer; LN types that are no break are dropped */
 void v42ec__mnp_brk_up(v42ec_t *e)
@@ -115,11 +131,20 @@ void v42ec__mnp_sync(v42ec_t *e)
     switch (m->state) {
     case MNP_S_CONNECTED:
         if (e->state != V42EC_CONNECTED) {
+            if (m->initiator) ring_reset(&e->rxr);      /* the establishment's characters */
+            if (m->est_framing == 2) {
+                /* the LRs' characters are no broken HDLC frames */
+                e->hrx.bad_fcs = e->hrx.runts = e->hrx.aborts = 0;
+                e->hrx.too_long = e->hrx.misaligned = 0;
+                if (m->initiator) { v42hdlc_rx_init(&e->hrx); v42hdlc_rx_set_fcs(&e->hrx, V42HDLC_FCS16); }
+            }
             v42ec__watch_start(e);
             if (m->lr.mnp5 && v42ec__comp_start(e)) { mnp_release(m); return; }
         }
         e->state = V42EC_CONNECTED; e->lr_cap_len = 0; break;
-    case MNP_S_DISCONNECTED: v42ec__ended(e, m->reason); return;
+    case MNP_S_DISCONNECTED:
+        if (m->initiator && !m->answered && m->reason == MNP_R_N400) { v42ec__enter_async(e); return; }
+        v42ec__ended(e, m->reason); return;
     default:                 e->state = V42EC_ESTABLISH; return;
     }
     /* the link holds one LT: into the ring before the next frame; through
@@ -250,7 +275,7 @@ static void xid_commit(v42ec_t *e, hst_link_t *L, int by)
     L->xid_by = by;
     L->agreed = 1;
     L->agreed_rates = rates;
-    L->back300 = (flags & 0x08) != 0;
+    L->back300 = (flags & MNP_C0_BACK450) == 0;
     L->xid_commit = 1;
     x.rates = rates;
     x.back300 = L->back300;
@@ -278,6 +303,7 @@ static void xid_commit(v42ec_t *e, hst_link_t *L, int by)
     v42hdlc_rx_init(&e->hrx);
     v42hdlc_rx_set_fcs(&e->hrx, V42HDLC_FCS16);
     e->hrx.tail_id = 0x07;                  /* the Courier's LNA run on after an LT it cut */
+    e->hrx.short_rep = 1;
     if (cbad) mnp_release(&e->l.mnp);
 }
 

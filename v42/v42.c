@@ -35,7 +35,7 @@
 typedef char v42ec_rxbuf_mnp[V42EC_RXBUF > MNP_MAX_K * MNP_MAX_N401 ? 1 : -1];
 
 /* ------------------------------------------------------------------ setup */
-#define T400_DEFAULT_MS 750
+#define ASYNC_NO_ADP    2         /* want_async: T400 ran out, no ADP seen */
 
 void v42ec_cfg_default(v42ec_cfg_t *cfg, int originator)
 {
@@ -43,7 +43,7 @@ void v42ec_cfg_default(v42ec_cfg_t *cfg, int originator)
     cfg->originator = originator ? 1 : 0;
     cfg->detect = 1;
     cfg->fallback = 1;
-    cfg->t400_ms = T400_DEFAULT_MS;
+    cfg->t400_ms = V42EC_T400_DEFAULT_MS;
     cfg->establish_ms = 30000;
     cfg->comp_policy = V42COMP_AUTO;
     v42lapm_cfg_default(&cfg->lapm);
@@ -365,7 +365,7 @@ static V90M_NOINLINE int ans_odp_after_flags(v42ec_t *e, int bit)
     return 1;
 }
 
-static void enter_async(v42ec_t *e)
+void v42ec__enter_async(v42ec_t *e)
 {
     e->t400 = e->t_est = -1;
     if (!e->cfg.fallback) { v42ec__finish(e, V42EC_R_NO_EC); return; }
@@ -403,7 +403,7 @@ void v42ec_init(v42ec_t *e, const v42ec_cfg_t *cfg)
 
     if (e->cfg.detect) {
         e->state = V42EC_DETECT;
-        e->t400 = e->cfg.t400_ms > 0 ? e->cfg.t400_ms : T400_DEFAULT_MS;
+        e->t400 = e->cfg.t400_ms > 0 ? e->cfg.t400_ms : V42EC_T400_DEFAULT_MS;
     } else {
         e->hdlc_tx_on = 1;
         start_protocol(e);
@@ -540,6 +540,8 @@ static void sync(v42ec_t *e)
 }
 
 /* -------------------------------------------------------------------- MNP */
+static void async_char(v42ec_t *e, int c);
+
 /* MNP's line bit: flags between HDLC frames, mark between start-stop
  * ones; no new frame while the line is stopped */
 static int mnp_tx_bit(v42ec_t *e)
@@ -568,8 +570,9 @@ static int mnp_tx_bit(v42ec_t *e)
     return v42async_tx_bit(&e->atx);
 }
 
-/* MNP's receiver: while the LRs are exchanged both framings are heard,
- * then the agreed one; a dropped frame counts in the framing in use only */
+/* MNP's receiver: while the LRs are exchanged both framings are heard, by
+ * the initiator until the responder's first frame other than an LR, then
+ * the agreed one; a dropped frame counts in the framing in use only */
 static void mnp_rx_bit(v42ec_t *e, int bit)
 {
     mnp_t *m = &e->l.mnp;
@@ -583,9 +586,11 @@ static void mnp_rx_bit(v42ec_t *e, int bit)
         if (r > 0) { mnp_rx_frame(m, e->hrx.buf, r); v42ec__mnp_sync(e); }
         else if ((r == V42HDLC_RX_BAD_FCS || r == V42HDLC_RX_LONG) && fr == 3) { mnp_rx_bad(m); v42ec__mnp_sync(e); }
     }
-    if ((both || m->framing == 2) && e->state != V42EC_DISCONNECTED) {
+    if ((both || m->confirming || m->framing == 2) && e->state != V42EC_DISCONNECTED) {
         int c = v42async_rx_bit(&e->det_rx.rx, bit);
         if (c >= 0) {
+            /* no LR yet: the user's, if the far end turns out to have no MNP */
+            if (both && m->initiator) async_char(e, c);
             r = mnp2_rx_octet(&m->rx2, (uint8_t)c);
             if (r == MNP2_RX_FRAME) { mnp_rx_frame(m, m->rx2.buf, m->rx2.len); v42ec__mnp_sync(e); }
             else if (r == MNP2_RX_BAD && fr == 2) { mnp_rx_bad(m); v42ec__mnp_sync(e); }
@@ -686,6 +691,10 @@ static hst_link_t *link_poll_live(v42ec_t *e, int *state, unsigned ms)
         L->tx_break = 0;
         if (e->hdlc_tx_on) v42hdlc_tx_flags(&e->htx, 1);
     }
+    if (L->rx_break) {
+        L->rx_break = 0;
+        v42hdlc_rx_cut(&e->hrx);
+    }
     while ((b = hst_pre_get(L)) >= 0) rx_line(e, b, 0);
     e->link_r = L->pre_r;
     if (L->tx_bps > 0 && L->rx_bps > 0 && (L->tx_bps != e->tx_bps || L->rx_bps != e->rx_bps))
@@ -700,6 +709,7 @@ static hst_link_t *link_poll_live(v42ec_t *e, int *state, unsigned ms)
             L->agreed_rates = m->hst ? m->hst_rates : 0;
             L->back300 = m->hst ? m->back300 : 0;
             e->hrx.tail_id = m->hst ? 0x07 : 0;   /* the Courier's LNA run on after an LT it cut */
+            e->hrx.short_rep = m->hst != 0;
             if (m->hst) {
                 /* v42ec_get_hst_info: the LRs' 0xC0 */
                 e->hinfo.via = V42EC_HST_VIA_LR;
@@ -804,9 +814,14 @@ static int tx_bit_full(v42ec_t *e)
         if (e->state == V42EC_DETECT && v42det_tx_boundary(&e->det_tx)) {
             if (e->want_hdlc) { start_protocol(e); return hdlc_bit(e); }
             if (e->want_async) {
-                enter_async(e);
+                if (e->mnp_orig && e->want_async == ASYNC_NO_ADP) {
+                    v42ec__mnp_call(e);
+                    return mnp_tx_bit(e);
+                }
+                v42ec__enter_async(e);
                 return 1;
             }
+            if (e->mnp_orig == V42EC_MNP_ORIG_DIRECT) return 1;
         }
         return v42det_tx_bit(&e->det_tx);
     }
@@ -915,10 +930,13 @@ static void rx_line(v42ec_t *e, int bit, int poll)
          * mode (Appendix I.3 b) */
         if (e->det_rx.last_char >= 0) async_char(e, e->det_rx.last_char);
         if (e->cfg.originator) {
-            if (e->want_hdlc || e->want_async) return;
             /* an answerer without the detection phase (7.2.1) sends flags
-             * instead of the ADP: they too say it does LAPM */
+             * instead of the ADP: they too say it does LAPM. Every bit goes
+             * in, also those before the next tick starts the protocol: a run
+             * of ones cut short would read as a flag */
+            if (e->mnp_orig == V42EC_MNP_ORIG_DIRECT) return;
             v42hdlc_rx_bit(&e->hrx, bit);
+            if (e->want_hdlc || e->want_async) return;
             if (r == V42DET_ADP_V42 || e->hrx.flag_run >= FLAGS_SEEN) e->want_hdlc = 1;
             else if (r == V42DET_ADP_NOEC) {
                 e->want_async = 1;
@@ -942,7 +960,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
          * ODP above has already stopped T400 and cleared the buffer. */
         if (e->t400 >= 0 && ((e->t400_held == T400_HOLD_LR && !v42ec__lr_partly_in(e)) ||
                             (e->t400_held == T400_HOLD_ODP && !v42det_odp_pending(&e->det_rx)))) {
-            enter_async(e);
+            v42ec__enter_async(e);
             return;
         }
         /* flags (as many as flags_needed says: mark goes on until then,
@@ -1121,19 +1139,84 @@ void v42ec_line_restored(v42ec_t *e)
     else v42lapm_line_restored(&e->l.lapm);
 }
 
+/* the level (ms) at which v42ec_want_retrain's second rule is met, our
+ * frames (0) or the far end's (1) */
+static int32_t loss_most(const v42ec_t *e, int far)
+{
+    int bps = far ? e->rx_bps : e->tx_bps, k, n, t401;
+    if (e->protocol == V42EC_PROTO_MNP) { k = e->l.mnp.k; n = e->l.mnp.n401; t401 = e->l.mnp.t401_ms; }
+    else {
+        k = far ? e->l.lapm.k_rx : e->l.lapm.k_tx;
+        n = far ? e->l.lapm.n401_rx : e->l.lapm.n401_tx;
+        t401 = e->l.lapm.cfg.t401_ms;
+    }
+    return bps > 0 ? V42EC_LOSS_N * ((int32_t)(8000LL * k * (n + 6) / bps) + t401) : INT32_MAX;
+}
+
+static void loss_clear(v42ec_t *e)
+{
+    int mnp = e->protocol == V42EC_PROTO_MNP;
+    e->loss_ms[0] = e->loss_ms[1] = e->loss_still = 0;
+    e->loss_on = 0;
+    e->loss_retx = (uint32_t)(mnp ? e->l.mnp.tx_retx : e->l.lapm.tx_i_retx);
+    e->loss_va = mnp ? e->l.mnp.ack : e->l.lapm.va;
+}
+
+static void loss_tick(v42ec_t *e, unsigned ms)
+{
+    int mnp = e->protocol == V42EC_PROTO_MNP, d;
+    uint32_t retx = (uint32_t)(mnp ? e->l.mnp.tx_retx : e->l.lapm.tx_i_retx);
+    uint8_t va = mnp ? e->l.mnp.ack : e->l.lapm.va;
+    int32_t late = 0;
+
+    if (retx != e->loss_retx) {
+        if (!e->loss_on) late = e->loss_still;
+        e->loss_on = 1; e->loss_retx = retx;
+        e->loss_end = mnp ? (uint8_t)(e->l.mnp.vh - 1) : e->l.lapm.vh;
+    }
+    if (va != e->loss_va) { e->loss_va = va; e->loss_still = 0; }
+    else if (e->loss_still < 60000) e->loss_still += (int32_t)ms;
+    /* sequence numbers: modulo 256 in MNP, 128 in LAPM; at most a window apart */
+    if (e->loss_on) {
+        int left = (e->loss_end - va) & (mnp ? 255 : 127);
+        if (left == 0 || left > 64) e->loss_on = 0;
+    }
+    for (d = 0; d < 2; d++) {
+        int32_t most = loss_most(e, d);
+        int up = d ? !mnp && e->l.lapm.rej_exc : e->loss_on;
+        int64_t v = (int64_t)e->loss_ms[d] + (up ? (int64_t)ms : -3 * (int64_t)ms) + (d ? 0 : late);
+        e->loss_ms[d] = v < 0 ? 0 : v > most ? most : (int32_t)v;
+    }
+}
+
+static int losing(const v42ec_t *e)
+{
+    const mnp_t *m = &e->l.mnp;
+    if (e->protocol == V42EC_PROTO_MNP && m->cfg.n400 > 2 && m->vh != (uint8_t)(m->ack + 1)
+        && m->again_n[(uint8_t)(m->ack + 1) % MNP_MAX_K] >= m->cfg.n400 - 2) return 1;
+    return e->loss_ms[0] >= loss_most(e, 0) || e->loss_ms[1] >= loss_most(e, 1);
+}
+
 int v42ec_want_retrain(const v42ec_t *e)
 {
+    if (e->state == V42EC_CONNECTED && !e->stopped && !e->hst_call
+        && e->silent_asks < V42EC_SILENT_ASKS && losing(e)) return 1;
     return e->state == V42EC_CONNECTED && e->protocol == V42EC_PROTO_LAPM && !e->stopped
         && e->silent_asks < V42EC_SILENT_ASKS && e->l.lapm.cfg.n400 > V42EC_SILENT_POLLS
-        && e->l.lapm.timer_rec && e->l.lapm.unheard >= V42EC_SILENT_POLLS;
+        && e->l.lapm.timer_rec
+        && (e->l.lapm.unheard >= V42EC_SILENT_POLLS
+            || (e->l.lapm.unheard >= V42EC_SILENT_HEARD && e->l.lapm.rc == e->l.lapm.unheard
+                && (uint32_t)e->hrx.good != e->poll_good));
 }
 
 void v42ec_retrain_asked(v42ec_t *e, int begun)
 {
-    if (e->state != V42EC_CONNECTED || e->protocol != V42EC_PROTO_LAPM) return;
+    if (e->state != V42EC_CONNECTED) return;
+    loss_clear(e);
     e->silent_asks = begun ? (uint8_t)(e->silent_asks + 1) : V42EC_SILENT_ASKS;
     e->silent_ms = V42EC_SILENT_CLEAR_MS;
-    if (begun) e->l.lapm.rc = e->l.lapm.unheard = 0;
+    if (begun && e->protocol == V42EC_PROTO_LAPM) e->l.lapm.rc = e->l.lapm.unheard = 0;
+    if (begun && e->protocol == V42EC_PROTO_MNP) memset(e->l.mnp.again_n, 0, sizeof e->l.mnp.again_n);
 }
 
 void v42ec_tick(v42ec_t *e, unsigned ms)
@@ -1166,15 +1249,15 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
             /* Only the default detection window on a fast answering
              * line. Count any overshoot in this tick against the hold. */
             if (!e->t400_held && e->rx_bps >= FAST_RX_BPS && !e->cfg.originator &&
-                (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == T400_DEFAULT_MS ||
+                (e->cfg.t400_ms <= 0 || e->cfg.t400_ms == V42EC_T400_DEFAULT_MS ||
                  e->cfg.t400_ms == V42EC_T400_ANS_MS) &&
                 remaining > -ODP_HOLD_MS && v42det_odp_pending(&e->det_rx)) {
                 e->t400_held = T400_HOLD_ODP;
                 e->t400 = ODP_HOLD_MS + remaining;
                 return;
             }
-            if (e->cfg.originator) e->want_async = 1;   /* at the pattern boundary */
-            else enter_async(e);
+            if (e->cfg.originator) e->want_async = ASYNC_NO_ADP;   /* at the pattern boundary */
+            else v42ec__enter_async(e);
             return;
         }
     }
@@ -1194,12 +1277,16 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
          * stop must not use up N400. A release still runs out */
         if (!e->stopped || e->state == V42EC_RELEASING) {
             v42lapm_tick(&e->l.lapm, ms);
-            if (e->silent_asks && !e->l.lapm.timer_rec) {
-                if (e->silent_ms > ms) e->silent_ms = (uint16_t)(e->silent_ms - ms);
-                else e->silent_asks = 0;
-            }
+            if (!e->l.lapm.timer_rec || e->l.lapm.unheard == 0) e->poll_good = (uint32_t)e->hrx.good;
         }
         sync(e);
+    }
+    if (e->state != V42EC_CONNECTED || e->stopped) loss_clear(e);
+    else loss_tick(e, ms);
+    if (e->state == V42EC_CONNECTED && !e->stopped && e->silent_asks && !e->loss_ms[0] && !e->loss_ms[1]
+             && (e->protocol == V42EC_PROTO_MNP || !e->l.lapm.timer_rec)) {
+        if (e->silent_ms > ms) e->silent_ms = (uint16_t)(e->silent_ms - ms);
+        else e->silent_asks = 0;
     }
     if (!e->stopped && e->state == V42EC_CONNECTED) watch_tick(e, ms);
 }

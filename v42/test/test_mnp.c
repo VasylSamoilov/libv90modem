@@ -1204,7 +1204,7 @@ static void t_hst_hold_n400(void)
     mnp_hst_offer(&m, &L);
     memset(&lr, 0, sizeof lr);
     lr.const1 = 2; lr.framing = 3; lr.k = 8; lr.n401 = 64; lr.have_opt = 1; lr.opt = 2;
-    lr.have_c0 = 1; lr.c0_flags = 1; lr.c0_rates = 0x7C;
+    lr.have_c0 = 1; lr.c0_flags = 7; lr.c0_rates = 0x7C;
     n = mnp_lr_build(f, MNP_MAX_BODY, &lr);
     CHECK_EQ_I(mnp_accept_lr(&m, f, n, 3), 0);
     while (mnp_tx_frame(&m, f) > 0) {}
@@ -1251,6 +1251,96 @@ static void t_size(void)
     printf("size: mnp_t within 4096 octets\n");
 }
 
+/* Two of our links over a line with delay. The far end answers every LT it
+ * already has with an LA of unchanged N(R), and each such LA asks for a
+ * retransmission (A.7.3.5 a): one lost LT must not start repeats that feed
+ * themselves, and loss on a long line must not end the link. */
+typedef struct { uint8_t f[MNP_MAX_BODY]; int n; long at; } late_t;
+
+static void storm(int bps, int delay_ms, int lose_lt, int lose_per_1000, int secs,
+                  unsigned long min_rate, unsigned long max_retx)
+{
+    static mnp_t m[2];
+    static late_t q[2][256];
+    unsigned head[2] = { 0, 0 }, tail[2] = { 0, 0 };
+    long free_at[2] = { 0, 0 }, t;
+    uint32_t rng = 7u;
+    unsigned long got = 0, wrong = 0;
+    uint8_t in = 0, out = 0, f[MNP_MAX_BODY];
+    mnp_cfg_t c;
+    int i, n, lts = 0;
+    mnp_cfg_default(&c);
+    for (i = 0; i < 2; i++) { fl_connect(&m[i], &c); mnp_set_rates(&m[i], bps, bps); }
+    for (t = 0; t < secs * 1000L; t++) {
+        while ((n = mnp_can_send(&m[0])) > 0) {
+            memset(f, in, 64);
+            if (mnp_send(&m[0], f, n < 64 ? n : 64) != 0) break;
+            in++;
+        }
+        for (i = 0; i < 2; i++) {
+            if (free_at[i] <= t && (n = mnp_tx_frame(&m[i], f)) > 0) {
+                late_t *x = &q[i][tail[i]++ % 256];
+                int lost = (int)(((uint32_t)xs_next(&rng) << 8 | xs_next(&rng)) % 1000u) < lose_per_1000;
+                if (i == 0 && lt_ns(f, n) >= 0 && ++lts == lose_lt) lost = 1;
+                free_at[i] = t + (n + 3) * 8000L / bps;
+                memcpy(x->f, f, (size_t)n);
+                x->n = lost ? 0 : n;
+                x->at = free_at[i] + delay_ms;
+            }
+            while (head[i] != tail[i] && q[i][head[i] % 256].at <= t) {
+                const late_t *x = &q[i][head[i]++ % 256];
+                const uint8_t *d;
+                if (x->n == 0) mnp_rx_bad(&m[!i]);
+                else mnp_rx_frame(&m[!i], x->f, x->n);
+                n = mnp_rx_avail(&m[!i], &d);
+                if (n > 0) {
+                    if (i == 0) { wrong += d[0] != out; out++; got += (unsigned long)n; }
+                    mnp_rx_consume(&m[!i], n);
+                }
+            }
+            mnp_tick(&m[i], 1);
+        }
+    }
+    CHECK_EQ_I(m[0].state, MNP_S_CONNECTED);
+    CHECK_EQ_I(wrong, 0);
+    CHECK(got / (unsigned long)secs >= min_rate);
+    CHECK(m[0].tx_retx <= max_retx);
+    printf("storm: %d bit/s, %d ms, %d per 1000 lost: %lu octets/s, %lu LTs, %lu sent again\n",
+           bps, delay_ms, lose_per_1000, got / (unsigned long)secs, m[0].tx_lt, m[0].tx_retx);
+}
+
+static void t_storm(void)
+{
+    storm(14400, 100, 100, 0, 60, 1550, 60);
+    storm(33600, 20, 100, 0, 60, 3600, 60);
+    storm(33600, 100, 100, 0, 60, 2200, 60);
+    storm(33600, 100, 0, 10, 300, 1700, 1000000);
+}
+
+/* N400 counts how often one LT is sent again (A.7.3.6), not the LAs asking */
+static void t_n400_count(void)
+{
+    static mnp_t m;
+    mnp_cfg_t c;
+    uint8_t f[MNP_MAX_BODY], la[8];
+    int n, i;
+    mnp_cfg_default(&c);
+    fl_connect(&m, &c);
+    CHECK_EQ_I(mnp_send(&m, (const uint8_t *)"ab", 2), 0);
+    n = mnp_tx_frame(&m, f); CHECK_EQ_I(lt_ns(f, n), 1);
+    n = la_std(la, 0, 8);
+    for (i = 0; i < 40; i++) mnp_rx_frame(&m, la, n);
+    CHECK_EQ_I(m.state, MNP_S_CONNECTED);
+    CHECK_EQ_I(lt_ns(f, mnp_tx_frame(&m, f)), 1);
+    for (i = 1; i < 40 && m.state == MNP_S_CONNECTED; i++) {
+        mnp_rx_frame(&m, la, n);
+        while (mnp_tx_frame(&m, f) > 0) {}
+    }
+    CHECK_EQ_I(m.tx_retx, 12);
+    CHECK_EQ_I(m.reason, MNP_R_N400);
+    printf("n400_count: 40 LAs asking at once: one retransmission; the link ends after %lu\n", m.tx_retx);
+}
+
 int main(void)
 {
     t_t401();
@@ -1273,6 +1363,8 @@ int main(void)
     t_stall();
     t_idle_silent();
     t_hst_hold_n400();
+    t_storm();
+    t_n400_count();
     t_size();
     T_REPORT("test_mnp");
 }

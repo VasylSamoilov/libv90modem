@@ -209,7 +209,7 @@ typedef enum {
                                    (V90M_OPT_NO_V8). x2, K56flex (V.8bis) and V.92 Quick
                                    Connect, which need V.8, are not offered */
 /* answer_cfg.v8_opts also (0.9.0; the octet's other bits, answer_t keeps its
- * size): HST, our forward channel up to 14400 (V90M_OPT_HST_FWD_FULL);
+ * size): HST, our forward channel up to 16800 (V90M_OPT_HST_FWD_FULL);
  * without it, HST_FWD_MAX_CODE (hst.h) */
 #define ANS_OPT_HST_FWD_FULL 0x02u
 /* ... and HST at the configured level (V90M_OPT_HST_FULL_LEVEL); without

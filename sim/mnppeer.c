@@ -161,7 +161,10 @@ static void put_frame(mnppeer_t *p, const uint8_t *body, int n, int framing)
     p->last_frame_ms = p->now_ms;
     if (lose < (uint32_t)p->cfg.lose_ppm) return;
     if (framing == 3) {
-        uint16_t c = (uint16_t)(crc_x25(0xFFFFu, body, n) ^ 0xFFFFu);
+        static const uint8_t ff = 0xFF;
+        uint16_t c = crc_x25(0xFFFFu, body, n);
+        if (n == 1) c = crc_x25(c, &ff, 1);                   /* `xC`, `xD`: over an FF not sent */
+        c ^= 0xFFFFu;
         memcpy(p->line, body, (size_t)n);
         m = n;
         p->line[m++] = (uint8_t)(c & 0xFFu);
@@ -322,6 +325,25 @@ static void send_lt(mnppeer_t *p)
     } else {
         p->tx_retx++;
         if (ns == (uint8_t)(p->ack + 1)) p->t401 = 0;   /* restarted below */
+    }
+    if (first && p->cfg.short_lt && p->layout == MNPP_LAYOUT_STREAM) {
+        const uint8_t *d = p->sto[slot];
+        int k = p->sto_n[slot], s = p->short_n, id = 0;
+        if (s > 0 && k == s && !memcmp(d, p->short_d, (size_t)s)) id = 0xC;
+        else if (s > 0 && k == 2 * s && !memcmp(d, p->short_d, (size_t)s) && !memcmp(d + s, p->short_d, (size_t)s)) id = 0xD;
+        else {
+            if (k < 5) { memcpy(p->short_d, d, (size_t)k); p->short_n = k; }
+            if (k <= 3) id = 8 + k;
+        }
+        if (id) {
+            p->tx_short++;
+            b[0] = (uint8_t)((ns & 15) << 4 | id);
+            if (id < 0xC) memcpy(b + 1, d, (size_t)k);
+            put_frame(p, b, id < 0xC ? 1 + k : 1, p->framing);
+            p->nxt++;
+            if (p->t401 == 0) p->t401 = t401_data(p);
+            return;
+        }
     }
     if (first && p->unk[slot]) {
         /* its first sending: `3F N(S) data`; again, an ordinary LT */
@@ -646,7 +668,7 @@ static void on_lr(mnppeer_t *p, const uint8_t *b, int n, int framing)
         if (p->cfg.c0 && r.have_c0 && (r.c0_flags & p->cfg.c0_flags & 1) && (r.c0_rates & 0xFC)) {
             p->hst = 1;
             p->hst_rates = r.c0_rates & 0xFC;
-            p->back300 = (r.c0_flags & 8) != 0;
+            p->back300 = (r.c0_flags & 4) == 0;
             if (p->cfg.stream_always
                 || (p->cfg.send_opt && (p->cfg.opt & 0xFF) != 0 && r.have_opt && r.opt != 0))
                 p->layout = MNPP_LAYOUT_STREAM;
@@ -674,15 +696,15 @@ static void on_lr(mnppeer_t *p, const uint8_t *b, int n, int framing)
     p->lr_have_opt = opt != 0;                       /* A.6.4.1.8: only if agreeing */
     p->lr_opt = (uint8_t)opt;
     p->layout = (opt & 2) ? MNPP_LAYOUT_OPT : MNPP_LAYOUT_STD;
-    /* HST: a reply 0xC0 to an LR whose 0xC0 has bit 0; the merge [BM] */
+    /* HST: a reply 0xC0 to an LR whose 0xC0 has bit 0; the merge: flags and rates in common */
     if (p->cfg.c0 && r.have_c0 && (r.c0_flags & 1)) {
         p->c0_reply = 1;
-        p->c0_reply_flags = (uint8_t)((p->cfg.c0_flags & r.c0_flags & 1) | ((p->cfg.c0_flags | r.c0_flags) & 8));
+        p->c0_reply_flags = (uint8_t)(p->cfg.c0_flags & r.c0_flags & 7);
         p->c0_reply_rates = (uint8_t)(p->cfg.c0_rates & r.c0_rates & 0xFC);
         if ((p->c0_reply_flags & 1) && p->c0_reply_rates) {
             p->hst = 1;
             p->hst_rates = p->c0_reply_rates;
-            p->back300 = (p->c0_reply_flags & 8) != 0;
+            p->back300 = (p->c0_reply_flags & 4) == 0;
             if (p->cfg.stream_always || (opt != 0 && r.opt != 0)) p->layout = MNPP_LAYOUT_STREAM;
         }
     }
@@ -1148,7 +1170,7 @@ void mnppeer_init(mnppeer_t *p, const mnp_peer_cfg *c)
         p->framing = p->est_framing = 3;
         p->hst = 1;
         p->hst_rates = p->cfg.c0_rates;
-        p->back300 = (p->cfg.c0_flags & 0x08) != 0;
+        p->back300 = (p->cfg.c0_flags & 0x04) == 0;
         p->layout = MNPP_LAYOUT_STREAM;
         p->sent_hdlc = 1;
         link_up(p, p->k);
