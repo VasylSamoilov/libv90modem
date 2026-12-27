@@ -24,10 +24,10 @@
  *                  line: its constant level's spread), J words, ones,
  *                  alignment, each at its fixed place
  *   X2CL_QUIET      up: silent until the server's J words
- *   X2CL_P4         up: S, S-bar, TRN (512 symbols on 4 points, to 5120 on
- *                  16); down: the sync frames in levels A (the pad measured
- *                  on their first 64: the levels A are sent unchanged, so
- *                  they arrive padded)
+ *   X2CL_P4         up: S, S-bar, TRN (5120 symbols on the 16 points the J
+ *                  words ask, V.34 10.1.3.8); down: the sync frames in
+ *                  levels A (the pad measured on their first 64: the levels
+ *                  A are sent unchanged, so they arrive padded)
  *   X2CL_MP         up: our MP (index 1 at the start-up as the Courier's, our
  *                  upstream mask, the pad measured, MD 5) on 16 points until
  *                  a good record with the acknowledge has come, then one MP'

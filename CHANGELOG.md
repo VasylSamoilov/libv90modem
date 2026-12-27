@@ -17,6 +17,10 @@ this library's own answering modem, never against a real modem or server.
   on our S, before our MP, and repeats its record until our E. The marker was
   taken for data, and the call ended 6 s later with no data moved. Tried in two
   calls to a hardware x2 server.
+- x2, calling: the training signal before our upstream rates are agreed (TRN of
+  Phase 4) is now on 16 points from its first symbol, as the server asks. The
+  first 512 symbols were on 4; a server that decides on 16 from the start could
+  fail to train on them, and the call did not reach data mode. Simulation only.
 
 ## 0.10.4 (2026-12-27)
 

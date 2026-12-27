@@ -36,8 +36,8 @@
 
 /* our upstream (x2-facts.md "Phase 3 script", "Records", "Rate change") */
 #define P3_TRN  6400            /* Phase 3 TRN, 4 points (the Courier's, about 2 s) */
-#define P4_TRN  5120            /* Phase 4 TRN, the first P4_TRN4 on 4 points */
-#define P4_TRN4 512
+#define P4_TRN  5120            /* Phase 4 TRN, on 16 points (V.34 10.1.3.8: as the J words ask) */
+#define P4_TRN4 512             /* a rate change's TRN, on 4 points */
 #define MP_BITS 104             /* a record of 4 words and 2 zeros */
 #define PAD_FRAMES 64           /* sync frames the pad is measured on */
 #define START_FRAMES 681
@@ -193,6 +193,7 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         v34_sbar((int)c->un, re, im);
         if (++c->un >= V34_SBAR_LEN) {
             v34_tmod_init(&c->tmod, V34_GPA, 4);
+            if (c->state != X2CL_P3 && !c->reneg_up) v34_tmod_set_points(&c->tmod, 16);
             ugo(c, c->state == X2CL_P3 ? U_PP : U_TRN4);
         }
         return;
@@ -211,9 +212,8 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         if ((++c->un & 7) == 0 && c->k >= J_STOP) { ugo(c, U_SIL); go(c, X2CL_QUIET); }
         break;
     case U_TRN4:
-        if (!c->reneg_up && c->un == P4_TRN4) v34_tmod_set_points(&c->tmod, 16);
         pt = v34_tmod_trn(&c->tmod);
-        if (!c->reneg_up && c->un >= P4_TRN4) g = c->g16;
+        if (!c->reneg_up) g = c->g16;
         if (++c->un >= (c->reneg_up ? P4_TRN4 : P4_TRN)) {
             c->up_mask = up_mask(c);
             build_mp(c, 0);

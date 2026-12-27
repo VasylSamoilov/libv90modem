@@ -167,7 +167,7 @@ static void data_index1(void)
  * With ANS_MODE_V34_NO_3429 the answerer's whole call is as before. */
 #define X3_A_ALL   0x37153a9bu
 #define X3_A_AFTER 0xe72e3d4fu
-#define X3_O_ALL   0xe3f10b94u
+#define X3_O_ALL   0x17d43c24u
 #define X3_GOOD_O  1015L
 #define X3_GOOD_A  960L
 

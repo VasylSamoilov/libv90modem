@@ -320,10 +320,12 @@ of those from what it measured itself, not from our record.
 Since x2 8 we have banks for all 15 indices in each pad mode ("Banks"), so
 word 1 is `7FFF`, the I-modem's.
 
-Sequence (**RE (D-Modem)**): the client sends Phase 4 (S, S-bar, TRN at 4
-then 16 points), its MP until our record has been decoded, then MP', then
-E, then V.34 data. The server sends sync frames until the MP, then its
-record, whole records, until E, then the start segment.
+Sequence (**RE (D-Modem)**; there TRN is on 4, then 16 points, ours is on 16
+throughout, the points the J words ask, V.34 10.1.3.8: the I-modem decides on
+16 from TRN's start): the client sends Phase 4 (S, S-bar, TRN), its MP until
+our record has been decoded, then MP', then E, then V.34 data. The server sends
+sync frames until the MP, then its record, whole records, until E, then the
+start segment.
 
 - The client's MP, MP' and E are on 16 points: E is five symbols of four
   ones. **RE (D-Modem)**, x2-details.md "Phase 4" ("E (20 ones, 5
