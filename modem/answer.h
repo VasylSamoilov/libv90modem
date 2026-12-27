@@ -465,7 +465,8 @@ typedef struct {
                                 its design carries no PCM upstream rate the caller's Ja
                                 allows; the API makes the decision record (v92_no_rate) and
                                 clears it */
-    uint8_t    v23_try;      /* (0.9.0) ANS_V23 is ANS_V23_OPT_EARLY's trial: V.21 follows it */
+    uint8_t    v32_late : 2; /* V.32bis A.2.2: 1 V.32's AC after V.22's ones, 2 its AA heard */
+    uint8_t    v23_try : 1;      /* (0.9.0) ANS_V23 is ANS_V23_OPT_EARLY's trial: V.21 follows it */
     uint16_t   ans_ms;       /* (0.9.0) the call's ms (ev.now / 8) where our answer tone began;
                                 ANS_MS_NONE before it. With v23_try, in the hole the octets
                                 above left before ev */

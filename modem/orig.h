@@ -25,6 +25,8 @@
  *       neither, 1.5 s after the end of ANS, V.21 on offer: AA stops (its
  *         1800 Hz would mask channel 2), a steady channel 2 mark -> V.21;
  *         AC from then on is still answered with AA (A.2.1.1)
+ *     (AC or the unscrambled binary 1 with no answer tone before it,
+ *     while V.8 still listens: the same from there, A.2.1)
  *     otherwise:
  *       its unscrambled binary 1 at 2400 Hz -> V.22bis 6.3.1.1
  *       a steady mark on V.21 channel 2     -> V.21
@@ -51,6 +53,8 @@
  *        212A and 103: that carrier for 6 s without 2225 Hz -> Bell 103 (an
  *          answerer that offers 212A plays 2225 Hz after 4 s of it; the
  *          library's does)
+ *      2250 Hz with no answer tone before it (ORIG_USB1_MS) is that carrier
+ *      too: 103 at once, 212A and 103 after the same 6 s
  *   4. Bell 212A started and no 1200 bit/s answer within 3 s, 103 offered
  *                                             -> Bell 103
  * Bell 212A: V.22 at 1200 bit/s as the calling modem (the low channel, 1200 Hz
@@ -77,8 +81,9 @@
  * it decides, 11,540 samples after the onset: with V.FC's ID under the
  * tone, ORIG_VFC (o->vfc), our 800 Hz from that sample (spec 10 row 2), and
  * V.8 and the rest are dropped; without, the call goes on from where it
- * stopped, as without V.FC: CM (or V.32bis Annex A's AA, or Bell's wait)
- * some 1.44 s later than it would have gone. With only V.FC enabled and no ID,
+ * stopped, as without V.FC: V.32bis Annex A's AA or Bell's wait up to
+ * 1.44 s later than it would have gone. V.8 listens on meanwhile, and
+ * ANSam ends the watch: CM is not delayed. With only V.FC enabled and no ID,
  * try 800 Hz on plain ANS without phase reversals. Other unidentified
  * tones give ORIG_END_NO_COMMON. ORIG_VFC ends ORIG_END_NO_CARRIER when its
  * start-up fails, ORIG_END_LOST once the carrier has gone 1 s in data mode,
@@ -199,6 +204,7 @@ typedef enum {
 #define ORIG_OPT_UP_SLIP     0x1000000u
 #define ORIG_OPT_LEGACY      0x2000000u  /* force V.22 or V.32 without bis */
 #define ORIG_OPT_V32_NR      0x4000000u
+#define ORIG_OPT_NO_CM       0x8000000u  /* no V.8: ANSam is taken as ANS */
 /* orig_cfg.v23_opts (a field of its own: the high bits of modes are
  * other options), the numbers of ANS_V23_OPT_*, with V8_MOD_V23 or
  * V8_MOD_V23HD:
@@ -301,6 +307,9 @@ typedef struct {
     tonedet_t  t2100;        /* ORIG_BELL: 2100 Hz (ANSam, ANS), which is no Bell 103 carrier;
                                 ORIG_LEGACY with V.23 on offer: the V.23 answerer's mark (1300 Hz,
                                 or 390 Hz with ORIG_V23_OPT_REV), or (half duplex) ANS, 2100 Hz */
+    int32_t    ac_n, ac_run;  /* V.8 listening: samples into the block, blocks of V.32's AC in a row */
+    int32_t    ac_s[4];      /* the block's sums at 600 and 3000 Hz */
+    int64_t    ac_pw;        /* and its power */
     int32_t    bell_run;     /* ORIG_BELL: samples of a carrier in the Bell 103 answer channel that
                                 is not 2100 Hz; ORIG_LEGACY, V.23 half duplex: samples since ANS */
     int        fsk_mod;      /* ORIG_V21: ORIG_MOD_V21 or ORIG_MOD_BELL103 */

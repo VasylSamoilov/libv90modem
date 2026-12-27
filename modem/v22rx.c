@@ -67,7 +67,7 @@ void v22rx_init(v22rx_t *r, int fc, v22_putbit_fn putbit, void *user)
     r->carrier = 0;
     for (i = 0; i < 4; i++) r->hr[i] = r->hi[i] = 0;
     r->hpos = 0;
-    r->c2r = 0; r->e2 = 0;
+    r->c1r = r->c2r = 0; r->e2 = 0;
     r->sig = V22_SIG_NONE; r->sig_cand = V22_SIG_NONE; r->sig_count = 0;
     r->mode16 = 0;
     scr_init(&r->dscr);
@@ -275,9 +275,10 @@ static void symbol(v22rx_t *r)
 /* one T/2-spaced baseband sample (raw, before AGC) */
 static void half_symbol(v22rx_t *r, int32_t yr, int32_t yi)
 {
-    int32_t gr, gi, o4r, o4i;
+    int32_t gr, gi, o2r, o2i, o4r, o4i;
     int64_t p;
     v22_sig cls;
+    int steady;
 
     /* ---- carrier detect and coarse AGC on raw power ---- */
     p = (int64_t)yr * yr + (int64_t)yi * yi;
@@ -290,17 +291,23 @@ static void half_symbol(v22rx_t *r, int32_t yr, int32_t yi)
         r->susp = 0; r->rep = 0;
     }
 
-    /* ---- two-symbol-lag correlation (4 half symbols) ---- */
+    /* ---- correlation with one and two symbols ago (2 and 4 half symbols) ---- */
     o4r = r->hr[r->hpos]; o4i = r->hi[r->hpos];
+    o2r = r->hr[(r->hpos + 2) & 3]; o2i = r->hi[(r->hpos + 2) & 3];
     r->hr[r->hpos] = yr; r->hi[r->hpos] = yi;
     r->hpos = (r->hpos + 1) & 3;
     r->c2r += (((int64_t)yr * o4r + (int64_t)yi * o4i) - r->c2r) >> 4;
+    r->c1r += (((int64_t)yr * o2r + (int64_t)yi * o2i) - r->c1r) >> 4;
     r->e2  += (((p + (int64_t)o4r * o4r + (int64_t)o4i * o4i) >> 1) - r->e2) >> 4;
+    /* A steady tone 0, 300 or 600 Hz from the carrier (V.32's AA and AC are
+     * 600 Hz from it) also repeats after two symbols, but after one symbol as
+     * well, or with its sign changed. S1 does not. */
+    steady = r->c1r * 5 > r->e2 * 3 || r->c1r * 5 < -r->e2 * 3;
     if (!r->carrier) cls = V22_SIG_NONE;
-    else if (r->c2r * 5 > r->e2 * 3) cls = V22_SIG_S1;
+    else if (r->c2r * 5 > r->e2 * 3) cls = steady ? V22_SIG_NONE : V22_SIG_S1;
     else if (r->c2r * 5 < -r->e2 * 3) cls = V22_SIG_USB1;
     else cls = V22_SIG_OTHER;
-    if (r->carrier && r->c2r * 8 > r->e2 * 7) { if (r->s1_strong < 1000) r->s1_strong++; }
+    if (r->carrier && !steady && r->c2r * 8 > r->e2 * 7) { if (r->s1_strong < 1000) r->s1_strong++; }
     else r->s1_strong = 0;
     if (r->sig_age < 1000000) r->sig_age++;
     if (cls == r->sig_cand) {

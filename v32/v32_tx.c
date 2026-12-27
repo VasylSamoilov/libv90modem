@@ -16,7 +16,7 @@ void v32tx_init(v32tx_t *t, int answer, int level, v32_getbit_fn getbit, void *u
     t->h = V32_TXH;
     t->pulse = &v32_txh[0][0][0]; t->pulse_len = V32_TXL;
     t->acc = 10; t->rot = 0; t->ref = 0; t->newsym = 0;
-    t->gain = (int32_t)(((int64_t)level << 12) / v32_tx_rms_q12);
+    v32tx_set_level(t, level);
     t->scr.reg = 0;
     t->enc.y = 0; t->enc.st = 0;
     t->uncoded = 0; t->rate = 0; t->rword = 0; t->rbit = 0; t->abcd = 0;
@@ -26,6 +26,7 @@ void v32tx_init(v32tx_t *t, int answer, int level, v32_getbit_fn getbit, void *u
 
 void v32tx_set_level(v32tx_t *t, int level)
 {
+    if (level > V32_LEVEL_MAX) level = V32_LEVEL_MAX;
     t->gain = (int32_t)(((int64_t)level << 12) / v32_tx_rms_q12);
 }
 

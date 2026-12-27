@@ -164,7 +164,7 @@ static void exchange(const char *what, long ms)
 }
 
 /* the answerer's 2250 Hz with no tone before it (#66): HST offered, V.22bis
- * at 2400 without V.8, text both ways; without HST, no answer tone (as before) */
+ * at 2400 without V.8, text both ways; without HST the same (V.32bis A.2.1) */
 static void usb1(void)
 {
     double t;
@@ -177,9 +177,11 @@ static void usb1(void)
     CHECK_EQ_I(O.modulation, ORIG_MOD_V22BIS); CHECK_EQ_I(O.bitrate, 2400); CHECK_EQ_I(O.used_v8, 0);
     if (t > 0) exchange("2400 bit/s", 2000);
     start(P_USB1, V8_MOD_V22 | V8_MOD_V21, 0, 1);
-    run(MS(12000));
-    printf("  HST not offered: phase %d, end %d\n", O.phase, O.end);
-    CHECK_EQ_I(O.phase, ORIG_FAILED); CHECK_EQ_I(O.end, ORIG_END_NO_TONE);
+    t = to_data(20000, 1);
+    printf("  HST not offered: data at %.2f s, %d bit/s, modulation %d, V.8 %d\n", t, O.bitrate, O.modulation, O.used_v8);
+    CHECK(t > 0);
+    CHECK_EQ_I(O.modulation, ORIG_MOD_V22BIS); CHECK_EQ_I(O.used_v8, 0);
+    if (t > 0) exchange("without HST", 2000);
 }
 
 int main(void)

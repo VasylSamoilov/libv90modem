@@ -76,10 +76,10 @@ static void start_v22(orig_t *o)
     o->phase = ORIG_V22; o->t = 0;
 }
 
-/* HST offered (orig.h): 2250 Hz ORIG_USB1_MS past tonedet's own 60 ms, in
- * its 10 ms blocks (longer than belltone's 200 ms at most: a Bell
- * answerer's 2225 Hz, which the watch also takes, is told by belltone
- * first) */
+/* A V.22 answerer without an answer tone (orig.h): 2250 Hz for ORIG_USB1_MS
+ * past the 60 ms of tonedet, in its 10 ms blocks. Longer than belltone's
+ * 200 ms at most: a Bell answerer's 2225 Hz, which the watch also takes, is
+ * told by belltone first */
 static int usb1_heard(orig_t *o, int16_t rx)
 {
     (void)tonedet_tick(&o->t2100, rx);
@@ -357,7 +357,10 @@ static void bell_on_tone(orig_t *o)
 /* something V.8 can offer (CM): a V.8 modulation mode, or PCM */
 static int v8_offer(const orig_t *o) { return (o->cfg.modes & (0xFFFFu | ORIG_MODE_V90)) != 0; }
 
-/* only Bell offered, and a 2100 Hz answer tone heard: wait for a Bell answerer */
+/* Bell 103 offered and nothing that V.8 or HST could start */
+static int bell_no_v8(const orig_t *o) { return (o->cfg.modes & ORIG_MODE_BELL103) && !(o->cfg.modes & ORIG_MODE_HST) && !v8_offer(o); }
+
+/* only Bell offered, and an answer tone or a carrier heard: wait for a Bell answerer */
 static void start_bell_wait(orig_t *o)
 {
     bell_rx_init(o);
@@ -411,8 +414,8 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
         v8bisr_init(&o->e.k56r, (int16_t)(cfg->level * 181 / 128), vers, cfg->law == 2);
     }
     if (cfg->modes & BELL_MODES) belltone_init(&o->btone, 0);
-    /* HST offered: a V.22 answerer's unscrambled binary 1 (usb1_heard) */
-    if (cfg->modes & ORIG_MODE_HST) tonedet_init(&o->t2100, ORIG_USB1_DPH);
+    /* a V.22 answerer's unscrambled binary 1 (usb1_heard) */
+    if ((cfg->modes & (ORIG_MODE_HST | V8_MOD_V22)) || bell_no_v8(o)) tonedet_init(&o->t2100, ORIG_USB1_DPH);
     o->phase = ORIG_V8;
     if (cfg->opts & ORIG_OPT_VFC) {
         /* the levels under the configured one as the answerer's (vfc/vfc.h
@@ -429,6 +432,15 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
     }
 }
 
+/* V.8 listens for its answer tone and sends nothing: this goes on while
+ * V.FC's watch decides. An answerer's ANSam may last only 3.3 s, and CM
+ * 1.44 s late would miss it. V.FC alone has nothing for V.8 to find. */
+static int v8_listens(const orig_t *o)
+{
+    if (o->vfc_under != ORIG_V8 || !o->vfc.v8_too || o->v8.state != V8O_LISTEN || o->v8.ci_on) return 0;
+    return !o->k56_on || o->k56_res || o->e.k56r.state == V8R_LISTEN || o->e.k56r.state == V8R_SEG2;
+}
+
 /* V.FC's watch beside the rest (orig.h), under ORIG_VFC_WATCH: beside
  * ORIG_V8, ORIG_LEGACY and ORIG_BELL only (the phases before any
  * modulation starts; the others, data mode among them, pay nothing for
@@ -439,6 +451,9 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
 static int vfc_watch(orig_t *o, int16_t rx, int16_t *tx)
 {
     int16_t y = vfc_call_tick(&o->vfc, rx);
+    /* ANSam heard and V.8 to offer: V.FC is not taken (vfc_call.c), so CM need not wait */
+    if (o->vfc.state == VFCC_WATCH && o->vfc.v8_too && o->vfc_under == ORIG_V8 && o->v8.state == V8O_TE)
+        o->vfc.state = VFCC_NONE;
     if (o->vfc.state == VFCC_800) {
         o->phase = ORIG_VFC; o->t = 0;
         vfc_call_ecd(&o->vfc, &o->e.vfc_ecd);      /* the union is V.FC's from here */
@@ -453,7 +468,7 @@ static int vfc_watch(orig_t *o, int16_t rx, int16_t *tx)
         *tx = 0;
         return 1;
     }
-    if (o->vfc.onset < 0) return 0;     /* no tone yet */
+    if (o->vfc.onset < 0 || v8_listens(o)) return 0;    /* no tone yet, or V.8 still listens */
     *tx = 0;                            /* deciding: the rest waits */
     o->t--;     /* this sample's tick undone: these phases end within 30 s, far from o->t's saturation */
     return 1;
@@ -620,6 +635,55 @@ static int16_t tick_legacy(orig_t *o, int16_t rx)
     return tx;
 }
 
+/* V.32's AC (5.2.2): 600 and 3000 Hz of the same strength and nothing else,
+ * in AC_BLOCKS blocks of 10 ms in a row. V.32bis A.2.1 has the caller answer
+ * it without an answer tone before it */
+#define AC_BLOCKS 15
+static int ac_heard(orig_t *o, int16_t rx)
+{
+    int32_t n = o->ac_n, i;
+    for (i = 0; i < 2; i++) {
+        uint32_t ph = (uint32_t)n * (i ? 0x60000000u : 0x13333333u);     /* 3000 and 600 / 8000 of a turn */
+        o->ac_s[2 * i] += (rx * sintab[((ph >> 22) + SIN_N / 4) & SIN_MASK]) >> 15;
+        o->ac_s[2 * i + 1] += (rx * sintab[(ph >> 22) & SIN_MASK]) >> 15;
+    }
+    o->ac_pw += (int32_t)rx * rx;
+    if (++o->ac_n < TONEDET_BLOCK) return 0;
+    {
+        /* a tone's share of the block's power is 2 |sum|^2 / (N power): each over 15 %, both over 80 % */
+        int64_t l = (int64_t)o->ac_s[0] * o->ac_s[0] + (int64_t)o->ac_s[1] * o->ac_s[1];
+        int64_t h = (int64_t)o->ac_s[2] * o->ac_s[2] + (int64_t)o->ac_s[3] * o->ac_s[3];
+        int64_t np = o->ac_pw * TONEDET_BLOCK;
+        int on = o->ac_pw > (int64_t)TONEDET_BLOCK * 400 && l * 40 > np * 3 && h * 40 > np * 3 && (l + h) * 5 > np * 2;
+        o->ac_run = on ? o->ac_run + 1 : 0;
+    }
+    o->ac_n = 0; o->ac_pw = 0;
+    memset(o->ac_s, 0, sizeof o->ac_s);
+    return o->ac_run >= AC_BLOCKS;
+}
+
+/* a pre-V.8 answerer: listen for which modulation it starts */
+static void start_legacy(orig_t *o)
+{
+    if (o->cfg.modes & V8_MOD_V22) init_v22(o);
+    v21_rx_init(o);
+    if (o->cfg.modes & ORIG_V23_MODES) {
+        /* V.23: the answerer's mark (ours to answer), or ANS for its end */
+        tonedet_init(&o->t2100, (o->cfg.v23_opts & ORIG_V23_OPT_HALF) ? BELL_2100
+                                : (o->cfg.v23_opts & ORIG_V23_OPT_REV) ? V23_390 : V23_1300);
+        o->bell_run = 0;
+    }
+    o->mark_run = 0;
+    if (o->cfg.modes & V8_MOD_V32) {
+        /* Annex A: the V.32bis caller listens for AC from now on;
+         * what it sends goes out once AA is due */
+        start_v32(o);
+        o->aa = 0; o->t_aa = -1; o->ans_rest = -1; o->t_quiet = -1; o->tc = -1;
+        o->at_on = o->at_off = 0;
+    }
+    o->phase = ORIG_LEGACY; o->t = 0;
+}
+
 static int16_t tick_v8(orig_t *o, int16_t rx)
 {
     int16_t tx = 0;
@@ -652,32 +716,31 @@ static int16_t tick_v8(orig_t *o, int16_t rx)
             return tx;
         }
     }
+    /* only Bell offered: 2250 Hz without an answer tone is a carrier in the
+     * Bell 103 answer channel (orig.h, 3.) */
+    if (bell_no_v8(o) && o->v8.state == V8O_LISTEN && usb1_heard(o, rx)) {
+        if ((o->cfg.modes & ORIG_MODE_BELL212A) && !o->b212_failed) start_bell_wait(o);
+        else start_b103(o);
+        return tx;
+    }
+    /* V.32bis A.2.1: AC or the unscrambled binary 1 of an answerer that sends
+     * no answer tone */
+    if (!o->k56_on && o->v8.state == V8O_LISTEN
+        && (((o->cfg.modes & V8_MOD_V32) && ac_heard(o, rx))
+            || ((o->cfg.modes & V8_MOD_V22) && !(o->cfg.modes & ORIG_MODE_HST) && usb1_heard(o, rx)))) {
+        start_legacy(o);
+        return tx;
+    }
     if (v8orig_tick(&o->v8, rx, &tx) != V8O_DONE) {
         /* ANSam, but nothing to offer in CM: no V.8 (orig.h, 3.) */
         if (o->v8.state == V8O_TE && !v8_offer(o)) { start_bell_wait(o); tx = 0; }
+        else if (o->v8.state == V8O_TE && (o->cfg.opts & ORIG_OPT_NO_CM)) { start_legacy(o); tx = 0; }
         return tx;
     }
     switch (o->v8.result) {
     case V8O_RES_ANS:
         if (!v8_offer(o)) { start_bell_wait(o); break; }
-        /* a pre-V.8 answerer: listen for which modulation it starts */
-        if (o->cfg.modes & V8_MOD_V22) init_v22(o);
-        v21_rx_init(o);
-        if (o->cfg.modes & ORIG_V23_MODES) {
-            /* V.23: the answerer's mark (ours to answer), or ANS for its end */
-            tonedet_init(&o->t2100, (o->cfg.v23_opts & ORIG_V23_OPT_HALF) ? BELL_2100
-                                    : (o->cfg.v23_opts & ORIG_V23_OPT_REV) ? V23_390 : V23_1300);
-            o->bell_run = 0;
-        }
-        o->mark_run = 0;
-        if (o->cfg.modes & V8_MOD_V32) {
-            /* Annex A: the V.32bis caller listens for AC from now on;
-             * what it sends goes out once AA is due */
-            start_v32(o);
-            o->aa = 0; o->t_aa = -1; o->ans_rest = -1; o->t_quiet = -1; o->tc = -1;
-            o->at_on = o->at_off = 0;
-        }
-        o->phase = ORIG_LEGACY; o->t = 0;
+        start_legacy(o);
         break;
     case V8O_RES_OK:
         o->used_v8 = 1;

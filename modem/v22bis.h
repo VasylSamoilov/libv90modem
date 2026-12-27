@@ -45,7 +45,12 @@ typedef struct {
     int32_t  gamp;             /* guard tone peak amplitude (0: no guard tone) */
 } v22tx_t;
 
-/* level = RMS amplitude of the line signal (16-bit sample units) */
+/* The highest line level, RMS: data at 2400 bit/s with the 1800 Hz guard tone
+ * peaks at 2.85 times the RMS (measured over 16 million samples), 31400 here,
+ * under full scale. */
+#define V22_LEVEL_MAX 11000
+/* level = RMS amplitude of the line signal (16-bit sample units), held at
+ * V22_LEVEL_MAX */
 void    v22tx_init(v22tx_t *t, int fc, int level, v22_getbit_fn getbit, void *user);
 void    v22tx_set_mode(v22tx_t *t, v22_txmode mode);   /* takes effect at the next symbol */
 int16_t v22tx_tick(v22tx_t *t);
@@ -57,7 +62,7 @@ void    v22tx_set_guard(v22tx_t *t, int hz);
 
 /* ---- receiver ---- */
 typedef enum {
-    V22_SIG_NONE,       /* no carrier */
+    V22_SIG_NONE,       /* no carrier, or a steady tone */
     V22_SIG_USB1,       /* unscrambled binary 1 (steady -90 deg per symbol) */
     V22_SIG_S1,         /* unscrambled double dibit 00,11 (period two symbols) */
     V22_SIG_OTHER       /* carrier with scrambled / random data */
@@ -76,9 +81,9 @@ typedef struct {
     int32_t  gain;                 /* AGC, Q12 */
     int64_t  pw_raw, pw_on;        /* smoothed powers (raw, and on-time after AGC) */
     int      carrier, agc_count; int64_t agc_acc;
-    int32_t  hr[4], hi[4]; int hpos;   /* raw half-symbol history for the 2T lag */
-    int64_t  c2r, e2;
-    v22_sig  sig, sig_cand; int sig_count;
+    int32_t  hr[4], hi[4]; int hpos, sig_count;   /* raw half-symbol history for the T and 2T lags */
+    int64_t  c1r, c2r, e2;
+    v22_sig  sig, sig_cand;
     int32_t  xr[V22_EQN], xi[V22_EQN];   /* equaliser delay line, newest first */
     int32_t  wr[V22_EQN], wi[V22_EQN];   /* taps, Q24 */
     uint32_t theta; int32_t freq;        /* carrier loop */

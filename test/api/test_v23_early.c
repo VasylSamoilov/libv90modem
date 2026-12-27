@@ -155,24 +155,25 @@ static void check_steps(const step_rec *want, int n)
 }
 
 /* the ISP's mask: V.22bis's wait from 5075 ms (the 5 s tone and its 75 ms),
- * Bell 212A's tone 4 s into it, V.21 8 s into it, V.23 after V.21's 20 s;
- * with the option the trial at 8 s, V.21 3 s later */
+ * V.32's AC 3 s into it for 900 ms (V.32bis A.2.2), which the wait does not
+ * count, Bell 212A's tone 4 s into it, V.21 8 s into it, V.23 after V.21's
+ * 20 s; with the option the trial at 8 s, V.21 3 s later */
+#define TO_AC { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_V32BIS, 8075 }, { V90M_CONN_V22BIS, 8975 }, { V90M_CONN_BELL212A, 9975 }
 static void v23_terminal(void)
 {
-    static const step_rec off[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V21, 13075 },
-                                    { V90M_CONN_V23, 33075 } };
-    static const step_rec on[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V23, 13075 } };
+    static const step_rec off[] = { TO_AC, { V90M_CONN_V21, 13975 }, { V90M_CONN_V23, 33975 } };
+    static const step_rec on[] = { TO_AC, { V90M_CONN_V23, 13975 } };
     outcome o = run("V.23 terminal, as before", ISP_MODS, 0, FAR_V23, 0, 0, 45);
-    check_steps(off, 4);
+    check_steps(off, 6);
     CHECK_EQ_I(o.mod, V90M_CONN_V23); CHECK(o.far_up);
-    CHECK(o.connected_ms > 33075 && o.connected_ms < 34575);
+    CHECK(o.connected_ms > 33975 && o.connected_ms < 35475);
     o = run("V.23 terminal, V.23 early", ISP_MODS, V90M_OPT_V23_EARLY, FAR_V23, 0, 0, 45);
-    check_steps(on, 3);
+    check_steps(on, 5);
     CHECK_EQ_I(o.mod, V90M_CONN_V23); CHECK(o.far_up);
-    CHECK(o.connected_ms > 13075 && o.connected_ms < 14575);
+    CHECK(o.connected_ms > 13975 && o.connected_ms < 15475);
     /* with our own mark's echo as loud as the terminal's */
     o = run("V.23 terminal, V.23 early, echo at 0 dB", ISP_MODS, V90M_OPT_V23_EARLY, FAR_V23, 0, 256, 45);
-    check_steps(on, 3);
+    check_steps(on, 5);
     CHECK_EQ_I(o.mod, V90M_CONN_V23); CHECK(o.far_up);
 }
 
@@ -180,31 +181,30 @@ static void v23_terminal(void)
  * 980 Hz of one that took our 1300 Hz for its mark */
 static void v21_callers(void)
 {
-    static const step_rec off[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V21, 13075 } };
-    static const step_rec late[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V23, 13075 },
-                                     { V90M_CONN_V21, 16075 } };
+    static const step_rec off[] = { TO_AC, { V90M_CONN_V21, 13975 } };
+    static const step_rec late[] = { TO_AC, { V90M_CONN_V23, 13975 }, { V90M_CONN_V21, 16975 } };
     outcome o = run("V.21 caller, as before", ISP_MODS, 0, FAR_V21, 0, 0, 45);
-    check_steps(off, 3);
+    check_steps(off, 5);
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
-    CHECK(o.connected_ms > 13075 && o.connected_ms < 14075);
+    CHECK(o.connected_ms > 13975 && o.connected_ms < 14975);
     o = run("V.21 caller, V.23 early", ISP_MODS, V90M_OPT_V23_EARLY, FAR_V21, 0, 0, 45);
-    check_steps(late, 4);
+    check_steps(late, 6);
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
-    CHECK(o.connected_ms > 16075 && o.connected_ms < 17075);
+    CHECK(o.connected_ms > 16975 && o.connected_ms < 17975);
     /* one that takes 1300 Hz for its mark: heard in the trial */
     o = run("V.21 caller on 1300 Hz, V.23 early", ISP_MODS, V90M_OPT_V23_EARLY, FAR_V21_ANY, 0, 0, 45);
-    CHECK_EQ_I(w.n, 4);
-    if (w.n == 4) {
-        CHECK_EQ_I(w.st[2].step, V90M_CONN_V23); CHECK_EQ_I(w.st[3].step, V90M_CONN_V21);
-        CHECK(w.st[3].ms > 13075 + 300 && w.st[3].ms < 13075 + 1000);
+    CHECK_EQ_I(w.n, 6);
+    if (w.n == 6) {
+        CHECK_EQ_I(w.st[4].step, V90M_CONN_V23); CHECK_EQ_I(w.st[5].step, V90M_CONN_V21);
+        CHECK(w.st[5].ms > 13975 + 300 && w.st[5].ms < 13975 + 1000);
     }
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
     /* ... with our mark's echo 6 dB over its 980 Hz: not heard in the
      * trial, which goes its 3 s; V.21 then, all the same */
     o = run("V.21 caller on 1300 Hz, V.23 early, echo 6 dB over it", ISP_MODS, V90M_OPT_V23_EARLY, FAR_V21_ANY, 0, 1024, 45);
-    check_steps(late, 4);
+    check_steps(late, 6);
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
-    CHECK(o.connected_ms > 16075 && o.connected_ms < 17075);
+    CHECK(o.connected_ms > 16975 && o.connected_ms < 17975);
 }
 
 /* the callers that answer before 8 s: as before, option or not */
@@ -234,7 +234,7 @@ static void other_offers(void)
     static const step_rec at8[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_V23, 13075 } };
     static const step_rec at30[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_V23, 35075 } };
     static const step_rec bell30[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V23, 35075 } };
-    static const step_rec v21[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V21, 13075 } };
+    static const step_rec v21[] = { TO_AC, { V90M_CONN_V21, 13975 } };
     outcome o = run("V.22bis and V.23 offered, V.23 early", V90M_MOD_V22 | V90M_MOD_V23, V90M_OPT_V23_EARLY, FAR_V23, 0, 0, 45);
     check_steps(at8, 2);
     CHECK_EQ_I(o.mod, V90M_CONN_V23); CHECK(o.connected_ms > 13075 && o.connected_ms < 14575);
@@ -246,25 +246,23 @@ static void other_offers(void)
     check_steps(bell30, 3);
     CHECK_EQ_I(o.mod, V90M_CONN_V23);
     o = run("half duplex, V.23 early", ISP_MODS | V90M_OPT_V23_HALF, V90M_OPT_V23_EARLY, FAR_V21, 0, 0, 30);
-    check_steps(v21, 3);
+    check_steps(v21, 5);
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
     o = run("the other way round, V.23 early", ISP_MODS | V90M_OPT_V23_CALLER_FWD, V90M_OPT_V23_EARLY, FAR_V21, 0, 0, 30);
-    check_steps(v21, 3);
+    check_steps(v21, 5);
     CHECK_EQ_I(o.mod, V90M_CONN_V21);
 }
 
 /* nobody answers: the whole ladder to its end, with and without */
 static void silent_caller(void)
 {
-    static const step_rec off[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V21, 13075 },
-                                    { V90M_CONN_V23, 33075 } };
-    static const step_rec on[] = { { V90M_CONN_V22BIS, 5075 }, { V90M_CONN_BELL212A, 9075 }, { V90M_CONN_V23, 13075 },
-                                   { V90M_CONN_V21, 16075 }, { V90M_CONN_V23, 36075 } };
+    static const step_rec off[] = { TO_AC, { V90M_CONN_V21, 13975 }, { V90M_CONN_V23, 33975 } };
+    static const step_rec on[] = { TO_AC, { V90M_CONN_V23, 13975 }, { V90M_CONN_V21, 16975 }, { V90M_CONN_V23, 36975 } };
     outcome o = run("nobody, as before", ISP_MODS, 0, FAR_SILENT, 0, 0, 80);
-    check_steps(off, 4);
+    check_steps(off, 6);
     CHECK_EQ_I(o.connected_ms, -1); CHECK(o.end != 0);
     o = run("nobody, V.23 early", ISP_MODS, V90M_OPT_V23_EARLY, FAR_SILENT, 0, 0, 80);
-    check_steps(on, 5);
+    check_steps(on, 7);
     CHECK_EQ_I(o.connected_ms, -1); CHECK(o.end != 0);
 }
 

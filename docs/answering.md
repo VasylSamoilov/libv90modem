@@ -136,7 +136,8 @@ CM and QC1a are not listened for, no JM is sent, and after the same 5 s of
 tone the call goes on as for a caller without V.8 (the entries above: HST's
 back channel, V.32bis AA, V.22bis, V.21, Bell 103, V.23, by what the caller
 starts). What needs V.8 is not offered: V.34, V.90, V.92 and Quick Connect,
-x2 and K56flex (V.8bis). Answering with none of V.21, V.22, V.32bis, Bell 103, V.23 or HST offered
+x2 and K56flex (V.8bis). V.FC's 800 Hz is listened for under the plain tone too.
+Answering with none of V.21, V.22, V.32bis, Bell 103, V.23, HST or V.FC offered
 is `V90M_EINVAL`. A caller that sends CM gets no JM and, with HST
 on offer, is listened to for its back channel. Calling: ignored. Tried in
 simulation (V.32bis, V.22bis and HST callers, `test_answer_hst` `no_v8`);

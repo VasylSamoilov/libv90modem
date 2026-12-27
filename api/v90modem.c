@@ -220,7 +220,8 @@ static int check_cfg(const v90m_cfg *c)
     if ((c->modulations & V90M_MOD_V32TERBO) && !(c->modulations & V90M_MOD_V32BIS)) return V90M_ENOTSUP;
     /* no V.8 answering needs a start-up of a caller without V.8 to answer */
     if (c->role == V90M_ROLE_ANSWER && (c->options & V90M_OPT_NO_V8)
-        && !(c->modulations & (V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_BELL103 | V90M_MOD_V23 | V90M_MOD_HST)))
+        && !(c->modulations & (V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_BELL103 | V90M_MOD_V23 | V90M_MOD_HST
+                               | V90M_MOD_VFC)))
         return V90M_EINVAL;
     if (c->role == V90M_ROLE_ORIGINATE) {
         if (!(c->modulations & V90M_MOD_ORIG)) return V90M_ENOTSUP;
@@ -440,13 +441,19 @@ int v90m_set_legacy(v90m_t *m, v90m_conn mode)
     mods = m->cfg.modulations & V90M_MOD_ALL;
     if (!((mode == V90M_CONN_V22 && mods == V90M_MOD_V22) ||
           (mode == V90M_CONN_V32 && mods == V90M_MOD_V32BIS) ||
-          (mode == V90M_CONN_BELL212A && !ORIGINATING(m) && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
+          (mode == V90M_CONN_BELL103 && mods == V90M_MOD_BELL103) ||
+          (mode == V90M_CONN_BELL212A && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
         return V90M_EINVAL;
-    if (ORIGINATING(m)) m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
+    if (ORIGINATING(m)) {
+        m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
+        /* V.8 Table 4 has no item for Bell 212A */
+        if (mode == V90M_CONN_BELL212A) m->u.o.cfg.opts |= ORIG_OPT_NO_CM;
+    }
     else {
         m->u.a.cfg.v8_opts &= ~ANS_V8_OPT_V32_NR;
         m->u.a.cfg.v8_opts |= ANS_V8_OPT_LEGACY;
         if (mode == V90M_CONN_BELL212A) ans_start_v22(&m->u.a);
+        if (mode == V90M_CONN_BELL103) ans_start_bell103(&m->u.a);
     }
     return V90M_OK;
 }

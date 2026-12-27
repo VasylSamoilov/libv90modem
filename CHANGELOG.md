@@ -124,6 +124,63 @@ HST:
   a 28 dB line at 14400: a rounding in its average. The far end is asked for
   12000 and 14400 on lines up to 3 dB worse than before.
 
+Bell 103 to V.32terbo, V.FC and V.8:
+
+- Bell 103 alone when answering: with `V90M_OPT_NO_V8` it was accepted and
+  every call failed after the answer tone; the mark, 2225 Hz, now follows.
+  `v90m_set_legacy` with `V90M_CONN_BELL103` sends it from the first sample,
+  without 2100 Hz.
+- Bell 103, calling with only Bell offered: an answerer that sends no answer
+  tone but V.22's 2250 Hz is taken as a Bell 103 answerer, as it was already
+  after a 2100 Hz tone. The caller stayed silent and ended with "no answer
+  tone". Found in a call to a hardware modem; two calls to it since, one on
+  each law, were clean.
+- `v90m_set_legacy` with `V90M_CONN_BELL212A` also when calling, V.22 and
+  Bell 212A on offer: 1200 bit/s without V.22bis, on the Bell answer tone or
+  after 2100 Hz. It was `V90M_EINVAL`. No V.8 menu is sent: V.8 has no item
+  for Bell 212A.
+- V.22bis answering: a steady tone is no longer taken for S1. A caller that
+  has V.32 sends 1800 Hz (AA) before its S1; the line was measured on that
+  tone, read too poor for 2400 bit/s, and the call came up at 1200.
+- Fixed: calling, an answerer that sends no answer tone and starts with V.32's
+  AC or V.22's unscrambled ones is answered (V.32bis A.2.1). Before, the call
+  ended without an answer tone. Simulation and own answerer only.
+- Fixed: V.32bis answering without V.8: a caller that comes after the answer
+  tone gets V.32's AC after 3 s of V.22bis' unscrambled ones (Annex A).
+- Fixed: V.32 calling takes an R3 that names nonredundant 9600 after trellis
+  coding was offered; it hung up.
+- Fixed: the first TRN of V.32 answering lasted 3.4 s, over its maximum, on a
+  mu-law line without echo; now 1.1 s.
+- V.32 answering (`v90m_set_legacy` with `V90M_CONN_V32`,
+  `v90m_set_v32_uncoded`): the first training lasts at least 2560 symbols when
+  9600 bit/s is offered, as V.32bis's does. After 2009 symbols a hardware modem
+  that called answered with 4800 bit/s only.
+- Answering with V.32terbo on offer: the first training lasts at least 2560
+  symbols, as V.32bis's does since 0.9.1. The caller's receiver got less when
+  our echo settled early. A call connects some 0.3 s later.
+- V.22 and V.22bis go at `tx_level` 11000 at most, V.32, V.32bis and
+  V.32terbo at 9000: more clips their peaks. At 16384 V.32bis at 14400 had some
+  700 wrong bits in 80 s of a simulated call on a clean line, and now none.
+- Calling with V.FC and V.8 on offer: CM goes out as early as without V.FC.
+  It came 1.44 s later, too late for an answerer whose ANSam lasts 3.3 s,
+  and the call ended without a JM.
+- V.FC, both roles: the precoder that the far end's message asks for. Calling,
+  the message was refused (`VFCC_ERR_RECORDS`); answering, it was ignored, the
+  far end received badly and the call fell to low rates. Four calls to and
+  from a hardware modem, on both laws, ran at 28800 both ways with it.
+- V.FC, calling: S of our training 1 lasts the measured round trip and 360
+  symbols, 420 at least. It was always 420: with some 90 ms of round trip a
+  hardware modem that answered had no S left to train on after it had waited
+  for its own signal to end, and the call failed (`VFCC_ERR_NO_SEQ2`).
+- V.FC, calling: our 800 Hz turns its phase over 20 ms before it ends, as
+  hardware callers do. The answerer waits for that; on the tone's end alone a
+  hardware modem was up to 15 ms late on some calls, measured the round trip
+  wrong and started at 16800. Shown against that modem's own signal processor
+  program run offline, at 72 delays on each law; two calls with it were clean.
+- Answering with `V90M_OPT_NO_V8` and V.FC alone in `modulations` is taken;
+  it was `V90M_EINVAL`. V.FC starts from the caller's 800 Hz, not from V.8.
+- Fixed: a V.8 menu longer than 16 octets was never accepted.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

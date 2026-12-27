@@ -24,6 +24,7 @@ void v22_encode(int *quadrant, int d, int e, int *x, int *y)
 void v22tx_init(v22tx_t *t, int fc, int level, v22_getbit_fn getbit, void *user)
 {
     int i;
+    if (level > V22_LEVEL_MAX) level = V22_LEVEL_MAX;
     t->mode = V22_TX_SILENCE;
     for (i = 0; i < 6; i++) t->si[i] = t->sq[i] = 0;
     t->acc = 40;

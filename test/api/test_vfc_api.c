@@ -10,7 +10,7 @@
  * tone); against an answerer with V.8 and V.FC (ANSam with the ID), V.8
  * and V.34, or V.FC with V.FC alone on offer (#70); our caller
  * with V.FC against an answerer without it (the same modulation as
- * without V.FC, CM 1.44 s later), and with V.FC alone (V90M_END_NO_COMMON).
+ * without V.FC, CM at the same time), and with V.FC alone (V90M_END_NO_COMMON).
  * Then the levels: the ID under our answer tone, each end's data under
  * tx_level. Then the cleardowns, either role: ours (a Courier's), and the
  * hearing end's carrier held until the far one has gone (700 ms at most).
@@ -431,7 +431,7 @@ static void open_end(end_t *e, v90m_role role, unsigned mods)
     e->a = v90m_async_create(&err);
     v90m_cfg_default(&c);
     c.role = role; c.modulations = mods;
-    if (role == V90M_ROLE_ANSWER && mods == FORCED_VFC) c.options |= V90M_OPT_NO_V8;
+    if (role == V90M_ROLE_ANSWER && (mods == FORCED_VFC || mods == V90M_MOD_VFC)) c.options |= V90M_OPT_NO_V8;
     if (end_level) c.tx_level = end_level;
     c.max_down_bps = end_down; c.max_up_bps = end_up;
     c.getbit = e_get; c.putbit = e_put; c.on_event = e_event; c.user = e;
@@ -473,7 +473,8 @@ static long to_data(void)
 static const char to_an2[] = "V.FC, our caller to our answerer\r\n";
 static const char to_cl2[] = "V.FC, our answerer to our caller\r\n";
 
-static void both_vfc(void)
+/* the answerer's modulations: V.FC and V.21, or V.FC alone */
+static void both_vfc(unsigned answerer)
 {
     static const uint32_t fixed_a[7] = { 0x1C13EF0u, 0x1E25E55u, 0x1404E61u, 0x1417E12u, 0x1C00E03u, 0x1800E07u, 0x1207EF7u };
     static const uint32_t fixed_c[5] = { 0x1C13EF0u, 0x1E25E55u, 0x1417E12u, 0x1C00E03u, 0x1207EF7u };
@@ -483,10 +484,10 @@ static void both_vfc(void)
     v90m_vfc fc, fa;
     long k;
     int i;
-    printf("our caller and our answerer, both with V.FC, the answerer forced to it\n");
+    printf("our caller and our answerer, both with V.FC, the answerer forced to it%s\n", answerer == V90M_MOD_VFC ? ", nothing else" : "");
     ec_rx = ea_rx = 0;
     open_end(&ec, V90M_ROLE_ORIGINATE, V90M_MOD_V34 | V90M_MOD_V32BIS | V90M_MOD_V22 | V90M_MOD_V21 | V90M_MOD_VFC);
-    open_end(&ea, V90M_ROLE_ANSWER, FORCED_VFC);
+    open_end(&ea, V90M_ROLE_ANSWER, answerer);
     if (!ec.m || !ea.m) return;
     k = to_data();
     v90m_get_state(ec.m, &sc); v90m_get_state(ea.m, &sa);
@@ -542,7 +543,7 @@ static void both_vfc(void)
 
 /* our caller against an answerer that offers V.8 as well as V.FC (ANSam
  * with the ID, as the Courier at its defaults: es69-we-call-best went V.FC
- * at 14400 where V.8 gave V.34): V.8, 1.44 s later; our caller with V.FC
+ * at 14400 where V.8 gave V.34): V.8, no later; our caller with V.FC
  * alone (nothing V.8 can offer) still takes V.FC from it (#70) */
 static void ansam_answerer(void)
 {
@@ -578,7 +579,7 @@ static void ansam_answerer(void)
 }
 
 /* our caller with V.FC on, against an answerer without it: the call goes as
- * without (the same modulation), CM 1.44 s later; with V.FC alone, ended */
+ * without (the same modulation), CM at the same time; with V.FC alone, ended */
 static void caller_others(void)
 {
     static const unsigned mods = V90M_MOD_V34 | V90M_MOD_V32BIS | V90M_MOD_V22 | V90M_MOD_V21;
@@ -600,7 +601,7 @@ static void caller_others(void)
            v90m_conn_name(sa.modulation), k1 / 8000.0, (k1 - k0) / 8000.0, sa.used_v8);
     CHECK(k0 > 0); CHECK(k1 > 0);
     CHECK_EQ_I(sa.modulation, sc.modulation); CHECK_EQ_I(sa.used_v8, 1);
-    CHECK(k1 - k0 > 8000 && k1 - k0 < 8000 * 2);
+    CHECK_EQ_I((int)(k1 - k0), 0);
     {
         v90m_vfc f;
         CHECK_EQ_I(v90m_get_vfc(ec.m, &f, sizeof f), (int)sizeof f);
@@ -1462,7 +1463,8 @@ int main(void)
     webtv_lapm(800, V90M_EC_CONNECTED, 0, 0, 0, 0);    /* answering T400 3000 ms: a late ODP is taken */
     webtv_lapm(2950, V90M_EC_CONNECTED, 0, 0, 0, 0);
     webtv_lapm(3050, V90M_EC_ASYNC, 0, 0, 0, 0);
-    both_vfc();
+    both_vfc(FORCED_VFC);
+    both_vfc(V90M_MOD_VFC);
     ansam_answerer();
     ceilings();
     caller_others();

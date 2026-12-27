@@ -300,13 +300,16 @@ decides 11,540 samples (1.4425 s) after the onset:
   which a Courier answered 5 of 5, sent it there), then the 800-baud
   start-up with our frames C0-C4, the trainings, sequence 2 and data at
   the fastest common rate from 14400 to 28800 bit/s, the same both ways.
-  The answerer's six message records must be zero (what
-  a Courier sends): otherwise the call ends, `VFCC_ERR_RECORDS`.
+  The answerer's six message records are the coefficients of a precoder
+  for our signal, zero for none; unreadable, the call ends,
+  `VFCC_ERR_RECORDS`.
 - Our V.FC signals go under `tx_level` as the answerer's under its
   answer tone (`vfc/README.md`, "Level"): the 800 Hz 1 dB, the
   training and the data 7.1 dB.
 - No ID: the call goes on as without the flag from where it stopped:
-  V.8's CM (or Annex A's AA, or Bell) 1.44 s later than without it.
+  V.8 listens on beside the watch, and its CM goes out as early as without
+  the flag: ANSam with V.8 on offer ends the watch. Annex A's AA and Bell,
+  after a plain tone, come up to 1.44 s later.
   With V.FC alone, the caller probes plain 2100 Hz without phase
   reversals by sending 800 Hz at the same offset. ANSam or phase
   reversals without ID give `V90M_END_NO_COMMON`. A plain tone alone

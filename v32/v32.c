@@ -17,7 +17,7 @@
 #include "v32_priv.h"
 
 #define TRN2_LEN   1280
-#define BIS_TRN1_MIN 2560        /* receiver training before a V.32bis rate choice */
+#define RATE_TRN1_MIN 2560       /* the caller's receiver training before a rate choice, symbols */
 
 /* mean-square error, 4096 per signal-space unit squared, below which a rate
  * is taken (see README: decisions 2.8 standard deviations from a boundary).
@@ -281,16 +281,15 @@ static void tx_control(v32_t *m)
         if (m->seg + 256 == m->trn1_min) m->ec_mu = 2;
         if (m->seg >= m->trn1_min && ((m->seg - m->trn1_min) & 255) == 0) {
             int64_t out = m->ec.pw_out;
-            int done = m->seg >= TRN1_MAX || m->ec.pw_in > out * 10000;      /* 40 dB: enough */
-            if (!done && m->ec_block && out * 5 > m->ec_best * 4) done = 1;  /* less than 1 dB gained */
+            int done = m->seg + 256 > TRN1_MAX || m->ec.pw_in > out * 10000;      /* (no further step past 8192); 40 dB: enough */
+            if (!done && m->ec_block && out * 5 >= m->ec_best * 4) done = 1;  /* less than 1 dB gained, or no echo at all */
             m->ec_best = out; m->ec_block++;
-            /* A USR 56K FAX EXT can answer a short TRN with only 4800
-             * in R2, then retrain repeatedly (#134). Give the caller time
-             * to train even if our echo has settled. Keep the step sizes
-             * and 256-symbol checks relative to the measured round trip. */
-            if (!m->plain && !(m->cfg.rates & V32_RTERBO) &&
-                (m->cfg.rates & V32_R4800) && m->cfg.rates != V32_R4800 &&
-                m->seg < BIS_TRN1_MIN) done = 0;
+            /* A caller can answer a short TRN with only 4800 in R2 (#134).
+             * More than 4800 on offer, in V.32 as in V.32bis: time for its
+             * receiver to train even if our echo has settled. The step sizes
+             * and 256-symbol checks stay relative to the measured round trip. */
+            if (m->cfg.rates != V32_R4800 && (m->plain || (m->cfg.rates & V32_R4800)) &&
+                m->seg < RATE_TRN1_MIN) done = 0;
             if (done) {
                 m->erle_db10 = v32_db10(m->ec.pw_in, m->ec.pw_out);
                 m->ec_mu = -1;

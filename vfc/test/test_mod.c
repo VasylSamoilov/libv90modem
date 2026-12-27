@@ -147,10 +147,102 @@ static void test_rockwell(void)
     CHECK(fabs(10 * log10(e / p)) < 0.3);
 }
 
+/* a message with coefficients, and their values: h[k] on the symbol 3 - k back */
+static const uint32_t coef_rec[6] = { 0x5010b7, 0x907c5f, 0x104108, 0x4025c0, 0x803c29, 0x002dc0 };
+static const int16_t coef_h[3][2] = { { 0x03b4, 0x1082 }, { -0x6bc4, -0x05c2 }, { 0x03a4, -0x12f8 } };
+
+/* The precoder against the far end's receiver: the symbols sent through
+ * 1 + h1 D + h2 D^2 + h3 D^3 are the points again, but for multiples of the
+ * grid and the rounding, and no symbol is further than half a grid step
+ * from its point. */
+static void test_precoder(void)
+{
+    static const int8_t trn[4][2] = { { 3, 1 }, { -1, 3 }, { -3, -1 }, { 1, -3 } };
+    static vfc_pt_t pts[7000];
+    int np = tv_points("vfc_data14400_p9.txt", pts, 7000), n = 0, bad = 0, off = 0, moved = 0, i;
+    double x[3][2] = { { 0, 0 } };
+    vfc_mod_t m;
+    printf("modulator: the precoder\n");
+    vfc_mod_init(&m, 4096);
+    vfc_mod_coef(&m, coef_rec);
+    CHECK_EQ_I(m.coef, 1);
+    for (i = 0; i < 3; i++) { CHECK_EQ_I(m.h[i][0], coef_h[i][0]); CHECK_EQ_I(m.h[i][1], coef_h[i][1]); }
+    vfc_mod_precode(&m, 1);
+    CHECK_EQ_I(m.pre, 1);
+    while (n < 4000) {
+        double u[2], y[2], k;
+        (void)vfc_mod_out(&m);
+        if (!vfc_mod_want(&m)) continue;
+        if (n < 1000) {
+            unsigned q = (unsigned)(n * n / 3) & 3u;
+            u[0] = trn[q][0] * 2048; u[1] = trn[q][1] * 2048;
+            vfc_mod_push_q(&m, q);
+        } else {
+            vfc_pt_t p = pts[(n - 1000) % np];
+            if (n == 1000) { vfc_mod_precode(&m, 1); memset(x, 0, sizeof x); }
+            u[0] = 256 * (p.x + p.y); u[1] = 256 * (p.y - p.x);
+            vfc_mod_push_pt(&m, VFC_R14400, p, 3);
+        }
+        y[0] = m.x[2][0]; y[1] = m.x[2][1];
+        for (i = 0; i < 2; i++) off += fabs(y[i] - u[i]) > 1024;
+        moved += y[0] != u[0] || y[1] != u[1];
+        for (i = 0; i < 3; i++) {
+            y[0] += (x[i][0] * coef_h[i][0] - x[i][1] * coef_h[i][1]) / 32768;
+            y[1] += (x[i][0] * coef_h[i][1] + x[i][1] * coef_h[i][0]) / 32768;
+        }
+        for (i = 0; i < 2; i++) { k = (y[i] - u[i]) / 2048; bad += fabs(k - floor(k + 0.5)) * 2048 > 0.51; }
+        memmove(x[0], x[1], 2 * sizeof x[0]);
+        x[2][0] = m.x[2][0]; x[2][1] = m.x[2][1];
+        n++;
+    }
+    CHECK_EQ_I(bad, 0); CHECK_EQ_I(off, 0); CHECK(moved > 3900);
+}
+
+/* Coefficients too small to move a symbol: the same signal as without the
+ * precoder. None at all, or ones that cannot be read: no precoder. */
+static void test_precoder_level(void)
+{
+    static const uint32_t least[6] = { 0x500000, 0x900000, 0x100000, 0x400000, 0x800000, 0x008000 };
+    static const uint32_t none[6] = { 0x500000, 0x900000, 0x100000, 0x400000, 0x800000, 0x000000 };
+    uint32_t bad_rec[6];
+    static vfc_pt_t pts[7000];
+    int np = tv_points("vfc_data14400_p9.txt", pts, 7000), n, k = 0, bad = 0, r;
+    int16_t h[VFC_NCOEF][2];
+    vfc_mod_t a, b;
+    printf("modulator: the precoder's level\n");
+    vfc_mod_init(&a, 4096); vfc_mod_init(&b, 4096);
+    vfc_mod_coef(&b, least); vfc_mod_precode(&b, 1);
+    CHECK_EQ_I(b.pre, 1);
+    for (n = 0; n < 20000; n++) {
+        while (vfc_mod_want(&a)) {
+            if (k < 1000) { vfc_mod_push_q(&a, (unsigned)(k * k / 3)); vfc_mod_push_q(&b, (unsigned)(k * k / 3)); }
+            else {
+                const vfc_rate_t *rt = &vfc_rates[(k / 1000) % 7];
+                vfc_mod_push_pt(&a, rt, pts[k % np], (unsigned)k); vfc_mod_push_pt(&b, rt, pts[k % np], (unsigned)k);
+            }
+            k++;
+        }
+        bad += abs(vfc_mod_out(&a) - vfc_mod_out(&b)) > 2;
+    }
+    CHECK_EQ_I(bad, 0);
+    vfc_mod_coef(&b, none); vfc_mod_precode(&b, 1);
+    CHECK_EQ_I(b.pre, 0);
+    CHECK_EQ_I(vfc_msg_coef(none, h), 1);
+    for (r = 0; r < 3; r++) {
+        memcpy(bad_rec, coef_rec, sizeof bad_rec);
+        bad_rec[2] = r == 0 ? 0x504108 : r == 1 ? 0x144108 : 0x304108;     /* a tag twice, the zeros, no such tag */
+        CHECK_EQ_I(vfc_msg_coef(bad_rec, h), 0);
+        vfc_mod_coef(&b, bad_rec); vfc_mod_precode(&b, 1);
+        CHECK_EQ_I(b.pre, 0);
+    }
+}
+
 int main(void)
 {
     test_ans2p9();
     test_gain();
     test_rockwell();
+    test_precoder();
+    test_precoder_level();
     T_REPORT("vfc test_mod");
 }

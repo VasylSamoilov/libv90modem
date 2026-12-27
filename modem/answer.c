@@ -189,7 +189,7 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
      * there; Table 5/V.8 has one bit for "V.90 or V.92 digital modem"), so
      * nothing above depends on ANS_MODE_V92. Phase 2 says it. */
     a->v92_both = 0; a->v92_data = 0; a->rd_gone = 0; a->v92_norate = 0;
-    a->via_bell = 0; a->step = ANS_MOD_NONE; a->step_ms = 0; a->v23_try = 0; a->ans_ms = ANS_MS_NONE;
+    a->via_bell = 0; a->step = ANS_MOD_NONE; a->step_ms = 0; a->v23_try = 0; a->v32_late = 0; a->ans_ms = ANS_MS_NONE;
     memset(&a->ev, 0, sizeof a->ev);
     a->pcm_up = local.has_pcm && (cfg->modes & ANS_MODE_V92) != 0;
     /* V.92 Quick Connect is part of V.92 (a QC1a taken: 9.2.4.1);
@@ -247,6 +247,7 @@ void ans_start_no_cm(answer_t *a)
     if (a->cfg.modes & V8_MOD_V22) ans_start_v22(a);
     else if (a->cfg.modes & V8_MOD_V21) ans_start_v21(a);
     else if (a->cfg.modes & ANS_V23_MODES) ans_start_v23(a, (a->cfg.v23_opts & ANS_V23_OPT_HALF) != 0, 0);  /* a bare V.23 terminal */
+    else if (a->cfg.modes & ANS_MODE_BELL103) ans_start_bell103(a);
     else ans_fail(a, ANS_END_FAILED);
 }
 

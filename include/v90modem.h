@@ -290,8 +290,9 @@ typedef enum {
  * Calling: an answer tone with V.FC's ID under it (heard by 1.44 s after
  * its onset) takes the call to V.FC, our 800 Hz exactly 11,540 samples
  * after the tone's onset; nothing else is sent from the onset until then
- * (CI, CM, AA and V.8bis wait: mixed-mode calls without ID
- * resume normal negotiation 1.44 s later). With V.FC alone and no ID,
+ * (CI, AA and V.8bis wait: a call answered with a plain tone without ID
+ * resumes normal negotiation up to 1.44 s later). ANSam with V.8 on offer
+ * ends the watch, and CM is not delayed. With V.FC alone and no ID,
  * plain 2100 Hz without phase reversals also starts the 800 Hz probe.
  * ANSam or phase reversals without ID give V90M_END_NO_COMMON.
  * Tried against this library's answerer and replayed
@@ -508,8 +509,9 @@ typedef enum {
  * V.23 by what the caller itself starts, after the same 5 s of tone. What
  * needs V.8 is not offered: V.34, V.90, V.92 (and Quick Connect), x2 and
  * K56flex. For a host whose caller sends CM but wants HST (a USR Courier),
- * or that wants no V.8 per port. Needs one of V90M_MOD_V21, V22, V32BIS,
- * BELL103, V23 or HST to be on offer (answering; else V90M_EINVAL: nothing
+ * or that wants no V.8 per port. V.FC's 800 Hz is listened for under the
+ * plain tone as well. Needs one of V90M_MOD_V21, V22, V32BIS, BELL103, V23,
+ * HST or VFC to be on offer (answering; else V90M_EINVAL: nothing
  * could be answered). Without it, from 0.9.0, a V.8 caller (a data call)
  * whose CM shares no mode with ours is listened to for HST's back channel
  * when V90M_MOD_HST is offered and an endpoint linked, and no back channel
@@ -937,8 +939,11 @@ v90m_t  *v90m_init(void *mem, size_t len, const v90m_cfg *cfg, int *err);
 int      v90m_reset(v90m_t *m, const v90m_cfg *cfg);
 
 /* Before the first sample, force V.22 or V.32 without bis negotiation.
- * Offer only V90M_MOD_V22 or V90M_MOD_V32BIS respectively. For a dedicated
- * Bell 212A answer tone offer V22 | BELL212A on the answering side.
+ * Offer only V90M_MOD_V22 or V90M_MOD_V32BIS respectively. With
+ * V90M_CONN_BELL212A offer V22 | BELL212A: the answerer sends the Bell answer
+ * tone at once, the caller takes Bell 212A or V.22, whichever tone it hears.
+ * With V90M_CONN_BELL103 offer BELL103: the answerer sends its mark, 2225 Hz,
+ * at once.
  * Returns V90M_OK, V90M_EINVAL for NULL or an incompatible offer,
  * or V90M_ESTATE after start-up. Reset restores normal negotiation. */
 #define V90M_HAS_SET_LEGACY 1
@@ -2109,9 +2114,8 @@ typedef struct {
                                    counts again from the next S) */
     int      drop_bad;          /* the last dropped lock's known_bad; 0 none */
     int      n_rec;             /* the records of its sequence 2's message read, 6 at most */
-    uint32_t rec[6];            /* each tag << 20 | value as sent (the first bit high): a
-                                   Courier's values 0, a WebTV's not (spec 12.7, unsupported
-                                   by us; logged only) */
+    uint32_t rec[6];            /* each tag << 20 | value as sent (the first bit high):
+                                   the precoder coefficients it asks of us, 0 for none */
     /* (0.8.16, appended) the caller's clock (vfc/README.md, "A Rockwell
      * caller's clock"): a Rockwell V.FC modem (D-Modem) runs at 3422.22
      * baud on 1955.56 Hz, 539/540 of a Courier's 3428.57 and 1959.18 */

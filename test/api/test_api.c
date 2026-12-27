@@ -63,6 +63,87 @@ static void test_legacy(void)
     }
 }
 
+/* A caller held to 1200 bit/s that offers V.22 and Bell 212A: Bell 212A from
+ * an answerer with the Bell tone, V.22 from one that begins with 2100 Hz and
+ * would take V.22bis */
+static void test_legacy_bell_caller(void)
+{
+    int bell;
+    for (bell = 0; bell < 2; bell++) {
+        v90m_cfg c;
+        v90m_negotiation n;
+        v90m_t *a, *o;
+        v90m_state as, os;
+        int err, k;
+        uint8_t up[80], down[80];
+        memset(up, 0xff, sizeof up);
+        v90m_cfg_default(&c);
+        c.modulations = V90M_MOD_V22 | (bell ? V90M_MOD_BELL212A : 0);
+        a = v90m_create(&c, &err);
+        if (bell) CHECK_EQ_I(v90m_set_legacy(a, V90M_CONN_BELL212A), V90M_OK);
+        c.role = V90M_ROLE_ORIGINATE;
+        c.modulations = V90M_MOD_V22 | V90M_MOD_BELL212A;
+        o = v90m_create(&c, &err);
+        CHECK_EQ_I(v90m_set_legacy(o, V90M_CONN_BELL212A), V90M_OK);
+        for (k = 0; k < 3000; k++) {
+            v90m_process_g711(a, up, down, sizeof down);
+            v90m_process_g711(o, down, up, sizeof up);
+            v90m_get_state(a, &as);
+            v90m_get_state(o, &os);
+            if (as.connected && os.connected) break;
+        }
+        CHECK(as.connected && os.connected);
+        CHECK_EQ_I(v90m_get_conn(o), bell ? V90M_CONN_BELL212A : V90M_CONN_V22);
+        CHECK_EQ_I(os.tx_bps, 1200); CHECK_EQ_I(os.rx_bps, 1200);
+        v90m_get_negotiation(a, &n);
+        CHECK_EQ_I(n.far_menu, 0);      /* no CM: V.8 has no item for Bell 212A */
+        v90m_destroy(o);
+        v90m_destroy(a);
+    }
+}
+
+/* Bell 103 alone on offer: after the answer tone without V.8 (at 0), and with
+ * v90m_set_legacy at both ends (at 1), where the answerer sends 2225 Hz from
+ * its first sample and never 2100 Hz */
+static void test_bell103_alone(void)
+{
+    int legacy;
+    for (legacy = 0; legacy < 2; legacy++) {
+        v90m_cfg c;
+        v90m_t *a, *o;
+        v90m_state as, os;
+        int err, k;
+        uint8_t up[80], down[80];
+        memset(up, 0xff, sizeof up);
+        v90m_cfg_default(&c);
+        c.modulations = V90M_MOD_BELL103;
+        c.options |= V90M_OPT_NO_V8;
+        a = v90m_create(&c, &err);
+        c.role = V90M_ROLE_ORIGINATE;
+        c.options &= ~V90M_OPT_NO_V8;
+        o = v90m_create(&c, &err);
+        CHECK(a != NULL && o != NULL);
+        if (legacy) {
+            CHECK_EQ_I(v90m_set_legacy(a, V90M_CONN_BELL103), V90M_OK);
+            CHECK_EQ_I(v90m_set_legacy(o, V90M_CONN_BELL103), V90M_OK);
+        }
+        for (k = 0; k < 3000; k++) {
+            v90m_process_g711(a, up, down, sizeof down);
+            v90m_process_g711(o, down, up, sizeof up);
+            v90m_get_state(a, &as);
+            v90m_get_state(o, &os);
+            if ((as.connected && os.connected) || as.end != V90M_END_NONE) break;
+        }
+        printf("  Bell 103 alone%s: up after %d ms\n", legacy ? ", at once" : "", k * 10);
+        CHECK(as.connected && os.connected);
+        CHECK_EQ_I(v90m_get_conn(a), V90M_CONN_BELL103);
+        CHECK_EQ_I(v90m_get_conn(o), V90M_CONN_BELL103);
+        if (legacy) CHECK(k < 200);
+        v90m_destroy(o);
+        v90m_destroy(a);
+    }
+}
+
 static void test_cfg(void)
 {
     v90m_cfg c; v90m_t *m; int err = 99, terbo_role;
@@ -404,7 +485,9 @@ static void test_errors(void)
         bad = c; bad.options = V90M_OPT_NO_V8; bad.modulations = V90M_MOD_V34 | V90M_MOD_V90;
         if (role) { m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m); }
         else { CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL); }
-        bad.modulations |= V90M_MOD_HST | V90M_MOD_V22;
+        bad.modulations = V90M_MOD_VFC;       /* V.FC starts from 800 Hz, not from V.8 */
+        m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m);
+        bad.modulations = V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_HST | V90M_MOD_V22;
         if (!role) { m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m); }
         /* the V.34 transmit cap (opt-in): an option bit, not a modulation */
         bad = c; bad.modulations = V90M_OPT_V34_TX_CAP; CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
@@ -2977,6 +3060,8 @@ int main(void)
 {
     test_cfg();
     test_legacy();
+    test_legacy_bell_caller();
+    test_bell103_alone();
     test_errors();
     test_g711();
     test_call();

@@ -151,8 +151,9 @@ static void unanswered(int delay)
 /* #134. A clean local echo estimate can end the first TRN while a
  * USR 56K FAX EXT still needs receiver training. Check the on-line
  * interval as well as the rate, since the simulated caller alone will
- * happily take 14400 after the shorter TRN. */
-static void usr_training(void)
+ * happily take 14400 after the shorter TRN. An offer with V.32terbo's rates
+ * holds the same minimum. */
+static void usr_training(unsigned rates, int bitrate)
 {
     v32line_cfg lc;
     int pass;
@@ -161,7 +162,7 @@ static void usr_training(void)
     lc.mulaw = 1;
     lc.delay = 109;  /* about 34 ms round trip with the line filters */
     lc.far_db = 20;
-    call_init(&k, &lc, V32_RALL, V32_RALL, 3963, 3000);
+    call_init(&k, &lc, rates, rates, 3963, 3000);
     for (pass = 0; pass < 2; pass++) {
         if (pass) {
             CHECK_EQ_I(v32call_retrain(&k.c), 0);
@@ -172,8 +173,8 @@ static void usr_training(void)
         CHECK(call_connect(&k, 8000L * 15));
         CHECK(k.m.seg_len[V32S_TRN1] >= 2560);
         CHECK_EQ_I(k.m.seg_len[V32S_TRN2], 1280);
-        CHECK_EQ_I(k.c.r1, v32_rate_word(V32_RALL));
-        CHECK_EQ_I(k.m.bitrate, 14400);
+        CHECK_EQ_I(k.c.r1, v32_rate_word(rates));
+        CHECK_EQ_I(k.m.bitrate, bitrate);
         call_run(&k, 8000L * 3);
         CHECK_EQ_I(k.m.retrains, pass);
         CHECK(k.a_chk.bits > 28800 && k.c_chk.bits > 28800);
@@ -250,13 +251,28 @@ static void interrupted_aa(int returns)
     CHECK_EQ_I(k.a_chk.errs + k.c_chk.errs, 0);
 }
 
+/* no echo at all and digital silence from the caller: TRN ends at its
+ * minimum for a rate choice, not at 8192 T (5.2.3) */
+static void no_echo(void)
+{
+    v32line_cfg lc;
+    line_defaults(&lc);
+    lc.mulaw = 1; lc.loss_db = 0;
+    call_init(&k, &lc, V32_RALL, V32_RALL, 3000, 3000);
+    CHECK(call_connect(&k, 8000L * 20));
+    printf("  no echo, mu-law: TRN %u T\n", (unsigned)k.m.seg_len[V32S_TRN1]);
+    CHECK(k.m.seg_len[V32S_TRN1] >= 1280 && k.m.seg_len[V32S_TRN1] < 4096);
+}
+
 int main(void)
 {
+    no_echo();
     early_turn(0);
     early_turn(1);
     interrupted_aa(0);
     interrupted_aa(1);
-    usr_training();
+    usr_training(V32_RALL, 14400);
+    usr_training(V32_RALL | V32_RTERBO, 19200);
     startup(40, V32_RALL, V32_RALL, 4);
 #ifndef TEST_SHORT
     startup(400, V32_RALL, V32_RALL, 4);                        /* 100 ms round trip */

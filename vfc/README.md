@@ -227,7 +227,8 @@ taken only from one that offers nothing else, whose tone is plain (the
 Courier forced to V.FC, `S54=128 S56=64`; issue #70). ANSam is told from
 the canceller's weights: the 15 Hz side tones' power over 1/200 of the
 tone's (V.8's AM gives 1/50; the Courier's: 1/49 at its defaults, 1/770 to
-1/830 forced, in all 23 bench calls). `VFCC_S800`: our 800 Hz, 16 ms silence, marker, probe, then
+1/830 forced, in all 23 bench calls). `VFCC_S800`: our 800 Hz (its phase turned over
+20 ms before the end), 16 ms silence, marker, probe, then
 the 1025 Hz channel (pulse 800c, GPC, register 0x555555): 85 alternation
 symbols, the 203-bit message, C0 until A0 is heard plus 290 samples, C1-C3
 x4, C4 x10 and a header and 6 bits, as v90d sent in c12 (the spec's "until
@@ -237,8 +238,16 @@ starts 135 samples after the answerer's alternation crosses its detector
 first heard sample as in c12. `VFCC_QUIET`, `VFCC_T1` (ours from the
 answerer's switch heard + 10 symbols, its known zeros trained on),
 `VFCC_SEQ2` (our zeros cut 195 samples after its sequence 2's S; its six
-records must be zero, else `VFCC_ERR_RECORDS`; our 01010101 timed from its
+records read, "The message's records", else `VFCC_ERR_RECORDS`; our 01010101 timed from its
 own) and `VFCC_DATA`.
+
+**S of our training 1.** A Courier that answers stops sending when it hears
+our S, waits the round trip it measured until its own signal has died away,
+and trains on the S that is left; as a caller its S lasts the round trip, 65
+symbols and 256 more. So ours lasts the round trip and 360 symbols (40 for
+its own delay in what it measures, 64 to hear S, 256 to train), an even number
+and at least the 420 of c12. The round trip is the time from our channel's
+first sample to A0 read, less 2,645 samples. The switch to zeros moves with it.
 
 **Timings against c12.** The Courier's training S runs some 48 symbols
 over 420, so spec 10 row 6's "S heard + 2.5414 s" lands at its switch + 12
@@ -924,8 +933,8 @@ dropped and the S watch run again in the same wait (`s_drops`,
 `drop_bad`). And the caller's message records are read (`rec`, `n_rec`):
 a Courier's are zero; the WebTV's three recorded calls (0.8.12) sent six
 non-zero records and R 88C5, reached data, and left it 0.1 to 3.3 s
-later. What those records ask of the answerer is not known (spec 12.7:
-unsupported); they are logged only. test_ans: a caller with no mark that
+later. They ask for a precoder ("The message's records"), which 0.8.12 did
+not have. test_ans: a caller with no mark that
 trains after us (connects; with the adaptations off, `VFCA_ERR_NO_E` at
 3700), and one 1.2 s later behind a decoy (S, S-bar and no training):
 the decoy's lock (507 misses) dropped and the call through; off, the
@@ -996,6 +1005,35 @@ the complete message, or ignore all attempts. It checks the number of
 messages and delimiters received. The public count remains capped at
 4096. The retry flag covers either retry. The cause of the stall and
 the effectiveness of sending the full message still need a live test.
+
+## The message's records
+
+The six records of a sequence 2 are the coefficients of a precoder for the
+modem that receives them, zero for none. Read in the signal processor
+program of a hardware V.FC modem, both its transmitter and its receiver,
+and checked against that program run offline.
+
+- A record is a tag of 4 bits and a value of 20, as sent. The tag's bits t0
+  t1 t2 t3 give the number t0 + 2 t1 + 3 t3 (t2 is 0): 0, 1, 2 the real
+  parts of the coefficients for the symbols three, two and one back, 3, 4, 5
+  the imaginary parts. The value is four zeros, then 16 bits, the least
+  significant first: Q15, two's complement.
+- In the precoder's units the symbols of the start-up are j^q (3 + j) 2048
+  and a data point (x, y) is 256 (1 - j)(x + jy). p is the sum of
+  coefficient times symbol sent, rounded, a tie away from zero; c is the
+  multiple of 2048 nearest to p, each part on its own, a tie towards zero;
+  the symbol sent is the point + c - p. Encoder and trellis do not change:
+  points a multiple of 2048 apart carry the same bits.
+- It starts with the first symbol after the 01010101 (R, E) and again with the
+  first data symbol, each time with the earlier symbols taken as zero. In a
+  retrain answer and in the cleardown it starts with the first word after
+  the pattern, with the coefficients of the last message.
+- The answerer sends ones after its message until the caller's message has
+  been read, 2700 symbols after the caller's switch at the latest.
+
+test_mod: the symbols sent, through the receiver's filter, are the points
+again; coefficients that move nothing leave the signal as it is. test_call:
+where it starts, both ends. Not tried against a WebTV.
 
 ## A Rockwell caller's clock
 
