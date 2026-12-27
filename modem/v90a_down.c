@@ -249,6 +249,30 @@ static int early_ri(v90a_t *a)
     return v90dil_acc_min(&a->acc) >= 2;
 }
 
+/* The DIL's signs are the ones asked for (V.90 8.4.1), and a segment begins
+ * with three positive references at UINFO. The first of all negative, and
+ * all three at their level with the receiver turned round: TRN1d (8.4.5),
+ * which the receiver learnt the line's polarity from, came inverted (Jd is
+ * differential and does not show it). */
+static void dil_polarity(v90a_t *a)
+{
+    int32_t h = v90_ucode_linear(a->alaw, (unsigned)a->cfg.uinfo) * (1 << YF) / 2, y[4], old;
+    int32_t m0 = a->dil_m0;
+    int k, n;
+    if (!a->rx.hold || a->ry[m0 & 63] >= -h) return;
+    for (k = 0; k < 3; k++) if (a->dsu[(m0 + k) & 63] != a->cfg.uinfo || !a->dsp[(m0 + k) & 63]) return;
+    n = v90arx_invert(&a->rx, m0, h / 2, y, 4);
+    for (k = 0; k < 3 && k < n; k++) {
+        int32_t mm = m0 + k;
+        int i = mm & 63, s = (int)(mm % 6);
+        old = a->ry[i]; a->ry[i] = y[k];
+        if (a->acc.cnt[s][a->cfg.uinfo] == 0) continue;     /* (left out by the slip watch) */
+        v90dil_acc_sub(&a->acc, s, a->cfg.uinfo, 1, old);
+        (void)v90dil_acc_add(&a->acc, s, a->cfg.uinfo, 1, y[k]);
+        if (a->cfg.slip_watch) a->swr_y[mm & (V90A_SWR - 1)] = y[k];
+    }
+}
+
 static void dil_dec(v90a_t *a, const v90arx_dec_t *d)
 {
     int32_t m = d->m;
@@ -286,6 +310,7 @@ static void dil_dec(v90a_t *a, const v90arx_dec_t *d)
         a->swr_y[i] = d->y;
         a->swr_k[i] = (uint16_t)(V90A_SWR_ON | (unsigned)d->slot << 8 | (a->dsp[m & 63] ? 0x80u : 0u) | a->dsu[m & 63]);
     }
+    if (a->acc_on && m == a->dil_m0 + 2) dil_polarity(a);
 }
 
 void v90a__slip_found(v90a_t *a, int32_t m0, int n)

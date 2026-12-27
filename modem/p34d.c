@@ -375,11 +375,14 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
         break;
 
     case RX_SEQ: {
-        /* 4-point decisions; TRN, Ja, SCR, CPt, CP and E all look like this */
-        unsigned bits = sl ? v34slip_dec4(sl, &p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING)
+        /* 4-point decisions; TRN, Ja, SCR, CPt, CP and E all look like this
+         * (SCR, CPt, CP and E have 16 points where our Jd asks for them) */
+        const int nb = p->up.tdem.nbits;
+        int k;
+        unsigned bits = nb == 4 ? v34up_dec16(&p->up, 0)
+                      : sl ? v34slip_dec4(sl, &p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING)
                            : v34up_dec4(&p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING);
-        seq_bit(p, (int)(bits & 1), 0);
-        if (p->rxmode == RX_SEQ) seq_bit(p, (int)((bits >> 1) & 1), 1);
+        for (k = 0; k < nb && p->rxmode == RX_SEQ; k++) seq_bit(p, (int)((bits >> k) & 1), k & 1);
         break;
     }
 
@@ -390,6 +393,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
                  * differential encoder before the first CPt only, so here they
                  * are in a state we do not know: the descrambler finds its way
                  * within 23 bits, and CP is repeated */
+                v34_tdem_set_points(&p->up.tdem, p->jd.cp16_reneg ? 16 : 4);
                 seq_reset(p, 1);
                 p->got_cp = p->got_cp_ack = p->got_e = 0;
                 p->got_cps = p->got_cps_ack = 0;
@@ -400,7 +404,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
             if (p->dil.n == 0 || p->s_events >= 2) {
                 /* Phase 3 is over; CPt follows with scrambler and differential
                  * encoder started from zero (8.5.2) */
-                v34_tdem_init(&p->up.tdem, V34_GPA, 4);
+                v34_tdem_init(&p->up.tdem, V34_GPA, p->jd.cp16_train ? 16 : 4);
                 seq_reset(p, 1);
                 p->rxmode = RX_SEQ;
             } else {

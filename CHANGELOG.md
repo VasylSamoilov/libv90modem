@@ -10,6 +10,15 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+V.90 calling, for servers that do what the simulated one never did:
+
+- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
+  first three references show it, and the receiver is turned round there.
+- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
+  bits 47 and 48). They always had 4.
+
+x2 and K56flex calling:
+
 - x2, calling: the rate change that every call makes 2 s into data cut the
   mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
   follows the whole frame, as in V.34.
