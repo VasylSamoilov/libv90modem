@@ -28,10 +28,12 @@
 
 typedef struct {
     int16_t x[64];
+    int16_t last;           /* the sample before: for Su x[] holds means of two */
     uint8_t pos, run, armed;
+    uint8_t hold;           /* Su: samples after an inverse before the next is looked for */
     int64_t c48, e48;       /* 2 * sum x(n) x(n-6) and sum x(n)^2 + x(n-6)^2, 48 samples */
     int64_t a48, e3;        /* 2 * sum x(n) x(n-3) and sum x(n)^2 + x(n-3)^2, 48 samples */
-    int64_t c6, e6;         /* as c48, e48 over 6 samples */
+    int64_t cw, ew;         /* as c48, e48 over 6 samples (Su: 5) */
 } v92_p6_t;
 
 void v92_p6_init(v92_p6_t *d);
@@ -39,7 +41,8 @@ void v92_p6_init(v92_p6_t *d);
  * After V92_P6_REV the detector reports nothing until the signal has been
  * steady again for about 60 samples, so the return from a 24T inverse (and
  * the half symbol slip of 9.5.2.1.7) is not reported. */
-int  v92_p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms);
+int  v92_p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms);        /* Ru, V.90's Sd */
+int  v92_su_tick(v92_p6_t *d, int16_t x, int32_t floor_rms);        /* Su; a detector does one or the other from its init on */
 
 /* ---- training receiver ---------------------------------------------------- */
 

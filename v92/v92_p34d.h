@@ -375,7 +375,10 @@ typedef struct {
     int32_t    b1_left;             /* bits of B1u still to come */
     int16_t    b1_bad, b1_bad_tail; /* at most 48 frames × 72 bits */
     int        b1_sym;              /* samples of the first data frame taken, -1: it has been judged */
-    int        b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
+    int16_t    b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
+    int32_t    settle;              /* the part of base_q4 that is a level falling to nothing
+                                       (settle_level), Q8 (in what was half of the two ints
+                                       above: v92d_t keeps its size) */
     int        tx_ready, rx_ready;
     int        down_rate, up_rate;  /* bit/s */
     int        in_reneg;

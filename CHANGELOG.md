@@ -31,6 +31,20 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
   `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
   `V90M_V34_PRECODING_ON` is the default. No struct changes size.
+- V.92: answering, the change from Su to its inverse was missed in many calls,
+  and 2.5 s later we retrained to V.90. With it comes a slip of half a symbol,
+  after which the signal's part at 4000 Hz can hide the change, depending on how
+  the two clocks stand. A U.S. Robotics modem behind an HT802 lost V.92 so in 14
+  of 24 recorded calls. The change is now looked for without that part: 25 of 25
+  new calls with that modem stayed in V.92.
+- Fixed: answering V.92 with PCM upstream and linear samples
+  (`codec_linear_rx`), a call could fall back to V.90 at the end of its
+  start-up. A line still settling after the caller's training puts a level
+  under its first data symbols; over half the spacing of the points every
+  symbol was decided one point off. The level is now read in the silence before
+  them and taken off. Seven bench calls lost this way decode B1u without an
+  error when replayed. 15 new calls with it all reached data, but none of them
+  had the fault, so it is not yet proven in a new call.
 
 ## 0.10.3 (2026-12-26)
 

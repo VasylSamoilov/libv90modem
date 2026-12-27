@@ -80,7 +80,7 @@ answer tone at 5.660 s in the recording; the modem starts 0.200 s before it
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
       v92   5.20 s state  4 (error 0)  line     444 rms -> after the canceller      36 rms (-21.7 dB), echo delay 262, mu -1
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
- 15.807 s    V.92 state 5 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 1280, Jp frac 32768
+ 15.804 s    V.92 state 5 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 1280, Jp frac 32768
  15.867 s    V.92 state 6 (error 0), 0 bit/s up, 0 down, PCM upstream offered; peak1 1280, Jp frac 32768
       v92   5.40 s state  6 (error 0)  line    1741 rms -> after the canceller    1693 rms (-0.2 dB), echo delay 262, mu -1
           receiver: quality 0, bad frames 0, up 0 bit/s, down 0 bit/s, renegotiations 0, rate drops 0, B1u level 0, quiet blocks 0
