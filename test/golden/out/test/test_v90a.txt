@@ -22,6 +22,15 @@ TRN1d upright and inverted, A-law and mu-law, 0 and 2 km
   inverted: state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
   upright : state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
   inverted: state 3, retrains 0, down 46666, up 31200 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
+CP, SCR and E with 4 and 16 points, as Jd asks for them (bits 47 and 48)
+  start-up  4, renegotiation  4 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
+  start-up 16, renegotiation  4 points: state 3, retrains 0, down 49333, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
+  start-up  4, renegotiation 16 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28800 bits, 0 failures
+  start-up 16, renegotiation 16 points: state 3, retrains 0, down 49333, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
+  start-up  4, renegotiation  4 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28800 bits, 0 failures
+  start-up 16, renegotiation  4 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
+  start-up  4, renegotiation 16 points: state 3, retrains 0, down 49333, up 31200 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
+  start-up 16, renegotiation 16 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
 our cleardown, answered by a retrain of the digital modem's (R3)
   ours 5 (error 12) after 653 ms; Phase 2 entered 0; digital in Phase 2 1
 a retrain's Phase 2 bounded: 30000 ms (spec D5)
@@ -41,4 +50,4 @@ time-outs: the digital modem silent from
   TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
   Jd' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
   Ri-bar (no MP): 15 s from INFO1a                 a retrain 15028 ms after INFO1a, unanswered: error 1 8070 ms on
-v90a: 144 checks, 0 failures
+v90a: 216 checks, 0 failures

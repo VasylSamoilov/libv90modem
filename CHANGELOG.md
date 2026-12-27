@@ -10,10 +10,12 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
-- V.90 calling: a server that sends TRN1d with every sign inverted, and Jd
-  with it, is understood. The DIL's first three references show it, and the
-  receiver is turned round there. Until now such a call never got as far as
-  data in V.90.
+V.90 calling, for servers that do what the simulated one never did:
+
+- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
+  first three references show it, and the receiver is turned round there.
+- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
+  bits 47 and 48). They always had 4.
 
 ## 0.10.4 (2026-12-27)
 
