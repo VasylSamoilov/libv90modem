@@ -47,6 +47,11 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   for the above (29.4 million ARM instructions a second, from 26.8), with G.711
   receive 0.3 % more. `make cost-check` now counts linear receive too
   (`cost-v92al`).
+- The above on a bench line, a U.S. Robotics modem calling an HT802: 10 of 10
+  short calls held 40000 or 41333 bit/s up from connect to the end. A 10-minute
+  call had no retrain of ours, one without it had two; the HT802's processor
+  stood at 75 % instead of 67 %. The CX93001 has not been tried again since
+  the cost was cut; it may be given a lower upstream rate than before that.
 - `v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
 - **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
   for precoding is again sent what both ends offer, up to 33600 bit/s. Since
