@@ -8,21 +8,45 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.4 (2026-12-27)
 
-What a call log or a status page can say of the line. Programs built against
-0.9.x and 0.10.x keep working: only additions, and the shared library is
-still `libv90modem.so.0.9`. These additions change nothing we send.
+V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller
+again, and more of the line for a call log or a status page. Programs built
+against 0.9.x and 0.10.x keep working: no struct changes size and the shared
+library is still `libv90modem.so.0.9`. `v90m_mem_size()` is 504 octets more and
+`v90m_ec_mem_size()` 256, under `V90M_MEM_SIZE` and `V90M_EC_MEM_SIZE` as
+before. `libv90mfax` has no change but the version.
 
-- Added: `v90m_get_line`: the V.34 coding of both directions (carrier,
-  trellis states, non-linear encoder, shaping, precoding, pre-emphasis), the
-  far end's clock in ppm and the carrier's offset in Hz, and, answering, the
-  level and SNR of the 21 line probing tones: the line's frequency response.
-- Added: `v90m_ec_get_remote_id`: the manufacturer ID in the far end's V.42
-  XID, when it sends one.
-- Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
-  of 64 bands now, once, for a display during a call. No samples are kept.
-- `v90m_ec_mem_size()` is 256 octets more, under `V90M_EC_MEM_SIZE` as before.
+- **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
+  for precoding is again sent what both ends offer, up to 33600 bit/s. Since
+  0.9.3 it was held at 28800, with a renegotiation of ours at the start, for
+  the sake of one modem (the Trust Communicator 28K8 of #133). To answer that
+  modem, set `V90M_V34_PRECODING_28800` (below).
+- `v90m_set_v34_precoding` (`V90M_HAS_V34_PRECODING`), before the first
+  sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
+  `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
+  `V90M_V34_PRECODING_ON` is the default. No struct changes size.
+
+V.92 answering, start-up:
+
+- V.92: answering, the change from Su to its inverse was missed in many calls,
+  and 2.5 s later we retrained to V.90. With it comes a slip of half a symbol,
+  after which the signal's part at 4000 Hz can hide the change, depending on how
+  the two clocks stand. A U.S. Robotics modem behind an HT802 lost V.92 so in 14
+  of 24 recorded calls. The change is now looked for without that part: 25 of 25
+  new calls with that modem stayed in V.92.
+- Fixed: answering V.92 with PCM upstream and linear samples
+  (`codec_linear_rx`), a call could fall back to V.90 at the end of its
+  start-up. A line still settling after the caller's training puts a level
+  under its first data symbols; over half the spacing of the points every
+  symbol was decided one point off. The level is now read in the silence before
+  them and taken off. Seven bench calls lost this way decode B1u without an
+  error when replayed. 15 new calls with it all reached data, but none of them
+  had the fault, so it is not yet proven in a new call.
+
+V.92 answering behind a codec that receives in 16-bit linear
+(`codec_linear_rx`), after the start-up (#182):
+
 - V.92: in data mode the echo canceller and the timing correction follow the
   line, on the error of each decision. Both stayed as the start-up left them.
   The error grew during a call, until the upstream rate fell.
@@ -52,29 +76,17 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
   call had no retrain of ours, one without it had two; the HT802's processor
   stood at 75 % instead of 67 %. The CX93001 has not been tried again since
   the cost was cut; it may be given a lower upstream rate than before that.
-- `v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
-- **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
-  for precoding is again sent what both ends offer, up to 33600 bit/s. Since
-  0.9.3 it was held at 28800, with a renegotiation of ours at the start, for
-  the sake of one modem (the Trust Communicator 28K8 of #133).
-- `v90m_set_v34_precoding` (`V90M_HAS_V34_PRECODING`), before the first
-  sample: `V90M_V34_PRECODING_28800` brings that ceiling back,
-  `V90M_V34_PRECODING_OFF` sends without precoding whatever the caller asks,
-  `V90M_V34_PRECODING_ON` is the default. No struct changes size.
-- V.92: answering, the change from Su to its inverse was missed in many calls,
-  and 2.5 s later we retrained to V.90. With it comes a slip of half a symbol,
-  after which the signal's part at 4000 Hz can hide the change, depending on how
-  the two clocks stand. A U.S. Robotics modem behind an HT802 lost V.92 so in 14
-  of 24 recorded calls. The change is now looked for without that part: 25 of 25
-  new calls with that modem stayed in V.92.
-- Fixed: answering V.92 with PCM upstream and linear samples
-  (`codec_linear_rx`), a call could fall back to V.90 at the end of its
-  start-up. A line still settling after the caller's training puts a level
-  under its first data symbols; over half the spacing of the points every
-  symbol was decided one point off. The level is now read in the silence before
-  them and taken off. Seven bench calls lost this way decode B1u without an
-  error when replayed. 15 new calls with it all reached data, but none of them
-  had the fault, so it is not yet proven in a new call.
+
+For a call log or a status page; these change nothing we send:
+
+- Added: `v90m_get_line`: the V.34 coding of both directions (carrier,
+  trellis states, non-linear encoder, shaping, precoding, pre-emphasis), the
+  far end's clock in ppm and the carrier's offset in Hz, and, answering, the
+  level and SNR of the 21 line probing tones: the line's frequency response.
+- Added: `v90m_ec_get_remote_id`: the manufacturer ID in the far end's V.42
+  XID, when it sends one.
+- Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
+  of 64 bands now, once, for a display during a call. No samples are kept.
 
 ## 0.10.3 (2026-12-26)
 
