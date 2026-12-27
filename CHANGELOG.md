@@ -360,6 +360,14 @@ V.90 and V.92, answering:
   decoded without an error, and the call retrained to V.90. Of 200 simulated
   calls with a longer round trip 9 did so, now none. Simulation and own caller
   only.
+- V.92 answering, on a codec with linear samples: a caller whose timing still
+  settles between the design of its filters and its first data (by 0.02 and 0.05
+  of a sample in two captured calls to a CX93001, each the first after a restart)
+  was refused PCM upstream and trained again for V.90. The channel is now
+  measured up to that point, and the samples go through a filter that makes up
+  for the difference. A component at 4000 Hz at the start of B1u is measured on
+  its known symbols; the receiver had to find it from decisions that it made
+  wrong. A caller off the network's clock is refused as before.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own

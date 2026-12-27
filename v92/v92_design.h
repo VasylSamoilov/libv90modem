@@ -106,6 +106,24 @@
 #include "v92_enc.h"
 #include "v92_rx.h"
 
+/* What the receiver keeps from a finished design to B1u and through data
+ * mode (v92_p34d.c): the caller's samples back to the response the design
+ * was made for. */
+#define V92_REFIT_REACH 16      /* the filter reads so many samples each side */
+typedef struct {
+    int16_t  g[2 * V92_REFIT_REACH + 1];    /* Q14 */
+    uint8_t  on;                /* the received samples go through g */
+    uint8_t  steady;            /* the response had stopped moving when the training ended */
+    int32_t  moved, was;        /* how far the response has moved in time since the design, 2^-20
+                                   of a sample, at the last two readings */
+    uint32_t at;                /* sample of the last reading */
+    int32_t  readings;
+    uint8_t  kept;              /* the estimate of the design is below */
+    int32_t  nest;              /* v92_trn_t's nest, res and h at the design */
+    uint32_t res;
+    int64_t  h[V92_CH_NTAP];
+} v92_refit_t;
+
 typedef struct {
     int      alaw;
     int      rx_linear;         /* the codec hands us linear samples: q() below is 0, the
@@ -193,7 +211,10 @@ typedef struct {
     uint32_t rng;
     uint32_t usum;              /* sum of u(n)^2 / 2^14 in the trial */
     int64_t  pacc, iacc, xacc, imax;
-    int32_t  xh[256];           /* x(n) of a trial, linear * 2^V92_XQ */
+    union {
+        int32_t xh[256];        /* x(n) of a trial, linear * 2^V92_XQ */
+        v92_refit_t refit;      /* the design finished */
+    } u;
     int      pass;              /* 0: first trial, measuring the interference; then
                                    the number of constellations built on a measurement */
     uint32_t isi_var;           /* ... its variance, linear^2 */

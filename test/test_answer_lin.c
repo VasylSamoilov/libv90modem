@@ -110,10 +110,13 @@ static res_t v34_call(int lin)
  * 1405 RMS; PCM upstream with unit symbols at 1400 RMS. Line noise: -70 dBFS
  * (10 RMS) on sim/channel, 3 RMS on sim/v92chan. */
 static double b1u_late, b1u_offset, b1u_settle, up_ppm;
+static double up_moves; static long up_moves_n;             /* the caller's timing moves so far in so many samples after the design's start */
+static int cpds_lost;                                       /* the caller misses so many CPds: more time from the design to B1u */
+static int up_first, up_filter;                             /* pcm_call: the first upstream rate, and whether the filter of v92_p34d.c was on */
 static uint8_t last_tx;                                     /* pcm_call: the answerer's last octet */
 static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
 {
-    answer_cfg ac; v92call_cfg cc; long t; uint8_t atx = 0xFF; res_t r;
+    answer_cfg ac; v92call_cfg cc; long t, moved = 0; uint8_t atx = 0xFF; res_t r;
     users(&ac, ANS_MODE_V90 | ANS_MODE_V92 | V8_MOD_V22 | V8_MOD_V21, lin);
     ac.max_tx_code = max_tx_code;
     answer_init(&A, &ac);
@@ -125,12 +128,25 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
     cc.getbit = p_get; cc.putbit = p_put; cc.user = &UC;
     v92call_init(&C, &cc);
     for (t = 0; t < 8000L * 60; t++) {
+        if (cpds_lost && A.retrains == 0 && moved < up_moves_n && (moved || A.u.v92.dsn_state == 1)) {
+            if (!moved) C.va.cfg.drop_cpd = cpds_lost;
+            C.cfg.up_late = up_moves * (double)++moved / (double)up_moves_n;
+        }
         atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
         if ((A.connected && !A.retraining && v92call_data(&C) && answer_moving(&A)) || A.phase == ANS_FAILED) break;
     }
     for (t = 0; t < 8400L * 3; t++) {
         if (t == 400) UA.n = UA.bad = UC.n = UC.bad = 0;    /* what was in the pipes when the pumps started */
         atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
+    }
+    up_first = A.rx_bitrate; up_filter = A.modulation == ANS_MOD_V92 && A.u.v92.dsn.u.refit.on;
+    if (cpds_lost && A.modulation == ANS_MOD_V92) {         /* and a rate renegotiation, begun by the caller */
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+        for (t = 0; t < 8000L * 10; t++) {
+            if (t == 8000L * 7) UA.n = UA.bad = UC.n = UC.bad = 0;
+            atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
+        }
+        CHECK_EQ_I(A.u.v92.renegs, 1);
     }
     last_tx = atx;
     r.ok = A.connected && A.modulation == (pcm_up ? ANS_MOD_V92 : ANS_MOD_V90) && A.retrains == 0 && UA.n > 2L * A.rx_bitrate && UC.n > 2L * A.bitrate;
@@ -381,6 +397,24 @@ int main(void)
                 CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up);
             }
             b1u_settle = 0;
+        }
+        /* a caller whose timing still settles between the design and B1u, and
+         * one off the clock with as much time between them */
+        {
+            static const struct { double by, s, ppm; } mv[] = {
+                { 0.02, 1.0, 0 }, { -0.02, 1.0, 0 }, { 0.05, 1.5, 0 }, { -0.05, 1.5, 0 }, { 0, 1, 1 }, { 0, 1, -1 }, { 0, 1, 5 } };
+            cpds_lost = 6;
+            for (i = 0; i < sizeof mv / sizeof mv[0]; i++) {
+                up_moves = mv[i].by; up_moves_n = (long)(8000 * mv[i].s); up_ppm = mv[i].ppm;
+                l = pcm_call(1, 1, 0);
+                printf("  the caller's timing moves by %5.2f of a sample in %.1f s after the design, clock %2.0f ppm off: fit %d of %d, modulation %d, retrains %ld, %d bit/s up, %d after a renegotiation, %ld bad bits, SNR %d.%d dB\n",
+                       up_moves, mv[i].s, up_ppm, A.u.v92.b1u_fit, V92D_UP_EST, A.modulation, (long)A.retrains, up_first, l.up, l.bad, l.snr / 10, l.snr % 10);
+                CHECK_EQ_I(l.bad, 0);
+                if (up_ppm != 0) { CHECK_EQ_I(A.modulation, ANS_MOD_V90); CHECK_EQ_I(A.retrains, 1); continue; }
+                CHECK(l.ok); CHECK_EQ_I(up_first, c.up); CHECK(l.up >= c.up - 1334); CHECK(l.snr >= c.snr - 20);
+                CHECK_EQ_I(up_filter, 1);
+            }
+            up_moves = up_ppm = 0; cpds_lost = 0;
         }
         /* a slow clock error looks like a small constant one over the few
          * symbols measured, and data mode then drifts away: V.90 instead */

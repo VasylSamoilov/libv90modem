@@ -114,6 +114,8 @@ void v92_trn_levels(v92_trn_t *t, int levels);
 
 /* Freeze (on != 0) or release the channel estimator. */
 void v92_trn_hold(v92_trn_t *t, int on);
+/* The estimator goes on after a hold, for some 0.3 s with larger steps. */
+void v92_trn_follow(v92_trn_t *t);
 
 /* In data mode the receiver only keeps its sample clock and the last 255
  * samples: */

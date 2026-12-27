@@ -314,6 +314,7 @@ static uint8_t tick(v92call_t *c, uint8_t ds_octet)
             c->n_sd++;
         }
         if (c->va.us == VA_DATA) frac += c->cfg.b1u_late;
+        frac += c->cfg.up_late;
         frac += c->cfg.up_ppm * 1e-6 * (double)(c->n - c->p3_n0);
         c->vch.cfg.offset = c->va.us == VA_DATA ? c->cfg.b1u_offset : 0;
         if (c->va.us != VA_DATA) { c->settle = c->cfg.b1u_settle; c->settle_in = 60; }

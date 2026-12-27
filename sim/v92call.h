@@ -45,6 +45,7 @@ typedef struct {
     double b1u_late;        /* from B1u on the PCM upstream comes this part of a sample late */
     double b1u_offset;      /* ... and on this constant, linear units at the codec */
     double b1u_settle;      /* ... and on this level from 60 samples after E2u's last symbol, which falls by 1/55 a sample */
+    double up_late;         /* the PCM upstream comes this part of a sample late (it may change during the call) */
     double up_ppm;          /* PCM upstream: the caller's clock off by this, from Phase 3 on */
     /* the V.92 modem */
     int dil_n;              /* DIL-segments asked for (0 = SCR instead) */
