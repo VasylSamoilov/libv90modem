@@ -15,12 +15,13 @@ this library's own answering modem, never against a real modem or server.
   follows the whole frame, as in V.34.
 - x2, calling: that rate change also works with a server that sends its marker
   on our S, before our MP, and repeats its record until our E. The marker was
-  taken for data, and the call ended 6 s later with no data moved. Tried in two
-  calls to a hardware x2 server.
+  taken for data, and the call ended 6 s later with no data moved. Tried in four
+  calls to a hardware x2 server, mu-law and A-law.
 - x2, calling: the training signal before our upstream rates are agreed (TRN of
   Phase 4) is now on 16 points from its first symbol, as the server asks. The
   first 512 symbols were on 4; a server that decides on 16 from the start could
-  fail to train on them, and the call did not reach data mode. Simulation only.
+  fail to train on them, and the call did not reach data mode. Two of the four
+  calls had this too.
 - x2, calling: calls with a round trip under some 75 ms or over some 275 ms now
   reach data mode. A server repeats one training word until it hears us, so how
   many come depends on the length of the line; the caller expected 99 of them
