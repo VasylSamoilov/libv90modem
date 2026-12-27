@@ -280,6 +280,13 @@ static int16_t send_tick(p2call_t *p)
 
 static int16_t p2call_tick_v90(p2call_t *p, int16_t x);
 
+void p2call_listen(p2call_t *p, int16_t x)
+{
+    if (!(dpskrx_tick(&p->rx, x) & DPSK_EV_FRAME)) return;
+    if (p->v90) { info0d_parse(p->rx.frame, &p->info0d); p->got0d = 1; }
+    else { info0a_parse(p->rx.frame, &p->info0a); p->got0a = 1; }
+}
+
 int16_t p2call_tick(p2call_t *p, int16_t x)
 {
     int ev;
@@ -478,6 +485,7 @@ void p2call_init_v90(p2call_t *p, const p2call_cfg *cfg)
     /* 0: 3000, 3200 and 3429 (0.9.0; 3000 and 3200 before it) */
     if (!p->cfg.sr_mask) p->cfg.sr_mask = P2N_SR_3000 | P2N_SR_3200 | P2N_SR_3429;
     p->v90 = 1;
+    p->tb_need = TONE_SEEN;
     p->state = P2L_A_INFO0; p->error = P2L_OK;
     dpsktx_init(&p->tx, DPSK_FC_A, cfg->level, 1);
     dpskrx_init(&p->rx, DPSK_FC_B);
@@ -505,6 +513,7 @@ void p2call_init_v90_retrain(p2call_t *p, const p2call_cfg *cfg, const info0_t *
     p->n_info0c = 0;
     p->info0d = *info0d;
     p->got0d = 1;
+    p->tb_need = TONE_SEEN_RT;
     dpsktx_on(&p->tx);
     p->tone_since = 0;
 }
@@ -520,6 +529,8 @@ void p2call_init_v90_retrain(p2call_t *p, const p2call_cfg *cfg, const info0_t *
  * filters there are (Ltot 384, Lmax 320), and no MD is sent (the V.92
  * analogue modem's canceller learns on TRN1u). -1 when it offers nothing we
  * can send. */
+static int take_v34(p2call_t *p);
+
 static int take_info1d(p2call_t *p)
 {
     const info1d_t *d = &p->info1d;
@@ -531,6 +542,7 @@ static int take_info1d(p2call_t *p)
         if (best < 0 || d->sr[k].max_rate >= d->sr[best].max_rate) best = k;
     }
     memset(&p->info1a_v90, 0, sizeof p->info1a_v90);
+    if (p->cfg.v34 && (p->cfg.v34 == 2 || (best < 0 && !p->pcm_up)) && take_v34(p) == 0) { p->pcm_up = 0; return 0; }
     p->info1a_v90.v90 = 1;
     p->info1a_v90.md_len = (uint8_t)(p->cfg.md_len & 127);
     p->info1a_v90.uinfo = (uint8_t)(p->cfg.uinfo & 127);
@@ -557,6 +569,40 @@ static int take_info1d(p2call_t *p)
     return 0;
 }
 
+/* V.34 in both directions (9.2.2.1.9): INFO1a of Table 11 for the one symbol
+ * rate that gives the two directions most together, of 2400 and those our
+ * mask has: what INFO1d projects for our transmitter, and what our receiver
+ * makes of the digital modem's L2. -1 when none serves both. */
+static int take_v34(p2call_t *p)
+{
+    const info1d_t *d = &p->info1d;
+    info1a_t *i = &p->info1a_v90;
+    int k, best = -1, sum = 0, mask = p->cfg.sr_mask;
+    p->info0a = p->info0d;                  /* (bits 12:28 are the same: what the far transmitter can do) */
+    p->cfg.sr_mask |= P2N_SR_2400;
+    p2call_decide(p);
+    for (k = 0; k < 6; k++) {
+        int a = p->info1c.sr[k].max_rate, b = d->sr[k].max_rate;
+        if (!((p->cfg.sr_mask >> k) & 1) || !a || !b) continue;
+        if (a + b >= sum) { sum = a + b; best = k; }
+    }
+    p->cfg.sr_mask = mask;
+    if (best < 0) return -1;
+    p->sym_idx = best; p->sym_rate = p2_sr[best];
+    p->tx_hi_carrier = best == 5 ? 0 : d->sr[best].hi_carrier;
+    p->tx_preemph = d->sr[best].preemph > 10 ? 0 : d->sr[best].preemph;
+    p->tx_pwr_red = d->min_pwr_red;
+    p->rx_hi_carrier = p->info1c.sr[best].hi_carrier;
+    p->md_len = d->md_len;
+    i->min_pwr_red = p->info1c.min_pwr_red; i->add_pwr_red = p->info1c.add_pwr_red;
+    i->hi_carrier = p->info1c.sr[best].hi_carrier;
+    i->preemph = p->info1c.sr[best].preemph;
+    i->max_rate = p->info1c.sr[best].max_rate;
+    i->up_sr = i->down_sr = (uint8_t)best;
+    i->freq_off = p->info1c.freq_off;
+    return 0;
+}
+
 /* V.92: our clock against the network's from the digital modem's L2. Each
  * of its tones, at 150 m Hz on the network's clock, turns from one 20 ms
  * block to the next by -2 pi 3 m e on ours (e the offset), small enough
@@ -573,9 +619,9 @@ int32_t p2call_clock_q8(const proberx_t *r)
         num += (int64_t)m * (r->ci[m] >> 8);
         den += (int64_t)m * m * (r->cr[m] >> 8);
     }
-    if (den <= 0) return 0;
+    if (den <= 0) return P2CALL_NO_CLOCK;
     while (den > 0x7fffffff) { den >>= 1; num /= 2; }
-    if (den == 0) return 0;
+    if (den == 0) return P2CALL_NO_CLOCK;
     /* past 20 times den the clamp holds whatever the product (20 * 13581342
      * > 256000), and below it the product fits 64 bits: |num| <= 20 * 2^31 */
     if (num > den * 20) return -256000;
@@ -613,8 +659,8 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
             if (p->resend || (!p->got0d && p->rx.steady >= MS(50))) {
                 send_info0a_v90(p, p->got0d);           /* 9.2.2.2.1 */
                 p->resend = 0;
-            } else if (p->got0d && p->rx.steady >= TONE_SEEN && p->now - p->tone_since >= MS(50)) {
-                /* 9.2.2.1.3: Tone B, and Tone A for 50 ms: our reversal */
+            } else if (p->got0d && p->rx.steady >= p->tb_need && p->now - p->tone_since >= MS(50)) {
+                /* 9.2.2.1.3: Tone B, and Tone A for at least 50 ms: our reversal */
                 dpsktx_reverse(&p->tx);
                 p->a_rev_line = p->now + DPSK_TX_DELAY + p->cfg.io_delay / 2;
                 go(p, P2L_A_WAIT_REV1);
@@ -735,6 +781,7 @@ static int16_t p2call_tick_v90(p2call_t *p, int16_t x)
             dpskrx_expect(&p->rx, INFO_PAYLOAD(INFO0D_BITS));
             dpsktx_on(&p->tx);
             p->tone_since = p->now;
+            p->tb_need = TONE_SEEN_RT;
             go(p, P2L_A_INFO0);
         }
         break;

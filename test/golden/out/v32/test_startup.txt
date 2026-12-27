@@ -1,3 +1,4 @@
+  no echo, mu-law: TRN 2599 T
   one-way delay 64 samples (8.0 ms), rates offered 1f / 1f
   turn-round at the line: answerer 64.50 T, caller 63.90 T (64 +- 2)
   round trip 39.6 T: MT 103.5 T, NT 103.8 T (each less the other's turn-round: 39.6, 39.3)
@@ -25,20 +26,20 @@
   one-way delay 64 samples (8.0 ms), rates offered 7f / 7f
   turn-round at the line: answerer 64.50 T, caller 63.90 T (64 +- 2)
   round trip 39.6 T: MT 103.5 T, NT 103.8 T (each less the other's turn-round: 39.6, 39.3)
-  caller saw: S-bar -> R1 1892.7 T (TRN 1831), S-bar -> R3 1334.1 T (TRN 1280)
-  echo attenuation after TRN: answerer 45.0 dB, caller 31.5 dB; connected at 19200 bit/s after 2.61 s
+  caller saw: S-bar -> R1 2661.0 T (TRN 2599), S-bar -> R3 1334.1 T (TRN 1280)
+  echo attenuation after TRN: answerer 68.0 dB, caller 31.6 dB; connected at 19200 bit/s after 2.93 s
   3 s of data: caller -> answerer 56983 bits 0 errors, answerer -> caller 57543 bits 0 errors
   one-way delay 424 samples (53.0 ms), rates offered 3f / 7f
   turn-round at the line: answerer 64.50 T, caller 63.90 T (64 +- 2)
   round trip 255.6 T: MT 319.5 T, NT 319.8 T (each less the other's turn-round: 255.6, 255.3)
-  caller saw: S-bar -> R1 1852.8 T (TRN 1791), S-bar -> R3 1333.8 T (TRN 1280)
-  echo attenuation after TRN: answerer 44.0 dB, caller 37.5 dB; connected at 16800 bit/s after 3.22 s
-  3 s of data: caller -> answerer 49096 bits 0 errors, answerer -> caller 50335 bits 0 errors
+  caller saw: S-bar -> R1 2876.7 T (TRN 2815), S-bar -> R3 1333.8 T (TRN 1280)
+  echo attenuation after TRN: answerer 56.0 dB, caller 37.5 dB; connected at 16800 bit/s after 3.64 s
+  3 s of data: caller -> answerer 49096 bits 0 errors, answerer -> caller 50342 bits 0 errors
   one-way delay 64 samples (8.0 ms), rates offered 7f / 1f
   turn-round at the line: answerer 64.50 T, caller 63.90 T (64 +- 2)
   round trip 39.6 T: MT 103.5 T, NT 103.8 T (each less the other's turn-round: 39.6, 39.3)
-  caller saw: S-bar -> R1 1892.7 T (TRN 1831), S-bar -> R3 1334.1 T (TRN 1280)
-  echo attenuation after TRN: answerer 45.0 dB, caller 31.5 dB; connected at 14400 bit/s after 2.61 s
+  caller saw: S-bar -> R1 2661.0 T (TRN 2599), S-bar -> R3 1334.1 T (TRN 1280)
+  echo attenuation after TRN: answerer 68.0 dB, caller 31.6 dB; connected at 14400 bit/s after 2.93 s
   3 s of data: caller -> answerer 42721 bits 0 errors, answerer -> caller 43141 bits 0 errors
   one-way delay 64 samples (8.0 ms), rates offered 1f / 7f
   turn-round at the line: answerer 64.50 T, caller 63.90 T (64 +- 2)
@@ -68,4 +69,4 @@
   echo attenuation after TRN: answerer 56.0 dB, caller 37.4 dB; connected at 14400 bit/s after 6.64 s
   3 s of data: caller -> answerer 42073 bits 0 errors, answerer -> caller 43141 bits 0 errors
   the caller misses 3 reversals: we sent 2 more, ended failed (error 1) 4.000 s after the first
-test_startup: 450 checks, 0 failures
+test_startup: 472 checks, 0 failures

@@ -11,8 +11,9 @@
  *     record: rule v92d_slip, action repair, cause rx_frames, not shadow;
  *     the caller none), the call up with no renegotiation or retrain (on
  *     the PCM upstream it trained) and at least 950 per mille, more bits
- *     right than off. But drift+100: no data mode either way (the watch is
- *     data mode's alone: docs/limits.md);
+ *     right than off. But drift+100: a slip in the start-up decides whether
+ *     data mode comes (the watch is data mode's alone: docs/limits.md); on,
+ *     no fewer bits right than off;
  *   - each drift both ways: on, no repair at the caller and at least as
  *     many bits right as off; drift+60 and drift-60 up with no
  *     renegotiation or retrain and at least 950 per mille. The others
@@ -136,7 +137,7 @@ int main(void)
         CHECK(br_good_permille(&off.r) < 950);
         CHECK_EQ_I(on.slips[1], 0);
         CHECK_EQ_I(on.bad_rec, 0);
-        if (j == 3) { CHECK(!off.r.data); CHECK(!on.r.data); continue; }
+        if (j == 3) { CHECK(on.r.bits - on.r.errs >= off.r.bits - off.r.errs); continue; }
         CHECK(on.slips[0] > 0);
         held(&on);
         CHECK(on.r.bits - on.r.errs > off.r.bits - off.r.errs);

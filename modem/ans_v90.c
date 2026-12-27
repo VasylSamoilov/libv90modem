@@ -120,6 +120,10 @@ static void start_v92(answer_t *a)
     /* the same figure p34d gets; like it, v92d measures when it is not known */
     c.echo_delay = a->echo_delay > V92D_MAX_ECHO_DELAY ? V92D_MAX_ECHO_DELAY : a->echo_delay;
     c.max_up_rate = a->max_up;
+    if (ANS_V92_DRN(a->v92_data)) {
+        int lim = V92_UP_BPS(ANS_V92_DRN(a->v92_data));
+        if (!c.max_up_rate || lim < c.max_up_rate) c.max_up_rate = lim;
+    }
     c.down_rates = jd_rates(a);
     c.down_rms = down_rms(a);
     c.dsn_pace = V92_DESIGN_PACE;
@@ -306,6 +310,20 @@ static int v92_again(answer_t *a)
     return 1;
 }
 
+/* A start-up whose B1u was on the design's points but had some wrong bits,
+ * one in eight at most: the line carries PCM upstream, at a lower rate than
+ * the design took. 1 to keep it on offer in the retrain, the next lower rate
+ * the highest from then on. Once in a call, and not when V.90 would have no
+ * retrain left. */
+static int v92_lower(answer_t *a, const v92d_t *m)
+{
+    if (m->state != V92D_FAILED || m->error != V92D_ERR_B1 || (a->v92_data & ANS_V92_NOW)
+        || ANS_V92_DRN(a->v92_data) || a->rt_recent + 2 > ans_rt_v90.limit) return 0;
+    if (m->cpd.drn < 2 || m->b1_bad <= 8 || m->b1_bad * 8 > V92_B1U_FRAMES * (int32_t)m->cpd.map.K) return 0;
+    a->v92_data |= ANS_V92_DRN_SET(m->cpd.drn - 1);
+    return 1;
+}
+
 static int16_t tick_v92(answer_t *a, int16_t rx)
 {
     v92d_t *m = &a->u.v92;
@@ -340,7 +358,9 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
          *     failure: 20 or 40 ms lost at the wrong moment do it:
          * then bit 70 of INFO1d says "no PCM upstream" for the rest of
          * the call and the caller is left with V.34 upstream (V.90).
-         * One exception (qc-facts.md, Readings 9): the call's first
+         * A start-up whose B1u had only some wrong bits is tried once
+         * more a rate lower (v92_lower).
+         * Another exception (qc-facts.md, Readings 9): the call's first
          * start-up after short Phase 1 (TONEq heard, no retrain yet). Its
          * caller may have started from parameters it stored in an earlier
          * call, and these, not the line, are then the likely cause of a
@@ -351,6 +371,7 @@ static int16_t tick_v92(answer_t *a, int16_t rx)
         if ((a->v8.qc.flags & V8A_QC_TONEQ) && !(a->v8.qc.aux & V8A_QCX_SPENT)
             && a->retrains == 0 && !(a->v92_data & ANS_V92_NOW))
             a->v8.qc.aux |= V8A_QCX_SPENT;
+        else if (v92_lower(a, m)) again = 1;
         else if (m->up_floor || (m->state == V92D_FAILED
                                  && ((a->v92_data & ANS_V92_NOW) ? m->reneg_ours == V92D_OURS_DROP : m->dsn_state == 3))) a->pcm_up = 0;
         else if (!(a->v92_data & ANS_V92_NOW) || m->state == V92D_FAILED) again = a->pcm_up = v92_again(a);

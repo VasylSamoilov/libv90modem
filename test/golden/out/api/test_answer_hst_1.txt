@@ -32,5 +32,5 @@ rates: code 3, back 300, start 450
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
-v90m_get_status against the getters: 1862 moments, 0 off
+v90m_get_status against the getters: 1859 moments, 0 off
 test_answer_hst: 66 checks, 0 failures

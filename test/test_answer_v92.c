@@ -405,6 +405,28 @@ static int startup_fault(int at, int ms)
     return to_data(60000);
 }
 
+/* to the middle of the next start-up's B1u and n samples of silence there,
+ * until that start-up has ended. The rate of that B1u in *up */
+static void b1u_hole(int n, int *up)
+{
+    const v92d_t *m = &A.u.v92;
+    long end = now + 8000L * 30;
+    while ((A.phase != ANS_P3X || m->state != V92D_ED) && A.phase != ANS_FAILED && now < end) run(1);
+    CHECK_EQ_I(A.phase, ANS_P3X);
+    while (A.phase == ANS_P3X && now < end
+           && !(m->b1_left > 0 && m->b1_left < V92_B1U_FRAMES * (int32_t)m->cpd.map.K / 2)) run(1);
+    *up = m->up_rate;
+    hole_at = now; hole_n = n; run(n); hole_n = 0;
+    while (A.phase == ANS_P3X && now < end) run(1);
+}
+
+/* ... and on to data mode or the call's end. Returns to_data's */
+static int b1u_fault(int n, int *up)
+{
+    b1u_hole(n, up);
+    return to_data(60000);
+}
+
 int main(void)
 {
     scen_t s;
@@ -788,18 +810,15 @@ int main(void)
          * rides them out at the rate the drop chose, as without it */
         noise_burst(60, 5, 800, 7000, 60, 1, &o);
         CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.renegs, 1); CHECK(o.up1 < o.up0);
-        /* RMS 80: the raise's design comes back 1333 short (30666 of
-         * 32000), which is left as it is: a second renegotiation for it
-         * (0.9.0 #31's first try) gave 32000 at 37.9 s but 7 % fewer bits
-         * over the 50 s; more bits than without the rate-up (24 noise seeds:
-         * 6 % on average, 1 % fewer on the worst) */
+        /* RMS 80: one raise, back to the rate before the burst, and more
+         * bits than without the rate-up */
         {
             burst_t off;
             noise_burst(80, 5, 800, 0, 50, 0, &off);
             noise_burst(80, 5, 800, 0, 50, 1, &o);
             CHECK_EQ_I(o.drops, 1); CHECK_EQ_I(o.renegs, 2); CHECK_EQ_I(o.retrains, 0);
-            CHECK(o.up1 > o.low && o.up1 < o.up0 && o.up1 + 4000 > o.up0); CHECK_EQ_I(o.bad, 0);
-            CHECK(o.all > off.all);
+            CHECK(o.up1 > o.low); CHECK_EQ_I(o.up1, o.up0); CHECK_EQ_I(o.bad, 0);
+            CHECK(o.all > off.all + off.all / 20);
         }
         /* bursts every 20 s: one raise the next burst takes down again,
          * then the doubled wait outlasts the bursts */
@@ -1053,6 +1072,32 @@ int main(void)
         CHECK_EQ_I(k, 4); CHECK_EQ_I(A.retrains, 3);
         CHECK_EQ_I(A.phase, ANS_FAILED); CHECK_EQ_I(answer_end(&A), ANS_END_RETRAIN_FAILED);
 #endif
+    }
+
+    /* ---- a first start-up whose B1u has some wrong bits: PCM upstream is
+     * tried once more, at a lower rate; many wrong bits, or some in the
+     * second one too, and it is V.90 ---- */
+    printf("B1u with wrong bits\n");
+    {
+        int up, up2;
+        scen(&s, V92, 0, 1, 1);
+        s.noise = 40;
+        start(&s);
+        CHECK_EQ_I(b1u_fault(8, &up), 1);
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1);
+        CHECK(A.rx_bitrate < up);
+        data_ok("8 samples lost in B1u: V.92, a lower rate", ANS_MOD_V92);
+        printf("    B1u at %d bit/s, then %d\n", up, A.rx_bitrate);
+        start(&s);
+        CHECK_EQ_I(b1u_fault(160, &up), 1);
+        CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("160 samples lost in B1u: V.90", ANS_MOD_V90);
+        start(&s);
+        b1u_hole(8, &up);
+        CHECK_EQ_I(b1u_fault(8, &up2), 1);
+        CHECK(up2 < up);
+        CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
+        data_ok("8 samples lost in B1u twice: V.90", ANS_MOD_V90);
     }
 
     T_REPORT("answer_v92");

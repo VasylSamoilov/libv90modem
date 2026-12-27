@@ -208,6 +208,10 @@ typedef struct {
 void v92_dsn_start(v92_dsn_t *d, const v92_dsn_cfg *cfg);
 /* 0: call again; 1: done, cpd and dly are valid; < 0: V92_DSN_ERR_x. */
 int  v92_dsn_step(v92_dsn_t *d);
+/* What a finished design allowed for beside the line's noise and the
+ * quantiser: the residual interference and the error of the channel estimate,
+ * linear^2. The decisions of data mode show it as noise. */
+uint32_t v92_dsn_left(const v92_dsn_t *d);
 
 /* dly: with the sample clock of the v92_trn_t the channel estimate came from
  * (sample k carries symbol m = k through tap V92_CH_LEAD), u(m) is to be

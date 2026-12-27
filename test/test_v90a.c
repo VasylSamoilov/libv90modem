@@ -60,6 +60,23 @@ static uint8_t inverted(void *ctx, uint8_t in)
     return out ^ 0x80;
 }
 
+/* A digital modem whose MPs never carry the acknowledge bit and which sends
+ * Ed once it has our CP' */
+static uint8_t no_mp_ack(void *ctx, uint8_t in)
+{
+    vl_t *l = ctx;
+    p34d_t *p = &l->p34;
+    uint8_t out = p34d_tick(p, (int16_t)v90_octet_linear(l->cfg.alaw, in));
+    if (p->state != P34_MP_ACK) return out;
+    if (v90tx_pending(&p->tx) == V90TX_MP_ACK) (void)v90tx_select(&p->tx, V90TX_MP);
+    else if (v90tx_signal(&p->tx) == V90TX_MP && (p->got_cp_ack || p->got_e)) {
+        v90tx_set_getbit(&p->tx, p->cfg.getbit, p->cfg.user);
+        (void)v90tx_select(&p->tx, V90TX_ED);
+        p->state = P34_ED; p->t = 0;
+    }
+    return out;
+}
+
 /* the time-outs' cases: has the caller got to where the digital modem goes silent */
 static int silent_from(const v90a_t *a, int at)
 {
@@ -70,6 +87,16 @@ static int silent_from(const v90a_t *a, int at)
     case 3: return a->t_ribar != CLK_NONE;
     default: return a->state == V90A_DATA;
     }
+}
+
+/* a digital modem's MP in the DIL's place: UINFO, the signs a scrambler's */
+static uint8_t mp_like(void *u, uint8_t in)
+{
+    static uint32_t r = 1;
+    vl_t *l = (vl_t *)u;
+    (void)in;
+    r = r * 1664525u + 1013904223u;
+    return v90_pcm_octet(l->cfg.alaw, (unsigned)l->va.cfg.uinfo, (int)(r >> 31));
 }
 
 int main(void)
@@ -239,6 +266,36 @@ int main(void)
         }
     }
 
+    printf("Ed after an MP without the acknowledge bit (9.4.2.4)\n");
+    {
+        int i;
+        for (i = 0; i < 2; i++) {
+            int64_t d0;
+            c = base(); c.seed = (uint32_t)(60 + i); c.alaw = i;
+            vl_init(l, &c);
+            while (l->k < MS(20000) && l->dstate == 0) vl_tick(l);
+            l->dig = no_mp_ack; l->dig_user = l;
+            run_to(l, MS(30000), V90A_DATA);
+            printf("  %s: state %d, retrains %d, MP %d, MP' %d, Ed %d; ", i ? "A-law" : "mu-law", l->va.state, l->va.retrains, l->va.got_mp, l->va.got_mpa, l->va.got_ed);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->va.retrains, 0);
+            CHECK(l->va.got_mp && !l->va.got_mpa && l->va.got_ed);
+            run_for(l, MS(300));
+            CHECK_EQ_I(p34d_renegotiate(&l->p34), 0);
+            run_for(l, MS(100));
+            run_to(l, l->k + MS(6000), V90A_DATA);
+            CHECK(l->va.got_mp && !l->va.got_mpa && l->va.got_ed);
+            run_for(l, MS(500));
+            d0 = l->down.got;
+            run_for(l, MS(1000));
+            printf("renegotiations %d, retrains %d, %" PRId64 " bits, %" PRId64 " failures\n", l->va.renegs, l->va.retrains, l->down.got - d0, l->down.fails + l->up.fails);
+            CHECK_EQ_I(l->va.renegs, 1);
+            CHECK_EQ_I(l->va.retrains, 0);
+            CHECK(l->down.got - d0 > 40000);
+            CHECK_EQ_I(l->down.fails + l->up.fails, 0);
+        }
+    }
+
     printf("our cleardown, answered by a retrain of the digital modem's (R3)\n");
     c = base(); c.seed = 3;
     vl_init(l, &c);
@@ -392,7 +449,6 @@ int main(void)
         for (i = 0; i < nt; i++) {
             uint32_t ref = 0, rt_at = 0;
             int32_t at, end;
-            if (T[i].err == V90A_ERR_CARRIER) continue;         /* (data mode's: no retrain) */
             c = base(); c.seed = (uint32_t)(10 + i);
             vl_init(l, &c);
             while (l->k < MS(60000) && l->va.state != V90A_ENDED) {
@@ -406,8 +462,70 @@ int main(void)
             CHECK_EQ_I(l->va.retrains, 1); CHECK_EQ_I(l->va.retrains_ours, 1);
             CHECK(at >= T[i].lo && at <= T[i].hi);
             CHECK_EQ_I(l->va.state, V90A_ENDED);
-            CHECK_EQ_I(l->va.error, V90A_ERR_PHASE2);
+            CHECK_EQ_I(l->va.error, T[i].err == V90A_ERR_CARRIER ? V90A_ERR_CARRIER : V90A_ERR_PHASE2);
             CHECK(end >= 8000 && end < 8200);
+        }
+    }
+    printf("a digital modem that breaks its start-up off once: a retrain at once, then data\n");
+    {
+        /* 0: Ri after 6 symbols of the DIL; 1: UINFO with random signs (MP) in its place; 2: every CPt lost */
+        static const char *const W[] = { "Ri after 6 DIL symbols", "MP after 6 DIL symbols", "no CPt received" };
+        int i, law;
+        for (law = 0; law < 2; law++) for (i = 0; i < 3; i++) {
+            uint32_t from = 0, at = 0;
+            int32_t t;
+            int done = 0, dil = 0;
+            c = base(); c.seed = (uint32_t)(80 + i); c.alaw = law; c.d_retrain = 1;
+            vl_init(l, &c);
+            while (l->k < MS(40000) && !(l->va.state == V90A_DATA && l->va.retrains)) {
+                if (!l->va.retrains) {
+                    if (i < 2 && !done && v90tx_signal(&l->p34.tx) == V90TX_DIL && ++dil == 6) {
+                        if (i == 0) (void)v90tx_select(&l->p34.tx, V90TX_RI);
+                        else { l->dig = mp_like; l->dig_user = l; }
+                        done = 1; from = l->va.now;
+                    }
+                    if (i == 2 && l->va.t_cpt != CLK_NONE) { from = l->va.t_cpt; memset(l->va.fr + 20, 1, 40); }
+                } else if (!at) { at = l->va.now; l->dig = NULL; }
+                vl_tick(l);
+            }
+            t = ms(clk_diff(at, from));
+            run_for(l, MS(300));
+            printf("  %-24s %s: a retrain %d ms after it, data %d ms after that; state %d, retrains %d (ours %d), %" PRId64 " failures\n", W[i], law ? "A-law" : "mu-law",
+                   (int)t, (int)ms(clk_diff(l->va.t_data, at)), l->va.state, l->va.retrains, l->va.retrains_ours, l->down.fails + l->up.fails);
+            CHECK(i < 2 ? t < 80 : t >= 4000 && t < 4200);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->va.retrains, 1); CHECK_EQ_I(l->va.retrains_ours, 1);
+            CHECK_EQ_I(l->down.fails, 0); CHECK_EQ_I(l->up.fails, 0);
+        }
+    }
+    printf("UINFO (V.90 Table 10) and the constellations (8.5.2) under the maximum power of INFO0d\n");
+    {
+        /* codes of Table 15: -6, -12, -14 and -16 dBm0 */
+        static const struct { int code, alaw, uinfo; } P[] = {
+            { 11, 0, 90 }, { 11, 1, 90 }, { 23, 0, 78 }, { 23, 1, 78 }, { 27, 0, 72 }, { 27, 1, 72 }, { 31, 0, 68 }, { 31, 1, 67 } };
+        int i;
+        for (i = 0; i < (int)(sizeof P / sizeof P[0]); i++) {
+            int32_t lim = v90dil_limit(P[i].code), lev;
+            uint64_t l2 = (uint64_t)((int64_t)lim * lim);
+            int64_t d0, u0;
+            c = base(); c.seed = (uint32_t)(60 + i); c.tx_code = P[i].code + 1; c.alaw = P[i].alaw;
+            vl_init(l, &c);
+            run_to(l, MS(30000), V90A_DATA);
+            run_for(l, MS(300));
+            d0 = l->down.got; u0 = l->up.got;
+            run_for(l, MS(2000));
+            lev = v90_ucode_linear(P[i].alaw, l->p2.info1a.uinfo);
+            printf("  %s, code %2d: UINFO %d (%d, limit %d); state %d, down %d, up %d; %" PRId64 " and %" PRId64 " bits, %" PRId64 " and %" PRId64 " failures\n",
+                   P[i].alaw ? "A-law" : "mu-law", P[i].code, l->p2.info1a.uinfo, (int)lev, (int)lim, l->va.state,
+                   v90a_rx_rate(&l->va), v90a_tx_rate(&l->va), l->down.got - d0, l->up.got - u0, l->down.fails, l->up.fails);
+            CHECK_EQ_I(l->va.state, V90A_DATA);
+            CHECK_EQ_I(l->p2.info1a.uinfo, P[i].uinfo);
+            CHECK(l->p2.info1a.uinfo > 66 && lev <= lim);
+            CHECK(l->va.cpt_ch.power > 0 && l->va.cpt_ch.power <= l2);
+            CHECK(l->va.cp_ch.power > 0 && l->va.cp_ch.power <= l2);
+            CHECK(l->va.cp_ch.power <= 2 * (uint64_t)l->va.cpt_ch.power);         /* 8.5.2: 3 dB */
+            CHECK(l->down.got - d0 > (int64_t)v90a_rx_rate(&l->va) * 3 / 2 && l->up.got - u0 > (int64_t)v90a_tx_rate(&l->va) * 3 / 2);
+            CHECK_EQ_I(l->down.fails, 0); CHECK_EQ_I(l->up.fails, 0);
         }
     }
     T_REPORT("v90a");

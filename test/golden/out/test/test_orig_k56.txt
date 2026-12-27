@@ -5,7 +5,7 @@ crd_clipped:
 info1c:
   Phase 2: caller phase 11, V.8bis 1 (version 2), modulation 0; answerer phase 15, k56 27; 8.20 s
 no_v8bis_server:
-  no K56flex answerer: caller phase 6, V.8bis 3 (version 0), modulation 5; answerer phase 8, k56 00; 8.02 s
+  no K56flex answerer: caller phase 6, V.8bis 3 (version 0), modulation 5; answerer phase 8, k56 00; 8.04 s
 v1_only_server:
   our MS version 1, answerer's default: caller phase 0, V.8bis 2 (version 1), modulation 0; answerer phase 0, k56 1e; 3.47 s
   our MS version 1, answerer version 2 only: caller phase 0, V.8bis 4 (version 0), modulation 0; answerer phase 14, k56 00; 2.19 s
@@ -17,12 +17,12 @@ rbs24:
   robbed bits 0x24: caller phase 11 k56c 2 err 0 ds 5 us 10, 48000 down / 28800 up; answerer 15 k56d 4 err 0 48000/28800; frames caller 495/0 bad, answerer 332/0 bad; pad 0 rbs 09 rate 9; 19.71 s
     in 3000 ms of data: caller got 465 good / 0 bad, answerer 304 good / 0 bad
 pad6:
-  pad 6 dB: caller phase 11 k56c 2 err 0 ds 5 us 10, 48000 down / 28800 up; answerer 15 k56d 4 err 0 48000/28800; frames caller 540/0 bad, answerer 332/0 bad; pad 2 rbs 00 rate 9; 19.71 s
-    in 3000 ms of data: caller got 507 good / 0 bad, answerer 304 good / 0 bad
+  pad 6 dB: caller phase 11 k56c 2 err 0 ds 5 us 10, 48000 down / 31200 up; answerer 15 k56d 4 err 0 48000/31200; frames caller 540/0 bad, answerer 359/0 bad; pad 2 rbs 00 rate 9; 19.71 s
+    in 3000 ms of data: caller got 507 good / 0 bad, answerer 329 good / 0 bad
 real_profile:
-  the real server's profile: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 585/0 bad, answerer 332/0 bad; pad 0 rbs 00 rate 11; 20.30 s
+  the real server's profile: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 585/0 bad, answerer 332/0 bad; pad 0 rbs 00 rate 11; 20.31 s
     in 3000 ms of data: caller got 549 good / 0 bad, answerer 304 good / 0 bad
-    TRN1C 16416 symbols, Js 90 words
+    TRN1C 16416 symbols, Js 91 words
 v1_no_trn1b:
   version 1, no TRN1B: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 585/0 bad, answerer 332/0 bad; pad 0 rbs 00 rate 11; 18.66 s
     in 3000 ms of data: caller got 549 good / 0 bad, answerer 304 good / 0 bad
@@ -35,7 +35,7 @@ alaw:
   A-law: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 585/0 bad, answerer 332/0 bad; pad 0 rbs 00 rate 11; 19.71 s
     in 3000 ms of data: caller got 549 good / 0 bad, answerer 304 good / 0 bad
 alaw_sign_wrong:
-  A-law, our data sign flipped: caller phase 4 k56c 3 err 6 ds 5 us 0, 0 down / 0 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 0/0 bad, answerer 8/0 bad; pad 0 rbs 00 rate 11; 16.51 s
+  A-law, our data sign flipped: caller phase 4 k56c 3 err 6 ds 5 us 0, 0 down / 0 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 0/0 bad, answerer 7/0 bad; pad 0 rbs 00 rate 11; 16.51 s
 r58:
   58000: caller phase 11 k56c 2 err 0 ds 5 us 10, 58000 down / 28800 up; answerer 15 k56d 4 err 0 58000/28800; frames caller 653/0 bad, answerer 332/0 bad; pad 0 rbs 00 rate 14; 19.71 s
     in 3000 ms of data: caller got 613 good / 0 bad, answerer 304 good / 0 bad
@@ -49,15 +49,15 @@ r60:
     in 3000 ms of data: caller got 613 good / 0 bad, answerer 304 good / 0 bad
     behind 3 dB: 58000 bit/s down
 r14_no_opt:
-  15 asked, no option at the answerer: caller phase 11 k56c 2 err 0 ds 5 us 10, 56000 down / 28800 up; answerer 15 k56d 4 err 0 56000/28800; frames caller 433/0 bad, answerer 231/0 bad; pad 0 rbs 00 rate 15; 18.71 s
-    in 2000 ms of data: caller got 394 good / 0 bad, answerer 203 good / 0 bad
+  15 asked, no option at the answerer: caller phase 11 k56c 2 err 0 ds 5 us 10, 56000 down / 28800 up; answerer 15 k56d 4 err 0 56000/28800; frames caller 433/0 bad, answerer 230/0 bad; pad 0 rbs 00 rate 15; 18.71 s
+    in 2000 ms of data: caller got 394 good / 0 bad, answerer 202 good / 0 bad
 lost_56000:
   the server silent at 56000: caller phase 4 k56c 3 err 7 ds 5 us 0, 56000 down / 28800 up; answerer 15 k56d 4 err 0 56000/28800; frames caller 198/0 bad, answerer 136/0 bad; pad 0 rbs 00 rate 13; 17.78 s
     ended 0.264 s after the silence began
 mp_type1:
   Type 1 MP: taken (rate_ca 12, rate_ac 13, h 1000 -500), MP' and E
 mpa_lost:
-  the server's MP' never whole: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 598/0 bad, answerer 324/0 bad; pad 0 rbs 00 rate 11; 19.88 s
+  the server's MP' never whole: caller phase 11 k56c 2 err 0 ds 5 us 10, 52000 down / 28800 up; answerer 15 k56d 4 err 0 52000/28800; frames caller 599/0 bad, answerer 324/0 bad; pad 0 rbs 00 rate 11; 19.89 s
     in 3000 ms of data: caller got 549 good / 0 bad, answerer 304 good / 0 bad
     frames damaged 61
 test_orig_k56: 159 checks, 0 failures

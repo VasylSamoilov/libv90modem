@@ -1,38 +1,41 @@
 a call, 2 km, +30 ppm, echo -10 dB, noise -75 dBm0 (downstream) / -70 dBm0 (upstream)
-  state 3, error 0; data at 6849 ms: down 48000, up 28800 bit/s, SNR 54.8 dB
-  INFO1a 1835 ms, Sd-bar 3603, Jd 4489, Jd' 4535, DIL ended 5444, Ri 5514, Ri-bar 5669, MP 6574, Ed 6812
-  canceller after MD: 73.3 dB; DIL: 8 per interval and Ucode, robbed 000000, deviation 0.0 %
-  CPt: K 16 (29333 bit/s), z 64.0; CP: K 30, z 12.9; TRN2d frames 1200 (0 wrong); B1d wrong bits 0
+  state 3, error 0; data at 6852 ms: down 46666, up 28800 bit/s, SNR 54.4 dB
+  INFO1a 1835 ms, Sd-bar 3600, Jd 4486, Jd' 4532, DIL ended 5441, Ri 5516, Ri-bar 5669, MP 6575, Ed 6815
+  canceller after MD: 73.2 dB; DIL: 8 per interval and Ucode, robbed 000000, deviation 0.0 %
+  CPt: K 16 (29333 bit/s), z 75.7; CP: K 29, z 15.9; TRN2d frames 1200 (0 wrong); B1d wrong bits 0
   constellations in CPt / CP as sent: 6 / 6
-  4 s of data: down 191988 bits, 0 check failures; up 115200 bits, 0 failures
+  4 s of data: down 186655 bits, 0 check failures; up 115200 bits, 0 failures
 a rate renegotiation begun by the digital modem
-  the stream's break: 12 check failures (the 23-bit check across the gap)
-  state 3, renegotiations 1, digital 11; then 2 s: 96012 bits down, 0 new failures
+  the stream's break: 0 check failures (the 23-bit check across the gap)
+  state 3, renegotiations 1, digital 11; then 2 s: 93345 bits down, 0 new failures
 cleardown by us
-  ours 5 (error 12) after 726 ms; digital 17 (error 10)
+  ours 5 (error 12) after 727 ms; digital 17 (error 10)
 cleardown by the digital modem
   ours 5 (error 11) after 99 ms
-  downstream: 14868 bits sent, 0 not received
+  downstream: 14455 bits sent, 0 not received
 TRN1d upright and inverted, A-law and mu-law, 0 and 2 km
   upright : state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
-  inverted: state 3, retrains 0, down 49333, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 98642 bits, 0 failures
+  inverted: state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
   upright : state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
   inverted: state 3, retrains 0, down 48000, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 95976 bits, 0 failures
   upright : state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
   inverted: state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
   upright : state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
-  inverted: state 3, retrains 0, down 46666, up 31200 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
+  inverted: state 3, retrains 0, down 46666, up 28800 bit/s, DIL 8 per level, deviation 0.0 %, 93310 bits, 0 failures
 CP, SCR and E with 4 and 16 points, as Jd asks for them (bits 47 and 48)
-  start-up  4, renegotiation  4 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
-  start-up 16, renegotiation  4 points: state 3, retrains 0, down 49333, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
-  start-up  4, renegotiation 16 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28800 bits, 0 failures
-  start-up 16, renegotiation 16 points: state 3, retrains 0, down 49333, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
   start-up  4, renegotiation  4 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28800 bits, 0 failures
-  start-up 16, renegotiation  4 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
-  start-up  4, renegotiation 16 points: state 3, retrains 0, down 49333, up 31200 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
+  start-up 16, renegotiation  4 points: state 3, retrains 0, down 49333, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 49358 and 28800 bits, 0 failures
+  start-up  4, renegotiation 16 points: state 3, retrains 0, down 46666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 46690 and 28728 bits, 0 failures
   start-up 16, renegotiation 16 points: state 3, retrains 0, down 50666, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 50692 and 28800 bits, 0 failures
+  start-up  4, renegotiation  4 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28800 bits, 0 failures
+  start-up 16, renegotiation  4 points: state 3, retrains 0, down 52000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 52026 and 28800 bits, 0 failures
+  start-up  4, renegotiation 16 points: state 3, retrains 0, down 48000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 48024 and 28728 bits, 0 failures
+  start-up 16, renegotiation 16 points: state 3, retrains 0, down 52000, up 28800 bit/s, 0 failures; then renegotiations 1, retrains 0, 52026 and 28800 bits, 0 failures
+Ed after an MP without the acknowledge bit (9.4.2.4)
+  mu-law: state 3, retrains 0, MP 1, MP' 0, Ed 1; renegotiations 1, retrains 0, 47988 bits, 0 failures
+  A-law: state 3, retrains 0, MP 1, MP' 0, Ed 1; renegotiations 1, retrains 0, 47988 bits, 0 failures
 our cleardown, answered by a retrain of the digital modem's (R3)
-  ours 5 (error 12) after 653 ms; Phase 2 entered 0; digital in Phase 2 1
+  ours 5 (error 12) after 652 ms; Phase 2 entered 0; digital in Phase 2 1
 a retrain's Phase 2 bounded: 30000 ms (spec D5)
   ours 5 (error 16)
 a server's long TRN1d, Jd at its end
@@ -43,11 +46,28 @@ a server's long TRN1d, Jd at its end
 time-outs: the digital modem silent from
   the start of Phase 3 (no Sd): 2000 ms from Ja    ended 5, error 2, 2000 ms after Ja
   TRN1d learnt (no Jd): 4500 ms from Ja's end      ended 5, error 4, 4500 ms after the end of Ja
-  Jd' (no DIL)                                     ended 5, error 6, 916 ms after the silence
+  Jd' (no DIL)                                     ended 5, error 6, 60 ms after the silence
   Ri-bar (no MP): 15 s from INFO1a                 ended 5, error 8, 15028 ms after INFO1a
-  data mode: carrier lost                          ended 5, error 13, 593 ms after the silence
+  data mode: carrier lost                          ended 5, error 13, 588 ms after the silence
   the start of Phase 3 (no Sd): 2000 ms from Ja    a retrain 2000 ms after Ja, unanswered: error 1 8070 ms on
   TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
-  Jd' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
+  Jd' (no DIL)                                     a retrain 60 ms after the silence, unanswered: error 1 8070 ms on
   Ri-bar (no MP): 15 s from INFO1a                 a retrain 15028 ms after INFO1a, unanswered: error 1 8070 ms on
-v90a: 216 checks, 0 failures
+  data mode: carrier lost                          a retrain 588 ms after the silence, unanswered: error 13 8070 ms on
+a digital modem that breaks its start-up off once: a retrain at once, then data
+  Ri after 6 DIL symbols   mu-law: a retrain 56 ms after it, data 7013 ms after that; state 3, retrains 1 (ours 1), 0 failures
+  MP after 6 DIL symbols   mu-law: a retrain 56 ms after it, data 7009 ms after that; state 3, retrains 1 (ours 1), 0 failures
+  no CPt received          mu-law: a retrain 4011 ms after it, data 7006 ms after that; state 3, retrains 1 (ours 1), 0 failures
+  Ri after 6 DIL symbols   A-law: a retrain 56 ms after it, data 7009 ms after that; state 3, retrains 1 (ours 1), 0 failures
+  MP after 6 DIL symbols   A-law: a retrain 56 ms after it, data 7009 ms after that; state 3, retrains 1 (ours 1), 0 failures
+  no CPt received          A-law: a retrain 4011 ms after it, data 7006 ms after that; state 3, retrains 1 (ours 1), 0 failures
+UINFO (V.90 Table 10) and the constellations (8.5.2) under the maximum power of INFO0d
+  mu-law, code 11: UINFO 90 (6652, limit 8028); state 3, down 49333, up 28800; 98642 and 57600 bits, 0 and 0 failures
+  A-law, code 11: UINFO 90 (6784, limit 8028); state 3, down 49333, up 28800; 98642 and 57600 bits, 0 and 0 failures
+  mu-law, code 23: UINFO 78 (3772, limit 4024); state 3, down 48000, up 28800; 95976 and 57600 bits, 0 and 0 failures
+  A-law, code 23: UINFO 78 (3904, limit 4024); state 3, down 50666, up 28800; 101308 and 57600 bits, 0 and 0 failures
+  mu-law, code 27: UINFO 72 (3004, limit 3196); state 3, down 45333, up 28800; 90644 and 57600 bits, 0 and 0 failures
+  A-law, code 27: UINFO 72 (3136, limit 3196); state 3, down 46666, up 28800; 93310 and 57600 bits, 0 and 0 failures
+  mu-law, code 31: UINFO 68 (2492, limit 2540); state 3, down 42666, up 28800; 85312 and 57600 bits, 0 and 0 failures
+  A-law, code 31: UINFO 67 (2496, limit 2540); state 3, down 42666, up 28800; 85312 and 57600 bits, 0 and 0 failures
+v90a: 348 checks, 0 failures

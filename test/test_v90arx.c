@@ -73,6 +73,8 @@ typedef struct {
     int uinfo;
     int dil;                    /* give the receiver the levels the pad and robbed bit make
                                    (as a DIL analysis would find them; here computed) */
+    long chg_at;                /* data symbol at which the line changes, 0 = never ... */
+    double chg_km, chg_db;      /* ... to this loop, and by this gain */
 } lcfg_t;
 
 typedef struct {
@@ -87,6 +89,11 @@ typedef struct {
     double slot_off[6], slot_off2[6];   /* signed offset |y| - |level sent| (units), and squared */
     int dmin, M;
     double erle_db, echo_rel_db;
+    double rise;                /* mean squared error of the 512 symbols after a computation of the
+                                   equaliser is due, to that of the 512 before it: the largest ratio in
+                                   data with the slow step */
+    long settle;                /* data symbols from the line's change until 512 symbols show a mean
+                                   squared error of -56 dB re UINFO's level squared */
 } lres_t;
 
 typedef struct {
@@ -124,6 +131,7 @@ static uint8_t src(void *ctx)
 }
 
 static link_t L;                /* large: kept off the stack */
+static dschan_t Lchg;           /* the line after its change */
 
 /* the level Ucode u arrives at through the pad and, in the robbed slot, the
  * robbed bit (Table 1 units) */
@@ -176,7 +184,7 @@ static void run(const lcfg_t *c, lres_t *res)
     uint8_t mask[16];
     long k, kend, m_end_trn;
     int i, K = 0, M = 0, have_cons = 0, ec_mu = -1;
-    double pe = 0, pr = 0, pd = 0, pec = 0; long npe = 0, npd = 0;
+    double pe = 0, pr = 0, pd = 0, pec = 0, e512 = 0, before = 0; long npe = 0, npd = 0, n512 = 0;
 
     memset(res, 0, sizeof *res);
     memset(l, 0, sizeof *l);
@@ -202,6 +210,10 @@ static void run(const lcfg_t *c, lres_t *res)
     cc.loop_km = c->loop_km; cc.level_db = -12; cc.noise_dbm0 = c->noise; cc.ppm = c->ppm;
     cc.phase = c->phase; cc.echo_db = c->up_level ? c->echo_db : -300; cc.seed = c->seed;
     dschan_init(&l->ch, &cc, src, l);
+    if (c->chg_at) {
+        cc.loop_km = c->chg_km; cc.level_db += c->chg_db;
+        dschan_init(&Lchg, &cc, src, l);
+    }
 
     memset(&rc, 0, sizeof rc);
     rc.alaw = c->alaw; rc.uinfo = c->uinfo; rc.ntrain = c->ntrain;
@@ -217,6 +229,7 @@ static void run(const lcfg_t *c, lres_t *res)
             int mu = k < c->ec_train / 4 ? 0 : k < c->ec_train / 2 ? 2 : 4;
             if (mu != ec_mu) { ec_mu = mu; v90arx_ec(&l->rx, mu); }
         } else if (ec_mu != -1) { ec_mu = -1; v90arx_ec(&l->rx, -1); }
+        if (c->chg_at && l->n_data >= 0 && l->n == l->n_data + c->chg_at) memcpy(l->ch.pulse, Lchg.pulse, sizeof l->ch.pulse);
         up = up_tick(l, c->up_level != 0, k < c->ec_train);
         rx = dschan_tick(&l->ch, up);
         nd = v90arx_tick(&l->rx, rx, up);
@@ -239,6 +252,18 @@ static void run(const lcfg_t *c, lres_t *res)
                 res->mse_trn_rms = sqrt(v90arx_mse(&l->rx) / 256.0);
             }
             if (l->n_trn < 0) continue;
+            /* the error in runs of 512 symbols, on the equaliser's count */
+            e512 += (double)d->e * d->e; n512++;
+            if ((l->rx.neq & 511) == 0) {
+                double v = e512 / n512;
+                if (l->rx.neq > 10240 && (l->rx.neq & (V90ARX_RECALC - 1)) == 512 && v > res->rise * before) res->rise = v / before;
+                if (c->chg_at && l->n_data >= 0) {
+                    long at = n - l->n_data - c->chg_at;
+                    double u = v90_ucode_linear(c->alaw, (unsigned)c->uinfo);
+                    if (at >= 512 && !res->settle && v / 256 / u / u <= 2.5e-6) res->settle = at;
+                }
+                before = v; e512 = 0; n512 = 0;
+            }
             if (!d->known && d->m < m_end_trn && d->m >= 0) {
                 if (d->sign != v90_octet_sign(dschan_sent(&l->ch, n))) res->trn_err++;
             }
@@ -329,6 +354,62 @@ static void test_channel(void)
     }
 }
 
+/* ---- a clock given before Sd ------------------------------------------------ */
+
+/* The receiver up to the end of Sd with the clock given as gave ppm while
+ * the A/D's is ppm: the clock it goes on with, in ppm; -1e9 when Sd was not
+ * found. */
+static double clock_after_sd(const lcfg_t *c, double gave)
+{
+    link_t *l = &L;
+    dschan_cfg cc;
+    v90arx_cfg_t rc;
+    long k;
+    memset(l, 0, sizeof *l);
+    l->n_sd = 400; l->n_trn = l->n_data = -1; l->trn_len = c->trn_len;
+    v90tx_init(&l->tx, c->alaw, c->uinfo);
+    v90tx_set_getbit(&l->tx, getbit, l);
+    memset(&cc, 0, sizeof cc);
+    cc.alaw = c->alaw; cc.pad_db = c->pad; cc.loop_km = c->loop_km; cc.level_db = -12;
+    cc.noise_dbm0 = c->noise; cc.ppm = c->ppm; cc.phase = c->phase; cc.echo_db = -300; cc.seed = c->seed;
+    dschan_init(&l->ch, &cc, src, l);
+    memset(&rc, 0, sizeof rc);
+    rc.alaw = c->alaw; rc.uinfo = c->uinfo; rc.ntrain = c->ntrain;
+    v90arx_init(&l->rx, &rc);
+    v90arx_clock(&l->rx, (int32_t)floor(gave * 256 + 0.5));
+    for (k = 0; k < 2000 && l->rx.state == V90ARX_WAIT; k++) (void)v90arx_tick(&l->rx, dschan_tick(&l->ch, 0), 0);
+    return l->rx.state == V90ARX_WAIT ? -1e9 : v90arx_ppm_q8(&l->rx) / 256.0;
+}
+
+static void test_clock_given(void)
+{
+    /* gave: the error of the clock given, ppm. 446 ppm is one sample lost
+     * in the 280 ms of L2 the clock is measured over. */
+    static const struct { const char *name; int uinfo; double pad, noise, gave; int kept; } T[] = {
+        { "a right clock, weak Sd in noise", 78, 3, -65, 0, 1 },
+        { "a clock 446 ppm off, the same line", 78, 3, -65, 446, 0 },
+        { "a clock 10 ppm off, a quiet line", 90, 0, -75, 10, 0 },
+    };
+    int i, s;
+    printf("the clock given before Sd, 2 km, +30 ppm, 40 seeds\n");
+    for (i = 0; i < 3; i++) {
+        int kept = 0;
+        double worst = 0;
+        for (s = 0; s < 40; s++) {
+            lcfg_t c = base();
+            double e, gave;
+            c.uinfo = T[i].uinfo; c.pad = T[i].pad; c.noise = T[i].noise; c.ppm = 30; c.seed = (uint32_t)(300 + s);
+            gave = c.ppm + T[i].gave;
+            e = clock_after_sd(&c, gave);
+            if (fabs(e - gave) < 0.01) kept++;
+            if (fabs(e - c.ppm) > worst) worst = fabs(e - c.ppm);
+        }
+        printf("  %-36s kept in %2d of 40, at most %.1f ppm off after Sd\n", T[i].name, kept, worst);
+        CHECK_EQ_I(kept, T[i].kept ? 40 : 0);
+        CHECK(worst < 30);
+    }
+}
+
 /* ---- tests -------------------------------------------------------------- */
 
 int main(void)
@@ -342,6 +423,7 @@ int main(void)
     int i, j;
 
     test_channel();
+    test_clock_given();
 
     printf("training: Sd, TRN1d (4800 T), 2 km, noise -75 dBm0\n");
     c = base();
@@ -367,6 +449,27 @@ int main(void)
         CHECK_NEAR(r.ppm_est, PPM[i], 2);
         CHECK(r.ndec >= c.data_len - 10);
         CHECK(ser(&r) < 1e-3);
+    }
+
+    printf("the equaliser computed again in data: 40000 bit/s, 0 km, noise -75 dBm0, no clock offset\n");
+    for (i = 0; i < 4; i++) {
+        c = base(); c.loop_km = 0; c.rate = 40000; c.phase = 0.2 * i; c.seed = (uint32_t)(60 + i);
+        run(&c, &r);
+        printf("  phase %.1f: error after a computation at most %.2f times that before, end %.1f dB, errors %ld of %ld\n",
+               c.phase, r.rise, r.mse_db, r.nerr, r.ndec);
+        CHECK(r.rise > 0 && r.rise < 1.5);
+        CHECK_EQ_I(r.nerr, 0);
+    }
+    printf("the line changes in data: 28000 bit/s, 2 km, noise -75 dBm0\n");
+    for (i = 0; i < 4; i++) {
+        static const struct { double km, db, ppm; } CHG[] = { { 2.05, 0, 0 }, { 1.95, 0, 0 }, { 2, -0.2, 0 }, { 2.05, 0, 30 } };
+        c = base(); c.rate = 28000; c.seed = (uint32_t)(70 + i); c.ppm = CHG[i].ppm;
+        c.chg_at = 9000; c.chg_km = CHG[i].km; c.chg_db = CHG[i].db; c.data_len = 24000;
+        run(&c, &r);
+        printf("  to %.2f km, %+.1f dB, %+.0f ppm: -56 dB again after %ld symbols, end %.1f dB, errors %ld of %ld\n",
+               CHG[i].km, CHG[i].db, CHG[i].ppm, r.settle, r.mse_db, r.nerr, r.ndec);
+        CHECK(r.settle > 0);
+        CHECK_EQ_I(r.nerr, 0);
     }
 
     printf("loops: 40000 bit/s, noise -75 dBm0, +60 ppm\n");

@@ -39,7 +39,8 @@ void v90a__start_p3_v92(v90a_t *a)
     v90arx_init(&a->rx, &rc);
     if (a->cfg.slip_watch) v90arx_slip_watch(&a->rx, 1);
     v90arx_deaf(&a->rx, 1);             /* until Ja: our own Ru has Sd's period */
-    v90arx_clock(&a->rx, a->p2.clk_ppm_q8);     /* the symbol clock from the start (6.2/V.92) */
+    if (a->p2.clk_ppm_q8 != P2CALL_NO_CLOCK)
+        v90arx_clock(&a->rx, a->p2.clk_ppm_q8); /* the symbol clock from the start (6.2/V.92) */
     a->rx_on = 1;
     v90dil_design(&a->dil, a->cfg.uinfo);
     a->up92_rates = 0;
@@ -77,9 +78,10 @@ void v90a__jd92_bit(v90a_t *a, const v90arx_dec_t *d)
          * pad and robbed bit lines, back during TRN2d), moving our
          * symbols while the digital modem measures them for CPd. The
          * clock from L2 is within 0.1 ppm: the loop stands until Ri-bar
-         * (docs/history/PROGRESS.md, robust 2b). V.90's clock comes from Sd (off by up
-         * to 1.6 ppm) and nothing follows it: its loop runs on. */
-        v90arx_timing_hold(&a->rx, 1);
+         * (docs/history/PROGRESS.md, robust 2b). A clock from Sd is off by
+         * some ppm, and the loop has to run on to take that out: V.90's
+         * always, V.92's when L2 gave none or Sd's replaced it. */
+        if (a->rx.clk_set) v90arx_timing_hold(&a->rx, 1);
         return;
     }
     a->jb[a->jbn] = (uint8_t)bit;
@@ -125,7 +127,7 @@ void v90a__train92(v90a_t *a, const uint8_t *bits, int D, int32_t m0)
         a->got_ed = 1; a->t_ed = a->now;
         a->m_b1d = m0 + 12;
         v90a__set_cons(a, &a->cp, a->m_b1d);
-        a->after_mpa = 3;
+        a->after_mp = 3;
     }
 }
 

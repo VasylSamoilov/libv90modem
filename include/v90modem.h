@@ -954,6 +954,21 @@ int      v90m_set_legacy(v90m_t *m, v90m_conn mode);
 #define V90M_HAS_V32_UNCODED 1
 int      v90m_set_v32_uncoded(v90m_t *m);
 
+/* Before the first sample, either role, with V90M_MOD_V90: the sides of V.90
+ * (and V.92) this modem can be, told to the far end in V.8: the analogue modem
+ * (PCM received, V.34 sent), the digital modem (PCM sent, V.34 received; only
+ * on a digital connection), or both. The default is the analogue modem when
+ * calling and the digital modem when answering. The far end must be able to be
+ * the other one; when both ends can be both, the calling modem is the analogue
+ * one (V.90 9.1.1); without a pair the call goes on as if V.90 had not been
+ * offered. As the digital modem, use v90m_process_g711 or
+ * v90m_process_lin_rx: the downstream is codewords.
+ * V90M_EINVAL without V90M_MOD_V90; else errors and reset as v90m_set_legacy. */
+#define V90M_HAS_V90_SIDES 1
+#define V90M_V90_ANALOG  1
+#define V90M_V90_DIGITAL 2
+int      v90m_set_v90_sides(v90m_t *m, int sides);
+
 /* Answering, before the first sample: what V.34 does when the caller's MP
  * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).
  *   ON     the default and what V.34 asks: the caller's coefficients are
@@ -1161,6 +1176,17 @@ void     v90m_get_stats(const v90m_t *m, v90m_stats *st);
  * after the end until v90m_reset. Cheap.
  * (v90m_stats keeps its size: a function of its own) */
 int      v90m_get_mp_snr(const v90m_t *m);
+
+/* Calling V.90 and V.92, on v90m_process_g711: 1 when the downstream is read
+ * from the octets themselves. The start-up compares the far end's learning
+ * sequence (the DIL) with the one asked for, octet by octet; equal
+ * throughout, the line between the two modems is digital and changes
+ * nothing, and the receiver's own decisions are not needed. 0: the receiver
+ * decides (an analogue line, a pad, robbed bits, linear samples), and
+ * outside V.90 and V.92, answering, or before the DIL has ended. Goes back
+ * to 0 when the line stops being so (a retrain follows) or on a slip the
+ * host reports (none does). */
+int      v90m_v90_transparent(const v90m_t *m);
 
 /* Start-up diagnostics (added in 0.6.1): how far the call got, what it
  * chose, and why it ended, in either role, in one place; for a log line

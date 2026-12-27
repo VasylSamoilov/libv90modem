@@ -1,4 +1,4 @@
-  V.34 call:                   companded receive: 26400 bit/s up (28800 down), SNR 34.7 dB; linear receive: 31200 bit/s up (28800 down), SNR 45.1 dB
+  V.34 call:                   companded receive: 28800 bit/s up (31200 down), SNR 34.1 dB; linear receive: 31200 bit/s up (31200 down), SNR 45.1 dB
   V.90, V.34 upstream:         companded receive: 28800 bit/s up (50666 down), SNR 34.1 dB; linear receive: 31200 bit/s up (50666 down), SNR 48.1 dB
   V.92, PCM upstream:          companded receive: 26666 bit/s up (50666 down), SNR 54.1 dB; linear receive: 42666 bit/s up (50666 down), SNR 60.0 dB
     echo at the codec 1409 RMS; quantiser variance while the caller is silent: companded 385, linear 0

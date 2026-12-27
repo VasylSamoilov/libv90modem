@@ -26,8 +26,8 @@
     answerer   2.23 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
     answerer   3.04 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
     answerer   4.82 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
-    answerer   8.41 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
-    answerer   9.70 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
+    answerer   8.42 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
+    answerer   9.71 s: far menu 1, CM 0002 pcm 1, JM 0002 pcm 2, V.90 (V.8)
   V.8, nothing in common:
     answerer   0.00 s: far menu 0, CM 0000 pcm 0, JM 0000 pcm 0, none (none)
     answerer   2.09 s: far menu 1, CM 1000 pcm 0, JM 0000 pcm 0, none (none)

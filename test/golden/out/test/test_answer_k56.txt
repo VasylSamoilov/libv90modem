@@ -1,33 +1,33 @@
   answer_v90_cfg after the first sample: offers and phase kept (V.8 after V.8bis at 1.79 s)
-  K56flex client, K56flex not offered: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 0 (ok 0), MS 0, ACK 0, NAK 0
+  K56flex client, K56flex not offered: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 0 (ok 0), MS 0, ACK 0, NAK 0
   K56flex client, K56flex and x2 offered: NO DATA 56000 / 28800 bit/s, -1 bad; agreed 1, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 1, NAK 0
      our ANSam 3.613 s after answering (0.200 s without K56flex); INFO1a offset 1 at 3200 baud, ANS_K56 at 7.884 s, the client took the flag at 7.873 s; K56flex 56000 / 28800 bit/s
-  agreed K56flex client, INFO1c 0x200: V.34 28800 / 28800 bit/s, 0 bad; agreed 1, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 1, NAK 0
-     INFO1a offset 0 at 3200 baud (without K56flex: 28800 / 28800 bit/s, offset 0 at 3200 baud)
-  agreed K56flex client, 3000 baud up at most: V.34 28800 / 26400 bit/s, 0 bad; agreed 1, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 1, NAK 0
-     INFO1a offset 0 at 3000 baud (without K56flex: 28800 / 26400 bit/s, offset 0 at 3000 baud)
-  V.8bis caller without K56flex: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 0, ACK 0, NAK 0
+  agreed K56flex client, INFO1c 0x200: V.34 31200 / 31200 bit/s, 0 bad; agreed 1, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 1, NAK 0
+     INFO1a offset 0 at 3200 baud (without K56flex: 31200 / 31200 bit/s, offset 0 at 3200 baud)
+  agreed K56flex client, 3000 baud up at most: V.34 28800 / 28800 bit/s, 0 bad; agreed 1, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 1, NAK 0
+     INFO1a offset 0 at 3000 baud (without K56flex: 28800 / 28800 bit/s, offset 0 at 3000 baud)
+  V.8bis caller without K56flex: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 0, ACK 0, NAK 0
      our ANSam 1700.0 ms after our CL ended; 3.807 s later than without K56flex
-  caller without V.8bis: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 0 (ok 0), MS 0, ACK 0, NAK 0
+  caller without V.8bis: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 0 (ok 0), MS 0, ACK 0, NAK 0
      our ANSam 1.790 s later than without K56flex
-  K56flex client, its MS with a bad FCS: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 0, NAK 1
+  K56flex client, its MS with a bad FCS: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 0, NAK 1
   K56flex client with PCM in its CM: agreed 1, JM 100, V.90 Phase 2 6.114 s after answering
-  K56flex client of versions 1 and 2, our CL 0x43: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client of versions 1 and 2, our CL 0x43: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      CL 43, its MS 02, k56 27; against 0x42: 32000 / 28800 bit/s, data mode 0.220 s later with 0x43
   SM56 against our CL 0x43: its MS 03, k56 27, K56flex 32000 / 28800 bit/s, 0 / 0 bad
-  K56flex client of version 1 alone, our CL 0x43: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 0, NAK 0
-     CL 43, its MS 01, NAK(3) 1, k56 1E (chosen 1); without K56flex 28800 / 28800 bit/s; our ANSam 3.420 s later than without K56flex
-  K56flex client of version 1 alone, our CL 0x42: V.34 28800 / 28800 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 0), MS 0, ACK 0, NAK 0
-  K56flex client of version 1 alone, ANS_MODE_K56_V1: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client of version 1 alone, our CL 0x43: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 1), MS 1, ACK 0, NAK 0
+     CL 43, its MS 01, NAK(3) 1, k56 1E (chosen 1); without K56flex 31200 / 31200 bit/s; our ANSam 3.420 s later than without K56flex
+  K56flex client of version 1 alone, our CL 0x42: V.34 31200 / 31200 bit/s, 0 bad; agreed 0, JM 1, x2 0 (flipped 0), CL 1 (ok 0), MS 0, ACK 0, NAK 0
+  K56flex client of version 1 alone, ANS_MODE_K56_V1: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      CL 43, its MS 01, ACK(1) 1, k56 17
-  K56flex client, r = 1: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client, r = 1: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      ANS_K56 at 7.884 s, data mode at 16.285 s (8.401 s after); silence 2 12304, TRN2A 16336, TRN2B 2060 symbols; bad octets by segment: 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-  K56flex client, mask 0FFF, echo delay measured: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client, mask 0FFF, echo delay measured: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      echo delay measured: 0 samples
-     (the same client without K56flex, sim/v34peer: 28800 bit/s up)
-  K56flex client asking r = 13, max_down 32000: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     (the same client without K56flex, sim/v34peer: 31200 bit/s up)
+  K56flex client asking r = 13, max_down 32000: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
   our cleardown in K56flex data mode: 0, then octet FF, phase 3, cleared 2
-  K56flex client, r = 1, a click 4 s into data mode: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 575753 bits 0 bad down, 520545 bits 91 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 17995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client, r = 1, a click 4 s into data mode: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 575753 bits 0 bad down, 520473 bits 70 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 17995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      from 2 s after the click: up 345600 bits 0 bad
   K56flex client silent before its S: the call ended 3.00 s later, error 2, k56_failed 1, lost 0
   K56flex client silent before its J24: the call ended 1.87 s later, error 3, k56_failed 1, lost 0
@@ -39,162 +39,162 @@
   K56flex client, MP mask 0: the call ended 6.30 s after ANS_K56, error 6, k56_failed 1
   K56flex client, MP mask 2000 (33600 only): the call ended 6.30 s after ANS_K56, error 6, k56_failed 1
   K56flex client, B1 wrong: ended 8.36 s after ANS_K56, error 8, k56_failed 1
-  K56flex client ignoring our MP (64 states, non-linear, expanded): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 559633 bits 0 bad down, 290145 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 9995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client ignoring our MP (64 states, non-linear, expanded): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 559633 bits 0 bad down, 290073 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 9995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      upstream hypothesis 1, 10 s of data mode
   K56flex client, B1 wrong, heavy upstream 0: ended 8.36 s after ANS_K56, error 8, hypothesis 1
   K56flex client, B1 wrong, heavy upstream 1: ended 8.36 s after ANS_K56, error 8, hypothesis 1
   K56flex client, E early: E at 15.517 s, data mode at 16.219 s, ended -0.000 s, error 0, connected 1, k56_failed 0
-  K56flex client with type-1 MPs, r = 9: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 162873 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3395 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  K56flex client with type-1 MPs, renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173386 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8343 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  K1: K56flex client, round trip 0 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     its E had at 16.153 s, our MP' from 16.124 s, our B1 from 16.279 s (126.8 ms after its E)
-  K1: K56flex client, round trip 250 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 103913 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 76 (0 wrong), E 1, B1 bad 0, frames 3250 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     its E had at 18.460 s, our MP' from 18.191 s, our B1 from 18.611 s (150.4 ms after its E)
-  K1: K56flex client, round trip 500 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 100681 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 118 (0 wrong), E 1, B1 bad 0, frames 3149 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     its E had at 21.123 s, our MP' from 20.599 s, our B1 from 21.249 s (126.1 ms after its E)
+  K56flex client with type-1 MPs, r = 9: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 163017 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3398 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client with type-1 MPs, renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173436 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8346 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K1: K56flex client, round trip 0 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     its E had at 16.156 s, our MP' from 16.124 s, our B1 from 16.279 s (123.8 ms after its E)
+  K1: K56flex client, round trip 250 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 104041 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 76 (0 wrong), E 1, B1 bad 0, frames 3254 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     its E had at 18.467 s, our MP' from 18.194 s, our B1 from 18.614 s (146.6 ms after its E)
+  K1: K56flex client, round trip 500 ms: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 100585 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 118 (0 wrong), E 1, B1 bad 0, frames 3146 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     its E had at 21.123 s, our MP' from 20.602 s, our B1 from 21.252 s (129.2 ms after its E)
   K1: K56flex client silent from its E: ended 2.000 s after our MP' began, error 7, our furthest segment 12
   K2: J24 late at 12400 .. 12447 of our silence 2, robbed 24: 0 calls short of data, 0 frames lost, 0 bad training octets, 0 silences 2 short; residues of the J's arrival seen FEF7BD
-  K4 s_phase1: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177945 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 2: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162825 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 4: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177993 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 6: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162873 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 8: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162873 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 10: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162921 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 12: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162921 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 14: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162921 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 16: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 18: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 20: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_off 22: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 s_phase1: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 2: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 4: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 6: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 8: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 10: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 12: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 14: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 16: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161529 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 18: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161529 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 20: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 176649 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_off 22: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161577 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
   K4 jp_off_odd 1: NOT DATA 0 / 0 bit/s, up 0 bits 0 bad, down 0 bits 0 bad, frames lost 0, bad training octets 0; end: phase 3 error 5
      ended 4.000 s after our TRN2B began
   K4 jp_off_odd 3: NOT DATA 0 / 0 bit/s, up 0 bits 0 bad, down 0 bits 0 bad, frames lost 0, bad training octets 0; end: phase 3 error 5
      ended 4.000 s after our TRN2B began
-  K4 jp_after_bad_j: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163017 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 jp_once: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177945 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 md20: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162873 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 md85: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 md127: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 163065 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 md127 real: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 missed MP: data 32000 / 28800 bit/s, up 100065 bits 0 bad, down 107817 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 mp_fill11 one_mpa: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161673 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 trn9600: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162825 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 b1_noreset: data 48000 / 26400 bit/s, up 100035 bits 0 bad, down 177945 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 hsf_mp: data 52000 / 9600 bit/s, up 100017 bits 0 bad, down 537801 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 mt5634 rate 7: data 44000 / 28800 bit/s, up 100065 bits 0 bad, down 149249 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K4 mt5634 rate 8: data 46000 / 28800 bit/s, up 100065 bits 0 bad, down 156037 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
-  K3: the real profile: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     the client saw Js 2976 symbols (93 words), silence 2 12288, TRN2A 8320, TRN2B 4100; ours: Js words 93, profile 1
-  K3: the real profile, robbed 24: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 149381 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     the client saw Js 2976 symbols (93 words), silence 2 12288, TRN2A 8320, TRN2B 4100; ours: Js words 93, profile 1
+  K4 jp_after_bad_j: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161577 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 jp_once: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md20: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161625 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md85: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162921 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md127: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162921 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 md127 real: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161529 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 missed MP: data 32000 / 28800 bit/s, up 100065 bits 0 bad, down 107913 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 mp_fill11 one_mpa: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161817 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 trn9600: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 161577 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 b1_noreset: data 48000 / 28800 bit/s, up 100065 bits 0 bad, down 162969 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 hsf_mp: data 52000 / 9600 bit/s, up 100017 bits 0 bad, down 537957 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 mt5634 rate 7: data 44000 / 28800 bit/s, up 100065 bits 0 bad, down 149381 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K4 mt5634 rate 8: data 46000 / 28800 bit/s, up 100065 bits 0 bad, down 156175 bits 0 bad, frames lost 0, bad training octets 0; end: phase 15 error 0
+  K3: the real profile: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 161625 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 34 (0 wrong), E 1, B1 bad 0, frames 3369 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     the client saw Js 3008 symbols (94 words), silence 2 12304, TRN2A 8320, TRN2B 4100; ours: Js words 94, profile 1
+  K3: the real profile, robbed 24: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 148149 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 34 (0 wrong), E 1, B1 bad 0, frames 3369 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     the client saw Js 3008 symbols (94 words), silence 2 12304, TRN2A 8320, TRN2B 4100; ours: Js words 94, profile 1
   K3: the real profile, the client silent from our Js: ended 11.000 s after our Js began, error 2, our furthest segment 5, Js words 2750
-  K6: K56flex client of version 1 alone, no TRN1B: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K6: K56flex client of version 1 alone, no TRN1B: K56flex 32000 / 26400 bit/s (client 32000 / 26400), data 118697 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3712 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
   K6: the option alone (version 2): TRN1B sent; ANS_MODE_K56_V1 alone (version 1): TRN1B sent
-  K7: an A-law client: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 162825 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K7: an A-law client: K56flex 48000 / 28800 bit/s (client 48000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      INFO1a offset at the client 5, our furthest segment 14, error 0; law 1
   K7: an A-law client asking a 3 dB pad: error 13, our furthest segment 6, k56_failed 1
   K7: the A-law line without the option: ANS_K56 -1, k56 00, V.8bis CL 0
   K7: transcoded A to mu to A: phase 3, error 7, connected 0, ended 10.240 s after ANS_K56
      transcoded: down 0 bits 0 bad
-  r = 1, pad 0, robbed 24 (J octet 09): K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 1, pad 2, robbed 24 (J octet 89): K56flex 32000 / 26400 bit/s (client 32000 / 26400), data 118601 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 1, pad 0, robbed 00 (J octet 00): K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 2, pad 0, robbed 00 (J octet 00): K56flex 34000 / 28800 bit/s (client 34000 / 28800), data 115309 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 7, pad 0, robbed 00 (J octet 00): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149249 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 12, pad 0, robbed 00 (J octet 00): K56flex 54000 / 26400 bit/s (client 54000 / 26400), data 200199 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 0, robbed 00 (J octet 00): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 189977 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 1, robbed 00 (J octet 40): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 189977 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 7, pad 1, robbed 00 (J octet 40): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149249 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 2, robbed 00 (J octet 80): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 189977 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 7, pad 2, robbed 00 (J octet 80): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149249 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 0, robbed 24 (J octet 09): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176401 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 0, robbed 24 (J octet 09): K56flex 36000 / 26400 bit/s (client 36000 / 26400), data 118601 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 2, robbed 24 (J octet 89): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176401 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 2, robbed 24 (J octet 89): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 0, robbed 12 (J octet 24): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176401 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 0, robbed 12 (J octet 24): K56flex 36000 / 26400 bit/s (client 36000 / 26400), data 118601 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 2, robbed 12 (J octet A4): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176401 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 2, robbed 12 (J octet A4): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108521 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 0, robbed 3F (J octet 3F): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162825 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 0, robbed 3F (J octet 3F): K56flex 36000 / 26400 bit/s (client 36000 / 26400), data 103765 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 2, robbed 3F (J octet BF): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162825 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 2, robbed 3F (J octet BF): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105249 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 0, robbed 1F (J octet 37): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162825 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 0, robbed 1F (J octet 37): K56flex 36000 / 26400 bit/s (client 36000 / 26400), data 103765 bits 0 bad down, 100035 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3709 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 13, pad 2, robbed 1F (J octet B7): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162825 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3394 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  r = 3, pad 2, robbed 1F (J octet B7): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105249 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-  renegotiations 13 -> 10 -> 12, robbed 00: K56flex 54000 / 28800 bit/s (client 54000 / 28800), data 187208 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 13192 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 1, pad 0, robbed 24 (J octet 09): K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 1, pad 2, robbed 24 (J octet 89): K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 1, pad 0, robbed 00 (J octet 00): K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 2, pad 0, robbed 00 (J octet 00): K56flex 34000 / 28800 bit/s (client 34000 / 28800), data 115411 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 7, pad 0, robbed 00 (J octet 00): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149381 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 12, pad 0, robbed 00 (J octet 00): K56flex 54000 / 28800 bit/s (client 54000 / 28800), data 183351 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 0, robbed 00 (J octet 00): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 190145 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 1, robbed 00 (J octet 40): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 190145 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 7, pad 1, robbed 00 (J octet 40): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149381 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 2, robbed 00 (J octet 80): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 190145 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 7, pad 2, robbed 00 (J octet 80): K56flex 44000 / 28800 bit/s (client 44000 / 28800), data 149381 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 0, robbed 24 (J octet 09): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176557 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 0, robbed 24 (J octet 09): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 2, robbed 24 (J octet 89): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176557 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 2, robbed 24 (J octet 89): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 0, robbed 12 (J octet 24): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176557 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 0, robbed 12 (J octet 24): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 2, robbed 12 (J octet A4): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 176557 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 2, robbed 12 (J octet A4): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 108617 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 0, robbed 3F (J octet 3F): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 0, robbed 3F (J octet 3F): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105105 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 2, robbed 3F (J octet BF): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 2, robbed 3F (J octet BF): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105105 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 0, robbed 1F (J octet 37): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 0, robbed 1F (J octet 37): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105105 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 13, pad 2, robbed 1F (J octet B7): K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 162969 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3397 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  r = 3, pad 2, robbed 1F (J octet B7): K56flex 36000 / 28800 bit/s (client 36000 / 28800), data 100013 bits 0 bad down, 105105 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3575 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  renegotiations 13 -> 10 -> 12, robbed 00: K56flex 54000 / 28800 bit/s (client 54000 / 28800), data 187208 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 13195 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      tx_bps 56000, 50000, 54000; the last TRN2A 2048, TRN2B 2048 symbols; bad octets by segment: 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-     segment 0: down 271345 bits 0 bad, up 139688 bits 0 bad
-     segment 1: down 241286 bits 0 bad, up 139112 bits 0 bad
+     segment 0: down 271345 bits 0 bad, up 139616 bits 0 bad
+     segment 1: down 241136 bits 0 bad, up 138968 bits 0 bad
      segment 2: down 187208 bits 0 bad, up 100016 bits 0 bad
-  renegotiations 13 -> 10 -> 12, robbed 24: K56flex 54000 / 28800 bit/s (client 54000 / 28800), data 173336 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 13192 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  renegotiations 13 -> 10 -> 12, robbed 24: K56flex 54000 / 28800 bit/s (client 54000 / 28800), data 173336 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 13195 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      tx_bps 56000, 50000, 54000; the last TRN2A 2048, TRN2B 2048 symbols; bad octets by segment: 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-     segment 0: down 251957 bits 0 bad, up 139688 bits 0 bad
-     segment 1: down 221978 bits 0 bad, up 139112 bits 0 bad
+     segment 0: down 251957 bits 0 bad, up 139616 bits 0 bad
+     segment 1: down 221840 bits 0 bad, up 138968 bits 0 bad
      segment 2: down 173336 bits 0 bad, up 100016 bits 0 bad
   K56flex client, a renegotiation MP with rate 0: ended 0.26 s after its S, error 11, cleared 1, k56_failed 0, lost 0
   K56flex client silent after its renegotiation's S: ended 5.98 s later, error 10, k56_failed 1, lost 0
-  K56flex client renegotiates, its S after its mapping frame, counter words up: 8149 words, lost 5, again 0; breaks 1 (72 bits missing, the mapping frame 72)
-  K56flex client renegotiates, its S 3 symbols into a mapping frame, counter words up: 8149 words, lost 9, again 0; breaks 1 (144 bits missing, the mapping frame 72)
-  K56flex client, its S 20 ms into its data, counter words up: 7598 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
-  K56flex client, its S 40 ms into its data, counter words up: 7618 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
-  K56flex client, its S 50 ms into its data, counter words up: 7735 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client, its S 55 ms into its data, counter words up: 7735 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client, its S 60 ms into its data, counter words up: 7735 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client, its S 70 ms into its data, counter words up: 7762 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client ignoring our MP, its S 60 ms into its data, counter words up: 7735 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client ignoring our MP, its S 70 ms into its data, counter words up: 7762 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client ignoring our MP, its S 100 ms into its data, counter words up: 7730 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client ignoring our MP, its S 150 ms into its data, counter words up: 6614 words, lost 5, again 0; breaks 1 (72 bits missing), 0 bits before the first
-  K56flex client ignoring our MP, its S 45 ms into its data: 7610 words, 0 damaged, again 0, 0 bits missing
-  client ignoring our MP throughout, a renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173436 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8342 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client renegotiates, its S after its mapping frame, counter words up: 8154 words, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 72)
+  K56flex client renegotiates, its S 3 symbols into a mapping frame, counter words up: 8153 words, lost 5, again 0; breaks 1 (72 bits missing, the mapping frame 72)
+  K56flex client, its S 20 ms into its data, counter words up: 7594 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client, its S 40 ms into its data, counter words up: 7735 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client, its S 50 ms into its data, counter words up: 7717 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client, its S 55 ms into its data, counter words up: 7735 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client, its S 60 ms into its data, counter words up: 7735 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client, its S 70 ms into its data, counter words up: 7794 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client ignoring our MP, its S 60 ms into its data, counter words up: 7735 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client ignoring our MP, its S 70 ms into its data, counter words up: 7794 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client ignoring our MP, its S 100 ms into its data, counter words up: 7852 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client ignoring our MP, its S 150 ms into its data, counter words up: 6619 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first
+  K56flex client ignoring our MP, its S 45 ms into its data: 7606 words, 0 damaged, again 0, 0 bits missing
+  client ignoring our MP throughout, a renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173436 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8345 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      upstream hypothesis 1 after it, retried 0
-  client ignoring our MP until its renegotiation, a renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173036 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8334 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  client ignoring our MP until its renegotiation, a renegotiation 13 -> 10: K56flex 50000 / 28800 bit/s (client 50000 / 28800), data 173036 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 24 MP' 45 (0 wrong), E 1, B1 bad 0, frames 8337 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      upstream hypothesis 0 after it, retried 1
-  K56flex client, a retrain in its renegotiation: K56flex 56000 / 26400 bit/s (client 56000 / 26400), data 212008 bits 0 bad down, 100058 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8659 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     ANS_K56RT 0.135 s after its retrain began, data again 10.56 s after it
-  K56flex client, no renegotiation: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 3359633 bits 0 bad down, 1730145 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 59995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client, a retrain in its renegotiation: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194256 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8345 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     ANS_K56RT 0.138 s after its retrain began, data again 10.58 s after it
+  K56flex client, no renegotiation: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 3359633 bits 0 bad down, 1730073 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 59995 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      60 s of data mode, R in our data 0 times
   K56flex client, a retrain 5000 ms into data mode, robbed 00: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194181 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     ANS_K56RT 0.139 s after its retrain began, 2.03 s in it, data again 10.57 s after it (the first training: 8.40 s from ANS_K56); answer_retrain -1
+     ANS_K56RT 0.139 s after its retrain began, 2.04 s in it, data again 10.58 s after it (the first training: 8.40 s from ANS_K56); answer_retrain -1
      segment 0: down 271289 bits 0 bad, up 139616 bits 0 bad
      segment 1: down 194181 bits 0 bad, up 100016 bits 0 bad
   K56flex client, a retrain 5000 ms into data mode, robbed 24: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 180301 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     ANS_K56RT 0.139 s after its retrain began, 2.03 s in it, data again 10.57 s after it (the first training: 8.40 s from ANS_K56); answer_retrain -1
+     ANS_K56RT 0.139 s after its retrain began, 2.04 s in it, data again 10.58 s after it (the first training: 8.40 s from ANS_K56); answer_retrain -1
      segment 0: down 251905 bits 0 bad, up 139616 bits 0 bad
      segment 1: down 180301 bits 0 bad, up 100016 bits 0 bad
-  K56flex client, three retrains 300 ms into data mode each: 3 begun (ours 3), data again 3 times, ended 0.138 s after the third, k56_failed 1
-  K56flex client, three retrains with data between: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194178 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 64 MP' 112 (0 wrong), E 1, B1 bad 0, frames 18008 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+  K56flex client, three retrains 300 ms into data mode each: 3 begun (ours 3), data again 3 times, ended 0.139 s after the third, k56_failed 1
+  K56flex client, three retrains with data between: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194177 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 64 MP' 112 (0 wrong), E 1, B1 bad 0, frames 18007 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      segment 0: down 271289 bits 0 bad, up 139616 bits 0 bad
      segment 1: down 271293 bits 0 bad, up 139616 bits 0 bad
-     segment 2: down 271345 bits 0 bad, up 139616 bits 0 bad
-     segment 3: down 194178 bits 0 bad, up 100016 bits 0 bad
-  K56flex client, a retrain with INFO1c 0x200: INFO1a offset 0, ended 2.16 s after it began, k56_failed 1
+     segment 2: down 271289 bits 0 bad, up 127976 bits 0 bad
+     segment 3: down 194177 bits 0 bad, up 100016 bits 0 bad
+  K56flex client, a retrain with INFO1c 0x200: INFO1a offset 0, ended 2.18 s after it began, k56_failed 1
   K56flex client silent after its retrain's tone B: ended 9.07 s after its tone B began, error 0, k56_failed 1, lost 0
-  K56flex client, a slip of its stream to us: 40 samples dropped 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 189697 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3389 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 15.680 s; Phase 2: 3200 baud, INFO1a flagged 1
-  K56flex client, a slip of its stream to us: 15 samples again 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 190089 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3396 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 15.680 s; Phase 2: 3200 baud, INFO1a flagged 1
+  K56flex client, a slip of its stream to us: 40 samples dropped 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 189865 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3392 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     slip at 15.683 s; Phase 2: 3200 baud, INFO1a flagged 1
+  K56flex client, a slip of its stream to us: 15 samples again 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 190257 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 28 (0 wrong), E 1, B1 bad 0, frames 3399 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     slip at 15.683 s; Phase 2: 3200 baud, INFO1a flagged 1
   K56flex client, a slip of its stream to us: its retrain: 40 samples dropped 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194181 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 31.097 s; Phase 2: 3200 baud, INFO1a flagged 1
+     slip at 31.118 s; Phase 2: 3200 baud, INFO1a flagged 1
   K56flex client, a slip of its stream to us: its retrain: 15 samples again 1.5 s after its MP: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194181 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 31.097 s; Phase 2: 3200 baud, INFO1a flagged 1
-  K56flex client, a slip of its stream to us: its retrain: 80 samples again 300 ms into its L1 / L2: K56flex 56000 / 26400 bit/s (client 56000 / 26400), data 211933 bits 0 bad down, 100058 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 8632 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 22.606 s; Phase 2: 3200 baud, INFO1a flagged 1
+     slip at 31.118 s; Phase 2: 3200 baud, INFO1a flagged 1
+  K56flex client, a slip of its stream to us: its retrain: 80 samples again 300 ms into its L1 / L2: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194181 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 62 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     slip at 22.624 s; Phase 2: 3200 baud, INFO1a flagged 1
   K56flex client, a slip of its stream to us: its retrain: 40 samples dropped 300 ms into its L1 / L2: K56flex 56000 / 28800 bit/s (client 56000 / 28800), data 194181 bits 0 bad down, 100016 bits 0 bad up; client: 0 bad training octets, Js 1, MP 32 MP' 56 (0 wrong), E 1, B1 bad 0, frames 8315 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     slip at 22.606 s; Phase 2: 3200 baud, INFO1a flagged 1
-  V.34 caller without V.8bis, K56flex offered: 28800 / 28800 bit/s at 3200 baud, 0 bad (without: 28800 / 28800 at 3200, 0 bad); ANSam 1.790 s later
-  A-law V.34 caller, K56flex offered: 63216 samples sent, all as without K56flex
-  K56flex, far echo 300 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 103689 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 82 (0 wrong), E 1, B1 bad 0, frames 3243 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     echo delay 2395 (the echo at 2402 samples), round trip of Phase 2 2401, upstream SNR 37.7 dB
-  K56flex, far echo 400 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 102089 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 100 (0 wrong), E 1, B1 bad 0, frames 3193 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     slip at 22.624 s; Phase 2: 3200 baud, INFO1a flagged 1
+  V.34 caller without V.8bis, K56flex offered: 31200 / 31200 bit/s at 3200 baud, 0 bad (without: 31200 / 31200 at 3200, 0 bad); ANSam 1.790 s later
+  A-law V.34 caller, K56flex offered: 63300 samples sent, all as without K56flex
+  K56flex, far echo 300 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 103785 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 82 (0 wrong), E 1, B1 bad 0, frames 3246 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     echo delay 2395 (the echo at 2402 samples), round trip of Phase 2 2401, upstream SNR 37.0 dB
+  K56flex, far echo 400 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 102217 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 100 (0 wrong), E 1, B1 bad 0, frames 3197 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
      echo delay 3195 (the echo at 3202 samples), round trip of Phase 2 3201, upstream SNR 37.7 dB
-  K56flex, far echo 100 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 106793 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 46 (0 wrong), E 1, B1 bad 0, frames 3340 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
-     echo delay 795 (the echo at 802 samples), round trip of Phase 2 801, upstream SNR 36.6 dB
-  k56_frames_late: end 2 (error 14), 2.53 s after the late packet
+  K56flex, far echo 100 ms, 20 dB down: K56flex 32000 / 28800 bit/s (client 32000 / 28800), data 106889 bits 0 bad down, 100065 bits 0 bad up; client: 0 bad training octets, Js 1, MP 16 MP' 46 (0 wrong), E 1, B1 bad 0, frames 3343 lost 0; end: phase 15 error 0 k56_failed 0 lost 0
+     echo delay 795 (the echo at 802 samples), round trip of Phase 2 801, upstream SNR 37.3 dB
+  k56_frames_late: end 2 (error 15), 5.01 s after the late packet
   k56_frames_clean: 60 s of data, 10 noise sequences, clean and at noise RMS 180: 0 of 20 ended
   our calling modem in V.90, K56flex offered: mod 4, 52000 / 28800 bit/s, 180570 / 100008 bits, 0 / 0 fail (without: mod 4, 52000 / 28800)
   our calling modem in V.92, K56flex offered: mod 7, 52000 / 36000 bit/s, 144456 / 100008 bits, 0 / 0 fail (without: mod 7, 52000 / 36000)
-  x2 client, x2 and K56flex offered: x2 32000 / 24000 bit/s, down 118512 bits 0 bad, up 100020 bits 0 bad (without K56flex: 32000 / 24000)
-answer_k56: 2396 checks, 0 failures
+  x2 client, x2 and K56flex offered: x2 32000 / 24000 bit/s, down 118584 bits 0 bad, up 100020 bits 0 bad (without K56flex: 32000 / 24000)
+answer_k56: 2388 checks, 0 failures

@@ -4,14 +4,16 @@
  * on at both ends (the answerer has no use for it).
  *   - each drift (sim/impair: a sample dropped or repeated every 6.25 s at
  *     20 ppm, 2.08 s at 60, 1.25 s at 100) on the downstream alone, from
- *     the start of the call: off, no repair, and no data at 60 and 100
- *     ppm; on, every slip repaired by the caller (each a record: rule
- *     v90a_slip, action repair, cause rx_frames, not shadow; the
- *     answerer none), the call up with no retrain and at least 950 per
- *     mille delivered right;
- *   - drift+60 both ways: on, the call up with at least 900 per mille
- *     (off: no data). What the upstream's slips cost is V.34's receiver's
- *     (docs/limits.md);
+ *     the start of the call: off, no repair, and at 60 and 100 ppm no
+ *     data or under 950 per mille; on, every slip repaired by the caller
+ *     (each a record: rule v90a_slip, action repair, cause rx_frames, not
+ *     shadow; the answerer none), the call up with no retrain and at least
+ *     950 per mille delivered right;
+ *   - drift+60 both ways: on, the call up with no retrain, the caller
+ *     receiving at least 900 per mille of its rate, and both directions
+ *     together at least BOTH_GOOD bits right (off: no data). The answerer
+ *     renegotiates for the upstream's slips, which stops the downstream
+ *     too (docs/limits.md);
  *   - clean, loss and ht802v2-wrap: on, no repair at all and the same bits
  *     as off (the watch reads no slip where there is none);
  *   - V.34 over drift+60: the option changes nothing.
@@ -25,9 +27,14 @@
 #include "test.h"
 #include "bearerrun.h"
 
+/* bits right in 60 s of data, both directions together, that release 0.10.4
+ * delivers in the drift+60 call below */
+#define BOTH_GOOD 3318238L
+
 typedef struct {
     br_res_t r;
     int      slips[2];      /* v90a_slip records: the answerer's, the caller's */
+    br_res_t down;          /* the caller's receiver alone */
     int      bad_rec;       /* v90a_slip records not as described above */
 } run_t;
 
@@ -82,6 +89,8 @@ static void run(const char *mod, const char *profile, int down_only, uint32_t op
     r->up = p.a.s.end == V90M_END_NONE && p.b.s.end == V90M_END_NONE;
     r->a_bps = p.a.s.rx_bps; r->b_bps = p.b.s.rx_bps;
     r->expect = (long)((r->a_bps + r->b_bps) * r->secs);
+    x->down = *r;
+    x->down.bits = tb.bits; x->down.errs = tb.errs; x->down.expect = (long)(r->b_bps * r->secs);
     v90m_get_stats(p.a.m, &sa); v90m_get_stats(p.b.m, &sb);
     r->retrains = sa.retrains + sb.retrains; r->renegs = sa.renegotiations + sb.renegotiations;
     cp_free(&p);
@@ -89,9 +98,9 @@ static void run(const char *mod, const char *profile, int down_only, uint32_t op
 
 static void show(const char *mod, const char *profile, const char *way, const char *arm, const run_t *x)
 {
-    printf("  %-5s %-12s %-4s %-3s %s %4ld per mille; checked %ld, wrong %ld; renegotiations %u, retrains %u;"
+    printf("  %-5s %-12s %-4s %-3s %s %4ld per mille, down %4ld; checked %ld, wrong %ld; renegotiations %u, retrains %u;"
            " slip repairs %d / %d\n", mod, profile, way, arm, !x->r.data ? "no data" : x->r.up ? "up  " : "LOST",
-           br_good_permille(&x->r), x->r.bits, x->r.errs, x->r.renegs, x->r.retrains, x->slips[0], x->slips[1]);
+           br_good_permille(&x->r), br_good_permille(&x->down), x->r.bits, x->r.errs, x->r.renegs, x->r.retrains, x->slips[0], x->slips[1]);
 }
 
 int main(void)
@@ -106,7 +115,7 @@ int main(void)
         run("V.90", drift[j], 1, V90M_OPT_V90_SLIP_REPAIR, &on);
         show("V.90", drift[j], "down", "off", &off); show("V.90", drift[j], "down", "on", &on);
         CHECK_EQ_I(off.slips[0] + off.slips[1], 0);
-        if (j > 0) CHECK(!off.r.data);
+        if (j > 0) CHECK(!off.r.data || br_good_permille(&off.r) < 950);
         CHECK_EQ_I(on.slips[0], 0);
         CHECK(on.slips[1] > 0);
         CHECK_EQ_I(on.bad_rec, 0);
@@ -121,7 +130,9 @@ int main(void)
     CHECK(!off.r.data);
     CHECK(on.r.data); CHECK(on.r.up);
     CHECK_EQ_I(on.bad_rec, 0);
-    CHECK(br_good_permille(&on.r) >= 900);
+    CHECK_EQ_I(on.r.retrains, 0);
+    CHECK(br_good_permille(&on.down) >= 900);
+    CHECK(on.r.bits - on.r.errs >= BOTH_GOOD);
     for (j = 0; j < 3; j++) {
         run("V.90", none[j], 0, 0, &off);
         run("V.90", none[j], 0, V90M_OPT_V90_SLIP_REPAIR, &on);

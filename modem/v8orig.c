@@ -63,7 +63,7 @@ void v8orig_init(v8orig_t *v, const v8orig_cfg *cfg)
     v->squelch = v21demod_energy_of(&v->dem, SQUELCH_AMP);
     if (v->cfg.send_ci) {
         /* CI: ten ONEs, the CI sync, the call function octet (7.1) */
-        v8_encode(&v->cfg.local, oct, V8_MAX_OCTETS);
+        v8_encode_cm(&v->cfg.local, oct, V8_MAX_OCTETS);
         v->nbits = v8_frame(V8_SYNC_CI, oct, 1, v->bits, V8O_MAXBITS);
     }
     v->state = V8O_LISTEN;
@@ -82,7 +82,7 @@ static int at_octet_boundary(const v8orig_t *v)
 static void start_cm(v8orig_t *v)
 {
     uint8_t oct[V8_MAX_OCTETS];
-    int n = v8_encode(&v->cfg.local, oct, V8_MAX_OCTETS);
+    int n = v8_encode_cm(&v->cfg.local, oct, V8_MAX_OCTETS);
     v->nbits = v8_frame(V8_SYNC_CM_JM, oct, n, v->bits, V8O_MAXBITS);
     v->pos = 0;
     v->at_cm = v->n + 1;            /* the first sample of CM is the next one */
@@ -179,7 +179,7 @@ v8o_state v8orig_tick(v8orig_t *v, int16_t rx, int16_t *tx)
         *tx = v21mod_tick(&v->mod, v->bits[v->pos], &done);
         if (v->x2_neg) *tx = (int16_t)-*tx;
         if (done && ++v->pos >= v->nbits) {
-            v->selected = v8_selected_caller(&v->jm);
+            v->selected = v8_selected_caller(&v->jm, v->cfg.local.has_pcm ? v->cfg.local.pcm : 0);
             v->result = v->selected ? V8O_RES_OK : V8O_RES_NO_COMMON;
             v->at_post = v->n + 1;
             go(v, V8O_POST);

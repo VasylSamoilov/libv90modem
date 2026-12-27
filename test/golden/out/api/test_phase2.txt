@@ -3,20 +3,20 @@ errors
 V.90 between two of ours
   mode 1 short 0 exchanged 1; INFO0d 0x12ec20fc (14 1 19 1 25 1 40 1), INFO0a 0x021fc (14 1 19 1 25 1)
   INFO1d (rate carrier filter): 0/0/0 0/0/0 0/0/0 11/1/0 12/1/0 13/0/0; table 17 0 pcm_up 0; tilt 0 (valid 1), gate -30, force 0
-  INFO1a up_sr 5 (3429) carrier 0 filter 0 rate 13, down_sr 6; up 31200 down 46666; MP 31200 0x1fff, CP 46666 0x1fff
+  INFO1a up_sr 5 (3429) carrier 0 filter 0 rate 13, down_sr 6; up 33600 down 56000; MP 33600 0x1fff, CP 56000 0x1fff
   a size cut at info1d: the prefix, nothing past it: yes
   a larger size: the library's own, zeros past it: yes
   the same probing 10.8 dB down at 3750 Hz (tilt -107): INFO1d 3000 11, 3200 12, 3429 11
 V.90, V90M_OPT_V34_NO_3429 both ends
   mode 1 short 0 exchanged 1; INFO0d 0x02ec2078 (14 0 19 0 25 1 40 0), INFO0a 0x02178 (14 0 19 0 25 1)
   INFO1d (rate carrier filter): 0/0/0 0/0/0 0/0/0 11/1/0 12/1/0 0/0/0; table 17 0 pcm_up 0; tilt 0 (valid 1), gate -30, force 0
-  INFO1a up_sr 4 (3200) carrier 1 filter 0 rate 12, down_sr 6; up 28800 down 46666; MP 28800 0x0fff, CP 46666 0x0fff
+  INFO1a up_sr 4 (3200) carrier 1 filter 0 rate 12, down_sr 6; up 28800 down 56000; MP 28800 0x0fff, CP 56000 0x0fff
 V.92 (PCM upstream) between two of ours
   mode 2 short 0 exchanged 1; INFO0d 0x12eca0fc (14 1 19 1 25 1 40 1), INFO0a 0x061fc (14 1 19 1 25 1)
   INFO1d (rate carrier filter): 0/0/0 0/0/0 0/0/0 11/1/0 12/1/0 13/0/0; table 17 1 pcm_up 1; tilt 0 (valid 1), gate -30, force 0
-  INFO1a up_sr 6 (8000) carrier 0 filter 0 rate 0, down_sr 6; up 37333 down 53333; MP 0 0x0000, CP 0 0x0000
+  INFO1a up_sr 6 (8000) carrier 0 filter 0 rate 0, down_sr 6; up 38666 down 56000; MP 0 0x0000, CP 0 0x0000
   after our retrain:
   mode 2 short 0 exchanged 0; INFO0d 0x12eca0fc (14 1 19 1 25 1 40 1), INFO0a 0x06084 (14 1 19 1 25 1)
   INFO1d (rate carrier filter): 0/0/0 0/0/0 0/0/0 11/1/0 12/1/0 13/0/0; table 17 1 pcm_up 1; tilt 0 (valid 1), gate -30, force 0
-  INFO1a up_sr 6 (8000) carrier 0 filter 0 rate 0, down_sr 6; up 37333 down 53333; MP 0 0x0000, CP 0 0x0000
+  INFO1a up_sr 6 (8000) carrier 0 filter 0 rate 0, down_sr 6; up 38666 down 56000; MP 0 0x0000, CP 0 0x0000
 phase2: 158 checks, 0 failures

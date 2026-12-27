@@ -379,7 +379,10 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 108312, was = 119472;
+        /* 176 of it are V.34's training error by blocks (modem/v34up.h, trn_mse, trn_e), 1816 the received
+         * samples and bits kept to know a repeated packet (modem/linecopy.h), 312 the symbols
+         * of the transmit pulse (modem/v34mod.h) */
+        size_t expect = 110144, was = 119808;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
@@ -389,13 +392,14 @@ static void test_cfg(void)
          * (#95; x86-64 unchanged, by padding); 0.9.10: 48 more (56 on
          * x86-64) with the watch of the line itself (modem/linegone.h) and
          * the SNR's history; 48 more on both with the carrier kept for a
-         * hit (modem/v34up.h) */
-        size_t expect = 107992, was = 119152;
+         * hit (modem/v34up.h); 16 more, 8 on 32-bit ARM, with the
+         * sides of V.90 (v90m_set_v90_sides) */
+        size_t expect = 109792, was = 119456;       /* the last 2104 computed, not measured */
 #else
-        size_t expect = v90m_mem_size(), was = expect + 11480;
+        size_t expect = v90m_mem_size(), was = expect + 9664;
 #endif
         CHECK_EQ_I((int)v90m_mem_size(), (int)expect);   /* (prints the size on a mismatch) */
-        CHECK(v90m_mem_size() <= was - 11160);
+        CHECK(v90m_mem_size() <= was - 9664);
     }
     /* the public structs whose size the header promises to keep (API-T1),
      * pinned by the widths of their types, not by the CPU: v90m_cfg holds

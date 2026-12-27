@@ -70,6 +70,9 @@ acq_long, code 5: data mode reached; 0 errors in 100000 bits
 acq_long, code 6: data mode reached; 0 errors in 100000 bits
   reaches data mode: pass
   no error in the bits compared: pass
+acq_long, code 7: data mode reached; 0 errors in 100000 bits
+  reaches data mode: pass
+  no error in the bits compared: pass
 acq_short, code 2: data mode reached; 0 errors in 100000 bits
   reaches data mode: pass
   no error in the bits compared: pass
@@ -83,6 +86,9 @@ acq_short, code 5: data mode reached; 0 errors in 100000 bits
   reaches data mode: pass
   no error in the bits compared: pass
 acq_short, code 6: data mode reached; 0 errors in 100000 bits
+  reaches data mode: pass
+  no error in the bits compared: pass
+acq_short, code 7: data mode reached; 0 errors in 100000 bits
   reaches data mode: pass
   no error in the bits compared: pass
 acq_offset +7 Hz +100 ppm, code 6: data mode reached; 0 errors in 100000 bits
@@ -206,6 +212,14 @@ marks_switch 4 -> 6: data mode kept, code 6, armed 0; 0 errors before the marks,
   data mode kept, at the new code, disarmed: pass
   no error before the marks, nor in NB bits after them: pass
   only ones between, at most the marks' bits: pass
+marks_switch 6 -> 7: data mode kept, code 7, armed 0; 0 errors before the marks, 0 in 100000 after; 300 bits between, 0 zeros
+  data mode kept, at the new code, disarmed: pass
+  no error before the marks, nor in NB bits after them: pass
+  only ones between, at most the marks' bits: pass
+marks_switch 7 -> 4: data mode kept, code 4, armed 0; 0 errors before the marks, 0 in 100000 after; 300 bits between, 0 zeros
+  data mode kept, at the new code, disarmed: pass
+  no error before the marks, nor in NB bits after them: pass
+  only ones between, at most the marks' bits: pass
 marks_missed 6 -> 5, the marks missed, a training 1 s on: data mode again within 2 s, code 5, armed 0; from the 41st data symbol 0 errors in 100000 bits
   in data mode at the new code within 2 s: pass
   then no error from the 41st data symbol: pass
@@ -273,16 +287,22 @@ ab_loud, code 5: AB -6 dB over the data; data mode reached (state 3); 0 errors i
   data mode, no error in 20000 bits: pass
 ab_loud, code 6: AB -6 dB over the data; data mode reached (state 3); 0 errors in 20000 bits
   data mode, no error in 20000 bits: pass
-fast_paths: v32_vit_step against v32_vit_search, codes 3..6: 200000 steps, 0 different
+fast_paths: v32_vit_step against v32_vit_search, codes 3..7: 250000 steps, 0 different
   v32_vit_step gives v32_vit_search's decisions, metrics and history: pass
 fast_paths: a stopped transmitter, 17998 ticks against v32tx_tick, 0 different
   a stopped transmitter gives v32tx_tick's samples and state: pass
-train_courier, code 4: S1 72 S2 8 ACCB 4 S3 189 data 8; data from symbol 273
-train_courier: the points (0 wrong); TRN descrambled with that history: 0 bits not ones
-train_courier: sim/hstcall's receiver in data after 1191 samples; 4096 PRBS bits checked, 0 wrong
+train_courier, code 2: AB 72, TRN 200, data from symbol 272; points wrong 0, of the recorded 12 0
+train_courier, code 3: AB 72, TRN 200, data from symbol 272; points wrong 0, of the recorded 12 0
+train_courier, code 4: AB 72, TRN 200, data from symbol 272; points wrong 0, of the recorded 12 0; sim/hstcall's receiver: 4096 PRBS bits, 0 wrong
+train_courier, code 5: AB 72, TRN 3096, data from symbol 3168; points wrong 0, of the recorded 12 0; sim/hstcall's receiver: 4096 PRBS bits, 0 wrong
+train_courier, code 6: AB 72, TRN 3096, data from symbol 3168; points wrong 0, of the recorded 12 0; sim/hstcall's receiver: 4096 PRBS bits, 0 wrong
+train_courier, code 7: AB 72, TRN 3096, data from symbol 3168; points wrong 0, of the recorded 12 0; sim/hstcall's receiver: 4096 PRBS bits, 0 wrong
 courier_keq: hst_courier_keq.txt: 72 taps, 10400 of 10400 samples
 courier_keq, code 4: data mode from sample 1631 (bound 1536); held to the end
   data mode not before the Courier's data: pass
   data mode held to the end: pass
   the error at the end under -20 dB: pass
-test_hst_fwd: 252 checks, 0 failures
+error_mean: the receiver's error -28.7 dB, the points' -28.5 dB
+  data mode kept: pass
+  within 0.5 dB of each other: pass
+test_hst_fwd: 311 checks, 0 failures

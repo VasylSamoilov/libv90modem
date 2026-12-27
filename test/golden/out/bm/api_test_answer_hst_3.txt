@@ -16,8 +16,32 @@ rates: code 6, back 300, start 450
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
+rates: code 7, back 450, start 450
+  connected: HST 1, tx 7200 rx 450; now tx 16800 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0xFC back300 0
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
+rates: code 7, back 300, start 450
+  connected: HST 1, tx 7200 rx 450; now tx 16800 rx 300; retrains 1, reversals 0; MNP hst 1 rates 0xFC back300 1
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
 rates: code 6, back 300, start 300
   connected: HST 1, tx 7200 rx 300; now tx 14400 rx 300; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 1
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
+rates: 16800 offered, without V90M_OPT_HST_FWD_FULL
+  connected: HST 1, tx 7200 rx 450; now tx 14400 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 0
   data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
   CONNECTED as HST at the opening rate: pass
   in data at the best agreed rate and the back speed: pass
@@ -55,7 +79,7 @@ up: our switch by training to 9600 as holder; then holding back, 10 s good: our 
   our 0x35 10 s after the receiver came into data, our first LN: pass
   our 0x36 10 s after the switch to 12000 was in: pass
   the receiver retrained at 12000, then 14400; RATES rx 12000, rx 14400: pass
-  retrains 4, reversals 1; LNs ours 2, last 0x36, the caller's last 0x14, violations 0; data 2048 to the caller, 24448 to us, 0 wrong
+  retrains 4, reversals 1; LNs ours 2, last 0x36, the caller's last 0x14, violations 0; data 2048 to the caller, 24768 to us, 0 wrong
   data stopped for each of the three changes (trainings), not otherwise: pass
   no more LNs (14400 is the top); the data both ways intact, ours all in: pass
   restarts: retrains ours 3 (host 0), far 1; renegotiations 0; the last ours
@@ -67,4 +91,4 @@ recovery: the caller's receiver drops out of data; 2 x T401: our short training
   a retrain: DATA_STOPPED, DATA_MOVING; retrains 2; the caller's receiver at 14400: pass
   retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 4096 to the caller, 768 to us, 0 wrong
   the data both ways intact, and moving again: pass
-test_answer_hst: 121 checks, 0 failures
+test_answer_hst: 167 checks, 0 failures

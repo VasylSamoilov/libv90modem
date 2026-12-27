@@ -16,7 +16,6 @@
 #define MS(ms) ((int32_t)(ms) * 8)
 #define MARK_TAIL 60            /* after the frame's last bit has begun: it is out (DPSK_TX_DELAY
                                    and a bit at 600 bit/s, 13.3 samples, with room) */
-#define MARK_QUIET_MS 70        /* silence after the marker, then Phase 3 (V.34 11.2.1.1.7's) */
 #define SYM 3200                /* x2's upstream: 3200 baud on the high carrier, 1920 Hz */
 #define CAR_NUM 3
 #define CAR_DEN 5

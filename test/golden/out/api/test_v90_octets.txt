@@ -1,0 +1,56 @@
+V.90's downstream read from the octets
+  exact                              mu-law: data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  exact, given as linear samples     mu-law: data at 10153 ms, transparent 0, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  every sign inverted                mu-law: data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  a robbed bit                       mu-law: data at 10153 ms, transparent 0, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  one octet changed                  mu-law: data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 13, then 0 of 168000; up wrong 0
+  a packet of 20 ms lost             mu-law: data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  a 3 dB pad from 2 s on             mu-law: data at 9471 ms, transparent 1, at the end 0; down 56000 up 33600; retrains 1; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  80 samples put in, reported        mu-law: data at 9471 ms, transparent 1, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  linear, one octet a second changed mu-law: data at 10153 ms, transparent 0, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 223, then 0 of 168000; up wrong 0
+  exact                              A-law : data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  exact, given as linear samples     A-law : data at 10153 ms, transparent 0, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  every sign inverted                A-law : data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  a robbed bit                       A-law : data at 10153 ms, transparent 0, at the end 0; down 53333 up 33600; retrains 0; wrong in 25 s 0, then 0 of 160000; up wrong 0
+  one octet changed                  A-law : data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 12, then 0 of 168000; up wrong 0
+  a packet of 20 ms lost             A-law : data at 9471 ms, transparent 1, at the end 1; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  a 3 dB pad from 2 s on             A-law : data at 9471 ms, transparent 1, at the end 0; down 56000 up 33600; retrains 1; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  80 samples put in, reported        A-law : data at 9471 ms, transparent 1, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 0, then 0 of 168000; up wrong 0
+  linear, one octet a second changed A-law : data at 10153 ms, transparent 0, at the end 0; down 56000 up 33600; retrains 0; wrong in 25 s 201, then 0 of 168000; up wrong 0
+HDLC frames, octets lost or doubled
+  mu-law 160 octets lost: longest 135 ms without a good frame, last 8 ms before the end; moved 1, retrains 0
+  mu-law 160 octets doubled: longest 117 ms without a good frame, last 6 ms before the end; moved 1, retrains 0
+  mu-law 1 octets doubled: longest 135 ms without a good frame, last 6 ms before the end; moved 1, retrains 0
+  mu-law 1 octets lost: longest 135 ms without a good frame, last 8 ms before the end; moved 1, retrains 0
+  mu-law 2 octets doubled: longest 116 ms without a good frame, last 8 ms before the end; moved 1, retrains 0
+  mu-law 3 octets doubled: longest 136 ms without a good frame, last 9 ms before the end; moved 1, retrains 0
+  mu-law 320 octets lost: longest 116 ms without a good frame, last 7 ms before the end; moved 1, retrains 0
+  mu-law 80 octets doubled: longest 127 ms without a good frame, last 17 ms before the end; moved 1, retrains 0
+  mu-law 800 octets lost: longest 133 ms without a good frame, last 11 ms before the end; moved 1, retrains 0
+  mu-law 6 octets doubled: longest 39 ms without a good frame, last 9 ms before the end; moved 0, retrains 0
+  mu-law 240 octets lost: longest 28 ms without a good frame, last 17 ms before the end; moved 0, retrains 0
+  mu-law 1 octets garbled: longest 39 ms without a good frame, last 6 ms before the end; moved 0, retrains 0
+  mu-law 160 octets garbled: longest 58 ms without a good frame, last 6 ms before the end; moved 0, retrains 0
+  A-law  160 octets lost: longest 135 ms without a good frame, last 7 ms before the end; moved 1, retrains 0
+  A-law  160 octets doubled: longest 117 ms without a good frame, last 6 ms before the end; moved 1, retrains 0
+  A-law  1 octets doubled: longest 135 ms without a good frame, last 6 ms before the end; moved 1, retrains 0
+  A-law  1 octets lost: longest 135 ms without a good frame, last 8 ms before the end; moved 1, retrains 0
+  A-law  2 octets doubled: longest 116 ms without a good frame, last 8 ms before the end; moved 1, retrains 0
+  A-law  3 octets doubled: longest 136 ms without a good frame, last 9 ms before the end; moved 1, retrains 0
+  A-law  320 octets lost: longest 116 ms without a good frame, last 7 ms before the end; moved 1, retrains 0
+  A-law  80 octets doubled: longest 127 ms without a good frame, last 17 ms before the end; moved 1, retrains 0
+  A-law  800 octets lost: longest 133 ms without a good frame, last 11 ms before the end; moved 1, retrains 0
+  A-law  6 octets doubled: longest 39 ms without a good frame, last 9 ms before the end; moved 0, retrains 0
+  A-law  240 octets lost: longest 28 ms without a good frame, last 17 ms before the end; moved 0, retrains 0
+  A-law  1 octets garbled: longest 39 ms without a good frame, last 6 ms before the end; moved 0, retrains 0
+  A-law  160 octets garbled: longest 58 ms without a good frame, last 6 ms before the end; moved 0, retrains 0
+the upstream's rate
+  mu-law   1 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258561
+  mu-law  40 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258327
+  mu-law  97 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258091
+  mu-law 333 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 257072
+  A-law    1 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258561
+  A-law   40 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258327
+  A-law   97 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 258091
+  A-law  333 octets: up 33600, lowest 33600; renegotiations 2, retrains 0; wrong 0 of 257072
+v90_octets: 410 checks, 0 failures

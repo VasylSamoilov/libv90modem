@@ -16,10 +16,20 @@
 #include "../sim/dschan.h"
 #include "../sim/g711.h"
 
+/* the sequence in HDLC: five flags, then CP_FRAME of its bits with a zero
+ * after every five ones (ISO/IEC 13239), without address and FCS */
+#define CP_FRAME 1024
+typedef struct {
+    int on;
+    int tx_n, tx_ones;      /* sent since the first flag: 40 of flags, then bits; the ones in a row */
+    unsigned rx; int rx_n, rx_ones;     /* received: the last eight, how many of them wait */
+} cp_hdlc_t;
+
 typedef struct {
     v90m_t *m;
     bert_gen_t g;
     bert_chk_t k;
+    cp_hdlc_t h;
     v90m_state s, s0;       /* now, the sample before */
     long stops;             /* moving 1 -> 0 after data mode */
     long still;             /* samples not moving after data mode */
@@ -31,8 +41,36 @@ typedef struct {
  * set: bearer-trial's -o) */
 static uint32_t cp_options;
 
-static inline int cp_get(void *u) { return bert_gen_bit(&((cp_end_t *)u)->g); }
-static inline void cp_put(void *u, int b) { bert_chk_bit(&((cp_end_t *)u)->k, b); }
+/* 1: the ends of every cp_init from now on send and check it in HDLC */
+static int cp_hdlc;
+
+static inline int cp_get(void *u)
+{
+    cp_end_t *e = u;
+    cp_hdlc_t *h = &e->h;
+    int b;
+    if (!h->on) return bert_gen_bit(&e->g);
+    if (h->tx_n < 40) { b = h->tx_n % 8 != 0 && h->tx_n % 8 != 7; h->tx_n++; h->tx_ones = 0; return b; }
+    if (h->tx_ones == 5) { h->tx_ones = 0; if (h->tx_n == 40 + CP_FRAME) h->tx_n = 0; return 0; }
+    b = bert_gen_bit(&e->g);
+    h->tx_ones = b ? h->tx_ones + 1 : 0;
+    if (++h->tx_n == 40 + CP_FRAME && h->tx_ones < 5) h->tx_n = 0;
+    return b;
+}
+static inline void cp_put(void *u, int b)
+{
+    cp_end_t *e = u;
+    cp_hdlc_t *h = &e->h;
+    if (!h->on) { bert_chk_bit(&e->k, b); return; }
+    h->rx = (h->rx << 1 | (unsigned)(b & 1)) & 255;
+    if (h->rx == 0x7E) { h->rx_n = h->rx_ones = 0; return; }
+    if (++h->rx_n < 8) return;
+    h->rx_n = 7;
+    b = (int)(h->rx >> 7);
+    if (h->rx_ones == 5 && !b) { h->rx_ones = 0; return; }
+    h->rx_ones = b ? h->rx_ones + 1 : 0;
+    bert_chk_bit(&e->k, b);
+}
 
 typedef struct {
     cp_end_t a, b;          /* answerer (network side), caller (analogue side) */
@@ -44,6 +82,10 @@ typedef struct {
     /* B's sample clock against the network's (cp_set_ppm): 0 the same */
     double ppm;
     sresamp_t rd, ru;
+    lresamp_t lru;          /* B's upstream in place of ru, with long_up */
+    int pcm_up;             /* 1: both ends offer V.92 */
+    int long_up;            /* 1: a PCM upstream on offer and a clock of B's own; it reaches to
+                               the band edge, where ru's 48 taps change with the clocks' phase */
     int16_t upq[16]; int uq_r, uq_n;
     /* or B behind sim/dschan (cp_set_dschan): the network's octets through
      * the far codec, the loop, B's A/D on B's clock, noise and B's hybrid;
@@ -59,6 +101,7 @@ static inline int cp_end_init(cp_end_t *e, v90m_role role, unsigned mods, uint32
     v90m_cfg c; int err;
     memset(e, 0, sizeof *e);
     bert_gen_init(&e->g, seed); bert_chk_init(&e->k);
+    e->h.on = cp_hdlc;
     v90m_cfg_default(&c);
     c.role = role; c.modulations = mods; c.alaw = alaw; c.options = cp_options;
     c.getbit = cp_get; c.putbit = cp_put; c.user = e;
@@ -74,6 +117,7 @@ static inline int cp_init(cpair_t *p, unsigned mods_a, unsigned mods_b, v90m_con
     if (cp_end_init(&p->b, V90M_ROLE_ORIGINATE, mods_b, 0x4321, line->law == 1)) { v90m_destroy(p->a.m); return -1; }
     bearer_init(&p->line, line);
     p->t_data = -1; p->conn = conn;
+    p->pcm_up = (mods_a & mods_b & V90M_MOD_V92) != 0;
     return 0;
 }
 /* B's sample clock ppm parts per million fast of the network's (before the
@@ -81,9 +125,11 @@ static inline int cp_init(cpair_t *p, unsigned mods_a, unsigned mods_b, v90m_con
 static inline void cp_set_ppm(cpair_t *p, double ppm)
 {
     int i;
+    p->long_up = p->pcm_up && ppm != 0;
     p->ppm = ppm;
     sresamp_init(&p->rd, ppm_ratio(ppm));
     sresamp_init(&p->ru, 1.0 / ppm_ratio(ppm));
+    lresamp_init(&p->lru, 1.0 / ppm_ratio(ppm));
     p->uq_r = 0; p->uq_n = 4;
     for (i = 0; i < 16; i++) p->upq[i] = 0;
 }
@@ -125,6 +171,12 @@ static inline void cp_watch(cp_end_t *e, int after)
     else e->cur = 0;
 }
 
+/* B's sample x onto the network clock: the samples out */
+static inline int cp_up(cpair_t *p, double x, double *u, int max)
+{
+    return p->long_up ? lresamp_push(&p->lru, x, u, max) : sresamp_push(&p->ru, x, u, max);
+}
+
 /* one sample; 1 while both ends go on */
 static inline int cp_step(cpair_t *p)
 {
@@ -138,7 +190,7 @@ static inline int cp_step(cpair_t *p)
             int j, m;
             p->b_rx = dschan_tick(&p->ch, p->b_last);
             v90m_process_linear(p->b.m, &p->b_rx, &b_tx, 1);
-            m = sresamp_push(&p->ru, b_tx, u, 4);
+            m = cp_up(p, b_tx, u, 4);
             for (j = 0; j < m && p->uq_n < 16; j++) p->upq[(p->uq_r + p->uq_n++) & 15] = cp_clip(u[j]);
             p->b_last = b_tx;
         }
@@ -157,7 +209,7 @@ static inline int cp_step(cpair_t *p)
         for (i = 0; i < n; i++) {
             p->b_rx = bearer_b_hear(&p->line, cp_clip(o[i]));
             v90m_process_linear(p->b.m, &p->b_rx, &b_tx, 1);
-            m = sresamp_push(&p->ru, bearer_b_send(&p->line, b_tx), u, 4);
+            m = cp_up(p, bearer_b_send(&p->line, b_tx), u, 4);
             for (j = 0; j < m && p->uq_n < 16; j++) p->upq[(p->uq_r + p->uq_n++) & 15] = cp_clip(u[j]);
         }
         if (p->uq_n > 0) { p->a_rx = p->upq[p->uq_r]; p->uq_r = (p->uq_r + 1) & 15; p->uq_n--; }

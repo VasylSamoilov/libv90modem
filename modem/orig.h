@@ -196,9 +196,9 @@ typedef enum {
 #define ORIG_OPT_RETRAIN_CLEAN 0x100000u
 /* V.FC offered (V90M_MOD_VFC, issue #43): its watch beside V.8 (above) */
 #define ORIG_OPT_VFC         0x200000u
-/* V.90's and V.92's downstream slip watch (0.9.0, #61; V90M_OPT_V90_SLIP_REPAIR): start_v90 */
+/* V.90's and V.92's downstream slip watch (0.9.0, #61; V90M_OPT_V90_SLIP_REPAIR): orig_start_v90 */
 #define ORIG_OPT_V90_SLIP    0x400000u
-/* V.90's and V.92's click renegotiation (0.9.0, #29; V90M_OPT_CLICK_RENEG): start_v90 */
+/* V.90's and V.92's click renegotiation (0.9.0, #29; V90M_OPT_CLICK_RENEG): orig_start_v90 */
 #define ORIG_OPT_CLICK_RENEG 0x800000u
 /* V.34's slip watch (0.9.0, #68; V90M_OPT_UP_SLIP_REPAIR): e.v34w.slip, v34dx_tick_slip */
 #define ORIG_OPT_UP_SLIP     0x1000000u
@@ -247,6 +247,7 @@ typedef struct {
                                    starts back (a driver's buffering); -1 = find it in training */
     int           law;       /* V.34 and V.90's upstream: 1 mu-law, 2 A-law when what we send
                                 passes a G.711 codec (only codec values are sent), 0 linear */
+    uint8_t       v90_sides;  /* what CM offers V.90 as (V8_PCM_ANALOG, V8_PCM_DIGITAL); 0 = analogue */
     int           v90_table1; /* tests only: V.90 ignores what its DIL measured (Table 1 levels) */
     unsigned      opts;      /* X2C_OPT_* and K56C_OPT_* (from the V90M_OPT_* of a calling meaning) */
     uint8_t       v23_opts;  /* ORIG_V23_OPT_*: V.23's way (in the padding before getbit on
@@ -263,6 +264,8 @@ typedef struct {
     orig_phase phase;
     int32_t    t;            /* samples in this phase (saturates) */
     int        used_v8;      /* the answerer spoke V.8 */
+    uint8_t    as_digital;   /* V.8 chose V.90 with us as the digital modem: the caller of
+                                orig_tick goes on with the answering side's engine */
     int        x2_ran;       /* the x2 client ran in this call (its state stays in e.x2) */
     /* K56flex offered (on this line); V.8bis's outcome (V8R_RES_*, 0 while
      * it runs), the version our MS selected; the client ran */
@@ -279,6 +282,11 @@ typedef struct {
          * what v90 takes: orig_t keeps its size */
         struct { v34orig_t v34; v34slip_t slip; } v34w;
         v90a_t    v90;                             /* ORIG_V90 */
+        /* ORIG_V34 begun by V.90's Phase 2 (v34.from_v90), and what V.90
+         * needs back at a retrain; data_n: samples of data since,
+         * snr0: the SNR its training ended with, 0.1 dB; good_n: samples in a
+         * row with an SNR well over that */
+        struct { v34orig_t v34; v34slip_t slip; v90a_carry_t v90; int32_t data_n; int snr0; int32_t good_n; } v34v;
         x2c_t     x2;                              /* ORIG_X2 */
         v8bisr_t  k56r;                            /* ORIG_V8 with K56flex offered: V.8bis */
         k56c_t    k56;                             /* ORIG_K56 */
@@ -339,6 +347,7 @@ typedef struct {
      * e.hst is open (orig_hst_link). At the end, so that no field before
      * it moves */
     int        hst_xid;
+    int        oct;          /* the octet rx was decoded from, + 1; 0 not known (orig_tick_octet) */
 } orig_t;
 /* the phase for everything but orig_tick: under V.FC's watch, the one it
  * runs beside */
@@ -396,7 +405,14 @@ int         orig_hst_snr(const orig_t *o, int64_t *num, int64_t *den);
 unsigned    orig_hst_reversals(const orig_t *o);
 
 void    orig_init(orig_t *o, const orig_cfg *cfg);
+/* before the first sample: orig_cfg.v90_sides; -1 when it is too late, or without V.90 */
+int     orig_v90_sides(orig_t *o, int sides);
+/* V.90's Phase 2 as the analogue modem, from the next sample (V.90 9.2.2.1.1):
+ * after the 75 ms of silence that follow CJ, sent or received */
+void    orig_start_v90(orig_t *o);
 int16_t orig_tick(orig_t *o, int16_t rx);
+/* the same with the octet rx was decoded from (v90a_octet) */
+static inline int16_t orig_tick_octet(orig_t *o, int16_t rx, uint8_t octet) { o->oct = octet + 1; return orig_tick(o, rx); }
 /* 1 while user data moves both ways: connected and not retraining */
 int     orig_moving(const orig_t *o);
 /* the host's fill (v90m_line_gap) in the sample given next (1) or not (0):

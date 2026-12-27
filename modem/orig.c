@@ -105,8 +105,7 @@ static void start_v32(orig_t *o)
     if (o->cfg.opts & ORIG_OPT_V32_SLIP) v32_set_slip_repair(&o->e.leg.v32, 1);
 }
 
-/* V.34 (11.2.1.1.1): INFO0c now, the 75 ms of silence after CJ being over */
-static void start_v34(orig_t *o)
+static void v34_cfg(orig_t *o, v34orig_cfg *q)
 {
     v34orig_cfg c;
     memset(&c, 0, sizeof c);
@@ -122,8 +121,16 @@ static void start_v34(orig_t *o)
     c.sr_mask = (o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_2400 | P2N_SR_3000 | P2N_SR_3200 : 0;
     c.srch = (o->cfg.opts & ORIG_OPT_ECHO_SEARCH) ? &o->srch : NULL;
     c.noisy_rt = (o->cfg.opts & ORIG_OPT_RETRAIN_CLEAN) != 0;     /* (0.9.0, #30) */
+    *q = c;
+}
+
+/* V.34's Phase 2: p2call_listen in the 75 ms of silence after CJ, then
+ * INFO0c (11.2.1.1.1) from the phase's first tick */
+static void init_v34(orig_t *o)
+{
+    v34orig_cfg c;
+    v34_cfg(o, &c);
     v34orig_init(&o->e.v34, &c);
-    o->phase = ORIG_V34; o->t = 0;
 }
 
 /* K56flex (modem/k56c.h): V.34's Phase 2 has ended with the server's flagged
@@ -149,8 +156,7 @@ static void start_k56(orig_t *o)
     o->phase = ORIG_K56; o->t = 0;
 }
 
-/* V.90 (9.2.2.1.1): INFO0a now, the 75 ms of silence after CJ being over */
-static void start_v90(orig_t *o)
+static void v90_cfg(orig_t *o, v90a_cfg *q)
 {
     v90a_cfg c;
     memset(&c, 0, sizeof c);
@@ -165,7 +171,93 @@ static void start_v90(orig_t *o)
     c.slip_watch = (o->cfg.opts & ORIG_OPT_V90_SLIP) != 0;
     c.click_reneg = (o->cfg.opts & ORIG_OPT_CLICK_RENEG) != 0;
     c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    c.v34 = (o->cfg.modes & V8_MOD_V34) != 0;
+    *q = c;
+}
+
+/* V.90's Phase 2: p2call_listen in the 75 ms of silence after CJ, then
+ * INFO0a (9.2.2.1.1) from the phase's first tick */
+static void init_v90(orig_t *o)
+{
+    v90a_cfg c;
+    v90_cfg(o, &c);
     v90a_init(&o->e.v90, &c);
+}
+
+/* Phase 2 of V.90 without a listening time before it */
+void orig_start_v90(orig_t *o)
+{
+    init_v90(o);
+    o->phase = ORIG_V90; o->t = 0;
+}
+
+/* V.8 has chosen V.90 with us as the analogue modem */
+static int v90_analog(const orig_t *o)
+{
+    return v8_pcm_side(o->v8.cfg.local.pcm, o->v8.jm.pcm, 1) == V8_PCM_ANALOG;
+}
+
+/* V.8 has selected V.34 or V.90, and its last 75 ms, silent, have begun: the
+ * receiver is Phase 2's from here on (V.34 11.2.1.1.1, V.90 9.2.2.1.1). The
+ * answerer's INFO0 may begin before they are over on a short line. As V.90's
+ * digital modem the answering engine takes over instead, after them. */
+static void phase2_listen(orig_t *o, v8o_state st, int16_t rx)
+{
+    int v90 = o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90);
+    if (o->v8.result != V8O_RES_OK || (!v90 && !(o->v8.selected == V8_SEL_V34 && (o->cfg.modes & V8_MOD_V34)))) return;
+    if (v90 && !v90_analog(o)) return;
+    if (st == V8O_POST && o->v8.t == 0) {
+        if (v90) init_v90(o); else init_v34(o);
+        return;
+    }
+    if (v90) p2call_listen(&o->e.v90.p2, rx); else p2call_listen(&o->e.v34.p2, rx);
+}
+
+/* V.90's Phase 2 chose V.34 */
+static void start_v34_v90(orig_t *o)
+{
+    v34orig_cfg c;
+    v90a_carry_t k;
+    v90a_carry(&o->e.v90, &k);
+    v34_cfg(o, &c);
+    v34orig_init_v90(&o->e.v34, &c, &o->e.v90.p2);
+    o->e.v34.retrains = k.retrains; o->e.v34.retrains_ours = k.retrains_ours;
+    memset(&o->e.v34v.slip, 0, sizeof o->e.v34v.slip);
+    o->e.v34v.v90 = k; o->e.v34v.data_n = 0;
+    if (o->modulation) o->modulation = ORIG_MOD_V34;    /* it names the engine that the union holds */
+    o->phase = ORIG_V34; o->t = 0;
+}
+
+/* its retrain: Phase 2 of V.90 (9.2.2.1.9). After V34_BACK_MS of data (more
+ * when V.34 was the way out before) V.90 is tried again, unless the digital
+ * modem sent no Sd in an earlier try. Data in V.34 counts the retrains in a
+ * row afresh, as in a call that began in V.34 */
+#define V34_BACK_MS   10000
+#define V34_GOOD_MS   5000      /* the SNR well over the training's for so long */
+#define V34_TRIES     3         /* returns in a row, none with a minute of V.90 data after it: no more */
+#define V34_BLIND     6         /* without that sign the wait is so many times as long */
+#define V34_LOW_BPS   28800     /* ... and V.34 below this rate, on a line that has carried V.90 */
+static int32_t v34_v90_wait(const orig_t *o)
+{
+    int n = o->e.v34v.v90.v34_n;
+    return MS(V34_BACK_MS) << (n < 1 ? 0 : n > 5 ? 4 : n - 1);
+}
+static int v34_v90_left(const orig_t *o) { return o->e.v34v.v90.v34_n <= V34_TRIES; }
+static void back_to_v90(orig_t *o)
+{
+    v90a_cfg c;
+    v90a_carry_t k = o->e.v34v.v90;
+    int again = o->e.v34v.data_n >= v34_v90_wait(o) && v34_v90_left(o);
+    k.retrains = o->e.v34.retrains; k.retrains_ours = o->e.v34.retrains_ours;
+    k.rt_recent = o->e.v34v.data_n > 0 ? 1 : k.rt_recent + 1;
+    if (again) {
+        if (k.v34_only) k.v34_n++;
+        else { k.v34 = 0; k.back = 1; }
+    }
+    if (o->e.v34.connects) k.had_data = 1;
+    v90_cfg(o, &c);
+    v90a_resume(&o->e.v90, &c, &k);
+    if (o->modulation) o->modulation = ORIG_MOD_V90;    /* it names the engine that the union holds */
     o->phase = ORIG_V90; o->t = 0;
 }
 
@@ -385,13 +477,14 @@ static void v8_setup(orig_t *o, int k56)
     vc.local.has_prot = 1; vc.local.prot = V8_PROT_LAPM;
     if (k56) vc.local.modes = (uint16_t)(vc.local.modes | V8_MOD_V34);
     if ((cfg->modes & ORIG_MODE_V90) && !k56) {
-        /* V.90 9.1.1: the analogue modem, PCM in CM; V.34 is its upstream */
-        vc.local.has_pcm = 1; vc.local.pcm = V8_PCM_ANALOG;
+        /* V.90 9.1.1: PCM in CM, by default as the analogue modem; V.34 is
+         * its upstream */
+        vc.local.has_pcm = 1; vc.local.pcm = cfg->v90_sides ? cfg->v90_sides : V8_PCM_ANALOG;
         vc.local.modes = (uint16_t)(vc.local.modes | V8_MOD_V34);
         /* V.8 6.3 and 7.3: with the PCM category the PSTN access category
          * "shall also be present": an analogue connection, not cellular
          * (0x0d, as the real V.90 / V.92 callers send it) */
-        vc.local.has_access = 1; vc.local.access = 0;
+        vc.local.has_access = 1; vc.local.access = vc.local.pcm & V8_PCM_DIGITAL ? V8_ACC_DIGITAL : 0;
     }
     /* an x2 client's CM (spec X6): the carrier inverted after each */
     vc.x2_cm = (cfg->modes & ORIG_MODE_X2) != 0 && !k56;
@@ -399,6 +492,14 @@ static void v8_setup(orig_t *o, int k56)
      * K56flex offered (its V.8bis comes first: [OURS]) */
     vc.send_ci = cfg->send_ci && (cfg->modes & (0xFFFFu | ORIG_MODE_V90)) && !o->k56_on;
     v8orig_init(&o->v8, &vc);
+}
+
+int orig_v90_sides(orig_t *o, int sides)
+{
+    if (o->ev.now || !(o->cfg.modes & ORIG_MODE_V90)) return -1;
+    o->cfg.v90_sides = (uint8_t)sides;
+    v8_setup(o, 0);
+    return 0;
 }
 
 void orig_init(orig_t *o, const orig_cfg *cfg)
@@ -687,6 +788,7 @@ static void start_legacy(orig_t *o)
 static int16_t tick_v8(orig_t *o, int16_t rx)
 {
     int16_t tx = 0;
+    v8o_state st8;
     /* K56flex offered: V.8bis as the responding station while V.8 listens
      * for its answer tone (whichever comes first) */
     if (o->k56_on && !o->k56_res) {
@@ -731,7 +833,9 @@ static int16_t tick_v8(orig_t *o, int16_t rx)
         start_legacy(o);
         return tx;
     }
-    if (v8orig_tick(&o->v8, rx, &tx) != V8O_DONE) {
+    st8 = v8orig_tick(&o->v8, rx, &tx);
+    if (st8 == V8O_POST || st8 == V8O_DONE) phase2_listen(o, st8, rx);
+    if (st8 != V8O_DONE) {
         /* ANSam, but nothing to offer in CM: no V.8 (orig.h, 3.) */
         if (o->v8.state == V8O_TE && !v8_offer(o)) { start_bell_wait(o); tx = 0; }
         else if (o->v8.state == V8O_TE && (o->cfg.opts & ORIG_OPT_NO_CM)) { start_legacy(o); tx = 0; }
@@ -744,8 +848,11 @@ static int16_t tick_v8(orig_t *o, int16_t rx)
         break;
     case V8O_RES_OK:
         o->used_v8 = 1;
-        if (o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90)) start_v90(o);
-        else if (o->v8.selected == 1 && (o->cfg.modes & V8_MOD_V34)) start_v34(o);
+        if (o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90)) {
+            if (v90_analog(o)) { o->phase = ORIG_V90; o->t = 0; }
+            else o->as_digital = 1;
+        }
+        else if (o->v8.selected == V8_SEL_V34 && (o->cfg.modes & V8_MOD_V34)) { o->phase = ORIG_V34; o->t = 0; }
         else if (o->v8.selected == 3 && (o->cfg.modes & V8_MOD_V32)) {
             start_v32(o);
             o->aa = 1;
@@ -806,6 +913,24 @@ static int16_t tick_v32(orig_t *o, int16_t rx)
     return tx;
 }
 
+/* V.34 for want of a PCM rate, trained while the line was bad: its receiver
+ * has learned the noise, and does not reach the line's rate when the noise is
+ * gone. Once the SNR is 3 dB (a bit per symbol) over what the training ended
+ * with, for V34_GOOD_MS and after v34_v90_wait, our retrain trains anew.
+ * What was learned can also hide the better line for good: then after
+ * V34_BLIND times that wait, when V.34 is slow for a line that carried V.90 */
+static void v34_v90_watch(orig_t *o)
+{
+    int32_t n = ++o->e.v34v.data_n;
+    if (n == 1) { o->e.v34v.snr0 = orig_mp_snr_db10(o); o->e.v34v.good_n = 0; }
+    else if (n % MS(100) == 0 && o->e.v34v.v90.v34 && v34_v90_left(o)) {
+        int32_t wait = v34_v90_wait(o);
+        if (orig_snr_db10(o) < o->e.v34v.snr0 + 30) o->e.v34v.good_n = 0; else o->e.v34v.good_n += MS(100);
+        if ((o->e.v34v.good_n >= MS(V34_GOOD_MS) && n >= wait)
+            || (o->e.v34v.v90.pcm_data && v34orig_rx_rate(&o->e.v34) < V34_LOW_BPS && n >= wait * V34_BLIND)) (void)v34orig_retrain(&o->e.v34);
+    }
+}
+
 static int16_t tick_v34(orig_t *o, int16_t rx)
 {
     int16_t tx = v34orig_tick_slip(&o->e.v34, rx, (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL);
@@ -830,6 +955,10 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
         ev_retrains(o, o->e.v34.retrains, o->e.v34.retrains_ours,
                     o->e.v34.state != V34O_TRAINING && o->e.v34.dx.state == DX_RETRAIN ? o->e.v34.dx.retrain_ours : WHY_OURS);
     if (o->e.v34.state == V34O_ENDED) { fail(o, v34_end(o)); tx = 0; return tx; }   /* carrier loss included */
+    if (o->e.v34.from_v90) {
+        if (o->e.v34.state == V34O_DATA) v34_v90_watch(o);
+        else if (o->e.v34.state == V34O_RETRAIN) { back_to_v90(o); return 0; }
+    }
     if (o->e.v34.state == V34O_DATA) {
         /* also after a rate renegotiation or a retrain */
         o->connected = 1; o->modulation = ORIG_MOD_V34;
@@ -840,9 +969,12 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
 
 static int16_t tick_v90(orig_t *o, int16_t rx)
 {
-    int16_t tx = v90a_tick(&o->e.v90, rx);
+    int16_t tx;
+    if (o->oct) { v90a_octet(&o->e.v90, (uint8_t)(o->oct - 1)); o->oct = 0; }
+    tx = v90a_tick(&o->e.v90, rx);
     if (o->e.v90.retrains != o->rt_seen) ev_retrains(o, o->e.v90.retrains, o->e.v90.retrains_ours, o->e.v90.rt_why);
     if (o->e.v90.state == V90A_ENDED) { fail(o, v90_end(o)); tx = 0; return tx; }
+    if (o->e.v90.state == V90A_V34) { start_v34_v90(o); return tx; }
     if (o->e.v90.state == V90A_DATA) {
         /* bitrate: what we send (V.34 or PCM upstream), rx_bitrate: the PCM downstream */
         o->connected = 1; o->modulation = o->e.v90.pcm ? ORIG_MOD_V92 : ORIG_MOD_V90;

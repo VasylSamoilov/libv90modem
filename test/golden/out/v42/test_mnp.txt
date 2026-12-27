@@ -13,7 +13,7 @@ data: parameter 8 = 3, N401 256 both ways, 16 KiB each way intact, LT in 64
 zero_credit: 2989 ms at credit 0 with LTs waiting, none sent; then 8 KiB each way intact
 goback: LA N(R) 1 twice: LT 2 and 3 again; credit 1: one LT
 dup: N(S) = V(R) - 1 once: no LA; twice: LA; out of sequence: LA; busy: N(k) 0, then 8
-wrap: 19200 octets each way intact, LT out 300 in 311, LN 300/300 each delivered once in order, our frames lost 14, retx 10/14
+wrap: 19200 octets each way intact, LT out 300 in 314, LN 300/300 each delivered once in order, our frames lost 15, retx 8/18
 n400: silent peer: 12 retransmissions, then LD 4, reason N400
 timers_held: T401 at 2027 ms held 20 s, then expired 2027 ms after the restore
 break: LN 1 to the peer, LN 3 from it, each once; release: LD 255
@@ -28,6 +28,11 @@ destructive_peer: LN 1 from both ends at once mid-transfer: one reset each end, 
 ln_order: LN 3 after the pending LTs, LN 2 at once, data held until the LNA; LN: 13 sends, then LD 4
 stall: alternating credit ends in N400; credit 0 with LAs stays up 180 s; silent at credit 0: 13 T401s
 idle_silent: nothing outstanding, the far end silent for an hour: still up, 1200 LAs (T404)
-hst_hold_n400: n400 2, an LT out through a 12000 ms hold: up, then N400 9400 ms after it
+hst_hold_n400: n400 2, an LT out through a 12000 ms hold: up, then N400 6300 ms after it
+storm: 14400 bit/s, 100 ms, 0 per 1000 lost: 1586 octets/s, 1491 LTs, 7 sent again
+storm: 33600 bit/s, 20 ms, 0 per 1000 lost: 3755 octets/s, 3524 LTs, 4 sent again
+storm: 33600 bit/s, 100 ms, 0 per 1000 lost: 2302 octets/s, 2161 LTs, 26 sent again
+storm: 33600 bit/s, 100 ms, 10 per 1000 lost: 1966 octets/s, 9223 LTs, 2023 sent again
+n400_count: 40 LAs asking at once: one retransmission; the link ends after 12
 size: mnp_t within 4096 octets
-test_mnp: 511 checks, 0 failures
+test_mnp: 569 checks, 0 failures

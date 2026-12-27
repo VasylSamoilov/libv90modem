@@ -2,6 +2,7 @@
 #include <string.h>
 #include "v34orig.h"
 #include "compiler.h"
+#include "v34sr.h"
 
 #define MS(x) ((x) * 8)
 #define RETRAIN_SILENCE MS(70)  /* 11.5.1 */
@@ -57,12 +58,31 @@ void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, const info0_t *f
     dx->noisy_rt = (int16_t)(cfg->noisy_rt != 0);
 }
 
+void v34orig_init_v90(v34orig_t *o, const v34orig_cfg *cfg, const p2call_t *p2)
+{
+    v34dx_cfg dx;
+    info0_t far = p2->info0d;
+    v34orig_dx_cfg(p2, cfg, &far, &dx);
+    dx.answer = 1;
+    /* 11.3.1.2.1: S begins 70 ms after INFO1a ended (as v34ans_dx_cfg;
+     * p2call stops 60 samples after that end) */
+    dx.lead = 560 - 60 - v34mod_lead(p2->sym_rate, p2->tx_preemph) + 32;
+    memset(o, 0, sizeof *o);
+    o->cfg = *cfg;
+    o->from_v90 = 1;
+    o->info0a = far; o->have0a = 1;
+    o->p2.rtd = dx.rtd; o->p2.sym_rate = dx.sym_rate;
+    o->state = V34O_TRAINING;
+    if (v34dx_init(&o->dx, &dx) != 0) end(o, V34O_ERR_TRAINING);
+}
+
 /* a retrain is due, whoever began it: 70 ms of silence, then Phase 2 again */
 static void retrain(v34orig_t *o, int ours)
 {
     o->retrains++; o->retrains_now++;
     if (ours) o->retrains_ours++;
-    if (o->retrains_now > V34O_MAX_RETRAINS || !o->have0a) end(o, V34O_ERR_RETRAINS);
+    if (o->from_v90) { o->state = V34O_RETRAIN; o->t = 0; }
+    else if (o->retrains_now > V34O_MAX_RETRAINS || !o->have0a) end(o, V34O_ERR_RETRAINS);
     else { o->state = V34O_RETRAIN; o->t = 0; }
 }
 
@@ -118,6 +138,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34orig_t *o, int16_t rx, v34slip_t *sl)
         break;
     case V34O_RETRAIN:
         /* 11.5.1.1, 11.5.1.2: 70 ms of silence, then Tone B */
+        if (o->from_v90) break;
         if (++o->t >= RETRAIN_SILENCE) {
             p2call_cfg c;
             p2_cfg(o, &c);

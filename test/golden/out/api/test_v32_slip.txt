@@ -1,15 +1,31 @@
 v32_slip: the slip watch (V90M_OPT_V32_SLIP_REPAIR) off and on, both ends
-  V.32bis   drift+100 off up    838 per mille; checked 965988, wrong 42; renegotiations 2, retrains 0; slip repairs 0 / 0
-  V.32bis   drift+100 on  up    919 per mille; checked 1059694, wrong 0; renegotiations 2, retrains 0; slip repairs 48 / 49
-  V.32bis   drift-100 off up    838 per mille; checked 965545, wrong 46; renegotiations 2, retrains 0; slip repairs 0 / 0
-  V.32bis   drift-100 on  up    914 per mille; checked 1053830, wrong 6; renegotiations 2, retrains 0; slip repairs 48 / 48
+  V.32bis   drift+100 off up    741 per mille; checked 1282598, wrong 589; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.32bis   drift+100 on  up    950 per mille; checked 1643142, wrong 0; renegotiations 0, retrains 0; slip repairs 48 / 48
+  V.32bis   drift-100 off up    935 per mille; checked 1078347, wrong 167; renegotiations 2, retrains 0; slip repairs 0 / 0
+  V.32bis   drift-100 on  up    939 per mille; checked 1623967, wrong 16; renegotiations 0, retrains 0; slip repairs 50 / 49
   V.32bis   clean     on  up    999 per mille; checked 1727269, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.32bis   loss      on  up    997 per mille; checked 1723476, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.32terbo drift+100 off up    837 per mille; checked 964409, wrong 42; renegotiations 2, retrains 0; slip repairs 0 / 0
-  V.32terbo drift+100 on  up    919 per mille; checked 1059601, wrong 0; renegotiations 2, retrains 0; slip repairs 48 / 49
-  V.32terbo drift-100 off up    817 per mille; checked 1177179, wrong 88; renegotiations 2, retrains 0; slip repairs 0 / 0
-  V.32terbo drift-100 on  up    914 per mille; checked 1316173, wrong 0; renegotiations 2, retrains 0; slip repairs 49 / 49
+  V.32bis   loss      on  up    997 per mille; checked 1723442, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.32terbo drift+100 off up    963 per mille; checked 1110401, wrong 326; renegotiations 4, retrains 0; slip repairs 0 / 0
+  V.32terbo drift+100 on  up    919 per mille; checked 2118722, wrong 43; renegotiations 0, retrains 0; slip repairs 49 / 49
+  V.32terbo drift-100 off up    977 per mille; checked 1126531, wrong 353; renegotiations 4, retrains 0; slip repairs 0 / 0
+  V.32terbo drift-100 on  up   1000 per mille; checked 1841891, wrong 105; renegotiations 2, retrains 0; slip repairs 49 / 50
   V.32terbo clean     on  up    999 per mille; checked 2303077, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.32terbo loss      on  up    995 per mille; checked 2292931, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-  V.34      loss      on  up    998 per mille; checked 3593047, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
-v32_slip: 146 checks, 0 failures
+  V.32terbo loss      on  up    995 per mille; checked 2294175, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+  V.32bis   a sample dropped every 9400 from the start: data after 6.5 s, 14400 / 14400 bit/s; in 20 s 402910 bits right off, 548088 on
+  V.32bis   a sample repeated every 9575 from the start: data after 6.6 s, 12000 / 12000 bit/s; in 20 s 404479 bits right off, 451918 on
+  V.32bis   a sample dropped every 9750 from the start: data after 6.5 s, 7200 / 7200 bit/s; in 20 s 262775 bits right off, 273482 on
+  V.32bis   a sample repeated every 9925 from the start: data after 6.6 s, 9600 / 9600 bit/s; in 20 s 332268 bits right off, 364830 on
+  V.32bis   a sample dropped every 10100 from the start: data after 8.7 s, 14400 / 14400 bit/s; in 20 s 320089 bits right off, 349894 on
+  V.32bis   a sample repeated every 10275 from the start: data after 7.0 s, 14400 / 14400 bit/s; in 20 s 421897 bits right off, 549455 on
+  V.32bis   a sample dropped every 10450 from the start: data after 6.5 s, 12000 / 12000 bit/s; in 20 s 410740 bits right off, 457675 on
+  V.32bis   a sample repeated every 10625 from the start: data after 6.6 s, 9600 / 9600 bit/s; in 20 s 340132 bits right off, 364758 on
+  V.32terbo a sample dropped every 9400 from the start: data after 6.5 s, 16800 / 16800 bit/s; in 20 s 376759 bits right off, 610299 on
+  V.32terbo a sample repeated every 9575 from the start: data after 6.6 s, 12000 / 12000 bit/s; in 20 s 408283 bits right off, 457256 on
+  V.32terbo a sample dropped every 9750 from the start: data after 6.5 s, 9600 / 9600 bit/s; in 20 s 324304 bits right off, 362239 on
+  V.32terbo a sample repeated every 9925 from the start: data after 6.6 s, 9600 / 9600 bit/s; in 20 s 333342 bits right off, 364355 on
+  V.32terbo a sample dropped every 10100 from the start: data after 8.3 s, 19200 / 19200 bit/s; in 20 s 31121 bits right off, 307676 on
+  V.32terbo a sample repeated every 10275 from the start: data after 7.0 s, 12000 / 12000 bit/s; in 20 s 414532 bits right off, 458452 on
+  V.32terbo a sample dropped every 10450 from the start: data after 6.5 s, 12000 / 12000 bit/s; in 20 s 411035 bits right off, 457630 on
+  V.32terbo a sample repeated every 10625 from the start: data after 6.6 s, 9600 / 9600 bit/s; in 20 s 340132 bits right off, 364758 on
+  V.34      loss      on  up    998 per mille; checked 4024330, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 0
+v32_slip: 334 checks, 0 failures

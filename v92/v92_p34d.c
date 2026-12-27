@@ -23,6 +23,7 @@
 #define REFINE_SYMS    2400     /* TRN2u before the design starts */
 #define RENEG_TRN2D    48       /* data frames of TRN2d in a rate renegotiation */
 #define RENEG_REFINE   600
+#define RAISE_REFINE   REFINE_SYMS  /* ... for a raise: the estimate has to settle as in the start-up */
 #define RD_UNITS       64       /* Rd for 384 T */
 #define RU_FLOOR       24       /* linear RMS below which Ru / Su are not looked for */
 #define DOWN_RMS       5600     /* downstream data power assumed for the echo: -9 dBm0 */
@@ -318,6 +319,10 @@ static void b1u_lead(v92d_t *p, int16_t y)
  *      of 26 recorded calls that reach B1u, 21 score under 126 (cxe 110,
  *      h4 122, both calls that work at 1) and go on to 2 and 3, some 175 k
  *      instructions in one tick.
+ *      A slowly moving offset can shift all symbols together by a few
+ *      steps of the codec, and the decoder follows it (base_q4). If 7/8
+ *      sit on a point once such an offset is taken out (up_fit_offset), the
+ *      scale is 1 as well and that count is the fit.
  *   2. The power of the symbols against what the design's trial of the
  *      encoder gave (dsn.usum) puts the gain within some 15 %. The search
  *      stays in the window 3/4 .. 4/3 of that start: G.711 is built in
@@ -336,8 +341,8 @@ static void b1u_lead(v92d_t *p, int16_t y)
  *
  * A scale of 1 changes nothing at all (up_in, base_step). Otherwise the
  * decoder starts again on B1u from its first symbol, which the training
- * receiver still holds. The fits slice the samples as received, without
- * the baseline (base_q4), which has had only the first symbols to move. */
+ * receiver still holds. The fits of 2 and 3 slice the samples as received,
+ * without the baseline (base_q4). */
 
 /* the decoder's input for received sample s */
 static int32_t up_in(const v92d_t *p, int32_t s)
@@ -501,6 +506,26 @@ static int up_fit(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, 
     return n;
 }
 
+/* up_fit at scale 1 with a slowly moving offset taken out: the offset starts
+ * at 0 and follows an eighth of each symbol's error, the error taken as half
+ * the spacing of the two innermost points at most */
+static int up_fit_offset(const v92_map_t *m, const v92_trn_t *t, int32_t k)
+{
+    int j, n = 0;
+    int32_t off_q4 = 0;
+    for (j = 0; j < V92D_UP_EST; j++) {
+        int i = j % V92_DFRAME, lc = v92_lc(m, i), eta;
+        int32_t r = (int32_t)v92_trn_sample(t, k + j) - (off_q4 >> 4), a, e, h, most = v92_point(m, i, 0);
+        eta = v92_slice(m, i, r);
+        a = v92_point(m, i, eta); e = r - a;
+        if ((e > 0 && eta < lc - 1) || eta == -lc) h = v92_point(m, i, eta + 1) - a;
+        else h = a - v92_point(m, i, eta - 1);
+        if (4 * (e < 0 ? -e : e) < h) n++;
+        off_q4 += (e > most ? most : e < -most ? -most : e) * 2;
+    }
+    return n;
+}
+
 /* best of the scales c, c + c * inc / 1024, ... (n of them) that lie in
  * lo .. hi, on every step-th sample; *fit = -1 if none does */
 static int32_t up_search(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, int n,
@@ -522,11 +547,13 @@ int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32
 {
     uint64_t pw = 0, ex;
     int32_t c, lo, hi, j;
-    int f1, fc, ff, unused;
+    int f1, fc, ff, fo, unused;
 
     if (!fit) fit = &unused;
     *fit = f1 = up_fit(m, t, k0, UP_UNITY, 1);
     if (f1 >= V92D_UP_EST - V92D_UP_EST / 8) return UP_UNITY;
+    fo = up_fit_offset(m, t, k0);
+    if (fo >= V92D_UP_EST - V92D_UP_EST / 8) { *fit = fo; return UP_UNITY; }
     for (j = 0; j < V92D_UP_EST; j++) {
         int32_t s = v92_trn_sample(t, k0 + j);
         pw += (uint64_t)((int64_t)s * s);
@@ -1328,17 +1355,21 @@ static void slip_watch(v92d_t *p)
     if (++s->n < V92D_SL_WIN) return;
     m = s->sum / (V92D_SL_WIN / 16);            /* Q4 */
     s->sum = 0; s->n = 0;
-    if (!s->calm) { s->calm = m; return; }
+    if (!s->calm) { s->calm = m; s->nw = 1; return; }
     rise = m > s->calm + s->calm / 2 + (32 << 4);
     bad = p->dec.bad_frames != s->bad_seen;
     s->bad_seen = p->dec.bad_frames;
-    if (!rise) { s->calm = s->calm - (s->calm >> 3) + (m >> 3); s->tries = 0; }
+    if (!rise) {
+        if (s->nw < V92D_SL_CALM) s->nw++;
+        s->calm = (uint32_t)((int32_t)s->calm + ((int32_t)m - (int32_t)s->calm) / s->nw);
+        s->tries = 0;
+    }
     if (s->hold > 0 || (!rise && !bad)) return;
     f = slip_test(p);
     if (f == 0) {
         /* a rise that no numbering explains: after V92D_SL_TRIES windows
          * in a row it is the line's new level */
-        if (rise && ++s->tries >= V92D_SL_TRIES) { s->calm = m; s->tries = 0; }
+        if (rise && ++s->tries >= V92D_SL_TRIES) { s->calm = m; s->nw = 1; s->tries = 0; }
         return;
     }
     slip_move(p, f);
@@ -1879,7 +1910,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
 
         /* the design, on the estimate TRN2u has refined */
         if (p->dsn_state == 0 && p->trn_on == 1 && p->four &&
-            p->trn.dec_m - p->m_trn2u >= (p->in_reneg ? RENEG_REFINE : REFINE_SYMS)) design_start(p);
+            p->trn.dec_m - p->m_trn2u >= (!p->in_reneg ? REFINE_SYMS : p->reneg_ours == V92D_OURS_UP ? RAISE_REFINE : RENEG_REFINE)) design_start(p);
         if (p->dsn_state == 1 && (p->cfg.dsn_pace <= 1 || p->now % p->cfg.dsn_pace == 0)) {
             r = v92_dsn_step(&p->dsn);
             if (r < 0) {
@@ -2044,7 +2075,7 @@ static void tick_data(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 {
     uint8_t octet;
-    int16_t x;
+    int16_t x, ecx;
     v90tx_sig_t sig;
     int r;
 
@@ -2057,10 +2088,20 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 #endif
     /* the echo of the first 12 ms and its slow tail (reading 53), with a
      * linear codec's offset (../modem/ec.h) */
+    ecx = rxs;
+    /* A-law has no zero: a digital line's silence is a steady +8 or -8, which
+     * is no echo and counts as 0 while the canceller learns. The same small
+     * values with changing signs are a weak echo */
+    if (p->cfg.alaw && !p->cfg.rx_linear) {
+        if (rxs == LINE_IDLE) p->rest = p->rest < 0 ? 1 : p->rest < LINE_IDLE_RUN ? p->rest + 1 : p->rest;
+        else if (rxs == -LINE_IDLE) p->rest = p->rest > 0 ? -1 : p->rest > -LINE_IDLE_RUN ? p->rest - 1 : p->rest;
+        else p->rest = 0;
+        if (p->ec_mu >= 0 && (p->rest == LINE_IDLE_RUN || p->rest == -LINE_IDLE_RUN)) ecx = 0;
+    }
     x = p->cfg.rx_linear
-        ? ec_tail2_tick(&p->ec, &p->et, &p->et2, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs,
+        ? ec_tail2_tick(&p->ec, &p->et, &p->et2, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), ecx,
                         p->ec_mu, 1)
-        : ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu, 0);
+        : ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), ecx, p->ec_mu, 0);
     ecdly_next(&p->ecd);
 #ifdef P34D_TRACE
     v92d_trace(p, rxs, x);      /* live/replay.c: what the canceller left */

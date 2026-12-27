@@ -1,4 +1,4 @@
-offer: offer_rates 3C, the caller 01/FC: our LR ends C0 02 01 3C; hst 1, rates 3C
+offer: offer_rates 3C, the caller 07/FC: our LR ends C0 02 07 3C; hst 1, rates 3C
 streamlined_rule: parameter 8 both: streamlined 1 (the peer heard 2), data intact; the template: streamlined 0 (the peer heard 0, sent streamlined), data intact
 mailbox: agreed 1, rates 7C, back300 1; la_rx 0 at the agreement, 1 after the caller's LA
 attn_in: LN 14: LNA, rev_lna_sent after its closing flag (early 0), rev_code 4, LTs held 1 until the epoch; LN 23, 35: rate_order 23, 35; LN 37, 45: violations +2, no order
@@ -17,7 +17,10 @@ attn_lost: our LN 25 lost, then the pump's 24: sent again at once, the far end g
 attn_lost: with ln_acted the next goes at once: 2 LNs, the last 22
 attn_stale: ln_acted cleared by the cap's LN 1; it lost, then the pump's 23: the far end gets 24 then 23, in step 1
 rej_03: the peer's 03 frames 15; our going back after them 14, 214 ms on average, 301 at worst; 6592 octets in 30 s, LTs sent again 159
+short_lts: 15 LTs in short forms, 49 of 49 octets in order intact; frames bad 0, unknown 0; sent again 0
 far_ld: far_ld 1, peer_ld_reason 255
 t401: 14400/450 2932 ms, 9600/450 3088 ms, 450/9600 11027 ms, 9600/300 3887 ms
 throughput: clean >= 70 % at 14400/450 and 9600/300: yes; bit errors: >= 55 %, at most k sent again per LT lost: yes
-test_ec_hst: 211 checks, 0 failures
+back_kept: 9600 to 12000 by marks while we hold the back channel: at most 0 LTs again, data intact
+back_old: the caller back once: at most 5 LTs again; our LAs lost for 3 s: 4000 octets more within 4386 ms, data intact
+test_ec_hst: 363 checks, 0 failures

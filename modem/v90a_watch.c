@@ -10,6 +10,7 @@ int v90a__renegotiate(v90a_t *a, int kind)
     a->reneg_ours = kind;
     a->cp_ready = 0;                    /* designed on the digital modem's TRN2d (rd_dec) */
     a->rx_ready = a->tx_ready = 0;
+    a->got_mp = a->got_mpa = a->got_ed = 0;     /* of this renegotiation: our CP acknowledges its MP only */
     a->state = V90A_RENEG; a->t = 0;
     if (a->pcm) {
         /* 9.8.2.1.1: Ru on our next data frame boundary; what Phase 4 heard
@@ -29,11 +30,12 @@ void v90a__line_watch(v90a_t *a)
 {
     uint64_t e = 0, d = 0;
     int s;
-    if (++a->rt_clock >= RT_FORGET_FRAMES) { a->rt_clock = 0; if (a->rt_recent > 0) a->rt_recent--; }
+    if (++a->rt_clock >= RT_FORGET_FRAMES) { a->rt_clock = 0; a->v34_n = 0; if (a->rt_recent > 0) a->rt_recent--; }
     if (a->since_auto < AUTO_GRACE) a->since_auto++;
     /* a frame held for a bearer's fill (v90arx_fill) says nothing of the
      * line: it counts toward no watch, and breaks no run of good frames */
     if (v90arx_fill_take(&a->rx)) return;
+    if (a->clr == 2) return;            /* (the octets decide, not the equaliser) */
     for (s = 0; s < 6; s++) { e += v90arx_mse_slot(&a->rx, s); d += a->dsn[s]; }
     if (!d) return;
     sup90a_frame(a, e, d);
@@ -76,19 +78,23 @@ void v90a__watch(v90a_t *a)
         if (a->state == V90A_ENDED) return;
     }
     if (a->ds == D_DILEND && clk_diff(a->now, a->t_dil_end) > MS(T_RI_MS)) { v90a__end(a, V90A_ERR_RI); return; }
+    if (a->us == U_CPT && !a->ribar_seen && clk_diff(a->now, a->t_cpt) > MS(T_RIBAR_MS) + 2 * rtd) { v90a__end(a, V90A_ERR_PHASE4); return; }
     if ((a->state == V90A_P3 || a->state == V90A_P4)
         && clk_diff(a->now, a->t_info1a) > (a->pcm ? MS(T_P4_92_MS) + 6 * rtd : MS(T_P4_MS) + 5 * rtd)) { v90a__end(a, V90A_ERR_PHASE4); return; }
     if (a->state == V90A_RENEG) {
         if (!a->clearing && (int64_t)a->t > (a->pcm ? MS(T_RENEG92_MS) : MS(T_RENEG_MS)) + 2 * rtd) { v90a__end(a, V90A_ERR_CARRIER); return; }
         /* (0.9.0, #29) the click renegotiation: no Rd found */
         if (a->rx.hunt_on && (int64_t)a->t > MS(T_HUNT_MS)) sup90a_click_lost(a);
+        /* no Rd: the data frames are no longer where they were, or our S was
+         * not heard. Without TRN2d there is no CP to send (9.6.2.1.4) */
+        else if (a->reneg_ours && !a->clearing && !a->rt_due && a->ds == D_DATA && !a->rx_ready && (int64_t)a->t > MS(T_RD_MS) + rtd) sup90a_click_lost(a);
     }
     if ((a->state == V90A_P4 || a->state == V90A_RENEG) && a->rx_ready && a->tx_ready && !a->clearing) {
         if (a->state == V90A_RENEG) a->renegs++;
         if (a->reneg_ours >= 2) a->since_auto = 0;
         if (a->rx.hunt_on) v90arx_hunt(&a->rx, 0, 0, NULL);     /* (#29: Rd heard without it) */
         a->reneg_ours = 0;
-        a->state = V90A_DATA; a->t = 0;
+        a->state = V90A_DATA; a->t = 0; a->back = 0; a->pcm_data = 1;
         if (a->t_data == CLK_NONE) a->t_data = a->now;
     }
 }
@@ -102,20 +108,24 @@ void v90a__begin_retrain(v90a_t *a, int ours)
     uint32_t now = a->now, t_data = a->t_data;
     int32_t rt_clock = a->rt_clock;
     int retrains = a->retrains, ro = a->retrains_ours, rr = a->rt_recent, renegs = a->renegs, max0 = a->max_rx0;
-    int best = a->best_rate, adown = a->auto_down;
+    int best = a->best_rate, adown = a->auto_down, clr_no = a->clr_no;
     supnote_t note = a->note;
-    if (rr >= V90A_MAX_RETRAINS) {
+    int v34 = a->v34, v34_n = a->v34_n;
+    int8_t v34_only = a->v34_only, pcm_data = a->pcm_data;
+    if (rr >= V90A_MAX_RETRAINS + (v34 != 0)) {
         a->rt_due = 0;
         a->state = V90A_P2;             /* (so that v90a__end() asks for nothing more) */
-        v90a__end(a, V90A_ERR_RETRAINS);
+        v90a__end(a, ours == WHY_RX_LOST ? V90A_ERR_CARRIER : V90A_ERR_RETRAINS);
         return;
     }
     v90a_init(a, &cfg);
+    a->gone = ours == WHY_RX_LOST; a->v34 = v34; a->v34_n = v34_n; a->v34_only = v34_only; a->pcm_data = pcm_data;
     a->max_rx0 = max0;
     a->now = now; a->t_data = t_data; a->rt_clock = rt_clock; a->info0d = i0;
     a->retrains = retrains + 1; a->retrains_ours = ro + (ours != 0); a->rt_recent = rr + 1;
     a->rt_why = ours;
     a->renegs = renegs; a->best_rate = best; a->auto_down = adown;
     a->note = note;
+    a->clr_no = clr_no;
     a->state = V90A_RETRAIN; a->t = 0;
 }

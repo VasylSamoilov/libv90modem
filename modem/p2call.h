@@ -55,6 +55,8 @@ typedef struct {
                            (with PCM upstream: units of 276 symbols, Table 18/V.92) */
     int v92;            /* V.92 (9.3/V.92): INFO0a bit 26; INFO1a of Table 18 (PCM upstream)
                            when INFO0d bit 27 and INFO1d bit 70 allow it */
+    int v34;            /* INFO1a may select V.34 (9.2.2.1.9): 1 when INFO1d leaves no upstream
+                           for V.90, 2 whenever a symbol rate serves both directions; 0 never */
     /* V.34 (p2call_init) only */
     int k56_off;        /* non-zero: INFO1c's frequency offset is this, not our measure
                            (a K56flex client's flag, modem/k56c.h); 0.8.0 */
@@ -142,23 +144,32 @@ typedef struct {
     int          pcm_up;            /* INFO1a selected PCM upstream (Table 18/V.92) */
     int32_t      clk_ppm_q8;        /* our clock against the network's, 1/256 ppm, from the digital
                                        modem's L2 (each tone turns, from block to block, by its
-                                       frequency times the offset); 0 when not measured */
+                                       frequency times the offset); P2CALL_NO_CLOCK when not measured */
     int32_t      a_rev_line, tone_since, l2_from;
+    int32_t      tb_need;           /* steady Tone B before our first reversal, samples: longer
+                                       in a retrain (TONE_SEEN_RT) */
 } p2call_t;
 
 void    p2call_init(p2call_t *p, const p2call_cfg *cfg);
 /* V.92: our clock against the network's from the digital modem's L2 (the
- * probe's results r), 1/256 ppm, within +-1000 ppm; 0 when there is nothing
- * to go on. Exported for the tests; p2call sets clk_ppm_q8 from it. */
+ * probe's results r), 1/256 ppm, within +-1000 ppm; P2CALL_NO_CLOCK when no
+ * tone is clear enough of the noise. Exported for the tests; p2call sets
+ * clk_ppm_q8 from it. */
+#define P2CALL_NO_CLOCK INT32_MIN
 int32_t p2call_clock_q8(const proberx_t *r);
 /* Phase 2 of a retrain, after the 70 ms of silence (11.5.1.1, 11.5.1.2):
  * Tone B at once, no INFO0 exchange unless the answerer sends INFO0a.
  * info0a is the answerer's INFO0a of the first Phase 2. */
 void    p2call_init_retrain(p2call_t *p, const p2call_cfg *cfg, const info0_t *info0a);
+/* Between p2call_init (or _init_v90) and the first p2call_tick: a sample of
+ * the 75 ms of silence that end Phase 1, in which the receiver listens for
+ * the answerer's INFO0 (V.34 11.2.1.1.1, V.90 9.2.2.1.1); nothing is sent */
+void    p2call_listen(p2call_t *p, int16_t rx);
 int16_t p2call_tick(p2call_t *p, int16_t rx);
 /* V.90 Phase 2, analogue modem (9.2.2): INFO0a at once. In P2L_DONE the
  * outcome is in sym_idx / sym_rate (the upstream symbol rate), tx_hi_carrier,
  * tx_preemph, tx_pwr_red (what INFO1d asks of our transmitter at that rate),
+ * rx_hi_carrier (V.34 selected: info1a_v90.v90 = 0),
  * rtd (RTDEa), info0d, info1d and info1a_v90. */
 void    p2call_init_v90(p2call_t *p, const p2call_cfg *cfg);
 /* The same for a retrain (9.5.2/V.90, 9.7.2/V.92), after its 70 ms of

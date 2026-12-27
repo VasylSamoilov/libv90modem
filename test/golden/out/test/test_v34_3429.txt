@@ -1,92 +1,94 @@
   S / S-bar at 3429: found -1 samples from where it is on the line
-  mu-law answering  4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 36.6 / 37.3 dB
-  mu-law answering  7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 36.6 / 37.0 dB
-  mu-law answering  9600 bit/s both ways at 3429: 28784 / 28807 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 14400 bit/s both ways at 3429: 43176 / 43209 bits, TRN 36.6 / 37.0 dB
-  mu-law answering 16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 36.6 / 37.7 dB
-  mu-law answering 21600 bit/s both ways at 3429: 64764 / 64815 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 26400 bit/s both ways at 3429: 79156 / 79217 bits, TRN 36.6 / 37.0 dB
-  mu-law answering 28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 31200 bit/s both ways at 3429: 93548 / 93621 bits, TRN 36.6 / 37.3 dB
-  mu-law answering 33600 bit/s both ways at 3429 (MPs past the rule): 100744 / 100823 bits, TRN 36.6 / 37.3 dB
-  A-law  answering  4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 36.6 / 37.0 dB
-  A-law  answering  7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 36.6 / 37.0 dB
-  A-law  answering  9600 bit/s both ways at 3429: 28784 / 28807 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 14400 bit/s both ways at 3429: 43176 / 43209 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 36.6 / 37.0 dB
-  A-law  answering 19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 36.6 / 37.0 dB
-  A-law  answering 21600 bit/s both ways at 3429: 64764 / 64815 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 36.6 / 37.0 dB
-  A-law  answering 26400 bit/s both ways at 3429: 79156 / 79217 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 36.6 / 37.0 dB
-  A-law  answering 31200 bit/s both ways at 3429: 93548 / 93621 bits, TRN 36.6 / 37.3 dB
-  A-law  answering 33600 bit/s both ways at 3429 (MPs past the rule): 100744 / 100823 bits, TRN 36.6 / 37.0 dB
-  mu-law calling    4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 35.3 / 37.3 dB
-  mu-law calling    7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 35.3 / 37.0 dB
-  mu-law calling    9600 bit/s both ways at 3429: 28784 / 28807 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   14400 bit/s both ways at 3429: 43176 / 43209 bits, TRN 35.3 / 37.0 dB
-  mu-law calling   16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 35.3 / 37.7 dB
-  mu-law calling   21600 bit/s both ways at 3429: 64764 / 64815 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   26400 bit/s both ways at 3429: 79156 / 79217 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 35.3 / 37.3 dB
-  mu-law calling   31200 bit/s both ways at 3429 (MPs past the rule): 93548 / 93621 bits, TRN 35.3 / 37.0 dB
-  mu-law calling   33600 bit/s both ways at 3429 (MPs past the rule): 100744 / 100823 bits, TRN 35.3 / 37.0 dB
-  A-law  calling    4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 36.4 / 37.0 dB
-  A-law  calling    7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 36.4 / 37.0 dB
-  A-law  calling    9600 bit/s both ways at 3429: 28784 / 28807 bits, TRN 36.4 / 37.7 dB
-  A-law  calling   12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 36.4 / 37.3 dB
-  A-law  calling   14400 bit/s both ways at 3429: 43176 / 43209 bits, TRN 36.4 / 37.3 dB
-  A-law  calling   16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 36.4 / 37.0 dB
-  A-law  calling   19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 36.4 / 37.0 dB
-  A-law  calling   21600 bit/s both ways at 3429: 64764 / 64815 bits, TRN 36.4 / 37.3 dB
-  A-law  calling   24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 36.4 / 37.0 dB
-  A-law  calling   26400 bit/s both ways at 3429: 79156 / 79217 bits, TRN 36.4 / 37.0 dB
-  A-law  calling   28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 36.4 / 37.0 dB
-  A-law  calling   31200 bit/s both ways at 3429: 93548 / 93621 bits, TRN 36.4 / 37.3 dB
-  A-law  calling   33600 bit/s both ways at 3429 (MPs past the rule): 100744 / 100823 bits, TRN 36.4 / 37.0 dB
-  opt-out, answering: 3200 sym/s, A 6d15a4e5 after 47457d5f, C 26b62509 after 811c9dc5, bits 175608 / 176040
-  3429 on, caller without it: 3200 sym/s, A 744ad936 after 47457d5f, C 26b62509 after 811c9dc5, bits 175608 / 176040
-  opt-out, both ends: 3200 sym/s, A 66184d4f after bdb5462f, O 2b837570 after d957e323, bits 132720 / 147048
-  3429 on, answerer without it: 3200 sym/s, A 66184d4f after bdb5462f, O 3e909ba2 after d957e323, bits 132720 / 147048
-  3429 on at both ends: 3429 sym/s, 26400 / 26400 bit/s
+  mu-law answering  4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 36.3 / 36.9 dB
+  mu-law answering  7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 36.3 / 36.9 dB
+  mu-law answering  9600 bit/s both ways at 3429: 28784 / 28806 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 14400 bit/s both ways at 3429: 43176 / 43210 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 21600 bit/s both ways at 3429: 64764 / 64814 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 26400 bit/s both ways at 3429: 79156 / 79218 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 31200 bit/s both ways at 3429: 93548 / 93621 bits, TRN 36.3 / 36.9 dB
+  mu-law answering 33600 bit/s both ways at 3429: 100744 / 100822 bits, TRN 36.3 / 36.9 dB
+  A-law  answering  4800 bit/s both ways at 3429: 14392 / 14403 bits, TRN 36.6 / 37.2 dB
+  A-law  answering  7200 bit/s both ways at 3429: 21588 / 21605 bits, TRN 36.6 / 37.2 dB
+  A-law  answering  9600 bit/s both ways at 3429: 28784 / 28806 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 12000 bit/s both ways at 3429: 35980 / 36008 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 14400 bit/s both ways at 3429: 43176 / 43210 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 16800 bit/s both ways at 3429: 50372 / 50411 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 19200 bit/s both ways at 3429: 57568 / 57613 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 21600 bit/s both ways at 3429: 64764 / 64814 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 24000 bit/s both ways at 3429: 71960 / 72016 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 26400 bit/s both ways at 3429: 79156 / 79218 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 28800 bit/s both ways at 3429: 86352 / 86419 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 31200 bit/s both ways at 3429: 93548 / 93621 bits, TRN 36.6 / 37.2 dB
+  A-law  answering 33600 bit/s both ways at 3429: 100744 / 100822 bits, TRN 36.6 / 37.2 dB
+  mu-law calling    4800 bit/s both ways at 3429: 14403 / 14403 bits, TRN 36.2 / 37.1 dB
+  mu-law calling    7200 bit/s both ways at 3429: 21604 / 21605 bits, TRN 36.2 / 37.1 dB
+  mu-law calling    9600 bit/s both ways at 3429: 28806 / 28806 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   12000 bit/s both ways at 3429: 36008 / 36008 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   14400 bit/s both ways at 3429: 43209 / 43210 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   16800 bit/s both ways at 3429: 50411 / 50411 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   19200 bit/s both ways at 3429: 57612 / 57613 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   21600 bit/s both ways at 3429: 64814 / 64814 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   24000 bit/s both ways at 3429: 72016 / 72016 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   26400 bit/s both ways at 3429: 79217 / 79218 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   28800 bit/s both ways at 3429: 86419 / 86419 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   31200 bit/s both ways at 3429: 93620 / 93621 bits, TRN 36.2 / 37.1 dB
+  mu-law calling   33600 bit/s both ways at 3429: 100822 / 100822 bits, TRN 36.2 / 37.1 dB
+  A-law  calling    4800 bit/s both ways at 3429: 14403 / 14403 bits, TRN 36.6 / 37.2 dB
+  A-law  calling    7200 bit/s both ways at 3429: 21604 / 21605 bits, TRN 36.6 / 37.2 dB
+  A-law  calling    9600 bit/s both ways at 3429: 28806 / 28806 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   12000 bit/s both ways at 3429: 36008 / 36008 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   14400 bit/s both ways at 3429: 43209 / 43210 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   16800 bit/s both ways at 3429: 50411 / 50411 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   19200 bit/s both ways at 3429: 57612 / 57613 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   21600 bit/s both ways at 3429: 64814 / 64814 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   24000 bit/s both ways at 3429: 72016 / 72016 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   26400 bit/s both ways at 3429: 79217 / 79218 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   28800 bit/s both ways at 3429: 86419 / 86419 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   31200 bit/s both ways at 3429: 93620 / 93621 bits, TRN 36.6 / 37.2 dB
+  A-law  calling   33600 bit/s both ways at 3429: 100822 / 100822 bits, TRN 36.6 / 37.2 dB
+  opt-out, answering: 3200 sym/s, A cfbeddaf after 97e7ab09, C fec0c1ea after 811c9dc5, bits 189930 / 190554
+  3429 on, caller without it: 3200 sym/s, A c237759c after 97e7ab09, C fec0c1ea after 811c9dc5, bits 189930 / 190554
+  opt-out, both ends: 3200 sym/s, A 7d986383 after f916d075, O 19459756 after 836b4f24, bits 144804 / 159264
+  3429 on, answerer without it: 3200 sym/s, A 7d986383 after f916d075, O e6f96a0c after 836b4f24, bits 144804 / 159264
+  3429 on at both ends: 3429 sym/s, 28800 / 31200 bit/s
   answering, linear, no ceiling: 33600 / 33600 bit/s at 3429
-  answering, mu-law, no ceiling: 31200 / 31200 bit/s at 3429
-  answering, A-law, no ceiling: 31200 / 31200 bit/s at 3429
+  answering, mu-law, no ceiling: 33600 / 33600 bit/s at 3429
+  answering, A-law, no ceiling: 33600 / 33600 bit/s at 3429
   caller's clock -100 ppm: 20 s at 28800 / 28800 bit/s, no errors
   caller's clock +100 ppm: 20 s at 28800 / 28800 bit/s, no errors
   caller asks for everything at 3429: 24000 / 24000 bit/s, no errors
-  calling, linear, no ceiling: 33600 / 31200 bit/s at 3429
-  calling on a real line: 3429 sym/s, 26400 / 26400 bit/s, no errors
+  calling, linear, no ceiling: 33600 / 33600 bit/s at 3429
+  calling on a real line: 3429 sym/s, 31200 / 31200 bit/s, no errors
   K56flex taken up: 3200 and the flag; declined: V.34 at 3429
-  renegotiated at 3429: rx 31200 -> 19200 -> 28800, tx -> 21600, no errors
+  renegotiated at 3429: rx 33600 -> 19200 -> 33600, tx -> 21600, no errors
   retrained: 3429 sym/s, 28800 / 28800 bit/s, no errors
-  calling: renegotiated to 16800 and retrained at 3429, 28800 / 31200 bit/s
-  noise bursts 1 s in 2.5 s, 15 dB down, 88 s: from 31200 bit/s, 2 drops, at most 5 renegotiations between two; in data, 4800 bit/s
-  noise without a pause, 15 dB down and 1 dB a second louder: from 31200 bit/s, 1 drops, at most 1 renegotiations between two, 1 in all; retrained, 4800 bit/s
-  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 2 drops, 10 renegotiations, at most 5 between two; in data, 4800 bit/s
-  noise bursts 1 s every 2.62 s, 15 dB down, 88 s: 2 drops, 10 renegotiations, at most 5 between two; in data, 4800 bit/s
-  noise bursts 1 s every 3.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 9600 bit/s
-  noise bursts 1 s every 3.50 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
-  noise bursts 1 s every 4.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
-  noise bursts 1 s every 5.00 s, 15 dB down, 88 s: 2 drops, 17 renegotiations, at most 7 between two; retrained, 14400 bit/s
-  noise bursts 1 s every 6.00 s, 15 dB down, 88 s: 0 drops, 15 renegotiations, at most 15 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 60 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 20 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 60 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 15 between two; in data, 31200 bit/s
-  noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence 0.5 s into each, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 9600 bit/s
-  x2 offered, our V.34 caller, mu-law, MPs at 33600: x2's JM and INFO0a, 3429 sym/s, 33600 / 33600 bit/s (MPs past the rule)
-  x2 offered, our V.34 caller, mu-law, TRN's rule: x2's JM and INFO0a, 3429 sym/s, 28800 / 31200 bit/s
-  x2 offered, our V.34 caller, no codec, TRN's rule: x2's JM and INFO0a, 3429 sym/s, 33600 / 31200 bit/s
-  x2 offered, opt-out: 3200 sym/s, A 75cee170 after bdb5462f, O 3e909ba2 after d957e323, bits 132720 / 147048
-  x2 offered, caller without 3429: 3200 sym/s, A 97838156 after bdb5462f, O 2b837570 after d957e323, bits 132720 / 147048
-  x2 offered, the test peer with 3429: 3429 sym/s, 33600 / 33600 bit/s (MPs past the rule)
-  x2 offered (opt-out), the test peer with 3429: 3200 sym/s, 28800 / 28800 bit/s
-test_v34_3429: 1350 checks, 0 failures
+  calling: renegotiated to 16800 and retrained at 3429, 33600 / 33600 bit/s
+  noise bursts 1 s in 2.5 s, 15 dB down, 88 s: from 33600 bit/s, 3 drops, at most 6 renegotiations between two; in data, 12000 bit/s
+  noise without a pause, 15 dB down and 1 dB a second louder: from 33600 bit/s, 2 drops, at most 2 renegotiations between two, 2 in all; retrained, 4800 bit/s
+  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 4 drops, 22 renegotiations, at most 6 between two; in data, 9600 bit/s
+  noise bursts 1 s every 2.62 s, 15 dB down, 88 s: 2 drops, 11 renegotiations, at most 5 between two; in data, 9600 bit/s
+  noise bursts 1 s every 3.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
+  noise bursts 1 s every 3.50 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 14400 bit/s
+  noise bursts 1 s every 4.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 14400 bit/s
+  noise bursts 1 s every 5.00 s, 15 dB down, 88 s: 2 drops, 18 renegotiations, at most 7 between two; in data, 19200 bit/s
+  noise bursts 1 s every 6.00 s, 15 dB down, 88 s: 0 drops, 15 renegotiations, at most 15 between two; in data, 33600 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 33600 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 60 ms of silence before each, 88 s: 1 drops, 29 renegotiations, at most 16 between two; in data, 33600 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 20 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 15 between two; in data, 33600 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 60 ms of comfort noise before each, 88 s: 1 drops, 29 renegotiations, at most 15 between two; in data, 33600 bit/s
+  noise bursts 1 s every 3 s, 15 dB down, 20 ms of silence 0.5 s into each, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
+  x2 offered, our V.34 caller, mu-law, MPs at 33600: x2's JM and INFO0a, 3429 sym/s, 33600 / 33600 bit/s
+  x2 offered, our V.34 caller, mu-law, TRN's rule: x2's JM and INFO0a, 3429 sym/s, 33600 / 33600 bit/s
+  x2 offered, our V.34 caller, no codec, TRN's rule: x2's JM and INFO0a, 3429 sym/s, 33600 / 33600 bit/s
+  x2 offered, opt-out: 3200 sym/s, A ae89479e after f916d075, O e6f96a0c after 836b4f24, bits 144804 / 159264
+  x2 offered, caller without 3429: 3200 sym/s, A d9160984 after f916d075, O 19459756 after 836b4f24, bits 144804 / 159264
+  x2 offered, the test peer with 3429: 3429 sym/s, 33600 / 33600 bit/s
+  x2 offered (opt-out), the test peer with 3429: 3200 sym/s, 31200 / 31200 bit/s
+the first rate over 100 calls, mu-law and noise
+  under 33600: 0
+test_v34_3429: 1451 checks, 0 failures

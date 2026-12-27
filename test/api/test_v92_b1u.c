@@ -10,7 +10,7 @@
  * reported some 5000 ppm off the gateway's codec, whose start-up reached
  * data mode and then lost PCM upstream). 0.5 % for the whole call is more
  * than this answerer's training follows (our caller gives up in Phase 4),
- * so the 0.5 % cases drift from the caller's first B1u sample, as a
+ * so the 0.5 % cases drift from two data frames into B1u on, as a
  * start-up that got through training would; the start-up after the gate
  * has the line as before (its V.34 upstream recovers timing of its own):
  *   - as sent: V.92 with PCM upstream, B1u's fit at least V92D_B1U_MIN and
@@ -49,6 +49,8 @@
 #define PREFIL 4000             /* the slow cases start with this many (0.5 s; 100 s at 0.5 %) */
 #define LIMIT  (8000L * 90)     /* to V.42 up at both ends */
 #define DATA   (8000L * 8)      /* then data both ways */
+#define B1U_IN 24               /* the drift begins so many symbols into B1u: E2u before it, decided
+                                   some symbols late, is not to be touched */
 
 typedef struct {
     v90m_t *m;
@@ -151,10 +153,10 @@ static int b1u_fit(const v92d_t *p)
 
 /* when the upstream is off the network's instants */
 enum { W_CALL,      /* the whole call */
-       W_B1U,       /* from the caller's first B1u sample to the end of the answerer's
+       W_B1U,       /* from B1U_IN into the caller's B1u to the end of the answerer's
                        start-up: what the gate reads; the start-up after it has the
                        line as before */
-       W_REST };    /* from the caller's first B1u sample to the end of the call */
+       W_REST };    /* from B1U_IN into the caller's B1u to the end of the call */
 
 static void run(double ppm, int when, res_t *r)
 {
@@ -188,10 +190,10 @@ static void run(double ppm, int when, res_t *r)
         b_rx = a_tx;
         if (ppm != 0 && when != W_CALL) {
             /* the caller's first B1u sample comes out of the resampler
-             * LRESAMP_DELAY samples after it went in: the ratio changes as
-             * it does, so the samples after it are the drifting ones */
+             * LRESAMP_DELAY samples after it went in: the ratio changes
+             * B1U_IN samples after that */
             if (b1u_at < 0 && on->phase == ORIG_V90 && on->e.v90.us == P_DATA) b1u_at = k;
-            if (b1u_at >= 0 && k == b1u_at + LRESAMP_DELAY) { drift = 1; rs.inv = 1.0 / ppm_ratio(ppm); }
+            if (b1u_at >= 0 && k == b1u_at + LRESAMP_DELAY + B1U_IN) { drift = 1; rs.inv = 1.0 / ppm_ratio(ppm); }
             if (when == W_B1U && drift && an->phase != ANS_P3X) { drift = 0; rs.inv = 1.0; }
         }
         if (ppm == 0) a_rx = b_tx;

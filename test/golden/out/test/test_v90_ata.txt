@@ -1,10 +1,10 @@
 the caller behind an ATA (its echo of our downstream through the network codec), 18 dB upstream loss
   echo       down     up    TRN2d expected     data   bits up  fail bits down  fail
-     6 dB  49333  14400    27.8    23.9    24.7     72000     0    246642     0   (data mode's SNR grants 16800)
-    10 dB  49333  19200    30.6    27.3    27.8     96000     0    246642     0   (data mode's SNR grants 19200)
-    15 dB  48000  21600    30.9    30.5    30.7    108000     0    239976     0   (data mode's SNR grants 21600)
+     6 dB  46666  14400    25.8    23.8    24.4     72036     0    233310     0   (data mode's SNR grants 16800)
+    10 dB  48000  16800    28.8    26.6    27.5     84000     0    239976     0   (data mode's SNR grants 19200)
+    15 dB  48000  21600    32.3    30.6    30.8    108000     0    239976     0   (data mode's SNR grants 21600)
   the same at 3429 (0.9.0)
-     6 dB  50666  16800    27.4    23.7    24.3     84006     0    253308     0   (data mode's SNR grants 16800)
-    10 dB  50666  19200    29.5    26.8    27.4     96006     0    253308     0   (data mode's SNR grants 21600)
-    15 dB  48000  24000    30.6    30.3    30.3    120008     0    239976     0   (data mode's SNR grants 24000)
+     6 dB  49333  14400    25.7    23.4    24.3     72005     0    246642     0   (data mode's SNR grants 16800)
+    10 dB  49333  19200    28.4    27.0    27.0     95961     0    246642     0   (data mode's SNR grants 19200)
+    15 dB  49333  24000    30.8    30.3    30.5    120008     0    246642     0   (data mode's SNR grants 24000)
 v90_ata: 56 checks, 0 failures

@@ -1,7 +1,7 @@
   v90m_get_x2 before a call, without x2, offered, calling: as zero, marker -1
   its retrain, then our cleardown: end 4 at 32.01 s; x2 offered 1 marker 0x4d retrains 1 + 0 record F33C 7FFF index 1 up 24000
      restarts far 1 ours 0 last far; data_end cleardown_ours in data (phase 0), reneg_far -1, asks 0 bit/s
-  its rate changes' B1 as flags: end 8 at 34.38 s; x2 offered 1 marker 0x4d retrains 0 + 2 record F33C 7FFF index 8 up 28800
+  its rate changes' B1 as flags: end 8 at 34.45 s; x2 offered 1 marker 0x4d retrains 0 + 2 record F33C 7FFF index 8 up 28800
      restarts far 0 ours 2 last far; data_end retrains in reneg_b1 (phase 0), reneg_far 1, asks 46666 bit/s
   its rate change's B1 as flags, once: end 0 at -0.00 s; x2 offered 1 marker 0x4d retrains 0 + 1 record F33C 7FFF index 1 up 24000
      restarts far 0 ours 1 last rx_errors; data_end none in none (phase 0), reneg_far -1, asks 0 bit/s
@@ -9,6 +9,6 @@
      restarts far 0 ours 0 last none; data_end cleardown_ours in data (phase 0), reneg_far -1, asks 0 bit/s
   the option V90M_OPT_X2_UP31200: end 4 at 18.01 s; x2 offered 1 marker 0x4d retrains 0 + 0 record F37C 7FFF index 1 up 24000
      restarts far 0 ours 0 last none; data_end cleardown_ours in data (phase 0), reneg_far -1, asks 0 bit/s
-  its retrain marker 0x4d: end 8 at 14.45 s; x2 offered 1 marker 0x4d retrains 1 + 0 record F33C 7FFF index 1 up 24000
+  its retrain marker 0x4d: end 8 at 14.46 s; x2 offered 1 marker 0x4d retrains 1 + 0 record F33C 7FFF index 1 up 24000
      restarts far 1 ours 0 last far; data_end retrain_failed in retrain (phase 3), reneg_far -1, asks 0 bit/s
 api_x2: 93 checks, 0 failures

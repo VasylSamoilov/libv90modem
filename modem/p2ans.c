@@ -145,6 +145,7 @@ static void common_init(p2ans_t *p, const p2ans_cfg *cfg)
     memset(p, 0, sizeof *p);
     p->cfg = *cfg;
     if (!p->cfg.sr_mask) p->cfg.sr_mask = P2N_SR_DEFAULT;
+    p->tb_need = TONE_SEEN;
     /* x2 offered: 3429 as without it (0.8.2; 0.8.0 F19 left it out). Our
      * INFO0a goes before we can know whether the caller is an x2 client
      * (its CM offers V.34 and no PCM, as any V.34 caller's does), so it
@@ -206,6 +207,7 @@ void p2ans_init_retrain(p2ans_t *p, const p2ans_cfg *cfg, const info0_t *info0c)
     p->x2_hunt = 0;                 /* the marker comes in the first Phase 2 only */
     p->info0c = *info0c;
     p->got0c = 1;
+    p->tb_need = TONE_SEEN_RT;
     dpsktx_on(&p->tx);
 }
 
@@ -401,7 +403,7 @@ int16_t p2ans_tick(p2ans_t *p, int16_t x)
             if (p->resend || (!p->got0c && p->rx.steady >= MS(50))) {
                 send_info0a(p, p->got0c);           /* 11.2.2.2.1 */
                 p->resend = 0;
-            } else if (p->got0c && p->rx.steady >= TONE_SEEN && p->now - p->tone_since >= MS(50) + TX_FLUSH
+            } else if (p->got0c && p->rx.steady >= p->tb_need && p->now - p->tone_since >= MS(50) + TX_FLUSH
                        && p->now - p->pr.rev.tb_from >= TONE_SEEN) {
                 /* 11.2.1.2.3: Tone B is there (after a repeated INFO0c,
                  * heard afresh since it ended: 11.2.2.2.1, spec K5), Tone A
@@ -581,6 +583,7 @@ int16_t p2ans_tick(p2ans_t *p, int16_t x)
             dpsktx_on(&p->tx);
             dpskrx_expect(&p->rx, INFO_PAYLOAD(INFO0A_BITS));
             p->tone_since = -1;
+            p->tb_need = TONE_SEEN_RT;
             p->restarts = 0;
             rev_clear(p);
             go(p, P2N_INFO0);

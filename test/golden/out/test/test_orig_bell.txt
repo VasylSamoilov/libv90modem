@@ -28,8 +28,12 @@ fallbacks
   V.22 and Bell, 2225 Hz-only 103 answerer     10 dB, echoes, -45 dBm0 noise, 1 Hz, 50 ppm    up  3.53 s, mod 8 / 8,  300 bit/s; up 2512 bits 0 errors, down 2504 bits 0 errors
 no call
   212A only, answerer 103 only: phase 4, end 4; answerer phase 3, modulation 0
-  no Bell offered, 2225 Hz-only answerer: phase 4, end 1
+  no Bell offered, 2225 Hz-only answerer: phase 2, modulation 2, 1200 bit/s; answerer modulation 9
   Bell offered, nobody answers: phase 4, end 1
 HST offered
   V.22, Bell and HST, 2225 Hz-only 212A answerer 10 dB, echoes, -45 dBm0 noise, 1 Hz, 50 ppm    up  1.63 s, mod 9 / 9, 1200 bit/s; up 10040 bits 0 errors, down 10040 bits 0 errors
-orig_bell: 219 checks, 0 failures
+  103 only, answerer with 2250 Hz, no answer tone clean                                          up  0.58 s, mod 8 / 8,  300 bit/s; up 2512 bits 0 errors, down 2512 bits 0 errors
+  103 only, answerer with 2250 Hz, no answer tone 10 dB, echoes, -45 dBm0 noise, 1 Hz, 50 ppm    up  0.62 s, mod 8 / 8,  300 bit/s; up 2512 bits 0 errors, down 2504 bits 0 errors
+  212A and 103, 2250 Hz, no answer tone        clean                                          up  6.58 s, mod 8 / 8,  300 bit/s; up 2512 bits 0 errors, down 2512 bits 0 errors
+  212A and 103, 2250 Hz, no answer tone        10 dB, echoes, -45 dBm0 noise, 1 Hz, 50 ppm    up  6.62 s, mod 8 / 8,  300 bit/s; up 2504 bits 0 errors, down 2504 bits 0 errors
+orig_bell: 252 checks, 0 failures

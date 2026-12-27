@@ -49,4 +49,13 @@ int v90adec_init(v90adec_t *d, const v90_map_t *m);
  * bits are written either way. */
 int v90adec_frame(v90adec_t *d, const uint8_t u[6], const uint8_t pos[6], uint8_t *bits);
 
+/* What the decoder keeps from frame to frame, out of d or back into it: for
+ * more than one stream under one map */
+static inline void v90adec_state(v90adec_t *d, uint8_t st[8], int put)
+{
+    int i;
+    for (i = 0; i < 6; i++) { if (put) d->gprev[i] = st[i]; else st[i] = d->gprev[i]; }
+    if (put) { d->qodd = st[6]; d->sprev = st[7]; } else { st[6] = d->qodd; st[7] = d->sprev; }
+}
+
 #endif

@@ -45,6 +45,10 @@
 #define T_JDP_MS     3000           /* Jd' after our S (Jd is 9 ms; the digital modem answers at once) */
 #define T_DIL_MS     4000           /* enough DIL within this of Jd' (9.3.2.10: 5000 ms) */
 #define T_RI_MS      3000           /* Ri after our S-bar */
+#define T_RIBAR_MS   4000           /* Ri-bar after our first CPt (+ 2 round trips): it needs one CPt received whole,
+                                       and they are sent one after the other */
+#define DIL_OFF_SYMS 96             /* so many symbols of the DIL together, their error more than half the power */
+#define DIL_OFF_RUN  4              /* asked for, and so many times in a row (48 ms): the far end sends no DIL */
 #define T_P4_MS      15000          /* 9.4.2: B1d within 15 s (+ 5 round trips) of INFO1a */
 #define T_RENEG_MS   6000           /* 9.6.2: Ed within 5000 ms (+ 2 round trips) */
 /* V.92 */
@@ -59,7 +63,12 @@
  * its thresholds are the supervisor's rules, sup90a.c) */
 #define RT_FORGET_FRAMES 80000      /* a minute of data mode forgets a retrain */
 #define AUTO_GRACE   6667           /* still degraded within 5 s of a renegotiation for the line: retrain */
+#define T_RD_MS      1000           /* our renegotiation: the digital modem's Rd within this and a round trip, or retrain */
 #define T_HUNT_MS    500            /* the click renegotiation: Rd found within (about 90 ms measured), or retrain */
+/* the transparent path (v90a_octet) */
+#define CLR_MATCH    48             /* DIL symbols that place the octets against the symbols */
+#define CLR_BAD      133            /* data frames (100 ms) that are none of the encoder's, net */
+#define CLR_LEAK     16             /* so many good ones make up for one */
 #define T_SCR_MS     2000           /* 9.6.2.1.2: SCR for no more than 2000 ms */
 
 enum { U_SIL, U_S1, U_SB1, U_MD, U_S2, U_SB2, U_PP, U_TRN, U_JA, U_QUIET, U_SJ, U_SBJ, U_DILQ, U_S4, U_SB4,
@@ -77,11 +86,19 @@ static inline void ugo(v90a_t *a, int s) { a->us = s; a->un = 0; }
 /* S (a renegotiation, a cleardown): in data mode once the mapping frame
  * under way is out, so that every bit taken from getbit is sent whole */
 static inline void go_s(v90a_t *a) { if (a->us != U_DATA_END) ugo(a, a->us == U_DATA ? U_DATA_END : U_RS); }
-/* No downstream rate fits what was measured. In the start-up that may be a
- * gap in Jd or the DIL, not the line: measured again in one retrain (9.3.2,
- * 9.4.2), when it has had none yet. After that, and after data mode, it is
- * the line */
-static inline int rate_again(const v90a_t *a) { return a->t_data == CLK_NONE && a->rt_recent == 0; }
+/* No downstream rate fits what was measured: whether to measure again in a
+ * retrain (9.3.2, 9.4.2). In the start-up once, as a gap in Jd or the DIL
+ * looks the same as a line that carries no rate. After data mode the line is
+ * known to carry one, and a fault of some seconds can spoil the measurement:
+ * once more when V.34 may be chosen instead, else as often as the limit on
+ * retrains allows. Not in a cleardown of ours, nor in a return from V.34 */
+static inline int rate_again(const v90a_t *a)
+{
+    return !a->clearing && !a->back && a->rt_recent < (a->t_data == CLK_NONE ? 1 : a->cfg.v34 ? 2 : V90A_MAX_RETRAINS);
+}
+/* ... and then it is V.34, when that may be chosen. It has a retrain of its
+ * own over the limit: a line that carries V.34 is not given up for V.90 */
+static inline int v34_next(const v90a_t *a) { return !a->clearing && a->cfg.v34 && a->rt_recent <= V90A_MAX_RETRAINS; }
 static inline unsigned fr_bit(const v90a_t *a, int i) { return (unsigned)(a->fr[i >> 3] >> (i & 7)) & 1u; }
 
 /* modem/v90a.c */

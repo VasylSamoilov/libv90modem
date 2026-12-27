@@ -10,16 +10,16 @@
 silence: 100 slices, all 0: 1
 26 s fed: 1000 slices, 160000 samples taken
 attach: NULL, the same twice, a pair replaced, reset and destroy: as documented
-V.90, attached before the first sample: attached at 0.00 s; caller V.90 at 9.695 s (end -1), answerer V.90 at 9.697 s (end -1); 12.70 s run
-  caller rx  :  484 slices,  77560 samples taken (want  77560), start     0 ms, frozen 1, as the host's own: yes
-  caller tx  :  484 slices,  77560 samples taken (want  77560), start     0 ms, frozen 1, as the host's own: yes
-  answerer rx:  484 slices,  77572 samples taken (want  77572), start     0 ms, frozen 1, as the host's own: yes
-  answerer tx:  484 slices,  77572 samples taken (want  77572), start     0 ms, frozen 1, as the host's own: yes
-V.34, attached 1 s into the start-up: attached at 1.00 s; caller V.34 at 8.379 s (end -1), answerer V.34 at 8.392 s (end -1); 11.39 s run
-  caller rx  :  368 slices,  59035 samples taken (want  59035), start  1000 ms, frozen 1, as the host's own: yes
-  caller tx  :  368 slices,  59035 samples taken (want  59035), start  1000 ms, frozen 1, as the host's own: yes
-  answerer rx:  369 slices,  59137 samples taken (want  59137), start  1000 ms, frozen 1, as the host's own: yes
-  answerer tx:  369 slices,  59137 samples taken (want  59137), start  1000 ms, frozen 1, as the host's own: yes
+V.90, attached before the first sample: attached at 0.00 s; caller V.90 at 9.707 s (end -1), answerer V.90 at 9.707 s (end -1); 12.71 s run
+  caller rx  :  485 slices,  77653 samples taken (want  77653), start     0 ms, frozen 1, as the host's own: yes
+  caller tx  :  485 slices,  77653 samples taken (want  77653), start     0 ms, frozen 1, as the host's own: yes
+  answerer rx:  485 slices,  77656 samples taken (want  77656), start     0 ms, frozen 1, as the host's own: yes
+  answerer tx:  485 slices,  77656 samples taken (want  77656), start     0 ms, frozen 1, as the host's own: yes
+V.34, attached 1 s into the start-up: attached at 1.00 s; caller V.34 at 8.385 s (end -1), answerer V.34 at 8.402 s (end -1); 11.40 s run
+  caller rx  :  369 slices,  59077 samples taken (want  59077), start  1000 ms, frozen 1, as the host's own: yes
+  caller tx  :  369 slices,  59077 samples taken (want  59077), start  1000 ms, frozen 1, as the host's own: yes
+  answerer rx:  370 slices,  59215 samples taken (want  59215), start  1000 ms, frozen 1, as the host's own: yes
+  answerer tx:  370 slices,  59215 samples taken (want  59215), start  1000 ms, frozen 1, as the host's own: yes
 nothing in common: frozen at the end: attached at 0.00 s; caller - at -0.000 s (end 22199), answerer - at -0.000 s (end 22201); 5.78 s run
   caller rx  :  138 slices,  22199 samples taken (want  22199), start     0 ms, frozen 1, as the host's own: yes
   caller tx  :  138 slices,  22199 samples taken (want  22199), start     0 ms, frozen 1, as the host's own: yes

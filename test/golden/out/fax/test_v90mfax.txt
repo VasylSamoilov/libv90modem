@@ -177,15 +177,16 @@ page 2 begins: 1728 wide, 7700 rows a metre, coding 0
 page 2 ends: good, 700 rows, 0 of them bad
 page 3 begins: 1728 wide, 7700 rows a metre, coding 0
 page 3 ends: good, 700 rows, 0 of them bad
-  V.34                        28 s, 33600 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 36.6, rewound 0
-  V.34, network calls         30 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.1, rewound 0
-  V.34, 300 ms each way       31 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.5, rewound 0
-  V.34, three blocks          47 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
-  V.34, a noisy line          47 s, 12000 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 18.0, rewound 0
-  V.34, clicks                32 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.3, rewound 0
+  V.34                        28 s, 33600 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 37.0, rewound 0
+  V.34, network calls         30 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.3, rewound 0
+  V.34, 300 ms each way       31 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 35.6, rewound 0
+  V.34, three blocks          50 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 34.7, rewound 0
+  V.34, a noisy line          47 s, 12000 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 17.9, rewound 0
+  V.34, clicks                32 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.0, rewound 0
   V.34 at the caller only     52 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 37.0, rewound 0
   V.34 at the called only     54 s, 14400 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 36.9, rewound 0
-  V.34, ANSam unheard         34 s, 28800 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.3, rewound 0
-  V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.6, rewound 0
-  V.34, CM unheard            25 s, 28800 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 35.1, rewound 0
-test_v90mfax: 54715 checks, 0 failures
+  V.34, ANSam unheard         33 s, 31200 bit/s, ecm 1, pages 2/2 of 2, end 0/0, snr 34.7, rewound 0
+  V.34, ANSam unheard, network calls  24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 33.8, rewound 0
+  V.34, CM unheard            24 s, 31200 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 34.9, rewound 0
+  V.34, the highest tx_level  15 s, 33600 bit/s, ecm 1, pages 1/1 of 1, end 0/0, snr 38.1, rewound 0
+test_v90mfax: 54768 checks, 0 failures

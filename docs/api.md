@@ -16,7 +16,7 @@ inside `v90m_process_*()` on the calling thread.
 What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegotiate`,
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
-`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_mp_snr`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
+`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_mp_snr`, `v90m_v90_transparent`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
 `v90m_reset` and `v90m_process_*` return `V90M_ESTATE` and change nothing
 (the sample under way is not done yet). `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
@@ -1501,7 +1501,9 @@ on), a decision beyond 4 sigma of its point begins a run, outside a fill
 and unless that gate stands 12 dB over its floor (an equaliser already
 going, after a late packet's hole or in a burst, is the owner's to
 retrain: a repair there is undone, and only puts the retrain off); 24
-decisions on, six or more of them far off bring a search. Each split of
+decisions on, three or more of them far off bring a search (at 56000
+bit/s neighbouring intervals have nearly the same constellation, and a
+slip puts only one to five of the 24 far off). Each split of
 the run (the older part as numbered, the newer under a shift of the
 numbers by +1 or -1, then +2, -2 or 3 only if neither fits) is decided
 again; a split whose decisions come out at most one in eight far off, or,
@@ -1645,8 +1647,9 @@ renegotiations).
 
 With it, in data mode (`v92/v92_p34d.c`, `slip_*`), the best path's gain
 a trellis frame is averaged over windows of 64 frames (256 symbols, 32
-ms). A window's mean over 1.5 times its calm level and 32 more, or a
-frame the decoder flagged bad in it, starts a test: the last 192 symbols,
+ms). A window's mean over 1.5 times the calm level (the mean of the
+windows so far, over the last 64 or so, 2 s) and 32 more, or a frame the
+decoder flagged bad in it, starts a test: the last 192 symbols,
 as the decoder took them (the samples and the baseline each was taken
 against are still held), fitted to the code (`v92_dec_fit`, a Viterbi
 from any state, no traceback) numbered as they were and (#150) every
@@ -1719,7 +1722,7 @@ other way; per mille `drift-60` 848 to 989, `drift-100` 841 to 873,
 rate, which the per mille is reckoned on).
 `test/api/test_v92_upslip.c` checks each drift
 on the upstream alone (every repair at the answerer, no renegotiation or
-retrain, at least 950 per mille; `drift+100` no data mode either way) and
+retrain, at least 950 per mille; `drift+100` no fewer bits right) and
 both ways (no fewer bits right; `drift+60` and `drift-60` at least 950
 per mille, no renegotiation or retrain), and that clean, loss, dup and
 `ht802v2-wrap` calls give the same bits with it as without;
@@ -2623,6 +2626,22 @@ an upper bound. There is no strict bis-only flag. The same applies to
 companion offers such as V.34 with x2 or K56flex and V.90 with V.92.
 A strict service can check the actual connection and rates before
 starting its application. Keep the normal mask for automatic service.
+
+### The sides of V.90
+
+A V.90 or V.92 call needs an analogue modem (it receives PCM and sends V.34,
+or PCM with V.92) and a digital modem (it sends PCM). By default the library
+is the analogue modem when it calls and the digital modem when it answers.
+With `V90M_HAS_V90_SIDES`, `v90m_set_v90_sides(m, sides)` after creation or
+each reset, before processing samples, offers `V90M_V90_ANALOG`,
+`V90M_V90_DIGITAL` or both, whoever calls. V.8 settles it (V.90 9.1.1): the
+far end must be able to be the other one; when both ends can be both, the
+calling modem is the analogue one; without a pair the call goes on with V.34
+or what else is common. `v90m_negotiation.jm_pcm` tells the answerer's side,
+the rates which end sends PCM. `max_down_bps` stays what this end sends and
+`max_up_bps` what it receives. V.42's originator and answerer stay with the
+call's direction. Only a modem on a digital connection should offer to be the
+digital modem.
 
 ### Optional MNP5
 

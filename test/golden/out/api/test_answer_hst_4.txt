@@ -29,8 +29,8 @@ max_down: max_down_bps 12000
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
-lr_in_training: lr_delay_ms 600
-  the LR left while our long training went out: pass
+lr_in_training: lr_delay_ms 430
+  the LR began while our opening training went out: pass
   the LR sent 1 time(s)
   no LR lost: sent once, MNP up: pass
   connected: HST 1, tx 9600 rx 450; now tx 14400 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 0
@@ -41,7 +41,7 @@ lr_in_training: lr_delay_ms 600
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
 lr_in_training: lr_delay_ms 1000
-  the LR left while our long training went out: pass
+  the LR began after our opening training: pass
   the LR sent 1 time(s)
   no LR lost: sent once, MNP up: pass
   connected: HST 1, tx 9600 rx 450; now tx 14400 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 0
@@ -61,10 +61,10 @@ no_lr: the host does not; the endpoint NO_EC yes; end 11
 lost_fwd: the caller's carriers stop at 12 s
   V90M_END_LOST 5 s after the back carrier went (+ its release, < 300 ms): pass
   error ANS_ERR_HST_CARRIER
-legacy_unchanged: V.90 (V.8): modulation 4, 32000 / 26400 bit/s; with HST offered modulation 4, 32000 / 26400 bit/s; data the same; connected at the same ms
+legacy_unchanged: V.90 (V.8): modulation 4, 36000 / 26400 bit/s; with HST offered modulation 4, 36000 / 26400 bit/s; data the same; connected at the same ms
   V.90 (V.8): the same modulation, rates and data: pass
   V.90 (V.8): sample for sample the same: pass
-legacy_unchanged: V.34 (V.8): modulation 5, 26400 / 26400 bit/s; with HST offered modulation 5, 26400 / 26400 bit/s; data the same; connected at the same ms
+legacy_unchanged: V.34 (V.8): modulation 5, 31200 / 28800 bit/s; with HST offered modulation 5, 31200 / 28800 bit/s; data the same; connected at the same ms
   V.34 (V.8): the same modulation, rates and data: pass
   V.34 (V.8): sample for sample the same: pass
 legacy_unchanged: V.32bis (AA): modulation 6, 14400 / 14400 bit/s; with HST offered modulation 6, 14400 / 14400 bit/s; data the same; connected at the same ms
@@ -79,10 +79,10 @@ legacy_unchanged: V.21 (no V.8): modulation 1, 300 / 300 bit/s; with HST offered
 legacy_unchanged: Bell 103: modulation 8, 300 / 300 bit/s; with HST offered modulation 8, 300 / 300 bit/s; data the same; connected later, within W
   Bell 103: the same modulation, rates and data: pass
   Bell 103: connected at most HST_W_MS later: pass
-legacy_unchanged: V.90 (V.8): modulation 4, 32000 / 26400 bit/s; with HST offered modulation 4, 32000 / 26400 bit/s; data the same; connected at the same ms
+legacy_unchanged: V.90 (V.8): modulation 4, 36000 / 26400 bit/s; with HST offered modulation 4, 36000 / 26400 bit/s; data the same; connected at the same ms
   V.90 (V.8): the same modulation, rates and data: pass
   V.90 (V.8): sample for sample the same: pass
-legacy_unchanged: V.34 (V.8): modulation 5, 26400 / 26400 bit/s; with HST offered modulation 5, 26400 / 26400 bit/s; data the same; connected at the same ms
+legacy_unchanged: V.34 (V.8): modulation 5, 31200 / 28800 bit/s; with HST offered modulation 5, 31200 / 28800 bit/s; data the same; connected at the same ms
   V.34 (V.8): the same modulation, rates and data: pass
   V.34 (V.8): sample for sample the same: pass
 legacy_unchanged: V.32bis (AA): modulation 6, 14400 / 14400 bit/s; with HST offered modulation 6, 14400 / 14400 bit/s; data the same; connected at the same ms
@@ -105,9 +105,9 @@ alaw: an A-law line, codes 6 / 450
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
-block_size 1: 5 events, in data 1 at 14400 / 450; 7104 octets to the caller, 896 to us, 0 wrong
-block_size 160: 5 events, in data 1 at 14400 / 450; 7104 octets to the caller, 896 to us, 0 wrong
-block_size 4000: 5 events, in data 1 at 14400 / 450; 7104 octets to the caller, 896 to us, 0 wrong
+block_size 1: 5 events, in data 1 at 14400 / 450; 8192 octets to the caller, 1024 to us, 0 wrong
+block_size 160: 5 events, in data 1 at 14400 / 450; 8192 octets to the caller, 1024 to us, 0 wrong
+block_size 4000: 5 events, in data 1 at 14400 / 450; 8192 octets to the caller, 1024 to us, 0 wrong
   in data at 14400 / 450, data intact: pass
   blocks of 1, 160 and 4000: the same samples, events and endpoint status: pass
 no_v8: V.32bis (AA): modulation 6, 14400 / 14400 bit/s; without V.8 modulation 6, 14400 / 14400 bit/s; data the same; answer tone cut short by the AA, with V.8 cut short by the AA
@@ -137,5 +137,5 @@ v8_nocommon: V.22 and V.21 offered, no HST, a CM of V.32 only: ended 1, end 7 (V
   V.22 and V.21 offered, no HST, a CM of V.32 only: V90M_END_NO_COMMON, never connected: pass
 v8_nocommon: V.22 and V.21 offered, HST not linked: ended 1, end 7 (V90M_END_NO_COMMON 7)
   V.22 and V.21 offered, HST not linked: V90M_END_NO_COMMON, never connected: pass
-v90m_get_status against the getters: 2982 moments, 0 off
+v90m_get_status against the getters: 3076 moments, 0 off
 test_answer_hst: 298 checks, 0 failures

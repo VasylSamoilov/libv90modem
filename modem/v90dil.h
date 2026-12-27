@@ -123,6 +123,7 @@ typedef struct {
     uint32_t sigma2_q8[6];          /* noise per interval, Table 1 units^2 Q8 (v90arx_mse_slot) */
     int      z_q4;                  /* least d / sigma, Q4 */
     int      max_tx_code;           /* INFO0d bits 33:37: maximum transmit power, Table 15 row */
+    uint32_t max_power;             /* a lower limit, Table 1 units^2; 0 = none */
     uint32_t rates;                 /* CP: Jd's mask, bit r = (r + 21) * 8000 / 6 bit/s; 0 = all */
     int      max_bps;               /* our ceiling, bit/s; 0 = none */
     int      max_k;                 /* CPt: the highest K to consider (<= 24); 0 = 24 */

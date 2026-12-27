@@ -98,7 +98,8 @@ typedef struct {
     int level;                      /* nominal transmit power: RMS in sample units */
     int law;                        /* codec between us and the line: 0 none, 1 mu-law, 2 A-law
                                        (what we send is quantised to its values, as v34dx does) */
-    int uinfo;                      /* INFO1a UINFO; 0 = 90 (even: a robbed bit leaves it alone) */
+    int uinfo;                      /* INFO1a UINFO; 0 = 90 (even: a robbed bit leaves it alone);
+                                       lowered to the power limit of the digital modem's INFO0d */
     int md_len;                     /* MD, 35 ms units; 0 = 22 (770 ms) */
     int echo_delay;                 /* samples from a sample handed out until its echo starts
                                        back (a driver's buffering), 0..V90A_MAX_ECHO_DELAY;
@@ -113,6 +114,8 @@ typedef struct {
                                        alone are the calls of before 0.9.0 */
     int slip_watch;                 /* 1: the downstream receiver's slip watch (v90arx_slip_watch;
                                        0.9.0, #61: V90M_OPT_V90_SLIP_REPAIR) */
+    int v34;                        /* 1: V.34 may be chosen in Phase 2 (9.2.2.1.9), when INFO1d
+                                       leaves no upstream or no PCM rate has fitted: V90A_V34 */
     int click_reneg;                /* 1: the receiver lost (a click), a renegotiation at the same
                                        rates and the hunt for Rd, not a retrain (sup90a.c,
                                        v90arx_hunt; 0.9.0, #29: V90M_OPT_CLICK_RENEG) */
@@ -125,6 +128,7 @@ typedef struct {
 #define V90A_Z_CPT  (20 * 16)       /* Phase 4's constellations: more margin still */
 #define V90A_SWR    V90ARX_SLIP_HIST        /* (v90a_t swr_*: as far back as a repair goes) */
 #define V90A_SWR_ON 0x8000u
+#define V90A_OX     1024            /* octets kept: more than the receiver is behind, and a power of two */
 
 typedef enum {
     V90A_P2,                        /* Phase 2 */
@@ -133,7 +137,8 @@ typedef enum {
     V90A_DATA,                      /* both directions carry data */
     V90A_RENEG,                     /* a rate renegotiation (data stopped) */
     V90A_ENDED,                     /* see error */
-    V90A_RETRAIN                    /* the 70 ms of silence that begin a retrain; Phase 2 next */
+    V90A_RETRAIN,                   /* the 70 ms of silence that begin a retrain; Phase 2 next */
+    V90A_V34                        /* INFO1a chose V.34: Phase 3 is the owner's (v90a_carry) */
 } v90a_state;
 
 #define V90A_MAX_RETRAINS 3         /* retrains without a minute of data mode between them */
@@ -152,14 +157,32 @@ enum {
     V90A_ERR_PHASE4,                /* no B1d within 15 s of INFO1a (9.4.2), or no MP / Ed */
     V90A_ERR_B1D,                   /* B1d decoded wrong */
     V90A_ERR_RATE,                  /* no downstream rate fits (we cleared down), or no upstream rate;
-                                       in a start-up, after one retrain */
+                                       in a start-up, after one retrain; after data mode, after
+                                       V90A_MAX_RETRAINS */
     V90A_ERR_CLEARDOWN,             /* the digital modem cleared down (MP with drn = 0) */
     V90A_ERR_HANGUP,                /* we cleared down (v90a_cleardown) */
-    V90A_ERR_CARRIER,               /* the downstream went away (or the digital modem retrained) */
+    V90A_ERR_CARRIER,               /* the downstream went away and our retrain found nothing */
     V90A_ERR_JP,                    /* V.92: no Jp after our Su, or no Jp' after our second Su-bar */
     V90A_ERR_CPD,                   /* V.92: a CPd our transmitter cannot use */
     V90A_ERR_RETRAINS               /* a retrain failed, or one more was due past the limit */
 };
+
+/* The data frame's place in the downstream, looked for again when samples
+ * were lost or doubled on the way: the six places a frame may begin at are
+ * decoded side by side, and HDLC tells the right one, which has never seven
+ * ones in a row but in an abort */
+typedef struct {
+    int32_t   clean;                /* bits since the last seven ones, FF_ARMED at most */
+    int32_t   n_own;                /* bits since the first of a few seven ones in our frames */
+    int16_t   hits_own, run_own;    /* seven ones among them; the ones in a row now */
+    int16_t   on;                   /* rounds left of a search, 0 none */
+    int16_t   skip;                 /* symbols until the places' decoders have settled */
+    uint8_t   u[6], p[6];           /* the last six symbols, by m % 6 */
+    int16_t   hits[6], run[6];      /* by place */
+    int32_t   n;                    /* bits counted in this round at each place */
+    uint8_t   st[6][8];             /* the decoders' states (v90adec_state) */
+    v90_scr_t dscr[6];
+} v90a_ff_t;
 
 typedef struct {
     v90a_cfg   cfg;
@@ -212,11 +235,11 @@ typedef struct {
     v90adec_t  dec; v90_scr_t dscr;
     uint8_t    fu[6], fp[6];
     uint8_t    mb[V90_MP_MAX_BITS + 8]; int mbn; seqhunt_t msh;
-    v90_mp_t   mp; int got_mp, got_mpa, after_mpa, got_ed;
+    v90_mp_t   mp; int got_mp, got_mpa, after_mp, got_ed;
     int        b1d_frames, b1d_bad, trn2d_frames, trn2d_bad, rd_frames, rd_pol, rd_units;
     int        rx_ready;
     uint8_t    dly[2][V90_MAX_D]; uint8_t dly_n[2]; int dly_cnt, dly_pos;   /* delivery, two frames late */
-    uint64_t   mse_ref;             /* the equaliser's input power at the start of data mode */
+    uint64_t   mse_ref;             /* the equaliser's input power data mode is due at */
     int32_t    bad_syms;
     /* ---- transmit ---- */
     v34mod_t   mod; v34_tmod_t tmod;
@@ -270,6 +293,8 @@ typedef struct {
     v92_filt_t encf;
     int32_t    b1_bits;
     uint32_t   t_su, t_jp, t_cpt, t_suvd;
+    uint64_t   off_e, off_p;        /* the DIL's symbols against the ones asked for: the errors' power and theirs */
+    int        off_n, off_run;
     /* ---- retrains, our renegotiation, the receiver's watch on itself ---- */
     tonedet_t  tone_b;              /* the digital modem's Tone B: its retrain */
     info0_t    info0d;              /* the first Phase 2's INFO0d (a retrain has none) */
@@ -277,7 +302,14 @@ typedef struct {
     int        retrains_ours;       /* ... of them, ours */
     int        rt_recent;           /* retrains lately: one forgotten per minute of data mode */
     int32_t    rt_clock;            /* data frames towards that minute */
-    int        rt_due;              /* at the end of this tick: 1 our retrain, 2 the digital modem's */
+    int        rt_due;              /* at the end of this tick: 1 our retrain, 2 the digital modem's,
+                                       3 ours, the downstream gone */
+    int        v34;                 /* no PCM rate fitted: V.34 in the next Phase 2 */
+    int        v34_n;               /* times that was so */
+    int8_t     back;                /* back from V.34 in this retrain: V.34 again if it fails */
+    int8_t     v34_only;            /* a return from V.34 brought no Sd: no V.90 any more */
+    int8_t     pcm_data;            /* this call has carried data in V.90 or V.92 */
+    int        gone;                /* the retrain is for a downstream gone (V90A_ERR_CARRIER if it fails) */
     int        rt_check;            /* ended in Phase 3 / 4 or a renegotiation: retrain */
     int        reneg_ours;          /* our renegotiation under way: 1 asked for, 2 for the line (down),
                                        3 for the line (up again), 4 the receiver lost (a click: CP
@@ -305,12 +337,38 @@ typedef struct {
     uint16_t   swr_k[V90A_SWR];
     supnote_t  note;                /* the decision taken last (the supervisor's records; kept
                                        through a retrain's v90a_init) */
+    /* ---- a downstream that arrives octet for octet (v90a_octet, v90a_down.c) ---- */
+    uint8_t    ox[V90A_OX];         /* the octets received, by now & (V90A_OX - 1) */
+    uint32_t   ox_at;               /* the clock (now) of the newest */
+    int32_t    ox_run;              /* octets in a row up to it */
+    int        clr;                 /* the DIL as octets: 0 not found yet, 1 found, equal so far,
+                                       2 the path is transparent, -1 it is not */
+    int        clr_no;              /* 1: not looked for (again) in this call */
+    int        clr_inv;             /* 1: every sign arrives inverted */
+    uint32_t   clr_off;             /* symbol m is the octet of clock m + clr_off */
+    int32_t    clr_n;               /* DIL symbols compared, all equal */
+    int        clr_seg;             /* one of the DIL-segment being received differs */
+    int32_t    clr_bad;             /* data mode: frames no encoder sends, leaking away */
+    v90a_ff_t  ff;                  /* data mode: the data frame's place after a slip (v90a_down.c) */
     v90arx_hunt_t rx_hunt;          /* (0.9.0, #29) the receiver's hunt for Rd (v90arx_hunt; at
                                        the end, every other field where it was) */
 } v90a_t;
 
 void    v90a_init(v90a_t *a, const v90a_cfg *cfg);
 int16_t v90a_tick(v90a_t *a, int16_t rx);
+/* The octet that the next v90a_tick's rx was decoded from, when the line is
+ * digital up to here. With an octet for every sample, one whole pass of the
+ * DIL is compared with the one asked for. Equal in every symbol, the path
+ * is transparent: from the end of the DIL each symbol is read from its
+ * octet, and CP asks for the points the power limit allows, whatever noise
+ * the receiver shows. Otherwise, or without octets, nothing changes. In data
+ * mode, data frames that the constellations cannot hold, for 100 ms net,
+ * end it: a retrain, and the receiver decides for the rest of the call. A
+ * slip the host reports (v90a_slip) ends it without one: the receiver, which
+ * has gone on learning, decides from there. */
+void    v90a_octet(v90a_t *a, uint8_t octet);
+/* 1: the downstream is read from the octets */
+static inline int v90a_transparent(const v90a_t *a) { return a->clr == 2; }
 /* The host's slip of the received stream (0.9.0, line E11): delta samples
  * inserted (> 0) or dropped (< 0) at the sample rel from the next one
  * given (0: the next; < 0: one already given). The PCM downstream's
@@ -330,6 +388,16 @@ int     v90a_cleardown(v90a_t *a);
 /* From data mode or a rate renegotiation: begin a retrain (9.5.2.1 /
  * 9.7.2.1). 0, or -1 (not that far, or V90A_MAX_RETRAINS reached). */
 int     v90a_retrain(v90a_t *a);
+/* What V.90 must know again when a call in V.34 (V90A_V34) retrains: "any
+ * subsequent retrains shall use Phase 2 of V.90" (9.2.2.1.9). v90a_resume
+ * begins with the 70 ms of silence of that retrain, already counted in
+ * retrains; v34 = 0 lets it choose V.90 again. */
+typedef struct {
+    info0_t info0d;
+    int     retrains, retrains_ours, renegs, rt_recent, had_data, v34, v34_n, back, v34_only, pcm_data;
+} v90a_carry_t;
+void    v90a_carry(const v90a_t *a, v90a_carry_t *c);
+void    v90a_resume(v90a_t *a, const v90a_cfg *cfg, const v90a_carry_t *c);
 /* From data mode: a rate renegotiation of ours (9.6.2.1 / 9.8.2.1), CP
  * designed anew on the noise of the digital modem's TRN2d. max_rx_bps > 0:
  * a new downstream ceiling (never above the configured one); 0: the ceiling

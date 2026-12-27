@@ -21,6 +21,8 @@
  *     through answer_retrain(): V.92 must come back with PCM upstream
  *   the answerer retrains with INFO0d in its Phase 2 (a digital modem that
  *     reads 9.7/V.92's "full Phase 2" so): we answer with INFO0a
+ *   our renegotiation after 8 samples of the downstream were doubled: the
+ *     data frames have moved, no Rd is found, and it gives way to a retrain
  * Then the limits: three retrains in a minute are allowed, a fourth refused,
  * and the receiver lost after them clears the call down (ORIG_END_RETRAIN,
  * the answerer told); a retrain that the answerer never answers ends the call
@@ -45,11 +47,11 @@ static int cleared_of(const answer_t *a)
 
 static vl_t L;
 
-enum { K_ANS_RETRAIN, K_OUR_RETRAIN, K_NOISE, K_LEVEL, K_PAD, K_RENEG, K_ANS_RENEG, K_WIPE, K_BURST, K_ANS_OWN, K_ANS_INFO0, K_N };
+enum { K_ANS_RETRAIN, K_OUR_RETRAIN, K_NOISE, K_LEVEL, K_PAD, K_RENEG, K_ANS_RENEG, K_WIPE, K_BURST, K_ANS_OWN, K_ANS_INFO0, K_SLIP, K_N };
 static const char *const kname[K_N] = {
     "the answerer retrains", "we retrain", "noise +15 dB", "level -10 dB", "a 6 dB pad put in",
     "we renegotiate, ceiling 40000", "the answerer renegotiates", "receiver wiped", "noise burst 300 ms",
-    "the answerer's own retrain", "answerer retrains with INFO0d"
+    "the answerer's own retrain", "answerer retrains with INFO0d", "we renegotiate, 8 doubled"
 };
 
 typedef struct {
@@ -100,12 +102,23 @@ static void line_gain(vl_t *l, double db)
 /* after an event at t0: wait until data has stopped (a retrain or a
  * renegotiation; or not at all) and moves both ways again; ms, or -1 */
 static int back_cev;    /* the stop a renegotiation of ours or the far end's: who began it (orig_reneg_cev, CEV_*), else 0 */
+/* samples with a modulation that is not the engine's in use: orig_t.modulation
+ * says which member of the union the API reads */
+static int misnamed;
+static void tick_named(vl_t *l)
+{
+    int m;
+    vl_tick(l);
+    m = l->org.modulation;
+    if (m && ((l->org.phase == ORIG_V34 && m != ORIG_MOD_V34) || (l->org.phase == ORIG_V90 && m != ORIG_MOD_V90 && m != ORIG_MOD_V92))) misnamed++;
+}
+
 static int32_t back(vl_t *l, int64_t t0, int limit_ms)
 {
     int stopped = 0;
     back_cev = 0;
     while (l->k < t0 + MS(limit_ms) && l->org.phase != ORIG_FAILED) {
-        vl_tick(l);
+        tick_named(l);
         /* as v90m_get_restarts reads it on the sample the data stops */
         if (!stopped && !orig_moving(&l->org) && l->org.phase == ORIG_V90 && l->org.e.v90.state == V90A_RENEG)
             back_cev = orig_reneg_cev(&l->org);
@@ -195,6 +208,7 @@ static void run(int v92, int kind, uint32_t seed, res_t *o)
         l->ch.nrms = n0;
         break;
     }
+    case K_SLIP: l->rx_dly = 8; CHECK_EQ_I(orig_renegotiate(&l->org, 40000), 0); break;
     default: break;
     }
     o->back_ms = back(l, t0, 30000);
@@ -272,6 +286,10 @@ static void cases(int v92)
             CHECK(o.back2_ms > 0);
             CHECK_EQ_I(o.fd2, 0);
             break;
+        case K_SLIP:
+            CHECK_EQ_I(o.rt_o, 1); CHECK_EQ_I(o.rt_ours, 1);
+            CHECK(o.back_ms < 11000);
+            break;
         case K_LEVEL: case K_PAD: case K_WIPE: case K_BURST:
             CHECK(o.rt_ours >= 1);                      /* ours: our receiver saw it */
             break;
@@ -293,9 +311,8 @@ static void cases(int v92)
  * words. Downstream none is lost or repeated, and no bit, at its Rd
  * (9.6.1.1 / 9.8.1.1: the frames before Rd are data, every one of them).
  * Upstream, across V.90's S: we send the mapping frame under way whole, and
- * the answerer delivers the frames its decoder still held but one, the
- * margin against an S found late (v34_rx_flush_before): exactly one mapping
- * frame is lost, nothing repeated or wrong. V.92's Ru (on a data frame
+ * the answerer delivers the frames its decoder still held
+ * (v34_rx_flush_before): nothing is lost, repeated or wrong. V.92's Ru (on a data frame
  * boundary, 9.8.2.1.1) cuts off what the caller's prefilter still held
  * (about dly samples: those frames never reach the far end), and the
  * answerer keeps a data frame of margin too: whole data frames are lost,
@@ -303,12 +320,10 @@ static void cases(int v92)
 static void words_reneg(int v92)
 {
     vl_t *l = &L;
-    int64_t t0, w0, lost0, brk0, u0, ulost0, ubrk0, ugap0, gap, K = 0, dly = 0, frame = 0;
+    int64_t t0, w0, lost0, brk0, u0, ulost0, ubrk0, ugap0, gap, K = 0, dly = 0;
     int32_t ms;
     CHECK(connect_w(l, v92, 80 + v92, 1));
-    /* the upstream's frame as it was when the data stopped */
     if (v92) { K = l->ans.u.v92.cpd.map.K; dly = l->ans.u.v92.dsn.dly; }
-    else frame = (int64_t)l->ans.p34.up_rate * 8 / l->ans.p34.cfg.sym_rate;
     w0 = l->wdown.words; lost0 = l->wdown.lost; brk0 = l->wdown.breaks;
     u0 = l->wup.words; ulost0 = l->wup.lost; ubrk0 = l->wup.breaks; ugap0 = l->wup.gap_bits;
     t0 = l->k;
@@ -330,12 +345,10 @@ static void words_reneg(int v92)
     CHECK(u0 > 1000);
     CHECK(l->wup.words - u0 > 1000);
     CHECK_EQ_I(l->wup.again, 0);
-    CHECK_EQ_I(l->wup.breaks - ubrk0, 1);
+    CHECK_EQ_I(l->wup.breaks - ubrk0, v92);
     if (!v92) {
-        /* one mapping frame (432 bits, 6 frames, were); at 3429 (0.9.0)
-         * the frames alternate between two sizes, frame and frame + 1 */
-        CHECK(gap >= frame - 1 && gap <= frame + (l->ans.p34.cfg.sym_rate == 3429));
-        CHECK(16 * (l->wup.lost - ulost0) >= gap && 16 * (l->wup.lost - ulost0) < gap + 32);
+        CHECK_EQ_I(gap, 0);
+        CHECK_EQ_I(l->wup.lost - ulost0, 0);
     } else {
         /* whole data frames, within the bound (672 bits, 14 frames, were) */
         printf("  V.92: %" PRId64 " data frames of %d bits lost, the bound %d (dly %d)\n", gap / K, (int)K,
@@ -394,13 +407,18 @@ static void limits(int v92)
 
 /* ---- the start-up ---- */
 
-/* the downstream lost once, for len ms from at ms into Phase 2 (ph 2) or 3 */
+/* the downstream lost once, for len ms from at ms into Phase 2 (ph 2) or 3,
+ * or after the answerer begins Ed and B1d (ph 4) */
 typedef struct { const char *what; int v92, ph, at, len, rt; uint32_t seed; } gap_t;
 
 static int in_p2(const vl_t *l) { return l->org.phase == ORIG_V90 && l->org.e.v90.state == V90A_P2; }
 static int in_p34(const vl_t *l)
 {
     return l->org.phase == ORIG_V90 && (l->org.e.v90.state == V90A_P3 || l->org.e.v90.state == V90A_P4);
+}
+static int in_b1(const vl_t *l)
+{
+    return in_p34(l) && (l->ans.phase == ANS_P3X ? l->ans.u.v92.state == V92D_ED : l->ans.p34.state == P34_ED);
 }
 
 static void gap(const gap_t *g)
@@ -411,7 +429,7 @@ static void gap(const gap_t *g)
     line(&c, g->v92, g->seed);
     vl_init(l, &c);
     while (l->k < MS(60000) && !both(l) && l->org.phase != ORIG_FAILED) {
-        if (t0 < 0 && (g->ph == 2 ? in_p2(l) : in_p34(l))) t0 = l->k;
+        if (t0 < 0 && (g->ph == 2 ? in_p2(l) : g->ph == 4 ? in_b1(l) : in_p34(l))) t0 = l->k;
         l->dmute = t0 >= 0 && l->k >= t0 + MS(g->at) && l->k < t0 + MS(g->at + g->len);
         vl_tick(l);
     }
@@ -444,7 +462,7 @@ static void hopeless(int v92, int kind, double noise, int err, int rt, int ans_e
     int64_t t0 = -1, tv = -1;
     int ms;
     line(&c, v92, 1);
-    if (kind == K_S_NORATE) c.noise_dbm0 = noise;
+    if (kind == K_S_NORATE) { c.noise_dbm0 = noise; c.caller_no_v34 = 1; }
     vl_init(l, &c);
     while (l->k < MS(90000) && !both(l) && l->org.phase != ORIG_FAILED) {
         if (tv < 0 && l->org.phase == ORIG_V90) tv = l->k;
@@ -472,18 +490,20 @@ static void hopeless(int v92, int kind, double noise, int err, int rt, int ans_e
 }
 
 /* Connected, and the noise up by 30 dB as a retrain of ours begins, or on
- * the TRN2d of a renegotiation of ours, so that no rate fits any more: the far end is told (9.7, 9.11),
- * and the end is the retrain's or the connection's, not our cleardown */
-static void no_rate(int v92, int reneg, int end)
+ * the TRN2d of a renegotiation of ours, for good, so that no rate fits any
+ * more: every retrain left is tried, then the far end is told (9.7, 9.11),
+ * and the end is the retrain's, not our cleardown */
+static void no_rate(int v92, int reneg)
 {
     vl_t *l = &L;
     int64_t t0;
     int told = 0, up = 0;
     CHECK(connect(l, v92, 1));
+    l->org.e.v90.cfg.v34 = 0;
     t0 = l->k;
     if (reneg) CHECK_EQ_I(orig_renegotiate(&l->org, 0), 0);
     else CHECK_EQ_I(orig_retrain(&l->org), 0);
-    while (l->k < t0 + MS(20000) && l->org.phase != ORIG_FAILED) {
+    while (l->k < t0 + MS(60000) && l->org.phase != ORIG_FAILED) {
         const v90a_t *a = &l->org.e.v90;
         if (!up && (!reneg || (a->state == V90A_RENEG && !a->cp_ready && a->trn2d_syms > 0 && a->trn2d_syms < 100))) {
             l->ch.nrms *= pow(10, 30 / 20.0);
@@ -493,14 +513,151 @@ static void no_rate(int v92, int reneg, int end)
         told |= a->clearing;
     }
     CHECK_EQ_I(up, 1);
-    printf("  %s connected, no rate fits in a %s: end %d after %d ms, error %d, cleared down %d\n", v92 ? "V.92" : "V.90",
-           reneg ? "renegotiation" : "retrain", l->org.end, (int)((l->k - t0) / 8), l->org.e.v90.error, told);
+    printf("  %s connected, no rate fits in a %s: end %d after %d ms, error %d, retrains %d, cleared down %d\n", v92 ? "V.92" : "V.90",
+           reneg ? "renegotiation" : "retrain", l->org.end, (int)((l->k - t0) / 8), l->org.e.v90.error, orig_retrains(&l->org), told);
     run_ms(l, 1500);
     CHECK_EQ_I(l->org.phase, ORIG_FAILED);
-    CHECK_EQ_I(l->org.end, end);
+    CHECK_EQ_I(l->org.end, ORIG_END_RETRAIN);
     CHECK_EQ_I(l->org.e.v90.error, V90A_ERR_RATE);
+    CHECK_EQ_I(orig_retrains(&l->org), V90A_MAX_RETRAINS);
     CHECK_EQ_I(told, 1);
     CHECK_EQ_I(answer_end(&l->ans), ANS_END_CLEARDOWN_FAR);
+}
+
+/* The same with V.34 allowed (9.2.2.1.9/V.90): the retrain's INFO1a chooses
+ * it and the call goes on; a retrain within the minute stays in V.34, one
+ * after it, on a line grown quiet, goes back to V.90 by itself */
+static void to_v34(int v92, int reneg, int start)
+{
+    vl_t *l = &L;
+    int64_t t0 = 0, bd, fd, bu, fu;
+    int32_t ms;
+    int mod = v92 ? ORIG_MOD_V92 : ORIG_MOD_V90;
+    misnamed = 0;
+    if (start) {
+        vl_cfg c;
+        line(&c, v92, 1); c.noise_dbm0 = -42;
+        vl_init(l, &c);
+    } else {
+        CHECK(connect(l, v92, 1));
+        CHECK_EQ_I(l->org.modulation, mod);
+        l->ch.nrms *= pow(10, 30 / 20.0);
+        CHECK_EQ_I(reneg ? orig_renegotiate(&l->org, 0) : orig_retrain(&l->org), 0);
+        t0 = l->k;
+    }
+    while (l->k < t0 + MS(60000) && !(both(l) && l->org.modulation == ORIG_MOD_V34) && l->org.phase != ORIG_FAILED) tick_named(l);
+    ms = (int32_t)((l->k - t0) / 8);
+    count(l, &bd, &fd, &bu, &fu);
+    printf("  %s, no PCM rate fits in a %s: V.34 %d/%d after %d ms, retrains %d, bits %d/%d, failures %d/%d\n", v92 ? "V.92" : "V.90",
+           start ? "start-up" : reneg ? "renegotiation" : "retrain", l->org.rx_bitrate, l->org.bitrate, (int)ms, orig_retrains(&l->org),
+           (int)bd, (int)bu, (int)fd, (int)fu);
+    CHECK_EQ_I(l->org.phase, ORIG_V34); CHECK(both(l)); CHECK_EQ_I(l->org.modulation, ORIG_MOD_V34);
+    CHECK(bd > 0 && bu > 0); CHECK_EQ_I(fd, 0); CHECK_EQ_I(fu, 0);
+    if (l->org.phase != ORIG_V34) return;
+    CHECK_EQ_I(orig_retrain(&l->org), 0);
+    t0 = l->k; ms = back(l, t0, 40000);
+    printf("    a retrain at once: %s after %d ms\n", l->org.modulation == ORIG_MOD_V34 ? "V.34" : "V.90 or V.92", (int)ms);
+    CHECK(ms > 0); CHECK_EQ_I(l->org.modulation, ORIG_MOD_V34); CHECK_EQ_I(misnamed, 0);
+    if (l->org.phase != ORIG_V34) return;
+    l->ch.nrms *= pow(10, -33 / 20.0);
+    if (reneg || start) return;
+    /* (V.34 may first go up a rate, which stops the data too) */
+    t0 = l->k;
+    do ms = back(l, t0, 150000); while (ms > 0 && l->org.modulation == ORIG_MOD_V34);
+    count(l, &bd, &fd, &bu, &fu);
+    printf("    the line quiet again: %s %d/%d after %d ms, failures %d/%d\n",
+           l->org.modulation != ORIG_MOD_V34 ? "V.90 or V.92" : "V.34", l->org.rx_bitrate, l->org.bitrate, (int)ms, (int)fd, (int)fu);
+    /* (V.90 also after V.92: two start-ups that failed withdraw the PCM upstream, v92_again) */
+    CHECK(ms > 0); CHECK(l->org.modulation == mod || l->org.modulation == ORIG_MOD_V90); CHECK_EQ_I(fd, 0); CHECK_EQ_I(fu, 0);
+    CHECK_EQ_I(misnamed, 0);
+}
+
+/* The noise up in data mode, V.34, the noise gone, and a digital modem that
+ * does not go back to V.90: after Phase 2 nothing comes from it. The call
+ * goes on in V.34 at a better rate, and V.90 is not tried again */
+static void no_way_back(int v92)
+{
+    vl_t *l = &L;
+    double pulse[sizeof l->ch.pulse / sizeof l->ch.pulse[0]];
+    int64_t t0, bd, fd, bu, fu;
+    int low, tries = 0, was = 0, off = 0;
+    CHECK(connect(l, v92, 1));
+    l->ch.nrms *= pow(10, 30 / 20.0);
+    CHECK_EQ_I(orig_retrain(&l->org), 0);
+    t0 = l->k;
+    while (l->k < t0 + MS(60000) && !(both(l) && l->org.modulation == ORIG_MOD_V34) && l->org.phase != ORIG_FAILED) vl_tick(l);
+    CHECK_EQ_I(l->org.phase, ORIG_V34);
+    if (l->org.phase != ORIG_V34) return;
+    low = l->org.rx_bitrate;
+    l->ch.nrms *= pow(10, -30 / 20.0);
+    memcpy(pulse, l->ch.pulse, sizeof pulse);
+    t0 = l->k;
+    while (l->k < t0 + MS(100000) && l->org.phase != ORIG_FAILED) {
+        int p3 = l->org.phase == ORIG_V90 && l->org.e.v90.state == V90A_P3;
+        if (p3 != off) {
+            if (p3) memset(l->ch.pulse, 0, sizeof l->ch.pulse); else memcpy(l->ch.pulse, pulse, sizeof pulse);
+            off = p3;
+        }
+        if (p3 && !was) tries++;
+        was = p3;
+        vl_tick(l);
+    }
+    count(l, &bd, &fd, &bu, &fu);
+    printf("  %s, noise, V.34 at %d; quiet, no Sd in the return: %s %d/%d, tries of V.90 %d, retrains %d, failures %d/%d\n", v92 ? "V.92" : "V.90",
+           low, l->org.phase == ORIG_V34 ? "V.34" : "not V.34", l->org.rx_bitrate, l->org.bitrate, tries, orig_retrains(&l->org), (int)fd, (int)fu);
+    CHECK_EQ_I(l->org.phase, ORIG_V34); CHECK(both(l)); CHECK(l->org.rx_bitrate > low);
+    CHECK_EQ_I(tries, 1); CHECK_EQ_I(fd, 0); CHECK_EQ_I(fu, 0);
+}
+
+/* A line that carries V.34 below 28800 and never a PCM rate: V.90 is tried
+ * three times in the call, the fourth would come after some 940 s */
+static void bad_for_good(void)
+{
+    vl_t *l = &L;
+    int64_t t0;
+    int stops = 0, was = 1;
+    CHECK(connect(l, 0, 1));
+    l->ch.nrms *= pow(10, 30 / 20.0);
+    CHECK_EQ_I(orig_retrain(&l->org), 0);
+    t0 = l->k;
+    while (l->k < t0 + MS(60000) && !(both(l) && l->org.modulation == ORIG_MOD_V34) && l->org.phase != ORIG_FAILED) vl_tick(l);
+    CHECK_EQ_I(l->org.phase, ORIG_V34);
+    t0 = l->k;
+    while (l->k < t0 + MS(1000000) && l->org.phase != ORIG_FAILED) {
+        int up;
+        vl_tick(l); up = both(l);
+        if (was && !up) stops++;
+        was = up;
+    }
+    printf("  V.90, noise for good, 1000 s in V.34 at %d: %d interruptions, end %d\n", l->org.rx_bitrate, stops, l->org.end);
+    CHECK_EQ_I(l->org.phase, ORIG_V34); CHECK(both(l)); CHECK_EQ_I(stops, 3);
+}
+
+/* Data moving, and the noise up by db dB for ms milliseconds: the receiver is lost, and
+ * the retrain measures the line while it is still bad, so that no rate fits.
+ * The line is good again after that: another retrain finds it so */
+static void noise_in_data(int v92, int db, int ms)
+{
+    vl_t *l = &L;
+    int64_t t0, bd, fd, bu, fu;
+    double n0;
+    int stopped = 0;
+    CHECK(connect(l, v92, 1));
+    t0 = l->k; n0 = l->ch.nrms;
+    l->ch.nrms *= pow(10, db / 20.0);
+    while (l->k < t0 + MS(60000) && l->org.phase != ORIG_FAILED && !(stopped && both(l))) {
+        if (l->k == t0 + MS(ms)) l->ch.nrms = n0;
+        vl_tick(l);
+        if (!both(l)) stopped = 1;
+    }
+    printf("  %s connected, noise +%d dB for %d ms: %s after %d ms, end %d, error %d, retrains %d\n", v92 ? "V.92" : "V.90", db, ms,
+           both(l) ? "data" : "no data", (int)((l->k - t0) / 8), l->org.end, l->org.e.v90.error, orig_retrains(&l->org));
+    CHECK(stopped && both(l));
+    CHECK_EQ_I(orig_retrains(&l->org), 2);
+    count(l, &bd, &fd, &bu, &fu);
+    CHECK(both(l));
+    CHECK(bd > 0 && bu > 0);
+    CHECK_EQ_I(fd, 0); CHECK_EQ_I(fu, 0);
 }
 
 /* our INFO1a lost once, at a round trip of 0 and 400 ms: the caller finds
@@ -526,6 +683,43 @@ static void lost_info1a(int v92)
     }
 }
 
+/* V.34 alone, noise (+db dB) from before the start-up to 5 s into data, or
+ * swinging by 6 dB about that for good (every 120 s): the receive rate goes
+ * up on the line grown quiet, and up and down a few times only on the other */
+static void v34_noise(int db, int swing)
+{
+    vl_t *l = &L;
+    vl_cfg c;
+    orig_cfg oc;
+    int64_t t0;
+    double n0, u0;
+    int first, stops = 0, was = 1;
+    line(&c, 0, 1); vl_init(l, &c);
+    oc = l->org.cfg; oc.modes &= ~(unsigned)ORIG_MODE_V90; orig_init(&l->org, &oc);
+    n0 = l->ch.nrms; u0 = l->up_nrms;
+    l->ch.nrms = n0 * pow(10, db / 20.0); l->up_nrms = u0 * pow(10, db / 20.0);
+    while (l->k < MS(40000) && !both(l) && l->org.phase != ORIG_FAILED) vl_tick(l);
+    CHECK_EQ_I(l->org.phase, ORIG_V34); CHECK(both(l));
+    if (!both(l)) return;
+    first = l->org.rx_bitrate; t0 = l->k;
+    while (l->k < t0 + MS(swing ? 600000 : 20000) && l->org.phase != ORIG_FAILED) {
+        int up;
+        if (!swing && l->k == t0 + MS(5000)) { l->ch.nrms = n0; l->up_nrms = u0; }
+        if (swing && l->k % 800 == 0) {
+            double g = pow(10, (db + 6 * cos(2 * 3.14159265358979 * (double)(l->k - t0) / MS(120000))) / 20.0);
+            l->ch.nrms = n0 * g; l->up_nrms = u0 * g;
+        }
+        vl_tick(l); up = both(l);
+        if (was && !up) stops++;
+        was = up;
+    }
+    printf("  V.34, noise +%d dB %s: %d received at first, then %d; %d interruptions, retrains %d\n", db, swing ? "swinging by 6 dB" : "until 5 s into data",
+           first, l->org.rx_bitrate, stops, orig_retrains(&l->org));
+    CHECK_EQ_I(l->org.phase, ORIG_V34);
+    CHECK(stops <= 30);
+    if (!swing) { CHECK(both(l)); CHECK(l->org.rx_bitrate >= first + 7200); CHECK(stops <= 3); CHECK_EQ_I(orig_retrains(&l->org), 0); }
+}
+
 static void startup(int v92)
 {
     static const gap_t G[] = {
@@ -534,14 +728,15 @@ static void startup(int v92)
         { "Sd", 0, 3, 500, 2000, 1, 1 },
         { "TRN1d", 0, 3, 1600, 100, 1, 1 },
         { "the DIL", 0, 3, 2800, 100, 1, 1 },
-        { "B1d", 0, 3, 4800, 100, 1, 1 },
+        { "B1d", 0, 4, 0, 100, 1, 1 },
         { "Phase 2, the reversal before L1", 1, 2, 1050, 60, 0, 1 },
         { "Phase 2, INFO1d", 1, 2, 1650, 60, 0, 1 },
         { "Sd", 1, 3, 1000, 100, 1, 1 },
         { "the DIL", 1, 3, 2200, 100, 1, 1 },
-        { "B1d", 1, 3, 5900, 100, 1, 5 },
+        { "B1d", 1, 4, 20, 100, 1, 5 },
+        /* Jd: the start-up goes on */
+        { "Jd", 0, 3, 2400, 100, 0, 1 },
         /* Jd and the DIL's end: no rate fits what was measured, the first time */
-        { "Jd (no rate from it)", 0, 3, 2400, 100, 1, 1 },
         { "the DIL (no rate from it)", 0, 3, 3300, 100, 1, 1 },
         { "Jd (no rate from it)", 1, 3, 1300, 100, 1, 1 },
         { "the DIL (no rate from it)", 1, 3, 2500, 100, 1, 1 } };
@@ -552,8 +747,13 @@ static void startup(int v92)
     /* (-42: found on the DIL, CPt; -45: on TRN2d, CP, where the far end is told) */
     hopeless(v92, K_S_NORATE, -42, V90A_ERR_RATE, 1, -1, 7000, 13000);
     hopeless(v92, K_S_NORATE, -45, V90A_ERR_RATE, 1, ANS_END_CLEARDOWN_FAR, 7000, 13000);
-    no_rate(v92, 0, ORIG_END_RETRAIN);
-    no_rate(v92, 1, ORIG_END_LOST);
+    no_rate(v92, 0);
+    no_rate(v92, 1);
+    to_v34(v92, 0, 0);
+    to_v34(v92, 1, 0);
+    to_v34(v92, 0, 1);
+    no_way_back(v92);
+    if (!v92) { bad_for_good(); v34_noise(30, 0); v34_noise(36, 0); v34_noise(30, 1); }
     hopeless(v92, K_S_GONE, 0, V90A_ERR_PHASE2, 1, -1, 10000, 13000);
     hopeless(v92, K_S_DEAF, 0, V90A_ERR_SD, V90A_MAX_RETRAINS, -1, 17000, 22000);
     hopeless(v92, K_S_FAR, 0, V90A_ERR_RETRAINS, V90A_MAX_RETRAINS, -1, 10000, 20000);
@@ -562,8 +762,12 @@ static void startup(int v92)
 int main(void)
 {
     cases(0);
+    noise_in_data(0, 30, 6200);     /* found on TRN2d, CP */
+    noise_in_data(0, 36, 5000);     /* found on the DIL, CPt */
 #ifndef TEST_SHORT
     cases(1);
+    noise_in_data(1, 30, 6200);     /* found on TRN2d, CP */
+    noise_in_data(1, 36, 5000);     /* found on the DIL, CPt */
 #endif
     words_reneg(0);
 #ifndef TEST_SHORT

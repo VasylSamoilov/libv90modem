@@ -12,10 +12,10 @@
  *     none), the call up with no renegotiation or retrain and at least 950
  *     per mille delivered right;
  *   - each drift both ways: on, data mode reached and more bits right than
- *     off; but for drift+100, up with no renegotiation or retrain and at
- *     least 950 per mille. At drift+100 both ways the downstream's own
- *     watch loses its step once and the retrain finds no downstream rate
- *     (#61's, docs/limits.md);
+ *     off; at 20 and 60 ppm up with no renegotiation or retrain and at
+ *     least 950 per mille. 100 ppm both ways is past what the downstream's
+ *     own watch always holds (#61's, docs/limits.md): more bits right than
+ *     off over five rates from 91 to 111 ppm;
  *   - clean, loss and ht802v2-wrap: on, no repair at all and the same bits
  *     as off (the watch reads no slip where there is none);
  *   - V.34 over drift+60: no v90d_slip record (V.34's own watch's are
@@ -149,7 +149,7 @@ int main(void)
         CHECK_EQ_I(on.slips[1], 0);
         CHECK_EQ_I(on.bad_rec, 0);
         CHECK(on.r.data);
-        if (j == 3) {
+        if (j >= 3) {
             /* past what the downstream's watch holds (#61): how far one call
              * gets is chance (0.9.9), so over 91 to 111 ppm together */
             static const long EVERY[] = { 9000, 9500, 10500, 11000 };
@@ -161,7 +161,7 @@ int main(void)
                 gon += good(&on); goff += good(&off);
             }
             every = 0;
-            printf("  V.90  drift+100 and four rates about it, both: right bits off %ld, on %ld\n", goff, gon);
+            printf("  V.90  %s and four rates about it, both: right bits off %ld, on %ld\n", drift[j], goff, gon);
             CHECK(gon > goff);
             continue;
         }

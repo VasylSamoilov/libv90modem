@@ -1,11 +1,11 @@
-  V.90: 49333 bit/s down, 31200 up; after the clocks' wrap 147963 / 93621 bits, 0 / 0 wrong
+  V.90: 48000 bit/s down, 33600 up; after the clocks' wrap 143964 / 100822 bits, 0 / 0 wrong
   V.90: the answerer's symbol count 2286
-  V.90 renegotiated: 40000 bit/s down, 31200 up; 79980 / 62390 bits, 0 / 0 wrong; renegotiations 1, retrains 0
-  V.92: 49333 bit/s down, 34666 up; after the clocks' wrap 148000 / 103948 bits, 0 / 0 wrong
+  V.90 renegotiated: 40000 bit/s down, 33600 up; 79980 / 67189 bits, 0 / 0 wrong; renegotiations 1, retrains 0
+  V.92: 50666 bit/s down, 36000 up; after the clocks' wrap 152000 / 107946 bits, 0 / 0 wrong
   V.92 renegotiated: 40000 bit/s down, 37333 up; 80010 / 74648 bits, 0 / 0 wrong; renegotiations 1, retrains 0
   x2: 32000 bit/s down, 24000 up; after the clocks' wrap 96000 / 72000 bits, 0 / 0 wrong
   K56flex: 56000 bit/s down, 28800 up; after the clocks' wrap 168000 / 86400 bits, 0 / 0 wrong
-  V.34: 28800 bit/s down, 28800 up; after the clocks' wrap 86400 / 86400 bits, 0 / 0 wrong
+  V.34: 31200 bit/s down, 31200 up; after the clocks' wrap 93600 / 93600 bits, 0 / 0 wrong
   V.22bis: 2400 bit/s; after the clocks' wrap 7200 / 7200 bits, 0 / 0 wrong
   HST: 14400 bit/s forward, 450 back; after the clocks' wrap 896 / 128 octets, 0 wrong
 clock: 102 checks, 0 failures

@@ -73,14 +73,19 @@
  * second, and back within 0.1 dB a second after the burst. (A clean line,
  * test/api/test_slips.c over the packet bearer: TRN1d measures 0 and data
  * mode 24 to 39, the codec's own steps; SUP92_NOISE_FLOOR stands in for
- * the start-up's noise under it.) So: once dn_noise has been within
- * SUP92_ROOM (5/4, 1 dB) of the start-up's noise at every check (one a
+ * the start-up's noise under it.) What the design in use allowed for beside
+ * the noise (v92_dsn_left: the residual interference and the error of its
+ * channel estimate) is added to that figure: a design made in a burst has a
+ * poor estimate, whose error stays in the decisions afterwards. So: once
+ * dn_noise has been within SUP92_ROOM (5/4, 1 dB) of the sum at every check (one a
  * 1.024 s) for SUP92_GRACE_S since our last move of the rate (doubled per
  * drop cause, below), a renegotiation of ours whose design has the rate
  * before our drops as its ceiling and the start-up's noise, as the
  * caller's renegotiations have (v92_p34d.c design_start, V92D_OURS_UP;
  * dn_noise carries the residual interference the design adds again by
- * itself, and designed on it RMS 80's 32000 came back as 30666). A line
+ * itself, and designed on it RMS 80's 32000 came back as 30666), on an
+ * estimate that has had as much of TRN2u as the start-up's (RAISE_REFINE,
+ * v92_p34d.c; with a drop's 600 symbols its error has not settled). A line
  * that has really got worse reads over the start-up's noise and is not
  * raised at all. The room has to hold for the whole grace, not only be
  * there at its end: bursts that come back before the grace has run (every
@@ -95,9 +100,8 @@
  * a raise that held for SUP92_JUDGE_S halves it again. A raise that comes
  * back short of the rate dropped from by a drop's step (4000) or more
  * doubles it too, and is tried once more after it (a renegotiation's
- * design comes out a step either side of the start-up's on the same line:
- * RMS 80 gives 30666 or 32000, by when it is asked for); short by less, it
- * is left there: the second renegotiation for 1333 bit/s cost RMS 80 7 %
+ * design comes out a step either side of the start-up's on the same line);
+ * short by less, it is left there: a second one for 1333 bit/s cost RMS 80 7 %
  * of its bits over 50 s, and over the bearer's audiocodes profile one that
  * met a jitter spike stalled the data for 20 s. One turned down leaves
  * nothing more to ask for (the design has measured the line): only another

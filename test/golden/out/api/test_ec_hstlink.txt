@@ -5,5 +5,5 @@ relink_after_reset: linked 1; ec reset 1; v90m_reset 0; linked again 1; ec reset
 role_change: reset to calling while linked: start-stop 3000 ms later; after the destroy, 8 s the same as a fresh caller's
 lifetimes: modem first: endpoint linked 0; ticked after: start-stop at 3000 ms; new modem: linked 1 (bit 1, 0 after the endpoint's destroy); reset with MNP on: linked 0, start-stop at 3000 ms; second endpoint: first 0, second 1, bit 1 after the first's destroy, second 0 after the modem's; modem reset: endpoint 0, bit 0
 hst_offered_now: V.22bis caller with MNP: CONNECTED at 3978 / 3978 ms, protocol 2 / 2, our samples the same
-info_lr: an LR-path HST call: via 1, theirs 0x01 / 0x7C f1 -1, ours 0x01 / 0x7C f1 -1, trigger 0 (7119 ms)
+info_lr: an LR-path HST call: via 1, theirs 0x07 / 0x7C f1 -1, ours 0x07 / 0x7C f1 -1, trigger 0 (6415 ms)
 test_ec_hstlink: 124 checks, 0 failures

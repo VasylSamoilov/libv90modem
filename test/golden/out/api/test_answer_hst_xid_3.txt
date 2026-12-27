@@ -5,9 +5,9 @@ v32bis_xid: modulation 6 at 14400; the caller read a set 0, its V.42 state 6; LA
   no set back; LAPM at V.32bis: pass
 nov8_hst_same: off: 5 events, via 1, 4096 / 960 octets; on: 5 events, via 1, 4096 / 960 octets; the same
   0.7's caller: the same samples, events and endpoint status, via LR both times: pass
-block_size 1: 7 events; 3520 octets to the caller, 256 to us, 0 wrong
-block_size 160: 7 events; 3520 octets to the caller, 256 to us, 0 wrong
-block_size 4000: 7 events; 3520 octets to the caller, 256 to us, 0 wrong
+block_size 1: 8 events; 3648 octets to the caller, 256 to us, 0 wrong
+block_size 160: 8 events; 3648 octets to the caller, 256 to us, 0 wrong
+block_size 4000: 8 events; 3648 octets to the caller, 256 to us, 0 wrong
   HST data, intact: pass
   blocks of 1, 160 and 4000: the same samples, events and endpoint status: pass
-test_answer_hst_xid: 54 checks, 0 failures
+test_answer_hst_xid: 57 checks, 0 failures

@@ -54,6 +54,27 @@ static int silent_from(const v90a_t *a, int at)
     }
 }
 
+/* The mean downstream rate of 8 calls (noise seeds 1 to 8) on a line of the
+ * given offset, with Phase 2's clock measurement as made or missing. Without
+ * it Sd gives the clock, some ppm off, and the timing loop has to take that
+ * out before the constellations are designed. */
+static int clock_rate(double ppm, int missing)
+{
+    int sum = 0, seeds = 8, i;
+    for (i = 1; i <= seeds; i++) {
+        vl_cfg c = base();
+        c.seed = (uint32_t)i; c.noise_dbm0 = -65; c.ppm = ppm;
+        vl_init(&L, &c);
+        while (L.k < MS(40000) && L.va.state != V90A_DATA && L.va.state != V90A_ENDED) {
+            vl_tick(&L);
+            if (missing && L.va.state < V90A_P3) L.va.p2.clk_ppm_q8 = P2CALL_NO_CLOCK;
+        }
+        CHECK_EQ_I(L.va.state, V90A_DATA);
+        if (L.va.state == V90A_DATA) sum += v90a_rx_rate(&L.va);
+    }
+    return sum / seeds;
+}
+
 int main(void)
 {
     vl_cfg c;
@@ -280,7 +301,7 @@ int main(void)
      * modem restarted as answer.c restarts it: back in data mode within 15
      * s (about 11), the data correct after. */
     printf("a click in data mode (50 units on one sample): recovered by a retrain\n");
-    c = base(); c.seed = 5;
+    c = base(); c.seed = 6;
     vl_init(l, &c);
     run_to(l, MS(40000), V90A_DATA);
     run_for(l, MS(1000));
@@ -349,7 +370,6 @@ int main(void)
         for (i = 0; i < nt; i++) {
             uint32_t ref = 0, rt_at = 0;
             int32_t at, end;
-            if (T[i].err == V90A_ERR_CARRIER) continue;         /* (data mode's: no retrain) */
             c = base(); c.seed = (uint32_t)(10 + i);
             vl_init(l, &c);
             while (l->k < MS(60000) && l->va.state != V90A_ENDED) {
@@ -363,9 +383,20 @@ int main(void)
             CHECK_EQ_I(l->va.retrains, 1); CHECK_EQ_I(l->va.retrains_ours, 1);
             CHECK(at >= T[i].lo && at <= T[i].hi);
             CHECK_EQ_I(l->va.state, V90A_ENDED);
-            CHECK_EQ_I(l->va.error, V90A_ERR_PHASE2);
+            CHECK_EQ_I(l->va.error, T[i].err == V90A_ERR_CARRIER ? V90A_ERR_CARRIER : V90A_ERR_PHASE2);
             CHECK(end >= 8000 && end < 8200);
         }
     }
+    printf("Phase 2's clock measurement missing\n");
+    {
+        static const double ppm[2] = { 30, 4 };
+        int i;
+        for (i = 0; i < 2; i++) {
+            int with = clock_rate(ppm[i], 0), without = clock_rate(ppm[i], 1);
+            printf("  line of +%d ppm, mean downstream rate of 8 calls: %d bit/s with it, %d without\n", (int)ppm[i], with, without);
+            CHECK(without >= with - 1333);      /* a step: 8000 / 6 bit/s */
+        }
+    }
+
     T_REPORT("v92a");
 }

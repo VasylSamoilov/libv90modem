@@ -1,23 +1,25 @@
+  Bell 103 alone: up after 5540 ms
+  Bell 103 alone, at once: up after 270 ms
   V.22bis through the API: 2 events; the answerers in blocks of 80 and of 1 sent the same samples
 ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after CONNECT gets LAPM
   API caller to API answerer: caller 1 V.22bis 2400 bit/s (V.8 1), answerer 1 V.22bis; caller got "from the answerer", answerer got "from the caller"
   V.32bis: caller 1 V.32bis 14400/14400 bit/s (V.8 1), answerer 1 V.32bis; SNR 52.2 dB, round trip 3 samples; caller got "from the answerer", answerer got "from the caller"
   V.32bis retrain asked for by the caller: stopped 1, moving again 1, retrains 1; answerer got "again"
-  V.34: caller 1 V.34 31200/31200 bit/s (V.8 1), answerer 1 V.34 31200/31200; SNR 37.3 dB, round trip 3 samples; caller got "from the answerer", answerer got "from the caller"
+  V.34: caller 1 V.34 33600/33600 bit/s (V.8 1), answerer 1 V.34 33600/33600; SNR 37.3 dB, round trip 3 samples; caller got "from the answerer", answerer got "from the caller"
   V.34 retrain asked for by the caller: stopped 1, moving again 1, retrains 1; answerer got "again"
   V.34 cleardown by the caller: caller end 4, answerer end 3; caller events 6 (last 5)
-  kept after the end: caller SNR 373 rtd 2 (in data 373, 3); answerer SNR 377 rtd 2 (366, 2)
-  V.90: caller 1 V.90 31200/52000 bit/s (V.8 1), answerer 1 V.90 52000/31200; SNR 60.0 dB, round trip 2 samples; caller got "from the answerer", answerer got "from the caller"
-  V.90 retrain asked for by the caller: moving again after 6753 ms, retrains 1 (answerer: 0), 31200/52000 bit/s
+  kept after the end: caller SNR 386 rtd 2 (in data 373, 3); answerer SNR 370 rtd 2 (381, 2)
+  V.90: caller 1 V.90 33600/56000 bit/s (V.8 1), answerer 1 V.90 56000/33600; SNR 60.0 dB, round trip 2 samples; caller got "from the answerer", answerer got "from the caller"
+  V.90 retrain asked for by the caller: moving again after 6812 ms, retrains 1 (answerer: 0), 33600/56000 bit/s
   V.90 cleardown by the caller: caller end 4, answerer end 3
-  kept after the end: caller SNR 600 rtd 2 (in data 600, 2); answerer SNR 377 rtd 2 (373, 2)
+  kept after the end: caller SNR 600 rtd 2 (in data 600, 2); answerer SNR 373 rtd 2 (386, 2)
   V.90 retrain never answered: caller end 8 after 8070 ms, last event 5
-  V.92: caller 1 V.92 38666/52000 bit/s (V.8 1), answerer 1 V.92 52000/38666; SNR 60.0 dB, round trip 2 samples; caller got "from the answerer", answerer got "from the caller"
-  V.92 retrain asked for by the caller: moving again after 9662 ms, retrains 1 (answerer: 0), 38666/52000 bit/s
+  V.92: caller 1 V.92 38666/56000 bit/s (V.8 1), answerer 1 V.92 56000/38666; SNR 60.0 dB, round trip 2 samples; caller got "from the answerer", answerer got "from the caller"
+  V.92 retrain asked for by the caller: moving again after 9632 ms, retrains 1 (answerer: 0), 38666/56000 bit/s
   V.92 cleardown by the caller: caller end 4, answerer end 3
-  kept after the end: caller SNR 600 rtd 2 (in data 600, 2); answerer SNR 565 rtd 2 (558, 2)
-  V.22bis, a steady 1200/2400 Hz tone in data mode: answerer end 2 after 11050 ms, caller end 2 after 11047 ms
-  V.22bis, a steady 1205/2405 Hz tone in data mode: answerer end 2 after 11051 ms, caller end 2 after 11047 ms
+  kept after the end: caller SNR 600 rtd 2 (in data 600, 2); answerer SNR 577 rtd 2 (585, 2)
+  V.22bis, a steady 1200/2400 Hz tone in data mode: answerer end 2 after 14526 ms, caller end 2 after 14615 ms
+  V.22bis, a steady 1205/2405 Hz tone in data mode: answerer end 2 after 15287 ms, caller end 2 after 15294 ms
   Bell 103 through the API: connected at 5.58 s, "caller says hello, 0123456789" / "answerer replies: ~{}[] OK"
   Bell 103 without V.22: connected at 5.44 s
   Bell 212A through the API: connected at 10.66 s, "caller says hello, 0123456789" / "answerer replies: ~{}[] OK"
@@ -25,7 +27,7 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   API Bell 212A caller: 1 mod 9 1200/1200 bit/s (V.8 0), answerer mod 9; caller got "from the answerer", answerer got "from the caller"
   API caller with V.22 and Bell: mod 3 2400 bit/s (V.8 1)
   API x2 call: mod 10, 32000 / 24000 bit/s, SNR 38.1 dB, rtd 31, echo delay 0
-  API K56flex call: mod 11, 32000 / 28800 bit/s, SNR 38.1 dB, rtd 31, echo delay 0; retrain -4; end 4
+  API K56flex call: mod 11, 32000 / 28800 bit/s, SNR 37.3 dB, rtd 31, echo delay 0; retrain -4; end 4
   API K56flex call, the client silent in data mode: end 2
   API K56flex call, the client's renegotiations to 10 and 12: 10 events (1 4 3 2 4 3 2 4 3 5), tx_bps at RATES 50000, 54000; end 4
   API K56flex call, a renegotiation MP with rate 0: end 3
@@ -43,13 +45,13 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   API K56flex versions, version 1 alone, V90M_OPT_K56_V1 and _V1_NO_TRN1B: offered 3, exchanged 1, chosen 1, declined 0, agreed 1; K56flex; profile 0, law 0, trn1b 0, js_words 4
   V.34 cap off, box B's shape: V.34 31200 bit/s to it; projection 28800, its MP 31200, capped 0
   V.34 cap on, box B's shape: V.34 28800 bit/s to it; projection 28800, its MP 31200, capped 1
-  #133, a precoding caller at 3429 baud asking 33600: 28800 bit/s to it at the first data (28800 now); renegotiations ours 1 far 0 there (1, 0 now; stats 1), last ours at 9580 ms
+  #133, a precoding caller at 3429 baud asking 33600: 28800 bit/s to it at the first data (28800 now); renegotiations ours 1 far 0 there (1, 0 now; stats 1), last ours at 9589 ms
   its records: 2; precode_cap 33600 -> 28800, 0 % of B1 wrong
   #133, then its own renegotiation with a Type 0 MP asking 33600: 28800 bit/s to it, renegotiations 1 more, end 0
-  #133, a precoding caller at 3429 baud asking 33600: 28800 bit/s to it at the first data (28800 now); renegotiations ours 1 far 0 there (1, 0 now; stats 1), last ours at 9929 ms
-  its records: 3; b1_ours_step 19200 -> 16800, 48 % of B1 wrong
+  #133, a precoding caller at 3429 baud asking 33600: 28800 bit/s to it at the first data (28800 now); renegotiations ours 1 far 0 there (1, 0 now; stats 1), last ours at 9943 ms
+  its records: 3; b1_ours_step 19200 -> 16800, 49 % of B1 wrong
   #133, then its own renegotiation with a Type 0 MP asking 33600: 28800 bit/s to it, renegotiations 1 more, end 0
-  a precoding caller at 3429 baud asking 31200: 31200 bit/s to it, precoded 1, renegotiations ours 0 far 0, ceilings 0
+  a precoding caller at 3429 baud asking 33600: 33600 bit/s to it, precoded 1, renegotiations ours 0 far 0, ceilings 0
   V.22bis, the line silent 2 s into data mode: answerer end 2
   V.34, the line silent 2 s into data mode: answerer end 2
   V.90, the line silent 2 s into data mode: answerer end 2
@@ -63,19 +65,19 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   V.90, our retrain into a silent line: answerer end 8 after 1 retrains
   V.8, nothing in common: answerer end 7
   x2, the client's rate change: retraining while stopped 0, renegotiations 1, end 0
-  mu-law: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
-  A-law: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
-  linear, caller's memory: reset from the callback -4 at sample 266202; destroy from it, the rest of the block silent
+  mu-law: reset from the callback -4 at sample 273404; destroy from it, the rest of the block silent
+  A-law: reset from the callback -4 at sample 273404; destroy from it, the rest of the block silent
+  linear, caller's memory: reset from the callback -4 at sample 273404; destroy from it, the rest of the block silent
   calling role, process from callbacks: refused each time, the call unchanged
   calling role, destroy from callbacks: events 1 and 4 come in one sample
   V.90, the answerer in blocks of 1, 160, 4000: end 4 4 4, 4 events, cleardown from the callback 0, samples the same
-  tx_level 16384 (the caller 16384), V.21 back to back: data mode (300 / 300 bit/s)
-  tx_level 16384 (the caller 16384), V.22bis back to back: data mode (2400 / 2400 bit/s)
-  tx_level 16384 (the caller 16384), V.32bis back to back: data mode (14400 / 14400 bit/s)
-  tx_level 16384 (the caller 16384), V.34 back to back: data mode (16800 / 26400 bit/s)
-  tx_level 16384 (the caller 15360), V.90 back to back: data mode (52000 / 28800 bit/s)
-  tx_level 16384 (the caller 16384), V.90 A-law back to back: data mode (36000 / 24000 bit/s)
+  tx_level 16384 both, V.21 back to back: data mode (300 / 300 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.22bis back to back: data mode (2400 / 2400 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.32bis back to back: data mode (14400 / 14400 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.34 back to back: data mode (33600 / 33600 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.34 A-law back to back: data mode (33600 / 33600 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.90 back to back: data mode (56000 / 33600 bit/s), 0 samples at full scale
+  tx_level 16384 both, V.90 A-law back to back: data mode (56000 / 33600 bit/s), 0 samples at full scale
   tx_level 16384, V.22 (a caller without 2400): V.22 1200 bit/s
-  tx_level 16384 both, V.90 back to back: data mode, answerer end 0
 opt_hst_xid: answering with and without V90M_MOD_HST, calling (ignored): OK; a fresh endpoint's HST info: via 0, values -1, trigger 0
-api: 1655 checks, 0 failures
+api: 1690 checks, 0 failures

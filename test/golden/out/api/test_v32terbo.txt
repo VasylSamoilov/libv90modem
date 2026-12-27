@@ -4,25 +4,25 @@
     nonredundant V.32: 70 and 70 octets across, both as sent
     v90m_get_conn: caller V.32, answerer V.32
     nonredundant V.32: 70 and 70 octets across, both as sent
-  V.32terbo both ends: data after 8.56 s, caller 19200/19200, answerer 19200/19200 bit/s, V.32bis
+  V.32terbo both ends: data after 6.22 s, caller 19200/19200, answerer 19200/19200 bit/s, V.32bis
     v90m_get_conn: caller V.32terbo, answerer V.32terbo
     data: 70 and 70 octets across, both as sent
   the caller's renegotiation to 14400: data again after 0.14 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis; RATES events 1 / 1; renegotiations 1 / 1, retrains 0 / 0
     v90m_get_conn: caller V.32bis, answerer V.32bis
     after it: 70 and 70 octets across, both as sent
-  V.32terbo both ends, the answerer's ceiling 16800: data after 8.56 s, caller 16800/16800, answerer 16800/16800 bit/s, V.32bis
+  V.32terbo both ends, the answerer's ceiling 16800: data after 6.22 s, caller 16800/16800, answerer 16800/16800 bit/s, V.32bis
     v90m_get_conn: caller V.32terbo, answerer V.32terbo
     data: 70 and 70 octets across, both as sent
-  V.32terbo both ends, the answerer's ceiling 14400: data after 8.56 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
+  V.32terbo both ends, the answerer's ceiling 14400: data after 6.22 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
     v90m_get_conn: caller V.32bis, answerer V.32bis
     data: 70 and 70 octets across, both as sent
-  V.32terbo the caller only: data after 8.56 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
+  V.32terbo the caller only: data after 6.22 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
     v90m_get_conn: caller V.32bis, answerer V.32bis
     data: 70 and 70 octets across, both as sent
-  V.32terbo the answerer only: data after 8.56 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
+  V.32terbo the answerer only: data after 6.22 s, caller 14400/14400, answerer 14400/14400 bit/s, V.32bis
     v90m_get_conn: caller V.32bis, answerer V.32bis
     data: 70 and 70 octets across, both as sent
-  a V.32 caller: data after 5.79 s, caller 9600/9600, answerer 9600/9600 bit/s, V.32bis
+  a V.32 caller: data after 3.44 s, caller 9600/9600, answerer 9600/9600 bit/s, V.32bis
     v90m_get_conn: caller V.32, answerer V.32
     data: 70 and 70 octets across, both as sent
 v32terbo: 164 checks, 0 failures

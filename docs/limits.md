@@ -12,6 +12,17 @@ The interval includes 8.71 seconds away from data at an unchanged rate.
 Shadow recommendations do not trigger modem actions. A periodic outage
 alone cannot identify its cause.
 
+In a retrain, the side that sends Tone A (V.34 answering, V.90 and V.92
+calling) reverses it 50 ms later than in the first Phase 2: once Tone B has
+been steady for 70 ms, not 20 ms. V.90 9.2.2.1.3 lets the reversal go when
+Tone A "has been transmitted for at least 50 ms" and gives no upper limit; a
+retrain follows the same clause (9.5.2.1: Tone A "for at least 50 ms";
+9.5.2.2: "proceed in accordance with 9.2.2.1.3"), as V.92 9.7.2 and V.34
+11.5.2 do. A far end may count the round trip measured in the first start-up
+before it listens for the reversal. One that came earlier was lost and cost
+2 s, until the reversal was sent again (9.2.2.2.2). At a round trip well over
+130 ms it can still be early for such a far end.
+
 ## Coverage limits
 
 - **Calling coverage varies.** Simulations exercise the calling role against
@@ -704,6 +715,12 @@ each way with no error, no lock lost, no retrain.
   B1u's last 200 or so symbols, which no test can confirm before it ends.
   Not done. V.92's Phase 3 and 4 upstream sequences are not watched
   either: a slip there is the start-up's to bear, as before 0.9.0.
+  Open. Of 60 simulated calls with different slip instants (20 to 100
+  ppm), 14 connect without V.92, each with a slip in the start-up. The
+  answerer was in: B1u (4 calls, `V92D_ERR_B1`); the second TRN1u, no
+  usable CPt in 8 s (4, `V92D_ERR_CPT`); Phase 4, no upstream rate in the
+  design (1, `V92D_ERR_DESIGN`); and in 5 the caller began a retrain, two
+  in the first TRN1u and one each in Jd, Jp and the second TRN1u.
 - **An AudioCodes-style gateway** (lateness spikes re-timed over 35 ms, the
   echo moving with them): V.32bis and V.22bis hold (V.22bis retrains); V.34
   58.7 % right over 900 s; V.90 lost after 208 s.
@@ -1939,6 +1956,10 @@ channel"):
 
 ## Memory
 
+- **A repeated packet** (`modem/linecopy.h`): 1816 octets of each modem hold the
+  last 128 ms of received samples and the last 4096 bits, so that data the line
+  brings twice reaches `putbit` once. Copies of 5 to 60 ms, whole milliseconds;
+  not in FSK or HST.
 - **The answering side's state sets the memory of a modem.** One modem,
   either role, is `v90m_mem_size()` octets: 106568 on x86-64 (0.7.7: 106320), 106092 on i386
   and 106256 on 32-bit ARM (0.7.7: 106016), within `V90M_MEM_SIZE` (108 KiB) on every port target. The
@@ -1996,8 +2017,9 @@ Every wait of a call is bounded, and every end of a call has an end code
   every Phase 4 (15 or 20 s each) meets the start-up's 60 s. No rate that
   fits what was measured gets one retrain, the start-up's first; on a line
   that carries none the call ends some 11 to 13 s after V.8 (5 to 7 s up to
-  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. These times are without a
-  round trip; at 800 ms they are 17, 37 and 24 to 29 s.
+  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. After data mode each such
+  measurement is a retrain within the same limit of three. These times are
+  without a round trip; at 800 ms they are 17, 37 and 24 to 29 s.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our

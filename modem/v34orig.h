@@ -68,9 +68,15 @@ typedef struct {
     int           retrains_now;     /* in a row, without data in between */
     int           retrains_ours;    /* ... of all, those we began */
     int           connects;         /* times data mode was reached (start-up, retrains) */
+    uint8_t       from_v90;         /* begun by v34orig_init_v90: retrains are the owner's */
 } v34orig_t;
 
 void    v34orig_init(v34orig_t *o, const v34orig_cfg *cfg);
+/* V.34 as V.90's Phase 2 chose it (9.2.2.1.9/V.90; p2: p2call_init_v90's,
+ * done, INFO1a of Table 11 just sent): Phase 3 on, "assuming the role of an
+ * answer modem" (11.3.1.2/V.34). A retrain ends in V34O_RETRAIN: its Phase 2
+ * is V.90's, the owner's. p2 may be o's own storage. */
+void    v34orig_init_v90(v34orig_t *o, const v34orig_cfg *cfg, const p2call_t *p2);
 int16_t v34orig_tick(v34orig_t *o, int16_t rx);
 /* (0.9.0, #68) with the receiver's slip watch in sl, or NULL (v34dx_tick_slip) */
 int16_t v34orig_tick_slip(v34orig_t *o, int16_t rx, v34slip_t *sl);

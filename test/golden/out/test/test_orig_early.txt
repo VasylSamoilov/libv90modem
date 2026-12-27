@@ -1,0 +1,19 @@
+  V.34, mu-law, 0 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, mu-law, 0 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, mu-law, 0 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+  V.34, mu-law, 220 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, mu-law, 220 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, mu-law, 220 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+  V.34, mu-law, 400 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, mu-law, 400 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, mu-law, 400 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+  V.34, A-law, 0 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, A-law, 0 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, A-law, 0 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+  V.34, A-law, 220 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, A-law, 220 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, A-law, 220 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+  V.34, A-law, 400 samples early: data 1 after 7.9 s, INFO0 sent 1 times, modulation 5
+  V.90, A-law, 400 samples early: data 1 after 9.4 s, INFO0 sent 1 times, modulation 4
+  x2, A-law, 400 samples early: data 1 after 10.9 s, INFO0 sent 1 times, modulation 10
+orig_early: 72 checks, 0 failures

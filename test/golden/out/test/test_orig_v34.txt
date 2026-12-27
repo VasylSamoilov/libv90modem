@@ -1,39 +1,42 @@
-  good line, no codec                3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
-  realistic line (mu-law, -100 ppm, 1 Hz) 3429 sym/s  C->A 24000 bit/s   95984 bits 0 err  A->C 26400 bit/s  105582 bits 0 err  SNR 31.8 dB, rtd 404
-  retrain begun by the caller: data again 5.7 s later;  after our retrain                  3429 sym/s  C->A 26400 bit/s  105582 bits 0 err  A->C 26400 bit/s  105582 bits 0 err  SNR 33.2 dB, rtd 404
-  realistic line, again              3429 sym/s  C->A 24000 bit/s   95984 bits 0 err  A->C 26400 bit/s  105582 bits 0 err  SNR 31.8 dB, rtd 404
-  retrain begun by the answerer: data again 5.7 s later;  after the answerer's retrain       3429 sym/s  C->A 24000 bit/s   95984 bits 0 err  A->C 26400 bit/s  105582 bits 0 err  SNR 33.2 dB, rtd 404
-  good line, renegotiations          3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
-  after our renegotiation (16800 in) 3429 sym/s  C->A 33600 bit/s  100822 bits 0 err  A->C 16800 bit/s   50372 bits 0 err  SNR 36.6 dB, rtd 371
-  after the answerer's (14400 out)   3429 sym/s  C->A 14400 bit/s   43176 bits 0 err  A->C 16800 bit/s   50411 bits 0 err  SNR 38.1 dB, rtd 371
+  good line, no codec                3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
+  realistic line (mu-law, -100 ppm, 1 Hz) 3429 sym/s  C->A 28800 bit/s  115180 bits 0 err  A->C 31200 bit/s  124779 bits 0 err  SNR 35.1 dB, rtd 438
+  retrain begun by the caller: data again 5.7 s later;  after our retrain                  3429 sym/s  C->A 28800 bit/s  115180 bits 0 err  A->C 28800 bit/s  115181 bits 0 err  SNR 33.3 dB, rtd 438
+  realistic line, again              3429 sym/s  C->A 28800 bit/s  115180 bits 0 err  A->C 31200 bit/s  124779 bits 0 err  SNR 35.1 dB, rtd 438
+  retrain begun by the answerer: data again 5.7 s later;  after the answerer's retrain       3429 sym/s  C->A 28800 bit/s  115180 bits 0 err  A->C 28800 bit/s  115181 bits 0 err  SNR 33.3 dB, rtd 438
+  good line, renegotiations          3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
+  after our renegotiation (16800 in) 3429 sym/s  C->A 33600 bit/s  100823 bits 0 err  A->C 16800 bit/s   50411 bits 0 err  SNR 38.1 dB, rtd 371
+  after the answerer's (14400 out)   3429 sym/s  C->A 14400 bit/s   43176 bits 0 err  A->C 16800 bit/s   50411 bits 0 err  SNR 37.7 dB, rtd 371
   our cleardown: over in 250 ms; answerer cleared 1
-  good line, the answerer clears     3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, the answerer clears     3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   the answerer's cleardown: over in 250 ms
-  good line, the answerer goes away  3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, the answerer goes away  3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   answerer gone: over after 2550 ms, 0 retrain(s)
-  good line, a retrain's Phase 2 bounded 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, a retrain's Phase 2 bounded 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   a retrain's Phase 2 for 30 s: v34orig 5 (error 3), orig end 8
-  good line, a retrain's Phase 2 fails 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, a retrain's Phase 2 fails 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   a retrain's Phase 2 failed: v34orig 5 (error 1), orig end 8
-  good line, a retrain's training fails 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, a retrain's training fails 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   a retrain's Phases 3 / 4 failed (dx error 4): v34orig 5 (error 3), orig end 8
-  good line, a retrain's carrier lost 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, a retrain's carrier lost 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   a retrain's Phases 3 / 4 failed (dx error 6): v34orig 5 (error 3), orig end 8
-  good line, we clear, retrain       3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, we clear, retrain       3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   our cleardown, the answerer's retrain: over in 220 ms, orig end 7, 0 retrain(s)
-  good line, the answerer clears, retrain 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  good line, the answerer clears, retrain 3429 sym/s  C->A 33600 bit/s  134377 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.0 dB, rtd 371
   the answerer's cleardown, our retrain: over in 230 ms, answer end 4, 0 retrain(s)
   answerer gone in training: over after 16.1 s, 1 retrain(s); Phase 2 error 2
-  ceilings 14400 out, 9600 in        3429 sym/s  C->A 14400 bit/s   43209 bits 0 err  A->C  9600 bit/s   28784 bits 0 err  SNR 38.1 dB, rtd 371
-  own echo delay found               3429 sym/s  C->A 33600 bit/s  100822 bits 0 err  A->C 31200 bit/s   93620 bits 0 err  SNR 37.3 dB, rtd 371
+  first B1 cut short: data after 14.1 s;  the caller's                       3429 sym/s  C->A 31200 bit/s   93548 bits 0 err  A->C 33600 bit/s  100822 bits 0 err  SNR 37.7 dB, rtd 371
+  first B1 cut short: data after 14.0 s;  the answerer's                     3429 sym/s  C->A 33600 bit/s  100744 bits 0 err  A->C 31200 bit/s   93621 bits 0 err  SNR 37.7 dB, rtd 370
+  every B1 cut short: orig end 0 after 31.2 s, 4 retrains
+  ceilings 14400 out, 9600 in        3429 sym/s  C->A 14400 bit/s   43176 bits 0 err  A->C  9600 bit/s   28806 bits 0 err  SNR 37.3 dB, rtd 371
+  own echo delay found               3429 sym/s  C->A 33600 bit/s  100744 bits 0 err  A->C 31200 bit/s   93621 bits 0 err  SNR 38.1 dB, rtd 371
   our echo 302 ms late, nothing near: far canceller at 2401+16 for an echo at 2417
-  our echo 302 ms late, measured     3429 sym/s  C->A 33600 bit/s  100822 bits 0 err  A->C 31200 bit/s   93548 bits 0 err  SNR 37.7 dB, rtd 2418
-  noise 30 dB down                   3429 sym/s  C->A 21600 bit/s   86385 bits 0 err  A->C 21600 bit/s   86386 bits 0 err  SNR 28.5 dB, rtd 371
-  noise 22 dB down                   3429 sym/s  C->A 12000 bit/s   47992 bits 0 err  A->C 12000 bit/s   47992 bits 0 err  SNR 20.7 dB, rtd 371
-  far echo 3 %, 40 ms late           3429 sym/s  C->A 16800 bit/s   67188 bits 0 err  A->C 31200 bit/s  124780 bits 0 err  SNR 37.3 dB, rtd 371
+  our echo 302 ms late, measured     3429 sym/s  C->A 33600 bit/s  100744 bits 0 err  A->C 33600 bit/s  100822 bits 0 err  SNR 37.7 dB, rtd 2418
+  noise 30 dB down                   3429 sym/s  C->A 24000 bit/s   95984 bits 0 err  A->C 24000 bit/s   96040 bits 0 err  SNR 28.9 dB, rtd 371
+  noise 22 dB down                   3429 sym/s  C->A 16800 bit/s   67188 bits 0 err  A->C 14400 bit/s   57590 bits 0 err  SNR 21.6 dB, rtd 371
+  far echo 3 %, 40 ms late           3429 sym/s  C->A 19200 bit/s   76787 bits 0 err  A->C 33600 bit/s  134456 bits 0 err  SNR 37.3 dB, rtd 371
   path 20 ms longer after Phase 2 of the start-up: far canceller at 2522+16 for an echo at 2537
-  far echo, 290 ms round trip, moved 3429 sym/s  C->A 33600 bit/s  100744 bits 0 err  A->C 31200 bit/s   93621 bits 0 err  SNR 37.7 dB, rtd 2371
+  far echo, 290 ms round trip, moved 3429 sym/s  C->A 33600 bit/s  100744 bits 0 err  A->C 33600 bit/s  100822 bits 0 err  SNR 37.3 dB, rtd 2371
   path 20 ms longer after Phase 2 of the retrain: far canceller at 2682+16 for an echo at 2697
-  far echo, 290 ms round trip, moved 3429 sym/s  C->A 33600 bit/s  100822 bits 0 err  A->C 31200 bit/s   93548 bits 0 err  SNR 37.3 dB, rtd 2531
-  long loop (13 dB down at 3 kHz)    3200 sym/s  C->A 12000 bit/s   48000 bits 0 err  A->C 24000 bit/s   96000 bits 0 err  SNR 33.5 dB, rtd 373
-orig_v34: 582 checks, 0 failures
+  far echo, 290 ms round trip, moved 3429 sym/s  C->A 33600 bit/s  100822 bits 0 err  A->C 31200 bit/s   93548 bits 0 err  SNR 38.1 dB, rtd 2531
+  long loop (13 dB down at 3 kHz)    3429 sym/s  C->A 14400 bit/s   57590 bits 0 err  A->C 28800 bit/s  115181 bits 0 err  SNR 33.5 dB, rtd 373
+orig_v34: 618 checks, 0 failures

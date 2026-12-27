@@ -1,26 +1,26 @@
-  falling line: pre-emphasis 2 / 2 / 3 at 2400 / 3000 / 3200, rates 7 8 8
-  distortion 22 dB down: power reduction 5 (+ 0), rate at 3200 9
-  p2call clean, 3429 on (0.8.0 F19): INFO1c 9 11 12 13 (3429 SNR 36.7 dB), answerer chose 3429
-  p2call clean: done at 1.84 s (answerer 1.85 s), rtd 46 / 46, INFO1c 9 11 12 (3200 SNR 37.0 dB), answerer chose 3200
+  falling line: pre-emphasis 2 / 2 / 3 at 2400 / 3000 / 3200, rates 7 9 9
+  distortion 22 dB down: power reduction 5 (+ 0), rate at 3200 10
+  p2call clean, 3429 on (0.8.0 F19): INFO1c 9 12 13 14 (3429 SNR 37.7 dB), answerer chose 3429
+  p2call clean: done at 1.84 s (answerer 1.85 s), rtd 46 / 46, INFO1c 9 12 13 (3200 SNR 38.0 dB), answerer chose 3200
   p2call clean: Tone B 289 ms after the start of the answerer's L2
-  p2call 2.9 kHz line: INFO1c 9 1 1, carriers 0 0 0; answerer chose 2400
-  p2call 3.3 kHz line: INFO1c 9 11 11, carriers 0 0 0; answerer chose 3000
-  p2call long noisy line: rtd 843 / 842, INFO1c 8 9 10 (3200 SNR 32.4 dB)
-  p2call noise 32 dB down: INFO1c 8 9 10, answerer chose 3200
+  p2call 2.9 kHz line: INFO1c 9 2 1, carriers 0 0 0; answerer chose 2400
+  p2call 3.3 kHz line: INFO1c 9 12 12, carriers 0 0 0; answerer chose 3000
+  p2call long noisy line: rtd 843 / 842, INFO1c 8 10 11 (3200 SNR 32.4 dB)
+  p2call noise 32 dB down: INFO1c 9 10 11, answerer chose 3200
   p2call own path 295 samples: caller 13 (err 0), answerer 12 (err 0), rtd 46 / 139
   p2ans own path 295 samples: caller 13 (err 0), answerer 12 (err 0), rtd 139 / 46
   p2call own path 203 samples: caller 13 (err 0), answerer 12 (err 0), rtd 46 / 47
   p2ans own path 203 samples: caller 13 (err 0), answerer 12 (err 0), rtd 47 / 46
-  p2call sloping loop: pre-emphasis 9 / 10 / 4, INFO1c 9 10 10; answerer chose 3200, sends with filter 4
-  p2call hot line: distortion 31.2 dB down, power reduction 7 (+ 7); INFO1c 9 11 12
+  p2call sloping loop: pre-emphasis 0 / 4 / 4, INFO1c 9 11 11; answerer chose 3200, sends with filter 4
+  p2call hot line: distortion 31.2 dB down, power reduction 7 (+ 7); INFO1c 9 12 13
   p2call second reversal lost: done at 3.88 s, our restarts 1, answerer's 1
   p2call Tone A lost under L2: done at 4.58 s after 1 retrain(s) of ours, 1 of the answerer's
   p2call INFO1c lost: done at 4.58 s, 1 retrain(s) of ours, 1 of the answerer's
-  p2call INFO1a lost: done at 6.37 s after 1 retrain(s) of ours
-  p2call INFO0a for ever: state 14, error 2 at 1.27 s, restarts 4, INFO0c sent 8, answerer started 5 times
+  p2call INFO1a lost: done at 6.39 s after 1 retrain(s) of ours
+  p2call INFO0a for ever: state 14, error 2 at 1.29 s, restarts 4, INFO0c sent 8, answerer started 5 times
   clock from a hostile L2 (ci +2^41, cr 2^20): -256000/256 ppm
   clock from a hostile L2 (ci -2^41, cr 2^20): 256000/256 ppm
   clock from a tone at 1050 Hz, ci/cr -1/476: 4076/256 ppm
   clock at the limit (ci/cr 140): -256000/256 ppm
   clock at the limit, one past (ci/cr 140 + 1/x): -256000/256 ppm
-p2call: 304 checks, 0 failures
+p2call: 324 checks, 0 failures

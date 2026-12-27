@@ -244,6 +244,137 @@ V.34:
 - Fixed: V.34 answering went on with J through the MD of a caller that
   announces one; it is silent there (11.3.1.2.4).
 
+V.90 and V.92, calling:
+
+- Added: `v90m_set_v90_sides`: V.90 and V.92 as the analogue modem, the
+  digital modem or either, in both roles. The analogue modem could only call
+  and the digital modem only answer. The default is as before.
+- Added: `v90m_v90_transparent`: 1 when a V.90 or V.92 downstream is read from
+  the octets themselves, because the line changed none of the DIL's.
+- Every modulation but FSK and HST: a packet that the line brings twice gives
+  its data once. A doubled 30 ms packet in a V.90 downstream falls on its data
+  frames and was read as the same bits again, so a LAPM or MNP frame in it came
+  a second time with a good check sequence. Received samples and bits that both
+  repeat now reach `putbit` as ones. Simulation
+  only.
+- Calling, V.34, V.90 and x2: on a line with next to no delay (some 30 samples
+  each way or less) an answerer's INFO0 may begin before our 75 ms of silence
+  after V.8 are over. The receiver now listens in that silence (V.34
+  11.2.1.1.1); it began after it, missed INFO0a, and with one hardware modem the
+  call never connected. Simulation only.
+- Fixed: V.90 client: UINFO keeps to the maximum power that the digital modem
+  announces in INFO0d (Table 10), and the data points of CP to 3 dB above the
+  power of CPt's (8.5.2). Simulation and own answerer only.
+- Fixed: V.90 client, the receiver for sampled lines: one octet changed on the way
+  no longer ends in a retrain. On a path that is digital from end to end the
+  equaliser is designed without a feedback filter, which made one wrong
+  decision cause the next; and one symbol counts in the smoothed error only
+  up to a limit, so that the watch does not take it for a lost receiver.
+- V.90 client: a slip reported by the host that did not happen is recognised
+  at 56000 bit/s too. It was sometimes kept, and the call retrained or ended.
+- V.90 and V.92, calling, with `V90M_OPT_V90_SLIP_REPAIR`: a sample dropped or
+  repeated is also found at the highest rates. The search for it starts at
+  three decisions of 24 far off, before at six: at 56000 bit/s a slip often puts
+  fewer than six off, and the call retrained. Simulation only.
+- V.90 client reading the octets directly: samples lost or doubled on the way
+  (a packet of a VoIP path) that nobody reported cost a retrain, some 13 s
+  without data. The six places a data frame may begin at are now tried side by
+  side on HDLC's bits, and the call goes on some 0.1 s later. Data that is
+  not HDLC is left alone.
+- V.90 calling, octets read directly: a downstream of 34666 bit/s or less was
+  taken for a lost signal 0.5 s into data mode, and the call retrained until it
+  ended. The power data mode is due at now comes from TRN2d's and the two
+  designs, not from a mean that still held TRN2d's.
+- V.90, calling: Ed is also taken after an MP without the acknowledge bit
+  (9.4.2.4 asks for an MP' or Ed). After a renegotiation by a server that sends
+  one, no data was received until the next retrain. Found in a call to a
+  hardware V.90 server; the change is tried on that call's digital capture and
+  against the server's own signal processor program run offline.
+- V.90 and V.92 client: a signal free of noise no longer stops the adaptation
+  for good. The clock drifted then, and a V.92 upstream was lost.
+- V.90 and V.92 client, clocks that run together (all-digital line, less
+  than 3.8 ppm): an equaliser computed again in the course of a call is taken
+  only if it does better than the adapted one. It raised the error 4 to 8
+  times for a quarter of a second, and a rate chosen just then came out at
+  53333 or 54666 bit/s on a line that carries 56000 (28 recorded calls: 6
+  before, none now).
+- V.90 client on a line with analogue parts: about one start in ten over a
+  quiet 2 km loop missed the end of the DIL, timed out in Phase 4 twice and
+  ended in V.34. The symbol by which Ri shows itself is now fed back as it
+  came. Simulation only.
+- V.90 calling, x2 calling and V.34 fax: the 70 ms of silence before S are
+  counted on the line. S came 3 ms later than that.
+- **Changed:** a V.90 or V.92 downstream silent for 0.5 s is a retrain of the
+  calling modem, which carries the call over a gap in the line; it ended the
+  call. When nobody answers the retrain, `V90M_END_LOST` comes 8 s later than before.
+- **Changed:** a V.90 or V.92 caller chooses V.34 in INFO1a (V.90 9.2.2.1.9)
+  when no PCM rate fits the line, or INFO1d leaves it no upstream; the call
+  ended. It goes back to V.90 once the line is quieter. With V.34 among the modes only.
+- V.90 and V.92 client, V.34 chosen because the line was bad for a while: the
+  way back to V.90 is tried after 10 s of data (then 20, 40 ... 160 s) once the
+  SNR shows a better line, and after six times that without the sign when
+  V.34 is below 28800; it was a minute, and never without the sign. When V.90
+  fails there, the call goes on in V.34; it was cleared after three tries. A
+  digital modem that sends no Sd then is not asked for V.90 again, and three
+  returns without a minute of V.90 data are the last. Data in
+  V.34 counts the retrains in a row afresh, calling and answering.
+- V.90 and V.92 client: a rate renegotiation of ours that finds no Rd within
+  1 s and a round trip gives way to a retrain. After samples lost or doubled
+  on the line the data frames have moved and no Rd can be found; both ends
+  then waited out their limits, 14 s without data instead of 9 s (V.90).
+- V.90 and V.92 client: once connected, a retrain or renegotiation that finds
+  no rate that fits is followed by another retrain, up to the limit of three
+  without a minute of data. The call was cleared at once, also when a fault
+  of 5 s had already gone. Simulation and own answerer only.
+- V.90 and V.92 client, V.34 answering: in a retrain, the first reversal of
+  Tone A goes 50 ms later. A far end that waits for the round trip before it
+  listens lost it, and the retrain took 2 s longer (docs/limits.md,
+  "Interpreting retrain timing").
+- Calling with V.90 or V.92: CM carries the PSTN access octet before the PCM
+  octet. In the order before, an answerer with V.FC could take the CM for
+  V.FC's calling tone, for a few menus and in about 1 call in 160 of those.
+- V.92 client: the clock measured in Phase 2 is given up for Sd's measurement
+  only when that is good enough to tell them apart. On a noisy line it was
+  replaced by a worse one, and about 1 retrain in 8 ended the call.
+  Simulation and own answerer only.
+- V.92 client with PCM upstream: when Phase 2 gave no clock, or Sd's replaced
+  it, the timing loop now runs on through the training and takes out what is
+  left of the error. It was held, and on a simulated noisy line with no clock
+  from Phase 2 the downstream was some 3000 to 10000 bit/s slower. Simulation
+  and own answerer only.
+
+V.90 and V.92, answering:
+
+- V.90 and V.92, answering as the digital side: a V.34 upstream at 3429
+  symbols/s takes 33600 bit/s at 35.6 dB, V.34's measured limit, on the plain
+  mean of the caller's training signal. It needed 38.4 dB, more than G.711 leaves
+  on most calls, and started at 31200. A renegotiation and the return after a drop
+  follow V.34's rules for 33600. x2 and K56flex (3200 symbols/s) are as before.
+  Simulation only.
+- V.92 answerer on A-law: a caller silent on a digital line arrives as a steady
+  +8, as A-law has no zero, and the echo canceller learned it as echo. PCM
+  upstream then stood 5 to 20 units off its points, and 12 of 200 starts fell
+  back to V.90; now none, and mu-law is as before. Simulation only.
+- V.92 answering: a caller whose PCM upstream arrives with a small, slowly
+  moving offset connects in V.92 at once. The upstream was refused although it
+  decoded without an error, and the call retrained to V.90. Of 200 simulated
+  calls with a longer round trip 9 did so, now none. Simulation and own caller
+  only.
+- V.92 answering: a start-up whose PCM upstream was taken at a rate too high
+  for the line, so that B1u had some wrong bits, is tried once more at a lower
+  rate. The call went on in V.90, without PCM upstream. Simulation and own
+  caller only.
+- V.92, answering, with `V90M_OPT_UP_SLIP_REPAIR`: a slip in the PCM upstream
+  that raises the decoder's error only a little is also found. The calm level
+  it is compared with is now the mean of 2 s, before of some 0.25 s: it followed
+  the raised error, and every bit after the slip was wrong. Simulation only.
+- V.92 answering with `V90M_OPT_V92_RATE_UP`: the upstream comes back after
+  every burst tried on a simulated clean line, to the rate before it or
+  1333 bit/s less. It stayed low for the rest of the call after some of
+  them, or came back up to 4000 bit/s short. The renegotiation takes some
+  0.2 s longer.
+- `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

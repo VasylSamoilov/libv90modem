@@ -77,6 +77,7 @@ typedef struct {
     /* the digital modem */
     int full;                       /* 1: answer_t, 0: p2d + p34d */
     int max_down, max_up;           /* its ceilings */
+    int tx_code;                    /* INFO0d's maximum transmit power, code + 1; 0: -12 dBm0 */
     int v92;                        /* it offers V.92 (PCM upstream) */
     int d_retrain;                  /* p2d + p34d / v92d: a retrain of either end restarts the digital
                                        modem as answer.c does (70 ms of silence, Phase 2 again) */
@@ -107,6 +108,7 @@ typedef struct {
        side and the digital modem, so that the round trip grows by twice it
        and our echo stays near */
     double voip_ms, net_ms;
+    int caller_no_v34;          /* the caller may not choose V.34 in INFO1a */
 } vl_cfg;
 
 #define VL_ATA_LEN 8192             /* the ATA echo's history of our octets (a power of two) */
@@ -159,6 +161,7 @@ typedef struct {
     bert_t down, up;
     int words;                      /* the data both ways: counter words (wctr_t), not 2^23 - 1 */
     wctr_t wdown, wup;
+    int rx_dly; int16_t rx_old[64];     /* the downstream late by so many samples (0 to 63); more in a call: a slip */
     double up_gain, up_nrms;
 } vl_t;
 
@@ -387,6 +390,7 @@ static void vl_init(vl_t *l, const vl_cfg *c)
         ac.level = 3000; ac.modes = V8_MOD_V34 | V8_MOD_V32 | V8_MOD_V22 | V8_MOD_V21 | ANS_MODE_V90 | (c->v92 ? ANS_MODE_V92 : 0)
                                   | ((c->no3429 & 1) ? ANS_MODE_V34_NO_3429 : 0);
         ac.getbit = vl_get_down; ac.putbit = vl_put_up; ac.user = l;
+        if (c->tx_code) ac.max_tx_code = (uint8_t)(c->tx_code - 1);
         answer_init(&l->ans, &ac);
         pc = l->ans.p2cfg; pc.alaw = c->alaw;
         answer_v90_cfg(&l->ans, &pc);
@@ -394,7 +398,7 @@ static void vl_init(vl_t *l, const vl_cfg *c)
     } else {
         p2d_cfg pc;
         memset(&pc, 0, sizeof pc);
-        pc.tx_dbm0 = -12; pc.max_tx_code = ANS_MAX_TX_CODE; pc.alaw = c->alaw;
+        pc.tx_dbm0 = -12; pc.max_tx_code = c->tx_code ? c->tx_code - 1 : ANS_MAX_TX_CODE; pc.alaw = c->alaw;
         pc.up_sr_mask = (1 << 3) | (1 << 4) | (c->d3429 && !(c->no3429 & 1) ? 1 << 5 : 0);
         p2d_init(&l->p2, &pc);
         if (c->v92) p2d_offer_v92(&l->p2, 1);
@@ -403,7 +407,7 @@ static void vl_init(vl_t *l, const vl_cfg *c)
         orig_cfg oc;
         memset(&oc, 0, sizeof oc);
         oc.level = c->caller_level ? c->caller_level : 3000;
-        oc.modes = V8_MOD_V34 | V8_MOD_V22 | V8_MOD_V21 | ORIG_MODE_V90 | (c->caller_v92 ? ORIG_MODE_V92 : 0);
+        oc.modes = (c->caller_no_v34 ? 0 : V8_MOD_V34) | V8_MOD_V22 | V8_MOD_V21 | ORIG_MODE_V90 | (c->caller_v92 ? ORIG_MODE_V92 : 0);
         oc.echo_delay = 0; oc.law = 0;
         if (c->no3429 & 2) oc.opts = ORIG_OPT_V34_NO_3429;
         oc.getbit = vl_get_up; oc.putbit = vl_put_down; oc.user = l;
@@ -425,6 +429,8 @@ static void vl_tick(vl_t *l)
     int16_t rx = dschan_tick(&l->ch, l->last_tx), tx;
     double o[4];
     int i, n;
+    l->rx_old[l->k & 63] = rx;
+    if (l->rx_dly) rx = l->rx_old[(l->k - l->rx_dly) & 63];
     if (l->vq_d) { l->vq_rx[l->vq_pos & (VL_PKT_LEN - 1)] = rx; rx = l->vq_rx[(l->vq_pos - l->vq_d) & (VL_PKT_LEN - 1)]; }
     if (l->cfg.imp_amp && l->k == (int64_t)l->cfg.imp_ms * 8) {
         int32_t v = rx + l->cfg.imp_amp;

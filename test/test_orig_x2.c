@@ -33,7 +33,7 @@ static void cm_inverted(void)
     {
         /* CM's bits as v8orig frames them (its bits[] hold CJ's by now) */
         uint8_t oct[V8_MAX_OCTETS];
-        int no = v8_encode(&O.v8.cfg.local, oct, V8_MAX_OCTETS);
+        int no = v8_encode_cm(&O.v8.cfg.local, oct, V8_MAX_OCTETS);
         n_cm = v8_frame(V8_SYNC_CM_JM, oct, no, cmb, (int)sizeof cmb);
     }
     /* the reference: 10 marks, then CM over and over, from the same phase */
@@ -171,9 +171,9 @@ static void data_index1(void)
  * data_index1's call for 20 s: the hash (FNV-1a) of the answerer's octets,
  * all (with ANS_MODE_V34_NO_3429) and from the end of its INFO0 state on
  * (with or without), of the caller's samples, and the frames each end got. */
-#define X3_A_ALL   0x4ae404fau
-#define X3_A_AFTER 0x755f30d8u
-#define X3_O_ALL   0xcbad7d66u
+#define X3_A_ALL   0xcfe8dfd7u
+#define X3_A_AFTER 0xc1f647f5u
+#define X3_O_ALL   0x53c5d674u
 #define X3_GOOD_O  1008L
 #define X3_GOOD_A  954L
 

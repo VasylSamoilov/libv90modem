@@ -57,6 +57,12 @@ typedef struct {
 
 /* Encode a menu into information octets (no sync). Returns octet count. */
 int v8_encode(const v8_menu_t *m, uint8_t *oct, int max);
+/* The same for a CM: the PSTN access octet before the PCM octet. V.8 leaves
+ * the order after the call function open. CM's space tone, 1180 Hz, and its
+ * bit pattern put power at 800 Hz, V.FC's calling tone, which an answerer
+ * with V.FC listens for in 20 ms blocks; with this order no menu holds that
+ * detector for the five blocks it asks for (test_v8msg). */
+int v8_encode_cm(const v8_menu_t *m, uint8_t *oct, int max);
 
 /* Decode information octets. Unknown categories/extensions are ignored
  * (V.8 clause 6). Returns 0 if ok, -1 if the first category is not callf. */
@@ -66,7 +72,7 @@ int v8_decode(const uint8_t *oct, int n, v8_menu_t *m);
  * Returns bit count. */
 int v8_frame(uint8_t sync, const uint8_t *oct, int n, uint8_t *bits, int max);
 
-/* Answer side: derive JM from the received CM and our local capabilities
+/* Answer side (the JM's PCM octet names the one side we take): derive JM from the received CM and our local capabilities
  * (local->modes, local->pcm, local->prot, local->access). */
 void v8_build_jm(const v8_menu_t *cm, const v8_menu_t *local, v8_menu_t *jm);
 
@@ -75,11 +81,15 @@ void v8_build_jm(const v8_menu_t *cm, const v8_menu_t *local, v8_menu_t *jm);
 #define V8_SEL_V90 100
 #define V8_SEL_V34 1            /* Table 4 item 1: V.34 */
 int v8_selected(const v8_menu_t *jm);
-/* The same, read by the calling (analogue) modem: PCM operation only when
- * the JM names a digital modem (V8_PCM_DIGITAL), since V.90 / V.92 analogue
- * operation needs one at the far end; a JM naming "PCM analogue" alone (an
- * analogue V.90 / V.92 modem answering) leaves V.34 or whatever else is
- * common. */
-int v8_selected_caller(const v8_menu_t *jm);
+/* The same, read by the call modem: PCM operation only when the JM's sides
+ * and ours (V8_PCM_*, 0: no V.90) make a pair (v8_pcm_side); else V.34 or
+ * whatever else is common. */
+int v8_selected_caller(const v8_menu_t *jm, int ours);
+
+/* V.90 9.1.1: our side of a V.90 call, V8_PCM_ANALOG or V8_PCM_DIGITAL, from
+ * the sides we can be and those the far end can be; 0 when they make no pair
+ * of an analogue and a digital modem. With both open at both ends the call
+ * modem is the analogue one. */
+int v8_pcm_side(int ours, int far, int calling);
 
 #endif

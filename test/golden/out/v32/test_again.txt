@@ -52,15 +52,15 @@ the retrain asked for again in the middle of it
   round trip  800 ms, AC again, the other in state 26: data 14.40 s later; 14400 bit/s, retrains C 2 A 3
   round trip  800 ms, AC again, the other in state 27: data  9.38 s later; 14400 bit/s, retrains C 2 A 2
 V.32terbo
-  round trip   40 ms, AA again, the other in state  7: data  3.41 s later; 19200 bit/s, retrains C 2 A 2
-  round trip   40 ms, AA again, the other in state  9: data  3.45 s later; 19200 bit/s, retrains C 2 A 2
-  round trip   40 ms, AC again, the other in state 22: data  3.44 s later; 19200 bit/s, retrains C 2 A 2
-  round trip   40 ms, AC again, the other in state 27: data  3.41 s later; 19200 bit/s, retrains C 2 A 2
+  round trip   40 ms, AA again, the other in state  7: data  3.83 s later; 19200 bit/s, retrains C 2 A 2
+  round trip   40 ms, AA again, the other in state  9: data  8.21 s later; 19200 bit/s, retrains C 3 A 3
+  round trip   40 ms, AC again, the other in state 22: data  3.87 s later; 19200 bit/s, retrains C 2 A 2
+  round trip   40 ms, AC again, the other in state 27: data  3.84 s later; 19200 bit/s, retrains C 2 A 2
 the answerer's last AC, still arriving, is no request
   round trip 200 ms, the caller asks again 2225 ms into its retrain, its phase the same: data  4.58 s later; retrains C 2 A 2
-  round trip 200 ms, strong echoes, the caller asks again 1825 ms into its retrain, its phase the other: data  6.03 s later; retrains C 3 A 2
-  round trip 200 ms, strong echoes, the caller asks again 3525 ms into its retrain, its phase the other: data  4.52 s later; retrains C 2 A 2
-  round trip 200 ms, strong echoes, the caller asks again 2725 ms into the answerer's retrain, its phase the other: data  4.53 s later; retrains C 2 A 2
+  round trip 200 ms, strong echoes, the caller asks again 1825 ms into its retrain, its phase the other: data  4.85 s later; retrains C 2 A 2
+  round trip 200 ms, strong echoes, the caller asks again 3525 ms into its retrain, its phase the other: data  4.85 s later; retrains C 2 A 2
+  round trip 200 ms, strong echoes, the caller asks again 2725 ms into the answerer's retrain, its phase the other: data  4.85 s later; retrains C 2 A 2
 NT measured short: the caller's S is as long as the round trip all the same
   round trip 800 ms, the caller asks again 4425 ms into its retrain, its phase the same: data  7.64 s later; retrains C 2 A 2
   round trip 800 ms, strong echoes, the caller asks again 1225 ms into its retrain, its phase the same: data  7.50 s later; retrains C 2 A 2
@@ -107,12 +107,12 @@ nothing wrong: one retrain; the longest far tone in it (a request is over 272 ha
   round trip  40 ms, 800 to 4000 Hz, by the caller: data  7.13 s later; retrains C 1 A 1; far tone: answerer 22, caller 0
   round trip 400 ms, 800 to 4000 Hz, by the caller: data  8.67 s later; retrains C 1 A 1; far tone: answerer 24, caller 0
   round trip 400 ms, 650 to 2900 Hz, by the caller: data  6.05 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
-  round trip 400 ms, 650 to 2900 Hz, by the caller: data  5.94 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the caller: data  6.05 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
   round trip  40 ms, 600 to 2750 Hz, by the caller: data  3.85 s later; retrains C 1 A 1; far tone: answerer 39, caller 0
   round trip 800 ms, 600 to 2750 Hz, by the caller: data  9.01 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
   round trip 800 ms, 850 to 3100 Hz, strong echoes, by the caller: data  9.01 s later; retrains C 1 A 1; far tone: answerer 91, caller 0
   round trip 400 ms, 650 to 2900 Hz, by the answerer: data  6.24 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
-  round trip 400 ms, 650 to 2900 Hz, by the answerer: data  6.13 s later; retrains C 1 A 1; far tone: answerer 34, caller 0
+  round trip 400 ms, 650 to 2900 Hz, by the answerer: data  6.24 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
   round trip  40 ms, 600 to 2750 Hz, by the answerer: data  3.86 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
   round trip 800 ms, 600 to 2750 Hz, by the answerer: data  9.41 s later; retrains C 1 A 1; far tone: answerer 38, caller 0
   round trip 800 ms, 850 to 3100 Hz, strong echoes, by the answerer: data  9.40 s later; retrains C 1 A 1; far tone: answerer 90, caller 0

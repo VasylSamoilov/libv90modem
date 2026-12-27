@@ -169,6 +169,19 @@ static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
     return acc / ((int64_t)d->g0 << V92_XQ);
 }
 
+/* the error of the channel estimate, linear^2: an NLMS estimate with step
+ * 1/32 is off by 1/64 of its residual */
+static uint64_t est_var(const v92_dsn_t *d)
+{
+    return (uint64_t)(d->cfg.res / 64) * d->est_lf / V92_DSN_LF_REF;
+}
+
+uint32_t v92_dsn_left(const v92_dsn_t *d)
+{
+    uint64_t s = est_var(d) + d->isi_var;
+    return s > UINT32_MAX ? UINT32_MAX : (uint32_t)s;
+}
+
 int v92_dsn_step(v92_dsn_t *d)
 {
     const v92_dsn_cfg *c = &d->cfg;
@@ -371,7 +384,7 @@ int v92_dsn_step(v92_dsn_t *d)
     case ST_POINTS: {
         /* candidate points, smallest first */
         uint32_t n0, isi, kap = (uint32_t)c->kappa_q4;
-        uint64_t est = (uint64_t)(c->res / 64) * d->est_lf / V92_DSN_LF_REF;
+        uint64_t est = est_var(d);
         /* above LC (decided by the last constellation: the first is always
          * built as on LC) the estimate's error V92_DSN_WIDE_KAPPA deviations
          * from the points rather than kappa's, see v92_design.h */

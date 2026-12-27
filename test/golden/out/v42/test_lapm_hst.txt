@@ -2,7 +2,7 @@ recorded_xid: our response 38 octets with FF FF 03 HST C0 02 07 7C F1 01 06, no 
 not_allowed: the 0.7 response, 43 octets with V.42 bis; no set (allow 0 likewise)
 no_common_rate: theirs 0x0C / ours 0x7C, theirs 0xFC / ours 0x0C: the 0.7 response (43, 43)
 flags_no_hst: their flags 0x06: the 0.7 response
-flags, rates: 0x09 -> 0x09, 0x1F -> 0x0F; offer 0x3C -> 0x3C
+flags, rates: 0x03 -> 0x03, 0x1F -> 0x07; offer 0x3C -> 0x3C
 no_f1: ours without 0xF1, 35 octets
 other_sets: HSX no set; 0xC0 in the V.44 set no set (43); 0xC0 PL 1: c0 0, no set; the HST and V.44 sets (v44_too): ours, no V.44
 dm_after: DM (F 0 and F 1) after our set: hst_dm, still IDLE; before the response went: none

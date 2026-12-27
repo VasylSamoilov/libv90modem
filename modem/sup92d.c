@@ -53,7 +53,8 @@ void sup92d_lost(v92d_t *p)
 /* (#31) room again for the rate of before our drops? */
 static void up_check(v92d_t *p)
 {
-    uint32_t dn, ref;
+    uint32_t dn, left;
+    uint64_t ref;
     /* a raise that has held its time: its cause waits less again */
     if ((p->up_fl & SUP92_F_JUDGE) && age(p, p->up_raise_at) >= SUP92_JUDGE_S) {
         p->up_fl = (uint8_t)(p->up_fl & ~SUP92_F_JUDGE);
@@ -64,8 +65,11 @@ static void up_check(v92d_t *p)
     if (p->up_rate >= p->up_from) { p->up_from = 0; return; }
     /* the room, held since up_at (our last move, or the last check without it) */
     dn = v92d__dn_noise(p);
-    ref = p->noise > SUP92_NOISE_FLOOR ? p->noise : SUP92_NOISE_FLOOR;
-    if (!dn || (uint64_t)dn * SUP92_ROOM_DEN > (uint64_t)ref * SUP92_ROOM_NUM) { p->up_at = sec_now(p); return; }
+    /* a design made in a burst has a poor channel estimate, and what that
+     * leaves over stays in the decisions once the line is quiet again */
+    left = v92_dsn_left(&p->dsn);
+    ref = (uint64_t)(p->noise > SUP92_NOISE_FLOOR ? p->noise : SUP92_NOISE_FLOOR) + left;
+    if (!dn || (uint64_t)dn * SUP92_ROOM_DEN > ref * SUP92_ROOM_NUM) { p->up_at = sec_now(p); return; }
     if (age(p, p->up_at) < grace_s(p, p->up_cause)) return;
     p->up_was = (uint16_t)p->up_rate;
     p->up_fl = SUP92_F_RAISING;
