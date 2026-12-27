@@ -585,6 +585,47 @@ static void events(void)
     }
 }
 
+/* Two pages at V.27ter 2400 without error correction, from a sender whose
+ * carrier goes off 15 ms before the last bit. Its samples wait 100 ms in late[],
+ * so that the end of a page's signal is known before it is on the line */
+static void carrier_off_early(void)
+{
+    static const doc_page pg[2] = { { 1728, 400, 8031, 3850, V90MFAX_MH }, { 1728, 400, 8031, 3850, V90MFAX_MH } };
+    enum { LATE = 800, ONES = 80, EARLY = 120, PAGE = 4 * 8000 };   /* ONES: V.27ter's 10 ms of ones after the data */
+    static int16_t late[LATE + 80];
+    side *a = side_new(pg, 2), *b = side_new(pg, 0);
+    v90mfax_cfg c;
+    v90mfax_t *f, *g;
+    int16_t y[80];
+    int t, i, quiet = 0, cut = 0;
+    long sound = 0;
+    memset(&ev, 0, sizeof ev); memset(y, 0, sizeof y); memset(late, 0, sizeof late);
+    v90mfax_cfg_default(&c); c.calling = 1; c.user = a; strcpy(c.id, "123");
+    c.next_page = next_page; c.peek_page = peek_page; c.read = read_page; c.rewind = rewind_page;
+    f = v90mfax_create(&c, NULL);
+    v90mfax_cfg_default(&c); c.user = b; c.ecm = 0; c.reserved[V90MFAX_CFG_MAX_RATE] = 2400;
+    c.page_begin = page_begin; c.write = write_page; c.page_end = page_end;
+    g = v90mfax_create(&c, NULL);
+    CHECK_EQ_I(v90mfax_on_event(g, on_event), V90MFAX_OK);
+    for (t = 0; t < 100 * 240 && v90mfax_ended(f) == V90MFAX_RUNNING; t++) {
+        memmove(late, late + 80, LATE * sizeof *late);
+        v90mfax_run(f, y, late + LATE, 80);
+        for (i = 0; i < 80; i++) {
+            quiet = late[LATE + i] ? 0 : quiet + 1;
+            sound++;
+            if (quiet != 20) continue;      /* 2.5 ms of zeros: the signal is over */
+            if (sound > PAGE) { memset(late + LATE + i - 20 - ONES - EARLY, 0, (ONES + EARLY) * sizeof *late); cut++; }
+            sound = 0;
+        }
+        v90mfax_run(g, late, y, 80);
+    }
+    CHECK_EQ_I(v90mfax_ended(f), V90MFAX_DONE); CHECK_EQ_I(cut, 2); CHECK_EQ_I(b->ngood, 2); CHECK_EQ_I(b->begun, 2);
+    printf("  carrier off early: rows %ld and %ld, bad %ld and %ld\n", b->rows[0], b->rows[1], b->bad[0], b->bad[1]);
+    for (i = 0; i < 2; i++) CHECK(b->rows[i] == 400 && !b->bad[i]);
+    CHECK_EQ_I(ev_count(V90MFAX_EV_NO_RTC, 0, 0), 2); CHECK_EQ_I(ev_count(V90MFAX_EV_FRAME, 1, 0x31), 2);
+    v90mfax_destroy(f); v90mfax_destroy(g); side_free(a); side_free(b);
+}
+
 /* the decoder in the program's own memory, twice in the same */
 static void own_decoder(void)
 {
@@ -1272,7 +1313,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); events(); }
+    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); events(); carrier_off_early(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();

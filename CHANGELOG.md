@@ -44,7 +44,7 @@ x2 and K56flex calling:
   two menus, and did it with the last stop bit; now ten marks later. The menu
   takes 33 ms more. Simulation only.
 
-Fax, and the two libraries in one archive; only additions:
+Fax, and the two libraries in one archive:
 
 - `make combined`: the modem's and the fax library in one archive,
   `libv90modem-fax.a`, for a program that needs both and has little room.
@@ -60,6 +60,12 @@ Fax, and the two libraries in one archive; only additions:
   call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
   or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
   while it comes. Two new structs with their size first; none changes.
+- **Changed default.** Fax, receiving without error correction: a page whose
+  signal ends before its end mark (RTC) is whole is judged by its rows, as
+  T.30's Figure 5-2b has it. It was refused (RTN) always, and a modem that
+  switches off a little early at 2400 bit/s never got a page through. The new
+  event `V90MFAX_EV_NO_RTC` tells of such a page: rows may be missing at its end.
+  It is still refused when the sender's next command comes more than 5 s later.
 
 V.42:
 

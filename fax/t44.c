@@ -416,7 +416,12 @@ static int mask_end(t44_dec_t *d)
 {
     int r = 0;
     if (d->info.mask == T44_JBIG) r = from_jbig(jbig_dec_end(&d->u.jbig));
-    else t4_dec_end(&d->u.t4);
+    else {
+        const t4_dec_t *t = &d->u.t4;
+        /* what follows a broken RTC is damage here, though it is no row */
+        if (d->info.mask != T44_MMR && !t->ended && t->eols > 1 && (t->have || t->acc) && !d->fault) d->fault = T44_EDATA;
+        t4_dec_end(&d->u.t4);
+    }
     if (d->fault) return d->fault;
     if (r) return r;
     if ((d->layers == T44_MASK ? d->y : d->mask_rows) != d->height) return T44_EDATA;

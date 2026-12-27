@@ -323,6 +323,7 @@ static void cb_log(void *user, int what, int tx, int fcf, const uint8_t *fif, in
     case T30_LOG_TCF:       e.type = V90MFAX_EV_TCF; break;
     case T30_LOG_SIGNAL:    e.type = V90MFAX_EV_SIGNAL; break;
     case T30_LOG_REPEAT:    e.type = V90MFAX_EV_REPEAT; break;
+    case T30_LOG_NO_RTC:    e.type = V90MFAX_EV_NO_RTC; break;
     default:                e.type = V90MFAX_EV_TIMEOUT; break;
     }
     e.tx = tx;
