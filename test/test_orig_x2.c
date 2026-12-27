@@ -379,6 +379,37 @@ static void early_marker(void)
     CHECK(HO.good - good >= 100); CHECK_EQ_I(HO.bad - bad, 0);
 }
 
+/* A server that repeats 09B0 until it hears our S: 40 words (a short line)
+ * and 300 (some 350 ms of round trip) in place of 99, and 099F with a wrong
+ * octet */
+static int jw_hurt;
+static int jw_down(uint8_t o)
+{
+    if (jw_hurt && A.phase == ANS_X2 && A.u.x2.tx.seg == X2TX_JW && A.u.x2.tx.n == 99 * 12 + 4) { jw_hurt = 0; return o ^ 0x80; }
+    return o;
+}
+static void j_words(void)
+{
+    static const struct { int words, hurt; } J[] = { { 40, 0 }, { 300, 0 }, { 99, 1 } };
+    int i;
+    for (i = 0; i < 3; i++) {
+        long lim;
+        int more = J[i].words - 99;
+        lc_reset(); LC.max_rx = 32000; LC.down = jw_down; jw_hurt = J[i].hurt;
+        start(X2A, X2O, 0, 0);
+        for (lim = L.n + 8L * 40000; L.n < lim && O.phase != ORIG_FAILED && more != 0; step()) {
+            x2tx_t *t = &A.u.x2.tx;
+            if (A.phase != ANS_X2 || t->seg != X2TX_JW || t->n != 12) continue;
+            /* at the second word: past the words left out, or over it again */
+            if (more < 0) { t->n -= 12 * more; more = 0; }
+            else { t->n = 0; more--; }
+        }
+        CHECK_EQ_I(more, 0);
+        call_ok(J[i].hurt ? "099F damaged" : J[i].words < 99 ? "40 J words" : "300 J words", 2000, 32000, 28800);
+        CHECK_EQ_I(jw_hurt, 0); CHECK_EQ_I(O.e.x2.retrains, 0);
+    }
+}
+
 /* D-C1, Review Focus 4: A-law at both ends */
 static void alaw(void)
 {
@@ -470,7 +501,7 @@ int main(int argc, char **argv)
         { "data_index1", data_index1 }, { "fall_forward", fall_forward }, { "pad3", pad3 }, { "pad6", pad6 },
         { "up28800_default", up28800_default }, { "up31200", up31200 }, { "record_switch", record_switch },
         { "our_retrain", our_retrain }, { "server_retrain", server_retrain }, { "retrain_third", retrain_third },
-        { "reneg_bad_b1", reneg_bad_b1 }, { "early_marker", early_marker }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
+        { "reneg_bad_b1", reneg_bad_b1 }, { "early_marker", early_marker }, { "j_words", j_words }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
         { "lost_index14", lost_index14 }, { "bounded_waits", bounded_waits }, { "info0a_3429", info0a_3429 },
     };
     int ncases = (int)(sizeof cases / sizeof cases[0]), only = t_case_arg(argc, argv, ncases), i;

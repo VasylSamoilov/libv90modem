@@ -45,6 +45,13 @@ reneg_bad_b1:
     in 2000 ms of data: caller got 338 good / 0 bad, answerer 203 good / 0 bad
 early_marker:
   a marker before our MP, 143 records: 54666 down, 385 good / 0 bad frames in 2 s
+j_words:
+  40 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.09 s
+    in 2000 ms of data: caller got 225 good / 0 bad, answerer 203 good / 0 bad
+  300 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.48 s
+    in 2000 ms of data: caller got 225 good / 0 bad, answerer 203 good / 0 bad
+  099F damaged: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.19 s
+    in 2000 ms of data: caller got 225 good / 0 bad, answerer 202 good / 0 bad
 alaw:
   A-law: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 1282/0 bad, answerer 923/1 bad; 19.99 s
     caller got 1013 good / 0 bad frames, answerer 609 / 0
@@ -60,4 +67,4 @@ bounded_waits:
 info0a_3429:
   x2 call: A cb882bf1 after e72e3d4f, O 17d43c24; frames caller 1015 good 0 bad, answerer 960 good 0 bad; 32000 down / 28800 up, INFO0a with 3429
   x2 call (opt-out): A 37153a9b after e72e3d4f, O 17d43c24; frames caller 1015 good 0 bad, answerer 960 good 0 bad; 32000 down / 28800 up, INFO0a without 3429
-test_orig_x2: 197 checks, 0 failures
+test_orig_x2: 230 checks, 0 failures

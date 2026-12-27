@@ -180,10 +180,10 @@
           unreported: 28992 wrong, restarts 1, stops 1, up
       false reports: restarts 0; bits wrong reported 196117, unreported 348138
   x2, answerer hearing (28800 bit/s received):
-      +1: 144016 of 60104 bits wrong (the slip's: 4), restarts 1, stops 1, up; beyond the slip (no in-place re-alignment: E9, E10)
-      -1: 12323 of 408445 bits wrong (the slip's: 4), restarts 1, stops 1, up; beyond the slip (no in-place re-alignment: E9, E10)
-     +40: 24375 of 168471 bits wrong (the slip's: 145), restarts 2, stops 2, up; beyond the slip (no in-place re-alignment: E9, E10)
-     -40: 28078 of 30366 bits wrong (the slip's: 145), restarts 0, stops 1, ENDED; beyond the slip (no in-place re-alignment: E9, E10)
+      +1: 144078 of 59970 bits wrong (the slip's: 4), restarts 1, stops 1, up; beyond the slip (no in-place re-alignment: E9, E10)
+      -1: 12327 of 408441 bits wrong (the slip's: 4), restarts 1, stops 1, up; beyond the slip (no in-place re-alignment: E9, E10)
+     +40: 63346 of 129496 bits wrong (the slip's: 145), restarts 1, stops 2, up; beyond the slip (no in-place re-alignment: E9, E10)
+     -40: 42828 of 52958 bits wrong (the slip's: 145), restarts 1, stops 1, ENDED; beyond the slip (no in-place re-alignment: E9, E10)
   K56flex, answerer hearing (31200 bit/s received):
       +1: 155806 of 584 bits wrong (the slip's: 4), restarts 0, stops 1, ENDED; beyond the slip (no in-place re-alignment: E9, E10)
   V.90, caller hearing (46666 bit/s received):

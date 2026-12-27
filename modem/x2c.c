@@ -25,14 +25,15 @@
  * "Phase 3 script") */
 #define K_TRN   363
 #define K_JW    (K_TRN + 20004)
-#define K_ONES  (K_JW + 1200)
+#define K_ONES  (K_JW + 1200)     /* with 99 words 09B0; the count goes on from here after 099F, wherever it comes */
 #define K_ALIGN (K_ONES + 6000)
 #define K_SYNC  (K_ALIGN + 1152)
 #define PRE_MIN 600             /* the preamble: PRE_RUN octets in a row above this (linear);
                                    its levels are 1100 and more even behind 6 dB */
 #define PRE_RUN 4
 #define J_STOP  1200            /* our J until the preamble has been there 150 ms */
-#define JW_MIN  90              /* J words 09B0 of the 99 needed to trust the script's place */
+#define JW_JUDGE 99             /* the J words are judged from this many on, and at their end: */
+#define JW_GOOD(c) ((c)->jw_good * 10 >= (c)->jw_n * 9)     /* 9 in 10 are 09B0, or the place is not trusted */
 
 /* our upstream (x2-facts.md "Phase 3 script", "Records", "Rate change") */
 #define P3_TRN  6400            /* Phase 3 TRN, 4 points (the Courier's, about 2 s) */
@@ -108,7 +109,7 @@ static void p3_begin(x2c_t *c)
     c->reneg_up = 0; c->tx_ready = 0; c->mps = 0; c->mp_ack = 0; c->mpn = 0;
     c->ds = D_IDLE; c->k = -1; c->j_at = -1;
     v90_scr_init(&c->dscr);
-    c->jw = 0; c->jw_good = 0;
+    c->jw = 0; c->jw_good = c->jw_n = 0;
     c->trn_a = c->trn_a2 = 0; c->trn_n = 0; c->line_n = 0;
     c->pad = 0; memset(c->pad_e2, 0, sizeof c->pad_e2); c->pad_frames = 0;
     c->fpos = 0; c->rn = 0; c->rones = 0; c->recs = 0; c->rec_ack = 0;
@@ -480,12 +481,16 @@ static void octet_in(x2c_t *c, uint8_t oct, int16_t rx)
             }
             c->jw |= (unsigned)dbit(c, o) << (j % 12);
             if (j % 12 == 11) {
-                if (j / 12 < 99 && c->jw == 0x09B0) c->jw_good++;
+                /* 09B0 until the server has our S, however long that takes, then
+                 * 099F once; ones already: 099F was damaged */
+                int last = c->jw == 0x099F, past = c->jw == 0x0FFF;
+                if (!last && !past) { c->jw_n++; c->jw_good += c->jw == 0x09B0; }
                 c->jw = 0;
+                c->k = last ? K_ONES : past ? K_ONES + 12 : K_JW + 12;
+                if ((last || past || c->jw_n >= JW_JUDGE) && !JW_GOOD(c)) end(c, X2C_ERR_NO_SCRIPT);
             }
             return;
         }
-        if (k == K_ONES && c->jw_good < JW_MIN) { end(c, X2C_ERR_NO_SCRIPT); return; }
         if (k < K_ALIGN) { (void)dbit(c, o); return; }
         if (k < K_SYNC) return;                 /* the alignment: no scrambler */
         c->ds = D_SYNC;

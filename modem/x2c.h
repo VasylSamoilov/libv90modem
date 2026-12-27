@@ -21,8 +21,9 @@
  *                  GPA, until the server's preamble has been there 150 ms;
  *                  down: the server's script from its preamble (x2-facts.md
  *                  "Phase 3 script"): preamble, TRN (our measure of the
- *                  line: its constant level's spread), J words, ones,
- *                  alignment, each at its fixed place
+ *                  line: its constant level's spread), J words (09B0
+ *                  until the server hears our S, then 099F), ones and
+ *                  alignment, each at its fixed place after those
  *   X2CL_QUIET      up: silent until the server's J words
  *   X2CL_P4         up: S, S-bar, TRN (5120 symbols on the 16 points the J
  *                  words ask, V.34 10.1.3.8); down: the sync frames in
@@ -158,7 +159,7 @@ typedef struct {
     int32_t   k;                /* octets since the preamble's first */
     int32_t   j_at;             /* our J began (the preamble is looked for from then) */
     v90_scr_t dscr;
-    unsigned  jw; int jw_good;  /* the J word being collected; good ones */
+    unsigned  jw; int jw_good, jw_n;    /* the J word being collected; words 09B0, all before the last */
     int64_t   trn_a, trn_a2; int32_t trn_n;    /* the TRN's magnitude: sum, sum of squares, count */
     int       line_n;           /* the upstream N our measure of the line allows */
     int       pad;              /* the pad measured (0, 1, 2) */

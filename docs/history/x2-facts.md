@@ -199,6 +199,12 @@ client's J; then it sends, in G.711 octets, without a gap:
   `c925` `09B0`, a halt word, `c929` `099F`; `c92c` 6000; `c92f` 1152;
   `c932` 10002 with a halt after it. Matches **RE (D-Modem)** x2-details.md
   "Phase 3" and **RE (courier-emu)** script.json.
+- The J words' count is not fixed: `c925` (`09B0`) repeats until the
+  server has the client's S; `a5da` then moves the script to `c929`
+  (`099F` once). `[our run: the I-modem's DSP program, bit-exact path,
+  2026-12-27]`: 87, 94, 160, 220, 227 and 374 words `09B0` at 281, 321,
+  721, 1081, 1121 and 2001 octets each way. Our client follows the words;
+  our server sends 99.
 - The 20 lead octets: **our disassembly** (`c919`). D-Modem's segment table
   starts at the preamble; whether its silence covers them does not matter to
   the client.
@@ -1199,9 +1205,11 @@ Our client's choices where the facts give the server's side only. Each is
 - **Phase 3 down, the client's reading** `[OURS]`: the preamble is the
   first of 4 octets in a row above 600 (linear, 16-bit scale) after our J
   began (its levels are 1100 and more even behind 6 dB; one loud sample of
-  noise does not start it); every later segment is taken at its fixed
-  place from there; the J words must give `09B0` at least 90 times of 99
-  or the script's place is not trusted (`X2C_ERR_NO_SCRIPT`). Our measure
+  noise does not start it); TRN is taken at its fixed
+  place from there, the J words until `099F`, and every later segment at
+  its fixed place after it; 9 in 10 of the words before it must be `09B0`,
+  judged from the 99th on and at the end, or the script's place is not
+  trusted (`X2C_ERR_NO_SCRIPT`). Our measure
   of the line is the TRN's: one level, so the spread of its magnitude is
   the noise (`v34up_rate_n` of it).
 - **The pad** `[OURS]`: measured on the first 64 sync frames (levels A

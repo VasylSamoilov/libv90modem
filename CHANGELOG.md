@@ -21,6 +21,10 @@ this library's own answering modem, never against a real modem or server.
   Phase 4) is now on 16 points from its first symbol, as the server asks. The
   first 512 symbols were on 4; a server that decides on 16 from the start could
   fail to train on them, and the call did not reach data mode. Simulation only.
+- x2, calling: calls with a round trip under some 75 ms or over some 275 ms now
+  reach data mode. A server repeats one training word until it hears us, so how
+  many come depends on the length of the line; the caller expected 99 of them
+  always. Simulation only.
 
 ## 0.10.4 (2026-12-27)
 
