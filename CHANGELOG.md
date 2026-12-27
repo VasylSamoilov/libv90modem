@@ -67,6 +67,15 @@ Fax, and the two libraries in one archive:
   event `V90MFAX_EV_NO_RTC` tells of such a page: rows may be missing at its end.
   It is still refused when the sender's next command comes more than 5 s later.
 
+V.42:
+
+- Fixed: after a retrain that the far end began, we could begin one of our own
+  as soon as a single poll (LAPM, T401) went unanswered, and data stopped for
+  another 12 s: the polls lost before the far end's retrain were still counted
+  towards the three that make us retrain (`ec_silent`). They no longer are. The
+  count that ends the link (N400) goes on over such retrains as before. Seen in
+  a call log; the fix is tried in simulation only.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

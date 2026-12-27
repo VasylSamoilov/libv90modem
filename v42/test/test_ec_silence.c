@@ -12,7 +12,12 @@
  *   - after a minute of answered data the count is forgotten;
  *   - nothing is asked of a far end that is busy (RNR), of an idle link, or
  *     with N400 at V42EC_SILENT_POLLS;
- *   - a release during a stop still runs out. */
+ *   - a release during a stop still runs out;
+ *   - the far end stops the line itself (its retrain) after polls of ours went
+ *     unanswered, misses the first poll after it and answers the second: no
+ *     retrain of ours. Deaf on after it: one is wanted, as many polls later as
+ *     without the stop. Deaf for good and stopping the line again and again:
+ *     N400 ends it, those stops do not start its count again. */
 #include <stdint.h>
 #include <string.h>
 #include "v42.h"
@@ -93,6 +98,22 @@ static void retrain(int len)
     v42ec_line_restored(&A); v42ec_line_restored(&B);
 }
 static void run_ms(int n) { while (n-- > 0) ms(1); }
+/* the far end's own retrain: nobody asked us */
+static void far_retrain(int len)
+{
+    v42ec_line_stopped(&A); v42ec_line_stopped(&B);
+    while (len-- > 0) ms(1);
+    v42ec_line_restored(&A); v42ec_line_restored(&B);
+}
+/* until T401 has run out n times more; 1: a retrain was wanted on the way */
+static int expiries(int n)
+{
+    unsigned long to = B.l.lapm.t401_expiries + (unsigned long)n;
+    int t0 = T, want = 0;
+    while (B.l.lapm.t401_expiries < to && T - t0 < 30000) { ms(1); want |= v42ec_want_retrain(&B); }
+    CHECK(B.l.lapm.t401_expiries == to);
+    return want;
+}
 
 int main(void)
 {
@@ -162,5 +183,39 @@ int main(void)
     t = 0;
     while (t < 60000 && v42ec_state(&B) != V42EC_DISCONNECTED) { ms(0); t++; }
     CHECK(t < 15000);
+
+    /* the far end's retrain after three expiries; it hears again only after
+     * the first poll behind it */
+    start(10); run_ms(5000); deaf = 1;
+    CHECK(!expiries(3));
+    far_retrain(12000);
+    t = expiries(1);
+    deaf = 0;
+    r0 = ra; r1 = rb;
+    for (t2 = 0; t2 < 20000; t2++) { ms(1); t |= v42ec_want_retrain(&B); }
+    CHECK_EQ_I(t, 0);
+    CHECK_EQ_I(v42ec_state(&B), V42EC_CONNECTED);
+    CHECK(ra > r0 + 50000 && rb > r1 + 50000);
+    CHECK_EQ_I(wrong, 0); CHECK_EQ_I(B.silent_asks, 0);
+    printf("  the far end's retrain, the first poll after it lost: wanted %d, octets %lu and %lu more\n",
+           t, (unsigned long)(ra - r0), (unsigned long)(rb - r1));
+
+    /* still deaf after it */
+    start(10); run_ms(5000); deaf = 1;
+    CHECK(!expiries(3));
+    far_retrain(12000);
+    t = wait_want(20000);
+    CHECK(t > 2500 && t < 6000);
+    printf("  deaf on after the far end's retrain: wanted %d ms after it\n", t);
+
+    /* deaf for good, the line stopped after every two expiries */
+    start(10); run_ms(5000); deaf = 1;
+    for (t = t2 = 0; t < 20 && v42ec_state(&B) == V42EC_CONNECTED; t++) {
+        for (t3 = 0; t3 < 2500 && v42ec_state(&B) == V42EC_CONNECTED; t3++) { ms(1); t2 |= v42ec_want_retrain(&B); }
+        if (v42ec_state(&B) == V42EC_CONNECTED) far_retrain(12000);
+    }
+    CHECK_EQ_I(v42ec_state(&B), V42EC_DISCONNECTED); CHECK_EQ_I(B.reason, V42LAPM_R_N400);
+    CHECK(t <= 6);
+    printf("  deaf for good, the far end retrains again and again: ended after %d of its retrains, wanted %d\n", t - 1, t2);
     T_REPORT("test_ec_silence");
 }

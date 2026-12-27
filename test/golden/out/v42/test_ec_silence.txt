@@ -2,4 +2,7 @@
   late : wanted after 4005 ms, heard again: octets 1409025 and 1409022 more, 0 wrong
   deaf for good: wanted after 4002 ms and 3000 ms, ended 10000 ms after the second
   refused: ended after 11002 ms
-test_ec_silence: 49 checks, 0 failures
+  the far end's retrain, the first poll after it lost: wanted 0, octets 1298546 and 1404930 more
+  deaf on after the far end's retrain: wanted 3000 ms after it
+  deaf for good, the far end retrains again and again: ended after 5 of its retrains, wanted 0
+test_ec_silence: 66 checks, 0 failures
