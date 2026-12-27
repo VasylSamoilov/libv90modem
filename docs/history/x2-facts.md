@@ -1187,6 +1187,14 @@ Our client's choices where the facts give the server's side only. Each is
 - **Phase 1.** Our CM offers V.34 and no PCM, with the PSTN access octet
   (as a V.34 caller of ours). Ten marks of carrier before the first CM,
   the V.21 carrier inverted after each complete CM [spec X6, FW].
+  `[OURS]`: the inversion comes ten marks after the CM's last stop bit, not
+  with its end. V.8 puts ten ONEs between two sequences (Table 1), so they end
+  the CM for any receiver. The I-modem decides a bit from about one bit of signal; at
+  an inversion right behind the stop bit it read that bit as a space at some
+  delays of the line, and took the last octet `2a` one bit further on, as
+  `15`: V.34 then, no x2 `[our run: the I-modem's DSP program, bit-exact
+  path, 2026-12-27]`. With one mark in between our own answerer read an `FF`
+  behind every second CM, and so never two alike in a row.
   `[OURS]`: ten marks again after each inversion. Our own answerer's V.8
   receiver reads the 180 degree step as a start bit and makes an `FF`
   character of what follows (the `jm_flip` case, `modem/v8rx.h`); without

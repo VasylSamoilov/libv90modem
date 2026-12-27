@@ -14,8 +14,9 @@
 /* ---- C2: Phase 1 and Phase 2 ---- */
 
 /* our CM: ten marks of carrier first, then each CM's carrier the opposite
- * of the last one's: the caller's samples against a modulator of the same
- * bits that never inverts (the test's own reference), correlated per CM */
+ * of the last one's, turned over ten marks after the CM's last stop bit: the
+ * caller's samples against a modulator of the same bits that never inverts
+ * (the test's own reference), correlated per CM and over those marks */
 static void cm_inverted(void)
 {
     v21mod_t ref;
@@ -39,8 +40,8 @@ static void cm_inverted(void)
     v21mod_init(&ref, V21L_MARK, V21L_SPACE, 8000, 300, (int16_t)(3000 * 181 / 128));
     /* the lead: 10 bits of mark, the same sign as the reference */
     for (k = at; k < TXN; k++) {
-        /* each CM after ten marks */
-        int j = bitn % (int)(10 + n_cm), bit = j < 10 ? 1 : cmb[j - 10];
+        /* ten marks, the CM, ten marks */
+        int per = 20 + (int)n_cm, j = bitn % per, bit = j < 10 || j >= 10 + n_cm ? 1 : cmb[j - 10];
         int16_t r = v21mod_tick(&ref, bit, &done);
         corr += (double)r * otx[k];
         if (done) {
@@ -48,7 +49,12 @@ static void cm_inverted(void)
             if (bitn == 10) {
                 CHECK(corr > 0);        /* ten marks, the first CM's sign */
                 corr = 0;
-            } else if (bitn > 10 && bitn % (int)(10 + n_cm) == 0) {
+            } else if (bitn > 10 && bitn % per == 0) {
+                CHECK(corr * prev > 0);         /* the marks before the turn */
+                corr = 0;
+            } else if (bitn > 10 && bitn % per == 10) {
+                corr = 0;                       /* the marks after it */
+            } else if (bitn > 10 && bitn % per == 10 + n_cm) {
                 int sgn = corr > 0 ? 1 : -1;
                 /* only whole CMs: CJ cuts the last one short */
                 if (k >= O.v8.at_cj) break;
@@ -161,15 +167,15 @@ static void data_index1(void)
  * caller may yet turn out to be no x2 client. Our x2 client tests bits 23
  * and 24 of it (x2c_server_is_x2; the Courier's own test reads 18 of its
  * INFO0 and 23 / 24 of ours, x2-facts.md "Phase 2 marker") and sends its
- * marker: the x2 call is as before but for our INFO0a's samples. b7b0541 (before 0.8.2's change), data_index1's call for 20 s:
- * the hash (FNV-1a) of the answerer's octets, all and from the end of its
- * INFO0 state on, of the caller's samples, and the frames each end got.
- * With ANS_MODE_V34_NO_3429 the answerer's whole call is as before. */
-#define X3_A_ALL   0x37153a9bu
-#define X3_A_AFTER 0xe72e3d4fu
-#define X3_O_ALL   0x17d43c24u
-#define X3_GOOD_O  1015L
-#define X3_GOOD_A  960L
+ * marker: the x2 call differs by our INFO0a's samples alone. Of
+ * data_index1's call for 20 s: the hash (FNV-1a) of the answerer's octets,
+ * all (with ANS_MODE_V34_NO_3429) and from the end of its INFO0 state on
+ * (with or without), of the caller's samples, and the frames each end got. */
+#define X3_A_ALL   0x4ae404fau
+#define X3_A_AFTER 0x755f30d8u
+#define X3_O_ALL   0xcbad7d66u
+#define X3_GOOD_O  1008L
+#define X3_GOOD_A  954L
 
 typedef struct { uint32_t a_all, a_after, o_all; int on; } x3h_t;
 static void fnv(uint32_t *h, unsigned v) { *h = (*h ^ v) * 16777619u; }

@@ -30,6 +30,10 @@ this library's own answering modem, never against a real modem or server.
   was read too high by up to twice the signal's level, because its mean was
   rounded down before it was squared. The upstream rate then started too low:
   24000 in the place of 31200 bit/s at 42 dB. Simulation only.
+- x2, calling: at some lengths of the line a hardware x2 server misread the end of
+  our V.8 call menu and the call came up in V.34. We turn the carrier over between
+  two menus, and did it with the last stop bit; now ten marks later. The menu
+  takes 33 ms more. Simulation only.
 
 ## 0.10.4 (2026-12-27)
 

@@ -1,70 +1,70 @@
 cm_inverted:
-  CM sent 4 times after the 10-mark lead; the carrier turned over 3 times
+  CM sent 3 times after the 10-mark lead; the carrier turned over 2 times
 marker:
-  answerer phase 13 at 3.35 s, marker 4d; caller phase 10 (x2 state 1)
+  answerer phase 13 at 3.41 s, marker 4d; caller phase 10 (x2 state 1)
 not_x2_server:
-  caller phase 6, modulation 5, 31200 bit/s up, at 8.09 s
+  caller phase 6, modulation 5, 31200 bit/s up, at 8.12 s
 symmetric_only:
 data_index1:
-  index 1: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 360/0 bad, answerer 371/0 bad; 14.19 s
+  index 1: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 360/0 bad, answerer 371/0 bad; 14.25 s
     in 3000 ms of data: caller got 338 good / 0 bad, answerer 304 good / 0 bad
 fall_forward:
-  fall forward: caller phase 10 x2 7 err 0, 54666 down / 28800 up; answerer 13 x2d 5 err 0 54666/28800; frames caller 886/0 bad, answerer 639/1 bad; 17.19 s
+  fall forward: caller phase 10 x2 7 err 0, 54666 down / 28800 up; answerer 13 x2d 5 err 0 54666/28800; frames caller 886/0 bad, answerer 639/1 bad; 17.25 s
     in 3000 ms of data: caller got 577 good / 0 bad, answerer 304 good / 0 bad
 pad3:
-  pad 3 dB: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 809/0 bad, answerer 639/1 bad; 17.19 s
+  pad 3 dB: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 809/0 bad, answerer 639/1 bad; 17.25 s
     in 3000 ms of data: caller got 507 good / 0 bad, answerer 304 good / 0 bad
 pad6:
-  pad 6 dB: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 809/0 bad, answerer 639/1 bad; 17.19 s
+  pad 6 dB: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 809/0 bad, answerer 639/1 bad; 17.25 s
     in 3000 ms of data: caller got 507 good / 0 bad, answerer 304 good / 0 bad
 up28800_default:
-  F33C, our option: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.19 s
+  F33C, our option: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.25 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 202 good / 0 bad
 up31200:
-  F37C, our option, 42 dB: caller phase 10 x2 7 err 0, 32000 down / 31200 up; answerer 13 x2d 5 err 0 32000/31200; frames caller 247/0 bad, answerer 292/0 bad; 13.19 s
+  F37C, our option, 42 dB: caller phase 10 x2 7 err 0, 32000 down / 31200 up; answerer 13 x2d 5 err 0 32000/31200; frames caller 247/0 bad, answerer 292/0 bad; 13.25 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 220 good / 0 bad
     the line by our measure: N 14
-  F37C, without our option: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.19 s
+  F37C, without our option: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.25 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 202 good / 0 bad
-  F37C, our option, 35 dB: caller phase 10 x2 7 err 0, 32000 down / 26400 up; answerer 13 x2d 5 err 0 32000/26400; frames caller 0/0 bad, answerer 42/0 bad; 10.99 s
+  F37C, our option, 35 dB: caller phase 10 x2 7 err 0, 32000 down / 26400 up; answerer 13 x2d 5 err 0 32000/26400; frames caller 0/0 bad, answerer 55/0 bad; 11.18 s
     the line by our measure: N 11 (26400 bit/s)
 record_switch:
-  the switch without our E: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 360/0 bad, answerer 367/0 bad; 14.60 s
+  the switch without our E: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 360/0 bad, answerer 367/0 bad; 14.62 s
     in 3000 ms of data: caller got 338 good / 0 bad, answerer 304 good / 0 bad
-    the server switched at 10.834 s without our E
+    the server switched at 10.861 s without our E
 our_retrain:
-  after our retrain: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 471/1 bad, answerer 520/2 bad; 23.53 s
+  after our retrain: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 471/1 bad, answerer 520/2 bad; 23.59 s
     in 3000 ms of data: caller got 338 good / 0 bad, answerer 304 good / 0 bad
 server_retrain:
-  after the server's retrain: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 644/1 bad, answerer 419/1 bad; 24.97 s
+  after the server's retrain: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 644/1 bad, answerer 419/1 bad; 25.03 s
     in 3000 ms of data: caller got 338 good / 0 bad, answerer 304 good / 0 bad
 retrain_third:
-  the third retrain: caller phase 4 x2 -1 err 7, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 336/2 bad, answerer 447/7 bad; 30.67 s
+  the third retrain: caller phase 4 x2 -1 err 7, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 336/2 bad, answerer 447/7 bad; 30.73 s
 reneg_bad_b1:
-  after the bad start: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 896/1 bad, answerer 845/8 bad; 27.45 s
+  after the bad start: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 896/1 bad, answerer 845/8 bad; 27.51 s
     in 2000 ms of data: caller got 338 good / 0 bad, answerer 203 good / 0 bad
 early_marker:
   a marker before our MP, 143 records: 54666 down, 385 good / 0 bad frames in 2 s
 j_words:
-  40 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.09 s
+  40 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.15 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 203 good / 0 bad
-  300 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.48 s
+  300 J words: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.54 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 203 good / 0 bad
-  099F damaged: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.19 s
+  099F damaged: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.25 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 202 good / 0 bad
 alaw:
-  A-law: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 1282/0 bad, answerer 923/1 bad; 19.99 s
+  A-law: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 1282/0 bad, answerer 923/1 bad; 20.05 s
     caller got 1013 good / 0 bad frames, answerer 609 / 0
 alaw_transcoded:
-  A-law transcoded: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 8040/0 bad, answerer 4977/1 bad; 60.00 s
+  A-law transcoded: caller phase 10 x2 7 err 0, 48000 down / 28800 up; answerer 13 x2d 5 err 0 48000/28800; frames caller 8030/0 bad, answerer 4971/1 bad; 60.00 s
     still up: 337 good / 0 bad frames down
 lost_index14:
-  the server silent at index 14: caller phase 10 x2 9 err 0, 54666 down / 28800 up; answerer 13 x2d 5 err 0 54666/28800; frames caller 272/0 bad, answerer 341/1 bad; 14.25 s
+  the server silent at index 14: caller phase 10 x2 9 err 0, 54666 down / 28800 up; answerer 13 x2d 5 err 0 54666/28800; frames caller 272/0 bad, answerer 341/1 bad; 14.31 s
     our retrain 0.263 s after the silence began
 bounded_waits:
   an endless L1: ended after 15.00 s, error 6
   records without the acknowledge: ended after 12.00 s, error 2
 info0a_3429:
-  x2 call: A cb882bf1 after e72e3d4f, O 17d43c24; frames caller 1015 good 0 bad, answerer 960 good 0 bad; 32000 down / 28800 up, INFO0a with 3429
-  x2 call (opt-out): A 37153a9b after e72e3d4f, O 17d43c24; frames caller 1015 good 0 bad, answerer 960 good 0 bad; 32000 down / 28800 up, INFO0a without 3429
-test_orig_x2: 230 checks, 0 failures
+  x2 call: A 444f7fc4 after 755f30d8, O cbad7d66; frames caller 1008 good 0 bad, answerer 954 good 0 bad; 32000 down / 28800 up, INFO0a with 3429
+  x2 call (opt-out): A 4ae404fa after 755f30d8, O cbad7d66; frames caller 1008 good 0 bad, answerer 954 good 0 bad; 32000 down / 28800 up, INFO0a without 3429
+test_orig_x2: 233 checks, 0 failures
