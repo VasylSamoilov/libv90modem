@@ -258,6 +258,9 @@ typedef struct {
                                    1 it begins, 0 it ended, -1 the receiver did not train on it. Of ours only 1 */
 #define V90MFAX_EV_REPEAT    6  /* the command just received, fcf, came before: our answer was not heard */
 #define V90MFAX_EV_TIMEOUT   7  /* a command or an answer did not come in T.30's time */
+#define V90MFAX_EV_NO_RTC    8  /* received without ecm: the signal of the page that page_end tells of next ended
+                                   before T.4's mark for the end of a page was whole. Rows may be missing at its
+                                   end, also when it is good */
 /* Types may be added: pass over what you do not know. e->size grows at the end
  * only. The CNG of a caller whom we answer is not listened for, so not told */
 typedef void (*v90mfax_event_fn)(void *user, const v90mfax_event *e);

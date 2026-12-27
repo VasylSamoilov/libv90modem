@@ -134,7 +134,8 @@ enum {
     T30_LOG_TCF,                /* value, received: ms of the longest run of zeros, 0 never trained */
     T30_LOG_SIGNAL,             /* a page's signal. value: 1 begins, 0 ended, -1 not trained on */
     T30_LOG_REPEAT,             /* the command fcf, whose frame was the last one told, came once more */
-    T30_LOG_TIMEOUT             /* nothing came in time */
+    T30_LOG_TIMEOUT,            /* nothing came in time */
+    T30_LOG_NO_RTC              /* the page about to end, without ECM, had no whole RTC */
 };
 #define T30_RES_STD   0x01u     /* 204 x 98: always */
 #define T30_RES_FINE  0x02u     /* 204 x 196 */

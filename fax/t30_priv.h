@@ -26,6 +26,7 @@ struct t30 {
     uint32_t t5_end;
     uint32_t progress;          /* the last page or block confirmed */
     uint32_t cmd_t;             /* receiving: the last post-message command */
+    uint32_t page_t;            /* receiving without ECM: the end of the last page signal */
 
     uint8_t  st, wait, job, why;    /* t30.c's ST_, W_, J_, and the end after DCN */
     uint8_t  end;

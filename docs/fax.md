@@ -257,8 +257,16 @@ Without it T.4 has no checksum: a damaged row is noticed only when it does
 not decode, and MR carries an error on into the next rows. Such a page is
 judged as T.30 leaves it to the receiver: refused (RTN) when over 5 % of its
 rows are bad, when bad rows follow each other for more than 2.5 mm, or when
-its end never came; taken with a request for new training (RTP) over 1 %.
+it came in pieces; taken with a request for new training (RTP) over 1 %.
 A sender tries a page three times, each time at a lower rate.
+
+A page ends with T.4's mark for it (RTC, six EOLs) or, as in T.30's Figure
+5-2b, with its signal: some modems stop before the mark is out. Such a page is
+judged by its rows like any other, and the event `V90MFAX_EV_NO_RTC` comes
+just before its `page_end`. When the command after it is not there 5 s after
+the signal, the sender may have been in the page still, and it is refused.
+Else nothing tells whether rows are missing at its end: show the page as
+possibly incomplete.
 
 So without error correction we ask the program for MH even where the far end
 takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in

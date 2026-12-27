@@ -38,6 +38,9 @@
  * comes later than that is no repeated one. (After a page of less than 2.4 s
  * that the pump did not train on it takes t30_rx_missed to know) */
 #define REPEAT_MS   5400
+/* The command after a page is over 1.5 s after the page's signal as a rule.
+ * Later than this and without RTC, the sender may have been in the page still */
+#define NO_RTC_MS   5000
 
 /* ---- Annex F */
 #define V8_MS       60000       /* V.8, V.34's training and the control channel's start */
@@ -817,10 +820,12 @@ static void respond(t30_t *s, int resp, int next)
     go_after(s, J_RESP);
 }
 
-/* A page without ECM, at its post-message command. Never good: without RTC,
- * in pieces, without rows. Else by its bad rows: more than 1 in 20, or 2.5 mm
- * of them in a run, is RTN; more than 1 in 100 is RTP, for a new training
- * before the next page; the rest is MCF */
+/* A page without ECM, at its post-message command. It ends with RTC or with
+ * its signal (T.30 Figure 5-2b); without RTC the program is told. Never good:
+ * in pieces, without rows, or without RTC and with its command late. Else by
+ * its bad rows: more than 1 in 20, or 2.5 mm of them in a run, is RTN; more
+ * than 1 in 100 is RTP, for a new training before the next page; the rest is
+ * MCF */
 static int judge_page(t30_t *s)
 {
     long rows = 0, bad = 0;
@@ -829,7 +834,11 @@ static int judge_page(t30_t *s)
         flush_page(s);
         rows = t4_dec_end(&s->u.dec);
         bad = t4_dec_bad(&s->u.dec);
-        if (s->ended_ok && !s->broken && rows > 0 && bad * 20 <= rows &&
+        if (!s->ended_ok) {
+            tell(s, T30_LOG_NO_RTC, 0, 0, NULL, 0, 0);
+            if (s->now - s->page_t > MS(NO_RTC_MS)) s->broken = 1;
+        }
+        if (!s->broken && rows > 0 && bad * 20 <= rows &&
             t4_dec_bad_run(&s->u.dec) <= s->page.yres / 400)
             resp = bad * 100 <= rows ? F_MCF : F_RTP;
     }
@@ -1460,6 +1469,7 @@ static void page_over(t30_t *s, int failed)
             if (failed) s->broken = 1;
         }
         s->carrier = s->open && s->ended_ok && !s->broken ? CAR_DONE : CAR_BROKEN;
+        s->page_t = s->now;
     }
     listen(s, W_CMD);
 }
