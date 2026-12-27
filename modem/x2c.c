@@ -475,7 +475,8 @@ static void octet_in(x2c_t *c, uint8_t oct, int16_t rx)
             int j = (int)(k - K_JW);
             if (j == 0) {
                 /* the J words: our Phase 4, and our measure of the line */
-                int64_t m = c->trn_n ? c->trn_a / c->trn_n : 0, v = c->trn_n ? c->trn_a2 / c->trn_n - m * m : 0;
+                int64_t n = c->trn_n, m = n ? c->trn_a / n : 0;
+                int64_t v = n ? (n * c->trn_a2 - c->trn_a * c->trn_a) / (n * n) : 0;
                 c->line_n = v34up_rate_n(probe_db10(m * m + 1, v > 0 ? v : 1), SYM);
                 if (c->state == X2CL_QUIET) { ugo(c, U_S); go(c, X2CL_P4); }
             }

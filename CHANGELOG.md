@@ -26,6 +26,10 @@ this library's own answering modem, never against a real modem or server.
   reach data mode. A server repeats one training word until it hears us, so how
   many come depends on the length of the line; the caller expected 99 of them
   always. Simulation only.
+- x2 and K56flex, calling: the noise measured on the server's training signal
+  was read too high by up to twice the signal's level, because its mean was
+  rounded down before it was squared. The upstream rate then started too low:
+  24000 in the place of 31200 bit/s at 42 dB. Simulation only.
 
 ## 0.10.4 (2026-12-27)
 

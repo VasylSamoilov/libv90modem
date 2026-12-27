@@ -23,11 +23,11 @@ up28800_default:
 up31200:
   F37C, our option, 42 dB: caller phase 10 x2 7 err 0, 32000 down / 31200 up; answerer 13 x2d 5 err 0 32000/31200; frames caller 247/0 bad, answerer 292/0 bad; 13.19 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 220 good / 0 bad
-    the line by our measure: N 13
+    the line by our measure: N 14
   F37C, without our option: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 247/0 bad, answerer 269/0 bad; 13.19 s
     in 2000 ms of data: caller got 225 good / 0 bad, answerer 202 good / 0 bad
-  F37C, our option, 35 dB: caller phase 10 x2 7 err 0, 32000 down / 24000 up; answerer 13 x2d 5 err 0 32000/24000; frames caller 0/0 bad, answerer 39/0 bad; 10.99 s
-    the line by our measure: N 10 (24000 bit/s)
+  F37C, our option, 35 dB: caller phase 10 x2 7 err 0, 32000 down / 26400 up; answerer 13 x2d 5 err 0 32000/26400; frames caller 0/0 bad, answerer 42/0 bad; 10.99 s
+    the line by our measure: N 11 (26400 bit/s)
 record_switch:
   the switch without our E: caller phase 10 x2 7 err 0, 32000 down / 28800 up; answerer 13 x2d 5 err 0 32000/28800; frames caller 360/0 bad, answerer 367/0 bad; 14.60 s
     in 3000 ms of data: caller got 338 good / 0 bad, answerer 304 good / 0 bad
