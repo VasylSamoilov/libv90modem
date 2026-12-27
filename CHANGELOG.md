@@ -8,7 +8,23 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.5 (2026-12-28)
+
+Fewer stops after a caller's retrain, V.90 and x2 calls to servers that we did
+not get into data mode with, and what a small box needs to receive faxes.
+Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
+the shared library is still `libv90modem.so.0.9`. `v90m_mem_size()` and
+`v90m_ec_mem_size()` are as before, `v90mfax_size()` is 24 octets more. One
+default changes, for faxes received without error correction (below).
+
+V.42:
+
+- Fixed: after a retrain that the far end began, we could begin one of our own
+  as soon as a single poll (LAPM, T401) went unanswered, and data stopped for
+  another 12 s: the polls lost before the far end's retrain were still counted
+  towards the three that make us retrain (`ec_silent`). They no longer are. The
+  count that ends the link (N400) goes on over such retrains as before. Seen in
+  a call log; the fix is tried in simulation only.
 
 V.90 calling, for servers that do what the simulated one never did:
 
@@ -66,15 +82,6 @@ Fax, and the two libraries in one archive:
   switches off a little early at 2400 bit/s never got a page through. The new
   event `V90MFAX_EV_NO_RTC` tells of such a page: rows may be missing at its end.
   It is still refused when the sender's next command comes more than 5 s later.
-
-V.42:
-
-- Fixed: after a retrain that the far end began, we could begin one of our own
-  as soon as a single poll (LAPM, T401) went unanswered, and data stopped for
-  another 12 s: the polls lost before the far end's retrain were still counted
-  towards the three that make us retrain (`ec_silent`). They no longer are. The
-  count that ends the link (N400) goes on over such retrains as before. Seen in
-  a call log; the fix is tried in simulation only.
 
 ## 0.10.4 (2026-12-27)
 
