@@ -8,6 +8,12 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+- x2, calling: the rate change that every call makes 2 s into data cut the
+  mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
+  follows the whole frame, as in V.34.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

@@ -170,7 +170,7 @@ static void start_up_data(x2c_t *c)
     if (!c->up_n) { end(c, X2C_ERR_RATE); return; }
     v34_tx_init(&c->vtx, &c->tpar, c->cfg.getbit, c->cfg.user);
     c->tx_dg = (int32_t)v34_gain_q14(c->tpar.energy_tx_q8);
-    c->tx_ready = 0;
+    c->tx_ready = c->s_due = 0;
     ugo(c, U_DATA);
 }
 
@@ -246,6 +246,7 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         }
         break;
     default:    /* U_DATA: B1, then data */
+        if (c->s_due && c->vtx.pos >= 8) { c->s_due = c->tx_ready = 0; ugo(c, U_S); tx_symbol(c, re, im); return; }
         if (!v34_tx_in_b1(&c->vtx)) c->tx_ready = 1;
         v34_tx_symbol(&c->vtx, &pt, NULL);
         g = c->tx_dg;
@@ -590,7 +591,8 @@ static void reneg_begin(x2c_t *c, int index)
     c->new_index = index;
     c->reneg_up = 1; c->tx_ready = 0; c->mps = 0; c->mp_ack = 0;
     c->e_sent = 0; c->e_due = 0; c->t_rr = -1;
-    ugo(c, U_S);
+    c->s_due = c->us == U_DATA;         /* S follows the mapping frame under way, up to 7 symbols later */
+    if (!c->s_due) ugo(c, U_S);
     go(c, X2CL_RENEG);
 }
 

@@ -145,6 +145,7 @@ typedef struct {
     v34_tmod_t tmod;
     int       us; int32_t un;   /* upstream signal (x2c.c U_*), symbols in it */
     int       reneg_up;         /* our upstream is in a rate change's sequence (4 points) */
+    int       s_due;            /* a rate change: S after the mapping frame under way */
     uint8_t   mpbits[104]; int mpn, mp_ack, mps;    /* the MP being sent; MPs sent in this run */
     int32_t   g16;              /* 16-point gain */
     v34_params_t tpar; v34_tx_t vtx; int32_t tx_dg;
