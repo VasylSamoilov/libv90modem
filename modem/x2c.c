@@ -42,6 +42,7 @@
 #define PAD_FRAMES 64           /* sync frames the pad is measured on */
 #define START_FRAMES 681
 #define RR_FRAMES   (43 * 4)    /* a rate change's records, frames */
+#define RR_WAIT     (2 * 4)     /* two records more, frames */
 
 /* our bounds and rules [OURS] (x2c.h) */
 #define T_PRE_MS    6000        /* the preamble after our J began */
@@ -92,7 +93,7 @@ void x2c_init(x2c_t *c, const x2c_cfg *cfg)
     c->cfg = *cfg;
     dpsktx_init(&c->mk, DPSK_FC_B, cfg->level, 0);
     c->mk_off = -1;
-    c->t_mp = c->t_e = c->t_rr = c->t_data = -1;
+    c->t_mp = c->t_e = c->t_data = -1;
     c->g16 = (int32_t)v34_gain_q14(V34_ENERGY_16PT_Q8);
     tonedet_init(&c->tone_b, TONEDET_1200);
     go(c, X2CL_MARK_WAIT);
@@ -114,7 +115,7 @@ static void p3_begin(x2c_t *c)
     c->rec_up_n = 0; c->rec_ceiling = 15;
     c->index = 1;
     c->rr = 0; c->mark_n = 0; c->e_sent = 0; c->e_due = 0;
-    c->t_mp = c->t_e = c->t_rr = c->t_data = -1;
+    c->t_mp = c->t_e = c->t_data = -1;
     c->reneg_tried = 0;
     c->w_frames = c->w_bad = 0;
     go(c, X2CL_P3);
@@ -217,8 +218,7 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
             c->up_mask = up_mask(c);
             build_mp(c, 0);
             c->mp_ever = 1;
-            if (c->reneg_up) c->t_rr = c->now;
-            else { c->t_mp = c->now; go(c, X2CL_MP); }
+            if (!c->reneg_up) { c->t_mp = c->now; go(c, X2CL_MP); }
             ugo(c, U_MP);
         }
         break;
@@ -335,10 +335,18 @@ static void enter_data(x2c_t *c)
     c->w_frames = c->w_bad = 0;
 }
 
+/* the start of the new rate, n of its frames gone */
+static void rr_switch(x2c_t *c, int n)
+{
+    c->ds = D_RSTART; c->start_n = n; c->start_bad = 0; c->start_len = START_FRAMES;
+    c->index = c->new_index;
+    x2demap_set(&c->dm, c->index, c->pad, 0);
+}
+
 static void frame_in(x2c_t *c)
 {
     uint8_t bits[64];
-    int n, i, ones = 0;
+    int n, i, had, ones = 0;
     if (c->ds == D_SYNC && c->pad_frames < PAD_FRAMES) {
         /* the pad, from the levels A of the first sync frames: the gain
          * whose levels they sit nearest */
@@ -358,8 +366,8 @@ static void frame_in(x2c_t *c)
             x2demap_set(&c->dm, 1, c->pad, 1);
         }
     }
-    if (c->ds == D_DATA && c->state == X2CL_RENEG && c->t_rr >= 0 && marker_frame(c, 0)) {
-        /* the server answers our MP: its marker */
+    if (c->ds == D_DATA && c->state == X2CL_RENEG && marker_frame(c, 0)) {
+        /* the server's marker: it answers our S or our MP */
         c->ds = D_MARK; c->mark_n = 1;
         return;
     }
@@ -378,12 +386,7 @@ static void frame_in(x2c_t *c)
     if (n < 0) {
         if (c->ds == D_DATA) { c->w_bad++; c->data_bad++; c->w_frames++; c->data_frames++; }
         else if (c->ds == D_START || c->ds == D_RSTART) { c->start_bad++; c->start_n++; }
-        else if (c->ds == D_RREC && ++c->start_n > RR_FRAMES) {
-            c->ds = D_RSTART; c->start_n = 0; c->start_bad = 0; c->start_len = START_FRAMES;
-            c->index = c->new_index;
-            x2demap_set(&c->dm, c->index, c->pad, 0);
-            return;
-        }
+        else if (c->ds == D_RREC && ++c->start_n > RR_FRAMES + RR_WAIT) { rr_switch(c, RR_WAIT); return; }
         goto watch;
     }
     for (i = 0; i < n; i++) { bits[i] = (uint8_t)v90_descramble_gpc(&c->dscr, bits[i]); ones += bits[i]; }
@@ -399,17 +402,17 @@ static void frame_in(x2c_t *c)
         for (i = 0; i < n; i++) rec_bit(c, bits[i]);
         return;
     case D_RREC:
-        /* the frame of ones after the records: by its ones, or by its place
-         * (43 records of 4 frames after the marker, x2-facts.md "Rate
-         * change") when it does not decode */
-        if (++c->start_n > RR_FRAMES || (ones == n && c->rn == 0 && c->recs > c->rr_base)) {
-            /* the frame of ones after the records; then the new rate */
-            c->ds = D_RSTART; c->start_n = 0; c->start_bad = 0; c->start_len = START_FRAMES;
-            c->index = c->new_index;
-            x2demap_set(&c->dm, c->index, c->pad, 0);
-            return;
-        }
+        /* the frame of ones after the records, then the new rate: by its
+         * ones, or by its place when it does not decode: 43 records of 4
+         * frames after the marker (x2-facts.md "Rate change"). A server may
+         * repeat its record until our E: the place then moves on with each
+         * good one, and is taken when RR_WAIT frames bring no other */
+        c->start_n++;
+        if (ones == n && c->rn == 0 && c->recs > c->rr_base) { rr_switch(c, 0); return; }
+        if (c->start_n > RR_FRAMES + RR_WAIT) { rr_switch(c, RR_WAIT); return; }
+        had = c->recs;
         for (i = 0; i < n; i++) rec_bit(c, bits[i]);
+        if (c->recs != had && c->start_n > RR_FRAMES) c->start_n = RR_FRAMES;
         return;
     case D_START: case D_RSTART:
         if (ones != n) c->start_bad++;
@@ -590,7 +593,7 @@ static void reneg_begin(x2c_t *c, int index)
 {
     c->new_index = index;
     c->reneg_up = 1; c->tx_ready = 0; c->mps = 0; c->mp_ack = 0;
-    c->e_sent = 0; c->e_due = 0; c->t_rr = -1;
+    c->e_sent = 0; c->e_due = 0;
     c->s_due = c->us == U_DATA;         /* S follows the mapping frame under way, up to 7 symbols later */
     if (!c->s_due) ugo(c, U_S);
     go(c, X2CL_RENEG);

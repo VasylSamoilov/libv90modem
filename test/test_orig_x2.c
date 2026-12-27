@@ -337,6 +337,48 @@ static void reneg_bad_b1(void)
     CHECK_EQ_I(O.e.x2.renegs, 1);
 }
 
+/* a server that answers our S with its marker, before our MP, and repeats
+ * its record until it has our E: more than 43 of them */
+static x2tx_t early;
+static hdlc_t HS;
+static int early_on, early_recs;
+static int early_down(uint8_t o)
+{
+    (void)o;
+    if (!early_on) {
+        if (O.phase != ORIG_X2 || O.e.x2.state != X2CL_RENEG || A.phase != ANS_X2 || A.u.x2.tx.fpos != X2MAP_N) return -1;
+        early = A.u.x2.tx;
+        x2tx_data(&early, O.e.x2.new_index, 0, h_get, &HS);
+        x2tx_go(&early);
+        early_on = 1;
+        return -1;                  /* the frame's last octet; the marker from the next */
+    }
+    if (early.seg == X2TX_RREC && early.records == X2TX_RREC_N && early.rec_frame == 1 && early_recs < 100) {
+        early.records--; early_recs++;
+    }
+    return x2tx_tick(&early);
+}
+
+static void early_marker(void)
+{
+    long good, bad;
+    int k;
+    lc_reset(); LC.max_rx = 54666; LC.down = early_down;
+    memset(&HS, 0, sizeof HS); early_on = early_recs = 0;
+    start(X2A, X2O, 0, 0);
+    CHECK(to_data(40000));
+    for (k = 0; k < 400 && O.phase == ORIG_X2 && !O.e.x2.renegs; k++) run(10);
+    CHECK(early_on && early_recs == 100);
+    CHECK_EQ_I(O.e.x2.renegs, 1);
+    run(100);
+    good = HO.good; bad = HO.bad;
+    run(2000);
+    printf("  a marker before our MP, %d records: %d down, %ld good / %ld bad frames in 2 s\n",
+           X2TX_RREC_N + early_recs, O.rx_bitrate, HO.good - good, HO.bad - bad);
+    CHECK_EQ_I(O.rx_bitrate, 54666); CHECK_EQ_I(O.e.x2.retrains, 0);
+    CHECK(HO.good - good >= 100); CHECK_EQ_I(HO.bad - bad, 0);
+}
+
 /* D-C1, Review Focus 4: A-law at both ends */
 static void alaw(void)
 {
@@ -428,7 +470,7 @@ int main(int argc, char **argv)
         { "data_index1", data_index1 }, { "fall_forward", fall_forward }, { "pad3", pad3 }, { "pad6", pad6 },
         { "up28800_default", up28800_default }, { "up31200", up31200 }, { "record_switch", record_switch },
         { "our_retrain", our_retrain }, { "server_retrain", server_retrain }, { "retrain_third", retrain_third },
-        { "reneg_bad_b1", reneg_bad_b1 }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
+        { "reneg_bad_b1", reneg_bad_b1 }, { "early_marker", early_marker }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
         { "lost_index14", lost_index14 }, { "bounded_waits", bounded_waits }, { "info0a_3429", info0a_3429 },
     };
     int ncases = (int)(sizeof cases / sizeof cases[0]), only = t_case_arg(argc, argv, ncases), i;

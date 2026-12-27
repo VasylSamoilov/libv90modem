@@ -178,7 +178,7 @@ typedef struct {
     int       rr_base;          /* records before this rate change */
     int       e_sent;           /* our E is out (this run) */
     int       e_due;            /* MP' then E once the MP under way ends */
-    int32_t   t_mp, t_e, t_rr;  /* our first MP, our E, our rate change's MP (now's units, -1 none) */
+    int32_t   t_mp, t_e;        /* our first MP, our E (now's units, -1 none) */
     int32_t   t_data;           /* data mode began (-1 not yet) */
     int       renegs;           /* our rate changes completed */
     int       reneg_tried;      /* this data mode's rate change has been decided */

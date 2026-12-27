@@ -434,6 +434,11 @@ Client-initiated only; the server never sends the marker first. **RE
   rate's levels renegotiates and hangs up. A marker sent before the
   client's S makes the Courier retrain on 16 points without an MP and hang
   up. **RE (D-Modem)**.
+- **Observed (digital capture, 2026-12-27, mu-law, index 1)**: the I-modem's
+  marker came 154 ms after our S began, on a round trip of 91 ms and some 50 ms
+  before our MP. Its records were `733C` 62 times, then `F33C` once it had our
+  MP, and went on for 1887 records, to the end of the call: no E of ours came.
+  So neither the MP before the marker nor the count of 43 can be relied on.
 - The I-modem itself sends the marker at frame 16882 of the data levels
   (12.66 s, frames from the start segment); D-Modem waits for the MP and
   sends its own only 16000 frames later if none came. Our design answers

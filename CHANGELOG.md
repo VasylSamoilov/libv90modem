@@ -13,6 +13,10 @@ this library's own answering modem, never against a real modem or server.
 - x2, calling: the rate change that every call makes 2 s into data cut the
   mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
   follows the whole frame, as in V.34.
+- x2, calling: that rate change also works with a server that sends its marker
+  on our S, before our MP, and repeats its record until our E. The marker was
+  taken for data, and the call ended 6 s later with no data moved. Tried in two
+  calls to a hardware x2 server.
 
 ## 0.10.4 (2026-12-27)
 
