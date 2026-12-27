@@ -10,72 +10,6 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
-V.90 calling, for servers that do what the simulated one never did:
-
-- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
-  first three references show it, and the receiver is turned round there.
-- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
-  bits 47 and 48). They always had 4.
-
-x2 and K56flex calling:
-
-- x2, calling: the rate change that every call makes 2 s into data cut the
-  mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
-  follows the whole frame, as in V.34.
-- x2, calling: that rate change also works with a server that sends its marker
-  on our S, before our MP, and repeats its record until our E. The marker was
-  taken for data, and the call ended 6 s later with no data moved. Tried in four
-  calls to a hardware x2 server, mu-law and A-law.
-- x2, calling: the training signal before our upstream rates are agreed (TRN of
-  Phase 4) is now on 16 points from its first symbol, as the server asks. The
-  first 512 symbols were on 4; a server that decides on 16 from the start could
-  fail to train on them, and the call did not reach data mode. Two of the four
-  calls had this too.
-- x2, calling: calls with a round trip under some 75 ms or over some 275 ms now
-  reach data mode. A server repeats one training word until it hears us, so how
-  many come depends on the length of the line; the caller expected 99 of them
-  always. Simulation only.
-- x2 and K56flex, calling: the noise measured on the server's training signal
-  was read too high by up to twice the signal's level, because its mean was
-  rounded down before it was squared. The upstream rate then started too low:
-  24000 in the place of 31200 bit/s at 42 dB. Simulation only.
-- x2, calling: at some lengths of the line a hardware x2 server misread the end of
-  our V.8 call menu and the call came up in V.34. We turn the carrier over between
-  two menus, and did it with the last stop bit; now ten marks later. The menu
-  takes 33 ms more. Simulation only.
-
-Fax, and the two libraries in one archive:
-
-- `make combined`: the modem's and the fax library in one archive,
-  `libv90modem-fax.a`, for a program that needs both and has little room.
-  Super G3 is left out unless `FAX_V34=1` is given. The two libraries
-  themselves are built as before. See [docs/fax.md](docs/fax.md).
-- Fax: `V90MFAX_CFG_MAX_RATE`, the fastest rate offered (2400 to 14400);
-  `v90mfax_dec_size` and `v90mfax_dec_init`, the page decoder in memory of
-  the program; `v90mfax_get_block`, a page with error correction while its
-  block is still being collected; `V90MFAX_ST_*`, where a call that is
-  received has got to and how many frames came right and wrong. Values in
-  fields that were reserved, so no struct changes size.
-- Fax: `v90mfax_on_event`, every frame, training check and page signal of a
-  call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
-  or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
-  while it comes. Two new structs with their size first; none changes.
-- **Changed default.** Fax, receiving without error correction: a page whose
-  signal ends before its end mark (RTC) is whole is judged by its rows, as
-  T.30's Figure 5-2b has it. It was refused (RTN) always, and a modem that
-  switches off a little early at 2400 bit/s never got a page through. The new
-  event `V90MFAX_EV_NO_RTC` tells of such a page: rows may be missing at its end.
-  It is still refused when the sender's next command comes more than 5 s later.
-
-V.42:
-
-- Fixed: after a retrain that the far end began, we could begin one of our own
-  as soon as a single poll (LAPM, T401) went unanswered, and data stopped for
-  another 12 s: the polls lost before the far end's retrain were still counted
-  towards the three that make us retrain (`ec_silent`). They no longer are. The
-  count that ends the link (N400) goes on over such retrains as before. Seen in
-  a call log; the fix is tried in simulation only.
-
 V.42 and MNP:
 
 - Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
@@ -382,6 +316,81 @@ V.90 and V.92, answering:
   them, or came back up to 4000 bit/s short. The renegotiation takes some
   0.2 s longer.
 - `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+
+## 0.10.5 (2026-12-28)
+
+Fewer stops after a caller's retrain, V.90 and x2 calls to servers that we did
+not get into data mode with, and what a small box needs to receive faxes.
+Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
+the shared library is still `libv90modem.so.0.9`. `v90m_mem_size()` and
+`v90m_ec_mem_size()` are as before, `v90mfax_size()` is 24 octets more. One
+default changes, for faxes received without error correction (below).
+
+V.42:
+
+- Fixed: after a retrain that the far end began, we could begin one of our own
+  as soon as a single poll (LAPM, T401) went unanswered, and data stopped for
+  another 12 s: the polls lost before the far end's retrain were still counted
+  towards the three that make us retrain (`ec_silent`). They no longer are. The
+  count that ends the link (N400) goes on over such retrains as before. Seen in
+  a call log; the fix is tried in simulation only.
+
+V.90 calling, for servers that do what the simulated one never did:
+
+- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
+  first three references show it, and the receiver is turned round there.
+- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
+  bits 47 and 48). They always had 4.
+
+x2 and K56flex calling:
+
+- x2, calling: the rate change that every call makes 2 s into data cut the
+  mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
+  follows the whole frame, as in V.34.
+- x2, calling: that rate change also works with a server that sends its marker
+  on our S, before our MP, and repeats its record until our E. The marker was
+  taken for data, and the call ended 6 s later with no data moved. Tried in four
+  calls to a hardware x2 server, mu-law and A-law.
+- x2, calling: the training signal before our upstream rates are agreed (TRN of
+  Phase 4) is now on 16 points from its first symbol, as the server asks. The
+  first 512 symbols were on 4; a server that decides on 16 from the start could
+  fail to train on them, and the call did not reach data mode. Two of the four
+  calls had this too.
+- x2, calling: calls with a round trip under some 75 ms or over some 275 ms now
+  reach data mode. A server repeats one training word until it hears us, so how
+  many come depends on the length of the line; the caller expected 99 of them
+  always. Simulation only.
+- x2 and K56flex, calling: the noise measured on the server's training signal
+  was read too high by up to twice the signal's level, because its mean was
+  rounded down before it was squared. The upstream rate then started too low:
+  24000 in the place of 31200 bit/s at 42 dB. Simulation only.
+- x2, calling: at some lengths of the line a hardware x2 server misread the end of
+  our V.8 call menu and the call came up in V.34. We turn the carrier over between
+  two menus, and did it with the last stop bit; now ten marks later. The menu
+  takes 33 ms more. Simulation only.
+
+Fax, and the two libraries in one archive:
+
+- `make combined`: the modem's and the fax library in one archive,
+  `libv90modem-fax.a`, for a program that needs both and has little room.
+  Super G3 is left out unless `FAX_V34=1` is given. The two libraries
+  themselves are built as before. See [docs/fax.md](docs/fax.md).
+- Fax: `V90MFAX_CFG_MAX_RATE`, the fastest rate offered (2400 to 14400);
+  `v90mfax_dec_size` and `v90mfax_dec_init`, the page decoder in memory of
+  the program; `v90mfax_get_block`, a page with error correction while its
+  block is still being collected; `V90MFAX_ST_*`, where a call that is
+  received has got to and how many frames came right and wrong. Values in
+  fields that were reserved, so no struct changes size.
+- Fax: `v90mfax_on_event`, every frame, training check and page signal of a
+  call with its time, for a log or statistics; `v90mfax_read_caps`, what a DIS
+  or DCS says; `V90MFAX_ST_ROWS` and `V90MFAX_ST_BAD_ROWS`, the rows of a page
+  while it comes. Two new structs with their size first; none changes.
+- **Changed default.** Fax, receiving without error correction: a page whose
+  signal ends before its end mark (RTC) is whole is judged by its rows, as
+  T.30's Figure 5-2b has it. It was refused (RTN) always, and a modem that
+  switches off a little early at 2400 bit/s never got a page through. The new
+  event `V90MFAX_EV_NO_RTC` tells of such a page: rows may be missing at its end.
+  It is still refused when the sender's next command comes more than 5 s later.
 
 ## 0.10.4 (2026-12-27)
 
