@@ -55,15 +55,25 @@ static void load_cp(v90a_t *a, const v90_cp_t *cp, int ack)
 }
 
 
-/* the next two bits of the sequence being sent; Ja wraps (it may stop anywhere) */
-static unsigned bits2(v90a_t *a, int wrap)
+/* the next symbol's bits (2, or 4 with 16 points) of the sequence being sent;
+ * Ja wraps (it may stop anywhere) */
+static unsigned sym_bits(v90a_t *a, int wrap)
 {
-    unsigned b0 = 0, b1 = 0;
-    if (wrap && a->frpos >= a->frn) a->frpos = 0;
-    if (a->frpos < a->frn) b0 = fr_bit(a, a->frpos++);
-    if (wrap && a->frpos >= a->frn) a->frpos = 0;
-    if (a->frpos < a->frn) b1 = fr_bit(a, a->frpos++);
-    return b0 | (b1 << 1);
+    unsigned v = 0;
+    int k;
+    for (k = 0; k < a->tmod.nbits; k++) {
+        if (wrap && a->frpos >= a->frn) a->frpos = 0;
+        if (a->frpos < a->frn) v |= fr_bit(a, a->frpos++) << k;
+    }
+    return v;
+}
+
+/* CP, SCR and E have the 4 or 16 points the digital modem asks for in Jd
+ * (V.90 Table 13, bits 47 and 48), at the same mean power */
+static int cp_points(int bit) { return bit ? 16 : 4; }
+static int32_t cp_gain(const v90a_t *a)
+{
+    return a->tmod.nbits == 4 ? (int32_t)v34_gain_q14(V34_ENERGY_16PT_Q8) : 16384;
 }
 
 /* E is over: B1 and data at the rate MP allows (9.4.2.4) */
@@ -121,12 +131,13 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
             /* Phase 4: scrambler and differential encoder from zero (8.5.2) */
             v90a__job_finish(a, JOB_CPT);
             if (a->state == V90A_ENDED) return;
-            v34_tmod_init(&a->tmod, V34_GPA, 4);
+            v34_tmod_init(&a->tmod, V34_GPA, cp_points(a->jd.cp16_train));
             load_cp(a, &a->cpt, 0);
             a->state = V90A_P4;
             ugo(a, U_CPT);
         } else {                        /* U_RSB: renegotiation or cleardown, CP follows */
             a->cp_ack_sent = 0; a->cps_sent = 0;
+            v34_tmod_set_points(&a->tmod, cp_points(a->jd.cp16_reneg));
             if (a->reneg_ours && !a->clearing) {
                 /* ours (9.6.2.1.2): SCR until the digital modem's TRN2d has
                  * shown the noise CP is designed on */
@@ -162,7 +173,7 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
         }
         break;
     case U_JA:
-        pt = v34_tmod_put(&a->tmod, bits2(a, 1));
+        pt = v34_tmod_put(&a->tmod, sym_bits(a, 1));
         a->un++;
         break;
     case U_QUIET: case U_OFF:
@@ -181,13 +192,15 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
             if (a->ribar_seen) { ugo(a, U_SCR); v90a__up_symbol(a, re, im); return; }   /* 9.4.2.2 */
             load_cp(a, &a->cpt, 0);
         }
-        pt = v34_tmod_put(&a->tmod, bits2(a, 0));
+        pt = v34_tmod_put(&a->tmod, sym_bits(a, 0));
+        g = cp_gain(a);
         break;
     case U_SCR:
         /* our renegotiation: no TRN2d in 2000 ms, CP as it was */
         if (a->reneg_ours && ++a->un >= a->p2.sym_rate * T_SCR_MS / 1000) { v90a__job_finish(a, JOB_CP); a->cp_ready = 1; }
         if (a->cp_ready) { load_cp(a, &a->cp, a->got_mp || a->got_mpa); ugo(a, U_CP); v90a__up_symbol(a, re, im); return; }
-        pt = v34_tmod_put(&a->tmod, 3);
+        pt = v34_tmod_put(&a->tmod, 15);
+        g = cp_gain(a);
         break;
     case U_CP:
         if (a->frpos >= a->frn) {
@@ -201,11 +214,13 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
                 load_cp(a, &a->cp, a->got_mp || a->got_mpa);
             }
         }
-        pt = v34_tmod_put(&a->tmod, bits2(a, 0));
+        pt = v34_tmod_put(&a->tmod, sym_bits(a, 0));
+        g = cp_gain(a);
         break;
     case U_E:
-        pt = v34_tmod_put(&a->tmod, 3);         /* 20 ones */
-        if (++a->un >= 10) start_data(a);
+        pt = v34_tmod_put(&a->tmod, 15);        /* 20 ones */
+        g = cp_gain(a);
+        if (++a->un >= 20 / a->tmod.nbits) start_data(a);
         break;
     case U_DATA: case U_DATA_END:
         if (a->us == U_DATA_END && a->vtx.pos >= 8) { ugo(a, U_RS); v90a__up_symbol(a, re, im); return; }

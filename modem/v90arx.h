@@ -522,6 +522,15 @@ void v90arx_timing_hold(v90arx_t *r, int on);
  * (A release waits while the hunt for Rd runs: v90arx_hunt.) */
 void v90arx_hold(v90arx_t *r, int on);
 
+/* TRN1d came with every sign inverted, found from symbol m0 on, the first
+ * symbols known by a sequence of their own (the DIL's references) while the
+ * adaptation was held: the receiver turned round. The decisions since m0,
+ * their number returned, are formed again: y[0] is symbol m0's output (as
+ * many as fit max), and those still in out[] are corrected in place. Only
+ * when each of them then comes within tol of its known level (Table 1 units,
+ * V90ARX_YF fraction bits); else nothing is changed and 0 returned. */
+int v90arx_invert(v90arx_t *r, int32_t m0, int32_t tol, int32_t *y, int max);
+
 /* The hunt's storage (v90arx_hunt): the owner's, kept out of v90arx_t
  * (whose fields the equaliser reaches every symbol) */
 typedef struct v90arx_hunt_s {

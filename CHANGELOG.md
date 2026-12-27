@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.90 calling, for servers that do what the simulated one never did:
+
+- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
+  first three references show it, and the receiver is turned round there.
+- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
+  bits 47 and 48). They always had 4.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller
