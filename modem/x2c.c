@@ -25,23 +25,25 @@
  * "Phase 3 script") */
 #define K_TRN   363
 #define K_JW    (K_TRN + 20004)
-#define K_ONES  (K_JW + 1200)
+#define K_ONES  (K_JW + 1200)     /* with 99 words 09B0; the count goes on from here after 099F, wherever it comes */
 #define K_ALIGN (K_ONES + 6000)
 #define K_SYNC  (K_ALIGN + 1152)
 #define PRE_MIN 600             /* the preamble: PRE_RUN octets in a row above this (linear);
                                    its levels are 1100 and more even behind 6 dB */
 #define PRE_RUN 4
 #define J_STOP  1200            /* our J until the preamble has been there 150 ms */
-#define JW_MIN  90              /* J words 09B0 of the 99 needed to trust the script's place */
+#define JW_JUDGE 99             /* the J words are judged from this many on, and at their end: */
+#define JW_GOOD(c) ((c)->jw_good * 10 >= (c)->jw_n * 9)     /* 9 in 10 are 09B0, or the place is not trusted */
 
 /* our upstream (x2-facts.md "Phase 3 script", "Records", "Rate change") */
 #define P3_TRN  6400            /* Phase 3 TRN, 4 points (the Courier's, about 2 s) */
-#define P4_TRN  5120            /* Phase 4 TRN, the first P4_TRN4 on 4 points */
-#define P4_TRN4 512
+#define P4_TRN  5120            /* Phase 4 TRN, on 16 points (V.34 10.1.3.8: as the J words ask) */
+#define P4_TRN4 512             /* a rate change's TRN, on 4 points */
 #define MP_BITS 104             /* a record of 4 words and 2 zeros */
 #define PAD_FRAMES 64           /* sync frames the pad is measured on */
 #define START_FRAMES 681
 #define RR_FRAMES   (43 * 4)    /* a rate change's records, frames */
+#define RR_WAIT     (2 * 4)     /* two records more, frames */
 
 /* our bounds and rules [OURS] (x2c.h) */
 #define T_PRE_MS    6000        /* the preamble after our J began */
@@ -92,7 +94,7 @@ void x2c_init(x2c_t *c, const x2c_cfg *cfg)
     c->cfg = *cfg;
     dpsktx_init(&c->mk, DPSK_FC_B, cfg->level, 0);
     c->mk_off = -1;
-    c->t_mp = c->t_e = c->t_rr = c->t_data = -1;
+    c->t_mp = c->t_e = c->t_data = -1;
     c->g16 = (int32_t)v34_gain_q14(V34_ENERGY_16PT_Q8);
     tonedet_init(&c->tone_b, TONEDET_1200);
     go(c, X2CL_MARK_WAIT);
@@ -107,14 +109,14 @@ static void p3_begin(x2c_t *c)
     c->reneg_up = 0; c->tx_ready = 0; c->mps = 0; c->mp_ack = 0; c->mpn = 0;
     c->ds = D_IDLE; c->k = -1; c->j_at = -1;
     v90_scr_init(&c->dscr);
-    c->jw = 0; c->jw_good = 0;
+    c->jw = 0; c->jw_good = c->jw_n = 0;
     c->trn_a = c->trn_a2 = 0; c->trn_n = 0; c->line_n = 0;
     c->pad = 0; memset(c->pad_e2, 0, sizeof c->pad_e2); c->pad_frames = 0;
     c->fpos = 0; c->rn = 0; c->rones = 0; c->recs = 0; c->rec_ack = 0;
     c->rec_up_n = 0; c->rec_ceiling = 15;
     c->index = 1;
     c->rr = 0; c->mark_n = 0; c->e_sent = 0; c->e_due = 0;
-    c->t_mp = c->t_e = c->t_rr = c->t_data = -1;
+    c->t_mp = c->t_e = c->t_data = -1;
     c->reneg_tried = 0;
     c->w_frames = c->w_bad = 0;
     go(c, X2CL_P3);
@@ -170,7 +172,7 @@ static void start_up_data(x2c_t *c)
     if (!c->up_n) { end(c, X2C_ERR_RATE); return; }
     v34_tx_init(&c->vtx, &c->tpar, c->cfg.getbit, c->cfg.user);
     c->tx_dg = (int32_t)v34_gain_q14(c->tpar.energy_tx_q8);
-    c->tx_ready = 0;
+    c->tx_ready = c->s_due = 0;
     ugo(c, U_DATA);
 }
 
@@ -192,6 +194,7 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         v34_sbar((int)c->un, re, im);
         if (++c->un >= V34_SBAR_LEN) {
             v34_tmod_init(&c->tmod, V34_GPA, 4);
+            if (c->state != X2CL_P3 && !c->reneg_up) v34_tmod_set_points(&c->tmod, 16);
             ugo(c, c->state == X2CL_P3 ? U_PP : U_TRN4);
         }
         return;
@@ -210,15 +213,13 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         if ((++c->un & 7) == 0 && c->k >= J_STOP) { ugo(c, U_SIL); go(c, X2CL_QUIET); }
         break;
     case U_TRN4:
-        if (!c->reneg_up && c->un == P4_TRN4) v34_tmod_set_points(&c->tmod, 16);
         pt = v34_tmod_trn(&c->tmod);
-        if (!c->reneg_up && c->un >= P4_TRN4) g = c->g16;
+        if (!c->reneg_up) g = c->g16;
         if (++c->un >= (c->reneg_up ? P4_TRN4 : P4_TRN)) {
             c->up_mask = up_mask(c);
             build_mp(c, 0);
             c->mp_ever = 1;
-            if (c->reneg_up) c->t_rr = c->now;
-            else { c->t_mp = c->now; go(c, X2CL_MP); }
+            if (!c->reneg_up) { c->t_mp = c->now; go(c, X2CL_MP); }
             ugo(c, U_MP);
         }
         break;
@@ -246,6 +247,7 @@ static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
         }
         break;
     default:    /* U_DATA: B1, then data */
+        if (c->s_due && c->vtx.pos >= 8) { c->s_due = c->tx_ready = 0; ugo(c, U_S); tx_symbol(c, re, im); return; }
         if (!v34_tx_in_b1(&c->vtx)) c->tx_ready = 1;
         v34_tx_symbol(&c->vtx, &pt, NULL);
         g = c->tx_dg;
@@ -334,10 +336,18 @@ static void enter_data(x2c_t *c)
     c->w_frames = c->w_bad = 0;
 }
 
+/* the start of the new rate, n of its frames gone */
+static void rr_switch(x2c_t *c, int n)
+{
+    c->ds = D_RSTART; c->start_n = n; c->start_bad = 0; c->start_len = START_FRAMES;
+    c->index = c->new_index;
+    x2demap_set(&c->dm, c->index, c->pad, 0);
+}
+
 static void frame_in(x2c_t *c)
 {
     uint8_t bits[64];
-    int n, i, ones = 0;
+    int n, i, had, ones = 0;
     if (c->ds == D_SYNC && c->pad_frames < PAD_FRAMES) {
         /* the pad, from the levels A of the first sync frames: the gain
          * whose levels they sit nearest */
@@ -357,8 +367,8 @@ static void frame_in(x2c_t *c)
             x2demap_set(&c->dm, 1, c->pad, 1);
         }
     }
-    if (c->ds == D_DATA && c->state == X2CL_RENEG && c->t_rr >= 0 && marker_frame(c, 0)) {
-        /* the server answers our MP: its marker */
+    if (c->ds == D_DATA && c->state == X2CL_RENEG && marker_frame(c, 0)) {
+        /* the server's marker: it answers our S or our MP */
         c->ds = D_MARK; c->mark_n = 1;
         return;
     }
@@ -377,12 +387,7 @@ static void frame_in(x2c_t *c)
     if (n < 0) {
         if (c->ds == D_DATA) { c->w_bad++; c->data_bad++; c->w_frames++; c->data_frames++; }
         else if (c->ds == D_START || c->ds == D_RSTART) { c->start_bad++; c->start_n++; }
-        else if (c->ds == D_RREC && ++c->start_n > RR_FRAMES) {
-            c->ds = D_RSTART; c->start_n = 0; c->start_bad = 0; c->start_len = START_FRAMES;
-            c->index = c->new_index;
-            x2demap_set(&c->dm, c->index, c->pad, 0);
-            return;
-        }
+        else if (c->ds == D_RREC && ++c->start_n > RR_FRAMES + RR_WAIT) { rr_switch(c, RR_WAIT); return; }
         goto watch;
     }
     for (i = 0; i < n; i++) { bits[i] = (uint8_t)v90_descramble_gpc(&c->dscr, bits[i]); ones += bits[i]; }
@@ -398,17 +403,17 @@ static void frame_in(x2c_t *c)
         for (i = 0; i < n; i++) rec_bit(c, bits[i]);
         return;
     case D_RREC:
-        /* the frame of ones after the records: by its ones, or by its place
-         * (43 records of 4 frames after the marker, x2-facts.md "Rate
-         * change") when it does not decode */
-        if (++c->start_n > RR_FRAMES || (ones == n && c->rn == 0 && c->recs > c->rr_base)) {
-            /* the frame of ones after the records; then the new rate */
-            c->ds = D_RSTART; c->start_n = 0; c->start_bad = 0; c->start_len = START_FRAMES;
-            c->index = c->new_index;
-            x2demap_set(&c->dm, c->index, c->pad, 0);
-            return;
-        }
+        /* the frame of ones after the records, then the new rate: by its
+         * ones, or by its place when it does not decode: 43 records of 4
+         * frames after the marker (x2-facts.md "Rate change"). A server may
+         * repeat its record until our E: the place then moves on with each
+         * good one, and is taken when RR_WAIT frames bring no other */
+        c->start_n++;
+        if (ones == n && c->rn == 0 && c->recs > c->rr_base) { rr_switch(c, 0); return; }
+        if (c->start_n > RR_FRAMES + RR_WAIT) { rr_switch(c, RR_WAIT); return; }
+        had = c->recs;
         for (i = 0; i < n; i++) rec_bit(c, bits[i]);
+        if (c->recs != had && c->start_n > RR_FRAMES) c->start_n = RR_FRAMES;
         return;
     case D_START: case D_RSTART:
         if (ones != n) c->start_bad++;
@@ -470,18 +475,23 @@ static void octet_in(x2c_t *c, uint8_t oct, int16_t rx)
             int j = (int)(k - K_JW);
             if (j == 0) {
                 /* the J words: our Phase 4, and our measure of the line */
-                int64_t m = c->trn_n ? c->trn_a / c->trn_n : 0, v = c->trn_n ? c->trn_a2 / c->trn_n - m * m : 0;
+                int64_t n = c->trn_n, m = n ? c->trn_a / n : 0;
+                int64_t v = n ? (n * c->trn_a2 - c->trn_a * c->trn_a) / (n * n) : 0;
                 c->line_n = v34up_rate_n(probe_db10(m * m + 1, v > 0 ? v : 1), SYM);
                 if (c->state == X2CL_QUIET) { ugo(c, U_S); go(c, X2CL_P4); }
             }
             c->jw |= (unsigned)dbit(c, o) << (j % 12);
             if (j % 12 == 11) {
-                if (j / 12 < 99 && c->jw == 0x09B0) c->jw_good++;
+                /* 09B0 until the server has our S, however long that takes, then
+                 * 099F once; ones already: 099F was damaged */
+                int last = c->jw == 0x099F, past = c->jw == 0x0FFF;
+                if (!last && !past) { c->jw_n++; c->jw_good += c->jw == 0x09B0; }
                 c->jw = 0;
+                c->k = last ? K_ONES : past ? K_ONES + 12 : K_JW + 12;
+                if ((last || past || c->jw_n >= JW_JUDGE) && !JW_GOOD(c)) end(c, X2C_ERR_NO_SCRIPT);
             }
             return;
         }
-        if (k == K_ONES && c->jw_good < JW_MIN) { end(c, X2C_ERR_NO_SCRIPT); return; }
         if (k < K_ALIGN) { (void)dbit(c, o); return; }
         if (k < K_SYNC) return;                 /* the alignment: no scrambler */
         c->ds = D_SYNC;
@@ -589,8 +599,9 @@ static void reneg_begin(x2c_t *c, int index)
 {
     c->new_index = index;
     c->reneg_up = 1; c->tx_ready = 0; c->mps = 0; c->mp_ack = 0;
-    c->e_sent = 0; c->e_due = 0; c->t_rr = -1;
-    ugo(c, U_S);
+    c->e_sent = 0; c->e_due = 0;
+    c->s_due = c->us == U_DATA;         /* S follows the mapping frame under way, up to 7 symbols later */
+    if (!c->s_due) ugo(c, U_S);
     go(c, X2CL_RENEG);
 }
 

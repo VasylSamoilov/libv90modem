@@ -21,13 +21,14 @@
  *                  GPA, until the server's preamble has been there 150 ms;
  *                  down: the server's script from its preamble (x2-facts.md
  *                  "Phase 3 script"): preamble, TRN (our measure of the
- *                  line: its constant level's spread), J words, ones,
- *                  alignment, each at its fixed place
+ *                  line: its constant level's spread), J words (09B0
+ *                  until the server hears our S, then 099F), ones and
+ *                  alignment, each at its fixed place after those
  *   X2CL_QUIET      up: silent until the server's J words
- *   X2CL_P4         up: S, S-bar, TRN (512 symbols on 4 points, to 5120 on
- *                  16); down: the sync frames in levels A (the pad measured
- *                  on their first 64: the levels A are sent unchanged, so
- *                  they arrive padded)
+ *   X2CL_P4         up: S, S-bar, TRN (5120 symbols on the 16 points the J
+ *                  words ask, V.34 10.1.3.8); down: the sync frames in
+ *                  levels A (the pad measured on their first 64: the levels
+ *                  A are sent unchanged, so they arrive padded)
  *   X2CL_MP         up: our MP (index 1 at the start-up as the Courier's, our
  *                  upstream mask, the pad measured, MD 5) on 16 points until
  *                  a good record with the acknowledge has come, then one MP'
@@ -145,6 +146,7 @@ typedef struct {
     v34_tmod_t tmod;
     int       us; int32_t un;   /* upstream signal (x2c.c U_*), symbols in it */
     int       reneg_up;         /* our upstream is in a rate change's sequence (4 points) */
+    int       s_due;            /* a rate change: S after the mapping frame under way */
     uint8_t   mpbits[104]; int mpn, mp_ack, mps;    /* the MP being sent; MPs sent in this run */
     int32_t   g16;              /* 16-point gain */
     v34_params_t tpar; v34_tx_t vtx; int32_t tx_dg;
@@ -157,7 +159,7 @@ typedef struct {
     int32_t   k;                /* octets since the preamble's first */
     int32_t   j_at;             /* our J began (the preamble is looked for from then) */
     v90_scr_t dscr;
-    unsigned  jw; int jw_good;  /* the J word being collected; good ones */
+    unsigned  jw; int jw_good, jw_n;    /* the J word being collected; words 09B0, all before the last */
     int64_t   trn_a, trn_a2; int32_t trn_n;    /* the TRN's magnitude: sum, sum of squares, count */
     int       line_n;           /* the upstream N our measure of the line allows */
     int       pad;              /* the pad measured (0, 1, 2) */
@@ -177,7 +179,7 @@ typedef struct {
     int       rr_base;          /* records before this rate change */
     int       e_sent;           /* our E is out (this run) */
     int       e_due;            /* MP' then E once the MP under way ends */
-    int32_t   t_mp, t_e, t_rr;  /* our first MP, our E, our rate change's MP (now's units, -1 none) */
+    int32_t   t_mp, t_e;        /* our first MP, our E (now's units, -1 none) */
     int32_t   t_data;           /* data mode began (-1 not yet) */
     int       renegs;           /* our rate changes completed */
     int       reneg_tried;      /* this data mode's rate change has been decided */

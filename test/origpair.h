@@ -102,6 +102,7 @@ typedef struct {
     unsigned amodes, oopts;
     int up31, max_rx;
     int k56_shift, k56_opts;    /* the answerer's answer_cfg.k56_shift, k56_opts */
+    int (*down)(uint8_t);       /* the server's octet replaced (-1: as it is) */
     int rbs;                    /* robbed bits on the downstream: the positions (bit k: symbol
                                    k of 6) whose octet's least significant bit is forced to 1 */
 } lcfg_t;
@@ -184,6 +185,7 @@ static inline void step(void)
         }
     }
     d = atx;
+    if (LC.down) { int r = LC.down(d); if (r >= 0) d = (uint8_t)r; }
     if (LC.pad) d = pad_of(d, LC.pad);
     if (LC.transcode) d = linear_to_alaw(ulaw_to_linear(linear_to_ulaw(alaw_to_linear(d))));
     if (LC.rbs && ((LC.rbs >> (n % 6)) & 1)) d |= 1;
