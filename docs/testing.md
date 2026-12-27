@@ -174,7 +174,7 @@ into the release's history file (`docs/history/audit-0.6.md` for 0.6.0).
 ## `make cost-check`
 
 The CPU cost of every `cost-*` target (ARM instructions, armv5 uClibc,
-under qemu) against `test/golden/costs.txt`, 38 counts: x2, K56flex,
+under qemu) against `test/golden/costs.txt`, 39 counts: x2, K56flex,
 V.34 and V.90 answering in data mode; the V.90 downstream receiver in
 data mode and over Sd and TRN1d; the V.90 and V.92 callers and the V.92
 answerer in data mode; Bell 103 and 212A (start-up and first second);
@@ -561,7 +561,7 @@ its transmit differs from the recording's; 0 until data mode means it was
 set up right. The recording format (companded, or linear receive with the
 `V90DLIN1` header) is in `tools/README.md`.
 
-**Fixtures.** `test/fixtures/` holds thirteen recordings of real calls to the
+**Fixtures.** `test/fixtures/` holds fourteen recordings of real calls to the
 answering modem (and four of HST and V.92 upstream faults, with checks of
 their own), each ending 10 to 20 ms after the modem connected (the
 handshake, no user data) or where the start-up failed. `test/fixtures/fixtures.txt` lists for each the
@@ -584,6 +584,8 @@ it:
 | `cxqc.raw.xz` | Conexant CX93001 (USB), `AT+PIG=0`, Quick Connect | did not connect |
 | `cx93001-b1u.raw.xz` | Conexant CX93001 (USB), behind an HT802 | did not connect |
 | `cx93001-v92.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 50666 / 48000 |
+| `cx93001-z64.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 52000 / 48000 |
+| `cx93001-alt.raw.xz` | Conexant CX93001 (USB), behind an HT802 | V.92 49333 / 48000 |
 
 A fault found on a call with a real modem comes with its recording as a
 fixture and a test that fails without the fix (`CONTRIBUTING.md`).

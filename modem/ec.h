@@ -25,6 +25,13 @@ int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift);
  * error computed elsewhere: for two cancellers in a row (near and far echo),
  * which must both learn from what is left after both. */
 void    ec_adapt(ec_t *e, int32_t err, int mu_shift);
+/* A slow step in data mode, on EC_TRACK taps from tap `first` (a multiple of
+ * EC_TRACK): err is what a decision left of a received sample, x[0..EC_TRACK-1]
+ * the reference those taps had for that sample, inv ec_track_inv(), which may
+ * be some symbols old. |err| <= 32767. */
+#define EC_TRACK 8
+void    ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int32_t inv, int mu_shift);
+int32_t ec_track_inv(const ec_t *e);    /* 2^40 / energy; 0 = too little to learn from */
 /* The strongest tap, 0..EC_NTAP-1: where in the window the echo sits; -1 while
  * the model is empty. */
 int     ec_peak(const ec_t *e);
@@ -54,5 +61,23 @@ void    ec_tail_init(ec_t *e, ec_tail_t *t);
 /* ec_tick with the tail; far: what was sent EC_NTAP samples before tx; offset:
  * 1 to learn the codec's offset as well */
 int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset);
+
+/* Two more low-passes of the tail, of 8 and 64 ms. The transmitted signal
+ * reaches them through all-passes made of the first two low-passes, which
+ * makes all four uncorrelated for a white signal: each coefficient learns on
+ * its own, and the first two need not move when these are added. */
+typedef struct {
+    int32_t s[4];           /* the states: 16, 32, 8 and 64 ms, Q2 */
+    int32_t w[2];           /* coefficients of the 8 and 64 ms low-passes, Q24 */
+    int     on;             /* 0: they are 0 and do not learn; the states run all the same */
+} ec_tail2_t;
+
+/* ec_tail_tick with these as well; once on, they learn with a step of 1/256 */
+int16_t ec_tail2_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset);
+
+/* What of a canceller is learnt, to go back to */
+typedef struct { int32_t h[EC_NTAP], g[2], dc, w[2]; } ec_keep_t;
+void    ec_keep(ec_keep_t *k, const ec_t *e, const ec_tail_t *t, const ec_tail2_t *m);
+void    ec_back(const ec_keep_t *k, ec_t *e, ec_tail_t *t, ec_tail2_t *m);
 
 #endif

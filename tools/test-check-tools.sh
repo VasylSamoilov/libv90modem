@@ -88,6 +88,7 @@ cost-v42) for p in "no compression" "V.42 bis" V.44; do echo "V.42, $p: $v $A"; 
 cost-x2-v42) for p in 32000 56000; do for c in none v42bis v44; do echo "x2 data mode at $p, V.42 $c: $v $A"; done; done ;;
 cost-spec) echo "Spectrogram: $v ARM instructions" ;;
 cost-v92a) echo "V.92 answering, PCM upstream: data mode $v ARM instructions" ;;
+cost-v92al) echo "V.92 answering, PCM upstream, linear receive: data mode $v ARM instructions" ;;
 *) exit 1 ;;
 esac
 EOF
@@ -105,7 +106,7 @@ EOF
     want pass "cost-check since, a full run" since
     want pass "cost-check since, a full run, REF without one bench" since broken=ref which=cost-x2-v42
     want fail "cost-check since, a full run, most benches not over REF" since broken=ref \
-        which="cost-x2 cost-k56 cost-v34 cost-v90a cost-v90c cost-v92c cost-v92a cost-bell cost-hst cost-hst-fwd cost-hst-back cost-x2-v42"
+        which="cost-x2 cost-k56 cost-v34 cost-v90a cost-v90c cost-v92c cost-v92a cost-v92al cost-bell cost-hst cost-hst-fwd cost-hst-back cost-x2-v42"
     want fail "cost-check since, its directory is left" sh -c 'ls -d "$1"/cost/since.*/' sh "$d"
 
     # REF's own lists of library files, not this tree's: a small repository
@@ -149,10 +150,10 @@ EOF
         env A5=/bin/sh COUNTER=qprof COST_MAKE="$d/make" COST_DIR="$d/cost" ref=1000 now=1000 broken= "$@" "$g/tools/cost-check.sh" since HEAD
     }
     commit five
-    most="x2 k56 v34 v90a v90c v92c v92a bell hst hst-fwd hst-back x2-v42 spec"
+    most="x2 k56 v34 v90a v90c v92c v92a v92al bell hst hst-fwd hst-back x2-v42 spec"
     want pass "cost-check since, a full run of fewer benches" full "v42 hst spec"
     want pass "cost-check since, a full run of more benches" full "$most v42 v42 v42 v42"
-    want fail "cost-check since, 12 of 47 counts not compared" full "$most v42 v42 v42 v42" broken=ref which=cost-v42
+    want fail "cost-check since, 12 of 48 counts not compared" full "$most v42 v42 v42 v42" broken=ref which=cost-v42
 fi
 
 [ $fail -eq 0 ] && echo "check-tools: $n cases, each passes or fails as it must"

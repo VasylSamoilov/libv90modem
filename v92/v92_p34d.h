@@ -273,6 +273,20 @@ typedef struct {
     uint8_t  pad;
 } v92hd_t;
 
+/* Linear receive: what follows the line in data mode, symbol by symbol (kept
+ * together: an ARM reaches only the first octets behind a pointer cheaply) */
+typedef struct {
+    int64_t    sk_es, sk_ss;        /* SKEW_BLK symbols: sum of error * slope, of slope^2 */
+    int32_t    sk_acc;              /* eq.up_skew with 8 more fractional bits */
+    int32_t    alt_q4;              /* what lies under the symbols with alternating sign (alt_step), Q4 */
+    int32_t    bh_err, bh_slow;     /* base_held: mean error, Q10; slow mean of base_q4, Q11 */
+    int32_t    lv_sum, lv_last;     /* level_check, LV_BLK symbols: their sum, the mean of the block before */
+    int16_t    bh_n, bh_held;       /* symbols the slow mean has had, symbols the baseline has been held */
+    int16_t    sk_n, lv_n;          /* symbols so far in each block */
+    int32_t    ec_inv;              /* ec_track_inv(), made as ec_at comes round to 0 */
+    uint8_t    ec_at, turn;         /* the canceller's taps ec_track() moves next; whose turn it is (lin_symbol) */
+} v92d_follow_t;
+
 typedef struct {
     v92d_cfg   cfg;
     v92d_state state;
@@ -417,6 +431,14 @@ typedef struct {
     uint8_t    cd_quiet;            /* blocks in a row without the caller's signal */
     uint8_t    cd_idle;             /* samples in a row (to 255) in which the line brought the
                                        idle code: no far end, whatever the canceller gives out */
+    /* linear receive (last: what is here moves nothing that G.711 receive
+     * uses further from the start, which costs an ARM instructions) */
+    v92d_follow_t fo;               /* what follows the line in data mode */
+    ec_tail2_t et2;                 /* the rest of the echo's slow tail (et), */
+    ec_keep_t  jd_keep;             /* ... and in Jd (jd_learn) the canceller as the last quiet block left it, */
+    int64_t    jd_pw;               /* ... the residual's power, smoothed over 32 samples, times 64, */
+    uint32_t   jd_ref;              /* ... TRN1d's noise */
+    int16_t    jd_blk;              /* ... quiet blocks so far; -1 = not learning */
 } v92d_t;
 
 /* Returns 0, or -1 if the configuration cannot work (state is V92D_FAILED):

@@ -13,6 +13,10 @@ extern int rec_tx_vfc;          /* ... used as V.FC's canceller reference while 
 extern int rec_tx92;            /* set by the V.92 engine reaching data mode: likewise for it (and in its Phase 4) */
 extern int trace_no_offset;     /* the echo canceller does not learn the codec's offset */
 extern int trace_suvd_early;    /* V.92: a start-up's SUVd does not wait for the caller's SUVu */
+extern int trace_su_old;        /* V.92: Su's inverse heard as up to 0.10.3 (v92_p6_tick) */
+extern int trace_long_z2;       /* the prefilter for a linear codec as long as for a G.711 one */
+extern int trace_jd_noise;      /* V.92's upstream designed on the noise left in Jd, not at the end of TRN1d */
+extern int trace_no_jd_learn;   /* V.92's echo canceller stops learning at the end of TRN1d */
 extern const char *trace_bits_path;
 
 void trace_reset(void);

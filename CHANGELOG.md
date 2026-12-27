@@ -23,6 +23,36 @@ still `libv90modem.so.0.9`. These additions change nothing we send.
 - Added: `v90m_levels_t` and `v90m_levels_start`, `_put`, `_stop`: the level
   of 64 bands now, once, for a display during a call. No samples are kept.
 - `v90m_ec_mem_size()` is 256 octets more, under `V90M_EC_MEM_SIZE` as before.
+- V.92: in data mode the echo canceller and the timing correction follow the
+  line, on the error of each decision. Both stayed as the start-up left them.
+  The error grew during a call, until the upstream rate fell.
+- V.92: the echo canceller learns on in Jd, while the caller is silent, with two
+  more parts for the slow tail of the echo. The upstream is planned on the noise
+  at the end of TRN1d, as before. What we send and when has not changed.
+- V.92: after a burst of noise the baseline follower could settle a whole
+  number of point spacings off. The error then looked small and every bit was
+  wrong until a retrain some 15 s later (`V90M_RULE_V92_GARBLED`). While the
+  decisions are guesses the baseline is now held where it was before. Should it
+  still settle wrong, the mean of the caller's symbols shows it, and it is put
+  right within a second.
+- V.92: in data mode a component at 4000 Hz, an error that changes sign with
+  every symbol, is followed as the baseline is. It took up to half of the margin
+  in some start-ups with a CX93001, and B1u was then received with errors
+  (`V92D_ERR_B1`, V.90 after the retrain).
+- V.92: the prefilter sent to the caller has 64 taps, not 128. A CX93001 does
+  not hold coefficient 64 at the zero it is sent, and what it puts there
+  disturbs data mode near 48000 bit/s.
+- Recordings of two such calls with a Conexant CX93001 are new test fixtures.
+- V.92 answering with linear receive takes 10 % more processor time in data mode
+  for the above (29.4 million ARM instructions a second, from 26.8), with G.711
+  receive 0.3 % more. `make cost-check` now counts linear receive too
+  (`cost-v92al`).
+- The above on a bench line, a U.S. Robotics modem calling an HT802: 10 of 10
+  short calls held 40000 or 41333 bit/s up from connect to the end. A 10-minute
+  call had no retrain of ours, one without it had two; the HT802's processor
+  stood at 75 % instead of 67 %. The CX93001 has not been tried again since
+  the cost was cut; it may be given a lower upstream rate than before that.
+- `v90m_mem_size()` is 504 octets more, under `V90M_MEM_SIZE` as before.
 - **Changed default.** V.34 answering at 3429 baud: a caller whose MP asks
   for precoding is again sent what both ends offer, up to 33600 bit/s. Since
   0.9.3 it was held at 28800, with a renegotiation of ours at the start, for

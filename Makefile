@@ -986,6 +986,7 @@ $(foreach p,rec_hst bench_hst,$(eval $(call bench_prog,$(p),rig/hst_side.h,-Iinc
 # a simulated call of the library's caller, recorded at the answerer as v90d
 # records real ones
 $(eval $(call bench_prog,rec_orig,,-Iinclude -Iapi,$$(TAPI_LIBS)))
+$(eval $(call bench_prog,rec_v92l,,-Iinclude -Iapi,$$(TAPI_LIBS)))
 $(foreach p,bench_v90a bench_bell bench_v90c,$(eval $(call arm_prog,$(p),,,$$(MODEM_SRC))))
 $(eval $(call arm_prog,bench_v34,rig/v34glue.h,,$$(MODEM_SRC)))
 $(eval $(call arm_prog,bench_v90,rig/ec_side.h,-Iv42,$$(MODEM_SRC) $$(V42_SRC),$$(patsubst %gcc,%strip,$$(ARM_CC)) $$@))
@@ -1468,6 +1469,20 @@ cost-v92a: $(BUILD)/rec_orig $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_D
 	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n $$r $$((c + 150))); \
 	 echo "$$h"; \
 	 echo "V.92 answering, PCM upstream: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
+# the same with a codec that receives 16-bit linear samples (tools/rec_v92l,
+# bench_v92a -l): all that follows the line in data mode runs
+.PHONY: cost-v92al
+cost-v92al: $(BUILD)/rec_v92l $(BUILD)/bench_v92a $(BUILD)/bench_v92a.arm $(CNT_DEP)
+	@r=$(BUILD)/v92al.rec; $(abspath $(BUILD))/rec_v92l $$r > $(BUILD)/v92al.log || { cat $(BUILD)/v92al.log; exit 1; }; \
+	 c=$$($(abspath $(BUILD))/bench_v92a -l $$r | sed -n 's/.*connected at block \([0-9]*\),.*/\1/p'); \
+	 [ -n "$$c" ] && [ "$$c" -gt 0 ] || { echo "bench_v92a -l: the answerer did not connect"; exit 1; }; \
+	 h=$$($(abspath $(BUILD))/bench_v92a -l $$r $$((c + 150))); a=$$($(QEMU) $(abspath $(BUILD))/bench_v92a.arm -l $$r $$((c + 150))); \
+	 [ "$$h" = "$$a" ] || { echo "bench_v92a -l: host '$$h', target '$$a'"; exit 1; }; \
+	 echo "$$h" | grep -q 'differs from the recording in 0$$' || { echo "bench_v92a -l: not the recording's transmit ($$h)"; exit 1; }; \
+	 x=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n -l $$r $$((c + 50))); \
+	 y=$$($(ARMCOUNT) $(abspath $(BUILD))/bench_v92a.arm -n -l $$r $$((c + 150))); \
+	 echo "$$h"; \
+	 echo "V.92 answering, PCM upstream, linear receive: data mode $$((y - x)) ARM instructions per second of line (0.5 to 1.5 s after it connected)"
 $(BUILD)/bench_v92a: rig/bench_v92a.c $(STATIC)
 	$(CC) $(CFLAGS) -Iinclude -o $@ $< $(STATIC) $(LDLIBS)
 # The V.FC and V.32 answerers' benches for tools/bench-hashes.sh (vfc,

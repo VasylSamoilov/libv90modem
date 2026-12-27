@@ -1,4 +1,5 @@
 /* Echo canceller. See ec.h. */
+#include <string.h>
 #include "ec.h"
 #include "probe.h"
 
@@ -28,23 +29,27 @@ void ec_init(ec_t *e)
  * the echo look louder than that (security pass, I1: a small UINFO, then a
  * loud TRN1d of its own), and the sum would overflow. The sum is in int64;
  * it is only clamped when it leaves int32, so every update that fitted
- * before gives the same tap. Adaptation runs in training only, not in
- * data mode. */
+ * before gives the same tap. */
 #define EC_ERR_MAX (((int32_t)1 << 23) - 1)
-static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
+static void step(int32_t *taps, const int16_t *x, int ntap, int64_t energy, int32_t err, int mu_shift)
 {
     int64_t g, half;
     int i;
     if (err > EC_ERR_MAX) err = EC_ERR_MAX;
     if (err < -EC_ERR_MAX) err = -EC_ERR_MAX;
-    g = (int64_t)err * ((int64_t)1 << 40) / e->energy;
+    g = (int64_t)err * ((int64_t)1 << 40) / energy;
     half = (int64_t)1 << (15 + mu_shift);
-    for (i = 0; i < EC_NTAP; i++) {
-        int64_t h = e->h[i] + ((g * x[i] + half) >> (16 + mu_shift));
+    for (i = 0; i < ntap; i++) {
+        int64_t h = taps[i] + ((g * x[i] + half) >> (16 + mu_shift));
         if (h > INT32_MAX) h = INT32_MAX;
         if (h < INT32_MIN) h = INT32_MIN;
-        e->h[i] = (int32_t)h;
+        taps[i] = (int32_t)h;
     }
+}
+
+static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
+{
+    step(e->h, x, EC_NTAP, e->energy, err, mu_shift);
 }
 
 int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
@@ -84,6 +89,30 @@ void ec_adapt(ec_t *e, int32_t err, int mu_shift)
 {
     const int16_t *x = &e->x[e->pos];
     if (mu_shift >= 0 && e->energy > 65536) update(e, x, err, mu_shift);
+}
+
+int32_t ec_track_inv(const ec_t *e)
+{
+    return e->energy > 65536 ? (int32_t)(((int64_t)1 << 40) / e->energy) : 0;
+}
+
+/* step() without its division and its 64-bit clamp, which on an ARMv5 were
+ * most of it. inv < 2^24, so |g| < 2^39; held to 2^33 (a residual of 512 at
+ * the least energy, far more at any real one) a tap moves by less than 2^30.
+ * A tap beyond 2^30, a gain of 64, stays as it is: no line has one. */
+void ec_track(ec_t *e, int first, const int16_t *x, int32_t err, int32_t inv, int mu_shift)
+{
+    const int64_t most = ((int64_t)1 << 33) - 4;
+    int32_t *h = e->h + first;
+    int64_t g = (int64_t)err * inv;
+    int32_t g32, half;
+    int i, sh = 16 + mu_shift - 2;
+    if (g > most) g = most;
+    if (g < -most) g = -most;
+    g32 = (int32_t)(g >> 2);
+    half = (int32_t)1 << (sh - 1);
+    for (i = 0; i < EC_TRACK; i++)
+        if (h[i] < (1 << 30) && h[i] > -(1 << 30)) h[i] += (int32_t)(((int64_t)g32 * x[i] + half) >> sh);
 }
 
 int ec_peak(const ec_t *e)
@@ -132,9 +161,20 @@ void ec_tail_init(ec_t *e, ec_tail_t *t)
 extern int trace_no_offset;      /* tools/trace.c: v90m-replay -O */
 #endif
 
-int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+/* One low-pass with its pole at 1 - 2^-sh; returns the input through the
+ * all-pass of the same pole. |state| < 3^3 * 32124 * 2^9 * 4 < 2^31 at the
+ * end of three all-passes */
+static int32_t allpass(int32_t *s, int32_t in, int sh)
 {
-    int32_t u1, u2, err = ec_tick(e, tx, rx, -1);
+    int32_t s0 = *s, s1 = s0 - (s0 >> sh) + in;
+    *s = s1;
+    return s0 - s1 + (s1 >> sh);
+}
+
+/* (inline: ec_tail_tick, m NULL, then costs what it did without the second pair) */
+static inline int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    int32_t u1, u2, u3 = 0, u4 = 0, err = ec_tick(e, tx, rx, -1);
 #ifdef P34D_TRACE
     if (trace_no_offset) offset = 0;
 #endif
@@ -143,6 +183,14 @@ int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx,
     u1 = t->s[0] >> 5; u2 = t->s[1] >> 6;
     err -= (int32_t)(((int64_t)t->g[0] * u1 + (int64_t)t->g[1] * u2 + 32768) >> 16);
     err -= (t->dc + 2048) >> 12;
+    if (m) {
+        int32_t v = allpass(&m->s[1], allpass(&m->s[0], (int32_t)far * 4, 7), 8);
+        (void)allpass(&m->s[3], allpass(&m->s[2], v, 6), 9);
+        /* sqrt(1 - a^2) of each pole a, Q16: the outputs have the input's power */
+        u3 = (int32_t)(((int64_t)m->s[2] * 11540) >> 18);
+        u4 = (int32_t)(((int64_t)m->s[3] * 4094) >> 18);
+        err -= (int32_t)(((int64_t)m->w[0] * u3 + (int64_t)m->w[1] * u4 + (1 << 23)) >> 24);
+    }
     t->pw += ((int64_t)u1 * u1 + (int64_t)u2 * u2 - t->pw) >> 10;
     if (mu_shift >= 0) {
         if (offset) t->dc += err * (mu_shift ? 4 : 32);     /* steps of 1/1024 and 1/128 */
@@ -151,6 +199,35 @@ int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx,
             t->g[0] += (int32_t)((int64_t)err * u1 * 1024 / t->pw);
             t->g[1] += (int32_t)((int64_t)err * u2 * 1024 / t->pw);
         }
+        if (m && m->on && e->energy > 65536) {
+            int64_t g = (int64_t)err * (1 << 24) / (e->energy / EC_NTAP);
+            m->w[0] += (int32_t)((g * u3) >> 8);
+            m->w[1] += (int32_t)((g * u4) >> 8);
+        }
     }
     return (int16_t)(err > 32767 ? 32767 : err < -32767 ? -32767 : err);
+}
+
+int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    return tail_tick(e, t, NULL, tx, far, rx, mu_shift, offset);
+}
+
+int16_t ec_tail2_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+{
+    return tail_tick(e, t, m, tx, far, rx, mu_shift, offset);
+}
+
+void ec_keep(ec_keep_t *k, const ec_t *e, const ec_tail_t *t, const ec_tail2_t *m)
+{
+    memcpy(k->h, e->h, sizeof k->h);
+    k->g[0] = t->g[0]; k->g[1] = t->g[1]; k->dc = t->dc;
+    k->w[0] = m->w[0]; k->w[1] = m->w[1];
+}
+
+void ec_back(const ec_keep_t *k, ec_t *e, ec_tail_t *t, ec_tail2_t *m)
+{
+    memcpy(e->h, k->h, sizeof k->h);
+    t->g[0] = k->g[0]; t->g[1] = k->g[1]; t->dc = k->dc;
+    m->w[0] = k->w[0]; m->w[1] = k->w[1];
 }
