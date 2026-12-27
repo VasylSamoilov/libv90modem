@@ -331,6 +331,7 @@ static seen_t plain_decode(t4_coding coding, int w, const char *s, long n)
                 if (eol ? z < 11 || i != end - 1 : i != end) used = -1;
             }
             if (used >= 0) memcpy(good, p, (size_t)w);
+            if (used < 0 && !eol && eols > 1) break;    /* the rest of a broken RTC */
             if (used >= 0 || !eol || o.rows || eols) {  /* else not yet the page */
                 see(&o, good, w, used < 0);
                 known = used >= 0;
@@ -853,6 +854,25 @@ static void limits(void)
     }
 }
 
+/* the end cut short, and what a modem makes of the carrier going off behind it */
+static void test_broken_end(void)
+{
+    static const t4_coding all[2] = { T4_MH, T4_MR };
+    int c;
+    seen_t s;
+    for (c = 0; c < 2; c++) {
+        int eol = 12 + c, k;
+        for (k = 1; k < 6; k++) {
+            make_page(1728, 10, 20);
+            plain_page(all[c], 1728, 10, 2, 0, 0);
+            tx_n = row_at[10] + k * eol;
+            add("0011011101000010101100");
+            s = both(all[c], 1728, tx, tx_n, "a broken end");
+            check(s.rows == 10 + (k == 1) && s.bad == (k == 1) && !s.ended, "a broken end: rows", s.rows, s.bad);
+        }
+    }
+}
+
 int main(void)
 {
     by_hand();
@@ -862,6 +882,7 @@ int main(void)
     errors();
     fuzz();
     limits();
+    test_broken_end();
     printf("test_t4: %ld checks, %ld failures\n", checks, failures);
     return failures != 0;
 }

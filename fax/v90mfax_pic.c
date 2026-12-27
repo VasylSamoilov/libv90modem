@@ -44,11 +44,15 @@ int v90mfax_enc_end(v90mfax_enc_t *e, uint8_t *out, size_t room)
 
 v90mfax_dec_t *v90mfax_dec_create(int coding, int width, v90mfax_row_fn row, void *user)
 {
-    v90mfax_dec_t *d;
-    if (coding < V90MFAX_MH || coding > V90MFAX_MMR) return NULL;
-    if (!(d = malloc(sizeof *d))) return NULL;
-    if (t4_dec_init(&d->d, (t4_coding)coding, width, row, user)) { free(d); return NULL; }
+    v90mfax_dec_t *d = malloc(sizeof *d);
+    if (v90mfax_dec_init(d, coding, width, row, user)) { free(d); return NULL; }
     return d;
+}
+size_t v90mfax_dec_size(void) { return sizeof(v90mfax_dec_t); }
+int v90mfax_dec_init(v90mfax_dec_t *d, int coding, int width, v90mfax_row_fn row, void *user)
+{
+    if (!d || coding < V90MFAX_MH || coding > V90MFAX_MMR) return V90MFAX_EINVAL;
+    return t4_dec_init(&d->d, (t4_coding)coding, width, row, user) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 void v90mfax_dec_destroy(v90mfax_dec_t *d) { free(d); }
 int v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets)

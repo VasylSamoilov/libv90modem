@@ -9,4 +9,4 @@
   MR K 4,  60 bits hit, 400 times: 997 bad rows, 12 wrong rows given as good, 5 hits not seen
   MR K 4, 400 bits hit, 400 times: 1119 bad rows, 0 wrong rows given as good, 0 hits not seen
   the longest row met: 3329 octets of T4_ENC_MAX's 5888
-test_t4: 858304 checks, 0 failures
+test_t4: 858128 checks, 0 failures

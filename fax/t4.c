@@ -463,6 +463,8 @@ int t4_dec_bits(t4_dec_t *d, const uint8_t *data, size_t octets)
 
 long t4_dec_end(t4_dec_t *d)
 {
+    /* no whole row after two EOLs in a row: the rest of a broken RTC */
+    if (d->coding != T4_MMR && d->eols > 1 && !(d->state == ST_EOL && d->have == HAVE_ROW)) d->state = ST_DONE;
     if (d->state == ST_RUN || d->state == ST_MODE) {
         /* cut off in a row; zeros alone are none */
         if (d->have != HAVE_NONE || d->acc) give_row(d, 1);

@@ -100,6 +100,7 @@ typedef struct {
 #define V90MFAX_V34     0x08u   /* 2400 to 33600, Super G3: tried first, the others when the far end has none.
                                    Off unless asked for; with ecm only, else V90MFAX_EINVAL */
 /* resolutions we can take, v90mfax_cfg.resolutions; standard always is */
+#define V90MFAX_RES_STD   0x01u /* only told, in v90mfax_caps */
 #define V90MFAX_RES_FINE  0x02u
 #define V90MFAX_RES_SFINE 0x04u
 #define V90MFAX_RES_300   0x08u
@@ -168,10 +169,16 @@ typedef struct {
     /* the call is over: hang up */
     void   (*ended)(void *user, v90mfax_end why);
     /* what later versions add goes here, by index, so that the size stays:
-     * v90mfax_cfg_default writes it whole. All 0, or V90MFAX_EINVAL */
+     * v90mfax_cfg_default writes it whole. All 0 but the ones named below, or
+     * V90MFAX_EINVAL */
     int      reserved[8];
     void    *reserved_ptr[4];
 } v90mfax_cfg;
+/* Index in v90mfax_cfg.reserved: the fastest rate offered, bit/s, 2400 or more;
+ * 0: no limit. T.30 names whole recommendations and not rates, so V.17 is
+ * offered from 14400 up, V.29 from 9600 and V.27ter's 4800 from 4800.
+ * V90MFAX_EINVAL with V90MFAX_V34 */
+#define V90MFAX_CFG_MAX_RATE 0
 
 #define V90MFAX_TAKES(kinds) ((unsigned)(kinds) << 8)   /* in v90mfax_cfg.codings */
 
@@ -202,9 +209,83 @@ typedef struct {
     int    snr_db10;            /* the last page signal received, 0.1 dB, -1 none */
     int    rx_level;            /* its level, RMS */
     char   far_id[21];          /* the far end's number, "" none */
-    int    reserved[6];         /* 0; for later versions, by index */
+    int    reserved[6];         /* V90MFAX_ST_*; the others 0, for later versions */
 } v90mfax_status;
 int  v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st);
+/* Index in v90mfax_status.reserved. Of the receiving side; 0 when sending */
+#define V90MFAX_ST_PHASE      0 /* V90MFAX_PH_* */
+#define V90MFAX_ST_FRAMES     1 /* with ecm: the page signals' frames so far in the call whose check was right, */
+#define V90MFAX_ST_BAD_FRAMES 2 /* and wrong. Those sent again count again */
+#define V90MFAX_ST_ROWS       3 /* without ecm: rows of the page under way so far, */
+#define V90MFAX_ST_BAD_ROWS   4 /* and those of them that did not decode */
+#define V90MFAX_PH_SETUP      1 /* the tones and what each side can do */
+#define V90MFAX_PH_TRAIN      2 /* the line is tried at a rate, and our answer to it */
+#define V90MFAX_PH_PAGE       3 /* a page's signal is there */
+#define V90MFAX_PH_BETWEEN    4 /* before, between and after them: commands and answers */
+/* Receiving with ecm, write gets a page only in whole blocks of up to 64 KB.
+ * This shows the block that is being collected, for a picture while it comes:
+ * 1, the page's parameters (page_begin may not have come yet), and the octets
+ * from the block's start up to the first frame that is missing; 0: there are
+ * none. They are provisional: the block may be sent anew, or be the last one
+ * once more. *data holds until the next v90mfax_run */
+int  v90mfax_get_block(const v90mfax_t *f, v90mfax_page *page, const uint8_t **data, size_t *octets);
+
+/* ---- what goes on in a call, for a log or statistics ---- */
+typedef struct {
+    size_t size;                /* sizeof(v90mfax_event) as the library has it */
+    int    type;                /* V90MFAX_EV_* */
+    int    tx;                  /* 1: we sent it, 0: the far end */
+    unsigned long ms;           /* since the call's first sample */
+    int    fcf;                 /* _FRAME, _REPEAT: T.30's facsimile control field, as it prints them (5.3.6.1): a
+                                   DIS is 0x01, a DTC 0x81, a DCS 0x41 or 0xC1. Bit 0x80 is set by the side that
+                                   received the other's DIS; with it clear a DIS that is received may be our own
+                                   one, come back as an echo. In _REPEAT it is clear */
+    const unsigned char *fif;   /* _FRAME: the information field, an octet's first bit on the line in its lowest
+                                   bit; NULL when empty. The far end's may hold anything. Only until the return */
+    int    fif_len;
+    int    modulation;          /* of the pages, V90MFAX_V27TER and on, and */
+    int    bitrate;             /* its bit/s: as agreed before a frame, 0 none yet */
+    int    value;               /* see below */
+    int    snr_db10, rx_level;  /* _TCF and _SIGNAL that ended, received: as in v90mfax_status, -1 not known */
+    int    reserved[4];
+} v90mfax_event;
+#define V90MFAX_EV_TONE      1  /* our tone begins; value: 2100 (CED), 1100 (CNG) Hz */
+#define V90MFAX_EV_FRAME     2  /* sent (its signal begins) or received; value, a PPR of ours: frames missing */
+#define V90MFAX_EV_BAD_FRAME 3  /* a frame was received with errors */
+#define V90MFAX_EV_TCF       4  /* the training check; value: how long it had no error, ms of 1500, 0: the
+                                   receiver did not train. We ask for 1000 */
+#define V90MFAX_EV_SIGNAL    5  /* a page's signal, with ecm one for each block or part of it sent again; value:
+                                   1 it begins, 0 it ended, -1 the receiver did not train on it. Of ours only 1 */
+#define V90MFAX_EV_REPEAT    6  /* the command just received, fcf, came before: our answer was not heard */
+#define V90MFAX_EV_TIMEOUT   7  /* a command or an answer did not come in T.30's time */
+#define V90MFAX_EV_NO_RTC    8  /* received without ecm: the signal of the page that page_end tells of next ended
+                                   before T.4's mark for the end of a page was whole. Rows may be missing at its
+                                   end, also when it is good */
+/* Types may be added: pass over what you do not know. e->size grows at the end
+ * only. The CNG of a caller whom we answer is not listened for, so not told */
+typedef void (*v90mfax_event_fn)(void *user, const v90mfax_event *e);
+/* fn, with v90mfax_cfg.user, from inside v90mfax_run; call this after
+ * v90mfax_init or _create, before the first _run. NULL: none. fn must not call
+ * v90mfax_run */
+int  v90mfax_on_event(v90mfax_t *f, v90mfax_event_fn fn);
+
+/* What a DIS or DTC says its sender can do, or a DCS chooses (then one bit
+ * in each of rates, codings, resolutions), whether this library has it or not */
+typedef struct {
+    size_t   size;              /* set it to sizeof(v90mfax_caps) first */
+    unsigned rates;             /* V90MFAX_V*; V.34 is agreed on elsewhere */
+    int      bitrate;           /* the highest, or the one chosen; 0: not known */
+    int      ecm;
+    int      ecm_frame;         /* octets: 256, 64 (a DIS: preferred); 0 without ecm */
+    unsigned codings;           /* 1u << V90MFAX_MH and on */
+    unsigned resolutions;       /* V90MFAX_RES_* */
+    int      width;             /* pixels; the widest at 204 dots an inch, or the page's */
+    int      length_mm;         /* as in v90mfax_page */
+    int      scan_ms;           /* the minimum time of a row, without ecm; of a row of standard resolution */
+    int      reserved[4];
+} v90mfax_caps;
+/* fif, len: a _FRAME event's of 3 octets or more, else V90MFAX_EINVAL. dcs: 1 for a DCS */
+int  v90mfax_read_caps(v90mfax_caps *c, const unsigned char *fif, int len, int dcs);
 
 /* ---- the page coder: rows of pixels, 1 = black, the leftmost in an
  * octet's top bit ---- */
@@ -221,6 +302,10 @@ typedef struct v90mfax_dec v90mfax_dec_t;
 typedef void (*v90mfax_row_fn)(void *user, const uint8_t *row, int bad);
 v90mfax_dec_t *v90mfax_dec_create(int coding, int width, v90mfax_row_fn row, void *user);
 void v90mfax_dec_destroy(v90mfax_dec_t *d);
+/* the same in the program's own memory, v90mfax_dec_size() octets aligned as
+ * malloc's: V90MFAX_OK or V90MFAX_EINVAL. No _destroy; another init begins anew */
+size_t v90mfax_dec_size(void);
+int  v90mfax_dec_init(v90mfax_dec_t *d, int coding, int width, v90mfax_row_fn row, void *user);
 /* 1: the page's end was read; 0: not yet */
 int  v90mfax_dec_write(v90mfax_dec_t *d, const uint8_t *data, size_t octets);
 /* no more octets: the last row is handed on. Returns how many rows there were;

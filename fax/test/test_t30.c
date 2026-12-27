@@ -277,6 +277,30 @@ static void got_end(void *user, int good, long rows, long bad)
 static void on_ended(void *user, t30_end why) { (void)why; ((term *)user)->ended_calls++; }
 
 static const unsigned ALL_MODES = T30_MODES;
+/* what the session tells of itself, as words: > sent, < received. Every call
+ * of this test is told, the ones with any bits at all among them */
+static char told[4000]; static int told_n;
+static void on_log(void *user, int what, int tx, int fcf, const uint8_t *fif, int len, int value)
+{
+    static const char *const name[] = { "tone", "", "bad", "tcf", "page", "again", "late", "nortc" };
+    static volatile unsigned sum;       /* every octet given is read */
+    char w[24];
+    int i;
+    (void)user;
+    CHECK(what >= T30_LOG_TONE && what <= T30_LOG_NO_RTC && len >= 0 && len <= T30_V21_MAX && fcf >= 0 && fcf < 256,
+          "what %d fcf %x len %d", what, fcf, len);
+    for (i = 0; i < len; i++) sum += fif[i];
+    if (what == T30_LOG_FRAME || what == T30_LOG_REPEAT) i = snprintf(w, sizeof w, "%c%s%02X", tx ? '>' : '<', name[what], fcf);
+    else i = snprintf(w, sizeof w, "%c%s", tx ? '>' : '<', name[what]);
+    if (what == T30_LOG_TONE || what == T30_LOG_TCF || what == T30_LOG_SIGNAL || value) i += snprintf(w + i, sizeof w - (size_t)i, ":%d", value);
+    if (told_n + i + 2 > (int)sizeof told) return;
+    if (told_n) told[told_n++] = ' ';
+    memcpy(told + told_n, w, (size_t)i + 1);
+    told_n += i;
+}
+/* what was told since the last time */
+static const char *news(void) { static char t[sizeof told]; memcpy(t, told, sizeof t); told_n = 0; told[0] = 0; return t; }
+#define TOLD(want, name) do { const char *t_ = news(); CHECK(!strcmp(t_, want), "%s: told %s", name, t_); } while (0)
 static t30_cfg base_cfg(int sending)
 {
     t30_cfg c;
@@ -291,6 +315,7 @@ static t30_cfg base_cfg(int sending)
     if (sending) { c.next_page = doc_next; c.peek_page = doc_peek; c.read = doc_read; c.rewind = doc_rewind; }
     else { c.page_begin = got_begin; c.write = got_write; c.page_end = got_end; }
     c.ended = on_ended;
+    c.log = on_log;
     return c;
 }
 
@@ -1272,6 +1297,7 @@ static struct {
     uint8_t bits[40000]; int nbits, pos; long bacc;
     int  page;                  /* bits go as a page */
     int  got_good, got_any, begun, again[16];
+    long rows, bad;             /* of the last page */
     uint8_t last[64];           /* its last V.21 frame, and what it wrote */
     uint8_t data[70000]; int ndata;
     int  said;                  /* training was told */
@@ -1289,7 +1315,7 @@ static void h_line(void *u, t30_line what, fp_mode mode, int sh)
         memcpy(H.last, l + last + 1, l[last] < 64 ? l[last] : 64);
     } else if (what == T30_LINE_SEND) H.fcf = -1;
 }
-static void h_end(void *u, int good, long rows, long bad) { (void)u; (void)rows; (void)bad; H.got_any++; H.got_good += good; }
+static void h_end(void *u, int good, long rows, long bad) { (void)u; H.rows = rows; H.bad = bad; H.got_any++; H.got_good += good; }
 static void h_end_stop(void *u, int good, long rows, long bad) { h_end(u, good, rows, bad); if (good) t30_stop(H.s); }
 static void h_write_stop(void *u, const uint8_t *b, int n) { (void)u; (void)b; (void)n; t30_stop(H.s); }
 static void h_begin(void *u, const t30_page *p) { (void)u; if (H.begun < 16) H.again[H.begun] = p->again; H.begun++; }
@@ -1654,6 +1680,64 @@ static void h_rows(int rows, int rtc)
     if (rtc) h_bits(o, t4_enc_end(&e, o, sizeof o), 0);
 }
 
+/* Without ECM: a page of white rows whose signal ends cut bits before the end
+ * of its RTC. The rows from bad on, nbad of them, do not decode. Returns the
+ * answer to q */
+static int h_cut_page(int mr, int rows, int bad, int nbad, int cut, int q)
+{
+    static const uint8_t row[T4_ROW_OCTETS];
+    static t4_enc_t e;
+    static uint8_t o[T4_ENC_MAX];
+    const uint8_t fif[3] = { 0, mr ? 0x86 : 0x06, 0x70 };
+    int i, k, n = 0, eol = 0, zeros = 0;
+    h_receiver(0, fif, 3);
+    t4_enc_init(&e, mr ? T4_MR : T4_MH, 1728, 2, 0);
+    for (i = 0; i < rows; i++) h_bits(o, t4_enc_row(&e, row, o, sizeof o), 0);
+    h_bits(o, t4_enc_end(&e, o, sizeof o), 0);
+    for (i = 0; i < H.nbits; i++) {
+        if (!H.bits[i]) { zeros++; continue; }
+        if (zeros >= 11 && eol++ >= bad && eol <= bad + nbad) for (k = 2; k < 12; k++) H.bits[i + k] = 1;
+        zeros = 0;
+        n = i + 1;
+    }
+    H.nbits = n - cut;
+    (void)news();
+    h_signal();
+    return h_post(q, 0, 0, 0, 1);
+}
+static void test_page_end(void)
+{
+    int mr, cut, r;
+    for (mr = 0; mr < 2; mr++) {
+        int rtc = mr ? 78 : 72;
+        for (cut = 0; cut <= rtc + 10; cut++) {
+            r = h_cut_page(mr, 200, 0, 0, cut, F_EOP);
+            CHECK(r == F_MCF && H.got_any == 1 && H.got_good == 1 && t30_pages(H.s) == 1, "%s, %d bits short: %02x", mr ? "MR" : "MH", cut, r);
+            /* MR's last row is one bit, and with it the row is gone */
+            CHECK(H.rows == 200 - (mr && cut > rtc) && H.bad == (!mr && cut > rtc), "%s, %d bits short: %ld rows, %ld bad", mr ? "MR" : "MH", cut, H.rows, H.bad);
+            /* the tag bit after MR's sixth EOL is not waited for */
+            CHECK(!strstr(news(), "<nortc") == (cut <= mr), "%s, %d bits short: told", mr ? "MR" : "MH", cut);
+            h_cmd(F_DCN, NULL, 0); h_finish(3, T30_OK, "DCN after a page cut short");
+        }
+    }
+    /* judged by its rows as any other */
+    r = h_cut_page(0, 200, 50, 3, 40, F_MPS); CHECK(r == F_RTP && H.got_good == 1 && H.bad == 3, "3 bad rows: %02x, %ld", r, H.bad);
+    r = h_cut_page(0, 200, 50, 11, 40, F_MPS); CHECK(r == F_RTN && !H.got_good && H.bad == 11, "11 bad rows: %02x, %ld", r, H.bad);
+    r = h_cut_page(0, 0, 0, 0, 40, F_EOP); CHECK(r == F_RTN && !H.got_good, "no rows: %02x", r);
+    /* the signal went in the middle of the page, and the command came when the page was over */
+    for (cut = 0; cut < 2; cut++) {
+        const uint8_t fif[3] = { 0, 0x06, 0x70 };
+        h_receiver(0, fif, 3);
+        h_rows(200, cut); h_signal(); h_run(6000); r = h_post(F_EOP, 0, 0, 0, 1);
+        CHECK(r == (cut ? F_MCF : F_RTN) && H.got_good == cut, "a command 6 s late, end mark %d: %02x", cut, r);
+    }
+    /* a whole page after one that was cut */
+    r = h_cut_page(0, 200, 0, 0, 40, F_MPS); CHECK(r == F_MCF && strstr(news(), "<nortc"), "cut, then MPS: %02x", r);
+    h_rows(30, 1); h_signal(); r = h_post(F_EOP, 0, 0, 0, 1);
+    CHECK(r == F_MCF && H.got_good == 2 && t30_pages(H.s) == 2 && !strstr(news(), "<nortc"), "the page after it: %02x, %d good", r, H.got_good);
+    h_cmd(F_DCN, NULL, 0); h_finish(3, T30_OK, "DCN after both");
+}
+
 static void test_receiver(void)
 {
     static const uint8_t ecm[4] = { 0, 0x06, 0xF0, 0x04 }, ecm64[4] = { 0, 0x06, 0xF0, 0x0C }, mmr[4] = { 0, 0x06, 0xF0, 0x44 };
@@ -1699,10 +1783,7 @@ static void test_receiver(void)
         h_cmd(F_DCN, NULL, 0); h_finish(3, T30_PAGE_REJECTED, "DCN after EOR");
     }
 
-    /* without ECM: no RTC, two pieces, a page that never came */
-    h_receiver(0, plain, 3);
-    h_rows(30, 0); h_signal();
-    CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN && H.got_any == 1 && !H.got_good, "no RTC: %02x", H.fcf);
+    /* without ECM: two pieces, a page that never came */
     h_receiver(0, plain, 3);
     h_rows(30, 0); h_signal(); h_rows(30, 1); h_signal();
     CHECK(h_post(F_EOP, 0, 0, 0, 1) == F_RTN && H.got_any == 1 && !H.got_good, "two pieces: %02x", H.fcf);
@@ -1781,7 +1862,7 @@ static void test_receiver(void)
         t30_end e;
         h_receiver(i & 1, i & 1 ? ecm : plain, i & 1 ? 4 : 3);
         if (i < 2) H.s->cfg.page_end = h_end_stop;
-        if (i & 1) { h_flags(20); h_fcd(0, 256); h_rcp(); } else h_rows(30, i < 4);
+        if (i & 1) { h_flags(20); h_fcd(0, 256); h_rcp(); } else { if (i >= 4) { h_rows(30, 0); h_signal(); } h_rows(30, 1); }     /* the last in two pieces */
         h_signal();
         H.sends = 0; H.fcf = 0;
         if (i & 1) { static const uint8_t f[4] = { 0x4F, 0, 0, 0 }; h_cmd(F_PPS, f, 4); } else h_cmd(F_MPS, NULL, 0);
@@ -1815,6 +1896,107 @@ static void test_receiver(void)
             h_init(&c); CHECK(h_until(F_DIS, 10), "DIS");
             h_cmd(F_DCS, bad[i], 4); h_finish(10, T30_INCOMPATIBLE, "a DCS we cannot do");
         }
+    }
+}
+
+/* ---- what the receiver tells of a call */
+static void test_told(void)
+{
+    static const uint8_t plain[3] = { 0, 0x06, 0x70 }, ecm[4] = { 0, 0x06, 0xF0, 0x04 }, slow[3] = { 0, 0x0E, 0x70 };
+    static const uint8_t ctc[2] = { 0, 0x0E }, nss[3] = { 0xAD, 0x00, 0xFF };
+    long bad;
+    int i;
+
+    /* a page without ECM and a page after it, each command heard twice */
+    news();
+    h_receiver(0, plain, 3);
+    TOLD(">tone:2100 >02 >01 <C1 <tcf:1500 >21", "the start");
+    h_rows(30, 1); h_signal();
+    h_post(F_MPS, 0, 0, 0, 1);
+    TOLD("<page:1 <page:0 <F2 >31", "a page");
+    CHECK(h_post(F_MPS, 0, 0, 0, 1) == F_MCF, "MPS again"); TOLD("<F2 <again72 >31", "MPS again");
+    h_run(6500); TOLD("<late", "nothing after MCF");
+    h_rows(30, 0); h_signal(); h_post(F_EOP, 0, 0, 0, 1); TOLD("<page:1 <page:0 <F4 <nortc >31", "a page without RTC");
+    h_cmd(F_DCS, plain, 3); h_cmd(F_DCS, plain, 3); TOLD("<C1 <C1 <again41", "DCS again");
+    h_cmd(F_DCN, NULL, 0); h_finish(3, T30_FAR_DISCONNECT, "DCN"); TOLD("<DF", "DCN");
+
+    /* a training that is damaged, one that never comes, a slower one */
+    h_receiver(0, plain, 3); news();
+    h_cmd(F_DCS, plain, 3); memset(H.bits, 0, 14400);
+    for (i = 0; i < 14400; i += 4800) H.bits[i] = 1;
+    H.nbits = 14400; h_signal(); h_until(F_FTT, 5); TOLD("<C1 <again41 <tcf:499 >22", "a damaged TCF");
+    h_cmd(F_DCS, plain, 3); h_until(F_FTT, 8); TOLD("<C1 <tcf:0 >22", "no TCF");
+    h_cmd(F_DCS, slow, 3); memset(H.bits, 0, 14400); H.nbits = 10800; h_signal(); h_until(F_CFR, 5);
+    TOLD("<C1 <tcf:1500 >21", "slower"); CHECK(t30_bitrate(H.s) == 7200, "%d bit/s", t30_bitrate(H.s));
+
+    /* a page's rows while it comes; a signal that is not trained on */
+    h_rows(30, 0); H.nbits -= 40; i = H.nbits; H.nbits = 0;
+    t30_rx_state(H.s, (fp_mode)H.mode, FP_RX_TRAIN); h_run(250); t30_rx_state(H.s, (fp_mode)H.mode, FP_RX_DATA);
+    CHECK(t30_rows(H.s, &bad) == 0 && !bad, "no rows yet");
+    H.nbits = i; H.page = 1; while (H.pos < i - 80) h_tick();
+    CHECK(t30_rows(H.s, &bad) > 10 && !bad, "rows %ld, %ld bad", t30_rows(H.s, &bad), bad);
+    while (H.pos < H.nbits) h_tick();
+    h_run(75);
+    t30_rx_state(H.s, (fp_mode)H.mode, FP_RX_TRAIN); h_run(100); t30_rx_state(H.s, (fp_mode)H.mode, FP_RX_FAILED); h_run(100);
+    TOLD("<page:1 <page:0 <page:-1", "a second piece, not trained on");
+
+    /* with ECM: frames missing, asked for, the rate changed, given up */
+    h_receiver(1, ecm, 4); news();
+    h_flags(20); h_fcd(0, 256); h_fcd(3, 256); h_rcp(); h_signal();
+    CHECK(h_post(F_PPS, F_EOP, 0, 0, 4) == F_PPR, "PPR"); TOLD("<page:1 <page:0 <FD >3D:2", "two frames missing");
+    CHECK(t30_rows(H.s, &bad) == 0, "rows with ECM");
+    h_cmd(F_CTC, ctc, 2); h_run(2500); TOLD("<C8 >23", "CTC");
+    h_flags(20); h_fcd(1, 256); h_rcp(); h_signal();
+    CHECK(h_post(F_PPS, F_EOP, 0, 0, 4) == F_PPR, "PPR"); TOLD("<page:1 <page:0 <FD >3D:1", "one missing");
+    h_post(F_EOR, F_EOP, 0, 0, 1); TOLD("<F3 >38", "EOR");
+    h_post(F_EOR, F_EOP, 0, 0, 1); TOLD("<F3 <again73 >38", "EOR again");
+
+    /* a damaged frame; one of a maker's own, whatever it holds */
+    h_receiver(0, plain, 3); h_rows(30, 1); h_signal(); news();
+    h_say(F_EOP | 0x80, NULL, 0); H.bits[38 * 8 + 20] ^= 1;
+    while (H.pos < H.nbits) h_tick();
+    h_run(2500); TOLD("<bad >58", "a damaged EOP");
+    h_cmd(0x44, nss, 3); TOLD("<C4", "NSS");
+}
+
+/* Table 2, read for a display */
+static void test_caps(void)
+{
+    t30_caps d;
+    uint8_t f[T30_FIF_MAX];
+    t30_cfg c = base_cfg(0);
+    t30_page p;
+    int i, n;
+    c.max_width = 1728; c.resolutions = T30_RES_STD | T30_RES_FINE | T30_RES_SFINE; c.min_scan_ms = 10;
+    n = t30_put_dis(f, &c); t30_get_caps(&d, f, n, 0);
+    CHECK(d.modes == T30_MODES && d.ecm == 1 && d.frame == 256 && d.codings == 7 && d.resolutions == 7, "our DIS: modes %x ecm %d %d codings %x res %x",
+          d.modes, d.ecm, d.frame, d.codings, d.resolutions);
+    CHECK(d.width == 1728 && d.length_mm == 0 && d.scan_ms == 10, "our DIS: %d %d %d", d.width, d.length_mm, d.scan_ms);
+    c.ecm = 0; c.codings = 1; c.modes = 1u << FP_V27_2400 | 1u << FP_V27_4800; c.resolutions = T30_RES_STD; c.max_width = 2432;
+    n = t30_put_dis(f, &c); t30_get_caps(&d, f, n, 0);
+    CHECK(d.modes == c.modes && !d.ecm && !d.frame && d.codings == 1 && d.resolutions == 1 && d.width == 2432, "a plain DIS: %x %d %x %x %d",
+          d.modes, d.ecm, d.codings, d.resolutions, d.width);
+    /* each DCS that we can write reads back as its page */
+    c = base_cfg(0); n = t30_put_dis(f, &c);
+    for (i = 0; i < 6; i++) {
+        static const int y[] = { 3850, 7700, 15400, 11811, 15400, 7700 }, x[] = { 8031, 8031, 8031, 11811, 16063, 8031 };
+        static const int w[] = { 1728, 2048, 2432, 2592, 3456, 1728 }, m[] = { FP_V27_2400, FP_V27_4800, FP_V29_7200, FP_V29_9600, FP_V17_12000, FP_V17_14400 };
+        uint8_t g[T30_FIF_MAX];
+        int k, ec = i > 2;
+        memset(&p, 0, sizeof p);
+        p.width = w[i]; p.xres = x[i]; p.yres = y[i]; p.coding = (t4_coding)(i % 3 > 1 && !ec ? 0 : i % 3); p.length_mm = i & 1 ? 364 : 297;
+        k = t30_put_dcs(g, &p, m[i], ec, i == 4, f, n);
+        t30_get_caps(&d, g, k, 1);
+        CHECK(d.modes == 1u << m[i] && d.ecm == ec && d.frame == (ec ? i == 4 ? 64 : 256 : 0) && d.codings == 1u << p.coding, "DCS %d: %x %d %d %x", i, d.modes, d.ecm, d.frame, d.codings);
+        CHECK(d.width == w[i] && d.resolutions == 1u << (i == 5 ? 1 : i) && d.length_mm == (i & 1 ? 0 : 297), "DCS %d: %d %x %d", i, d.width, d.resolutions, d.length_mm);
+        CHECK(d.scan_ms == t30_dcs_scan(g, k), "DCS %d: scan %d", i, d.scan_ms);
+    }
+    /* any octets, any length */
+    for (i = 0; i < 20000; i++) {
+        for (n = 0; n < T30_FIF_MAX; n++) f[n] = (uint8_t)(rnd() | (rn(2) ? 0x80 : 0));
+        t30_get_caps(&d, f, 3 + (int)rn(T30_FIF_MAX - 2), i & 1);
+        if (d.width >= 864 && d.width <= 4864 && d.codings && d.resolutions && (!(i & 1) || !(d.codings & (d.codings - 1u)))) continue;
+        CHECK(0, "any octets: %d %x %x", d.width, d.codings, d.resolutions);
     }
 }
 
@@ -3510,7 +3692,8 @@ static int gu_block(int whole, int q, int page, int block)
 }
 static int gu_rows(int whole, int q)
 {
-    h_rows(30, whole); h_signal();
+    if (!whole) { h_rows(30, 0); h_signal(); }
+    h_rows(30, 1); h_signal();
     return h_post(q, 0, 0, 0, 1) == (whole ? F_MCF : F_RTN);
 }
 /* what page_begin was told, a digit each; how many were good; the call's end */
@@ -3667,6 +3850,7 @@ static void run_case(int k)
         test_bits();
         test_by_hand();
         test_receiver();
+        test_page_end();
         test_modes();
         test_scan();
         test_pages();
@@ -3674,6 +3858,8 @@ static void run_case(int k)
         test_ghost();
         test_missed();
         test_fallback();
+        test_told();
+        test_caps();
         break;
     case 2: test_loss(); break;
     case 3: test_errors(); break;

@@ -122,7 +122,21 @@ typedef struct {
     void (*write)(void *user, const uint8_t *buf, int n);
     void (*page_end)(void *user, int good, long rows, long bad_rows);
     void (*ended)(void *user, t30_end why);
+    /* what goes on in the call, T30_LOG_; tx: from our side. fcf as T.30
+     * prints it, X (0x80) included. fif holds within the call only. NULL: not
+     * wanted */
+    void (*log)(void *user, int what, int tx, int fcf, const uint8_t *fif, int len, int value);
 } t30_cfg;
+enum {
+    T30_LOG_TONE,               /* value: Hz */
+    T30_LOG_FRAME,              /* fcf, fif. value, a PPR of ours: frames missing in the block */
+    T30_LOG_BAD_FRAME,          /* received: its FCS was wrong */
+    T30_LOG_TCF,                /* value, received: ms of the longest run of zeros, 0 never trained */
+    T30_LOG_SIGNAL,             /* a page's signal. value: 1 begins, 0 ended, -1 not trained on */
+    T30_LOG_REPEAT,             /* the command fcf, whose frame was the last one told, came once more */
+    T30_LOG_TIMEOUT,            /* nothing came in time */
+    T30_LOG_NO_RTC              /* the page about to end, without ECM, had no whole RTC */
+};
 #define T30_RES_STD   0x01u     /* 204 x 98: always */
 #define T30_RES_FINE  0x02u     /* 204 x 196 */
 #define T30_RES_SFINE 0x04u     /* 204 x 391 */
@@ -166,6 +180,13 @@ int  t30_bitrate(const t30_t *s);
 int  t30_ecm(const t30_t *s);
 const char *t30_far_id(const t30_t *s);
 int  t30_pages(const t30_t *s);
+/* receiving: where the call is; 0 when sending */
+enum { T30_PH_SETUP = 1, T30_PH_TRAIN, T30_PH_PAGE, T30_PH_BETWEEN };
+int t30_phase(const t30_t *s);
+/* receiving with ECM: the block so far, up to the first frame missing; octets */
+size_t t30_block(const t30_t *s, const uint8_t **data);
+/* receiving without ECM: the rows of the page under way so far; 0 none is */
+long t30_rows(const t30_t *s, long *bad);
 
 #include "t30_priv.h"
 #endif

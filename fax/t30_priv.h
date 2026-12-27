@@ -26,6 +26,7 @@ struct t30 {
     uint32_t t5_end;
     uint32_t progress;          /* the last page or block confirmed */
     uint32_t cmd_t;             /* receiving: the last post-message command */
+    uint32_t page_t;            /* receiving without ECM: the end of the last page signal */
 
     uint8_t  st, wait, job, why;    /* t30.c's ST_, W_, J_, and the end after DCN */
     uint8_t  end;
@@ -105,6 +106,7 @@ struct t30 {
      * sending, those asked for again */
     uint8_t  pc, bc, cpc, cbc, conf;    /* counters; those of the last confirmed block */
     uint8_t  any;
+    uint32_t frames, bad_frames;        /* received in the call, by their FCS */
     int16_t  nframes;           /* in the block, 0 not known */
     int16_t  short_fn;          /* the frame that is not full, -1 none */
     uint16_t short_len;

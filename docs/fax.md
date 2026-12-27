@@ -5,6 +5,14 @@ A fax machine in software, both ways. It is a library of its own
 installed with libv90modem: a program that only wants the modem gets none of
 it, and one that wants both can link both.
 
+A program that wants both and has little room can take them in one archive:
+`make combined` builds `$(BUILD)/libv90modem-fax.a`, which has the functions
+of both headers and what the two libraries share only once. Linked with
+`-Wl,--gc-sections`, the page codings that the program does not call are left
+out. Super G3 is not in it: `V90MFAX_V34` is then `V90MFAX_EINVAL`. With
+`FAX_V34=1` it is, and the archive is `libv90modem-fax-v34.a`. `make
+check-combined`, with either, runs the fax library's tests on it.
+
 What it does:
 
 | | |
@@ -55,6 +63,43 @@ coding is only a matter of encoding the rows again; another width or
 resolution means scaling the picture, and a program that does not returns 0.
 When grey has to become black and white, take a screen of clustered dots as
 `fax_pipe` does: MMR makes three times as many octets of finely scattered ones.
+
+### Showing a page while it comes
+
+Without error correction `write` gets the page in pieces of 64 octets. With
+it, only whole blocks of up to 64 KB, which take 36 s at 14400 bit/s.
+`v90mfax_get_block` shows the block that is being collected: the page's
+parameters and its octets up to the first frame that is missing. They are
+provisional, so a program draws them after what `write` gave and forgets
+them when the next `write` comes. After a damaged frame the picture stands
+still until that frame has been sent again. `v90mfax_get_status` says in
+`reserved` where the call is (`V90MFAX_ST_PHASE`) and how many frames came
+right and wrong.
+
+### A log of the call
+
+`v90mfax_on_event`, called between `v90mfax_init` and the first
+`v90mfax_run`, names a function that is told what goes on: every frame each
+way with its information field, the training checks and how long each was
+without an error, the page signals with their level and SNR, commands that
+came again, frames with errors, and waits that ended without a command. The
+time of each is in ms since the call began. `v90mfax_read_caps` reads a DIS
+(what the called side can do) or a DCS (what the caller chose).
+
+- What a caller can do is not known: it only sends the DCS. A DTC (0x81),
+  from a caller that wants to poll, is the exception.
+- An information field is whatever the far end sent. Numbers (TSI 0xC2, SUB
+  0xC3, SID 0xC5) are read backwards, the last digit first; a maker's own
+  frame (NSS 0xC4) begins with T.35's country code, its bits reversed.
+- SUB and SID come only from a caller that sends them unasked: our DIS does
+  not say that we take them (bits 49 and 50).
+- The caller's CNG is not listened for and not told.
+
+`v90mfax_get_status` has the rows of a page without error correction while it
+comes (`V90MFAX_ST_ROWS`, `V90MFAX_ST_BAD_ROWS`).
+
+`v90mfax_cfg.reserved[V90MFAX_CFG_MAX_RATE]` limits the rates offered, for a
+line that is better off without the fast ones, or a test.
 
 ## Set your own limits
 
@@ -212,8 +257,16 @@ Without it T.4 has no checksum: a damaged row is noticed only when it does
 not decode, and MR carries an error on into the next rows. Such a page is
 judged as T.30 leaves it to the receiver: refused (RTN) when over 5 % of its
 rows are bad, when bad rows follow each other for more than 2.5 mm, or when
-its end never came; taken with a request for new training (RTP) over 1 %.
+it came in pieces; taken with a request for new training (RTP) over 1 %.
 A sender tries a page three times, each time at a lower rate.
+
+A page ends with T.4's mark for it (RTC, six EOLs) or, as in T.30's Figure
+5-2b, with its signal: some modems stop before the mark is out. Such a page is
+judged by its rows like any other, and the event `V90MFAX_EV_NO_RTC` comes
+just before its `page_end`. When the command after it is not there 5 s after
+the signal, the sender may have been in the page still, and it is refused.
+Else nothing tells whether rows are missing at its end: show the page as
+possibly incomplete.
 
 So without error correction we ask the program for MH even where the far end
 takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in
