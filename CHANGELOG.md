@@ -8,6 +8,42 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.90 calling, for servers that do what the simulated one never did:
+
+- TRN1d with every sign inverted, and Jd with it, is understood. The DIL's
+  first three references show it, and the receiver is turned round there.
+- CPt, CP, SCR and E have 16 points where Jd asks for them (V.90 Table 13,
+  bits 47 and 48). They always had 4.
+
+x2 and K56flex calling:
+
+- x2, calling: the rate change that every call makes 2 s into data cut the
+  mapping frame it was sending, and up to 72 bits upstream arrived wrong. S now
+  follows the whole frame, as in V.34.
+- x2, calling: that rate change also works with a server that sends its marker
+  on our S, before our MP, and repeats its record until our E. The marker was
+  taken for data, and the call ended 6 s later with no data moved. Tried in four
+  calls to a hardware x2 server, mu-law and A-law.
+- x2, calling: the training signal before our upstream rates are agreed (TRN of
+  Phase 4) is now on 16 points from its first symbol, as the server asks. The
+  first 512 symbols were on 4; a server that decides on 16 from the start could
+  fail to train on them, and the call did not reach data mode. Two of the four
+  calls had this too.
+- x2, calling: calls with a round trip under some 75 ms or over some 275 ms now
+  reach data mode. A server repeats one training word until it hears us, so how
+  many come depends on the length of the line; the caller expected 99 of them
+  always. Simulation only.
+- x2 and K56flex, calling: the noise measured on the server's training signal
+  was read too high by up to twice the signal's level, because its mean was
+  rounded down before it was squared. The upstream rate then started too low:
+  24000 in the place of 31200 bit/s at 42 dB. Simulation only.
+- x2, calling: at some lengths of the line a hardware x2 server misread the end of
+  our V.8 call menu and the call came up in V.34. We turn the carrier over between
+  two menus, and did it with the last stop bit; now ten marks later. The menu
+  takes 33 ms more. Simulation only.
+
 ## 0.10.4 (2026-12-27)
 
 V.92 calls that stay in V.92, V.34 answering up to 33600 bit/s for every caller

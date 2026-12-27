@@ -42,8 +42,8 @@ typedef struct {
     int       jm_ms;          /* how long to send CM without JM; 0 = 5000 */
     int       x2_cm;          /* an x2 client's CM (spec X6 [FW]): ten marks of carrier before
                                  the first CM, and the V.21 carrier inverted (a 180 degree
-                                 step) after each complete CM, ten marks again after each
-                                 step [OURS]; CJ keeps the sign it finds */
+                                 step) after each complete CM, ten marks before the step
+                                 and ten after it [OURS]; CJ keeps the sign it finds */
 } v8orig_cfg;
 
 typedef struct {
@@ -72,7 +72,7 @@ typedef struct {
     int        result, selected;    /* V8O_RES_*, v8_selected_caller(jm) */
     anst_result answer_tone;
     long       at_tone, at_cm, at_cj, at_post;  /* sample numbers, for the tests */
-    int        x2_lead;             /* cfg.x2_cm: mark bits still to send before the first CM */
+    int        x2_lead;             /* cfg.x2_cm: mark bits still to send before the next CM */
     int        x2_neg;              /* cfg.x2_cm: the carrier goes out inverted */
 } v8orig_t;
 

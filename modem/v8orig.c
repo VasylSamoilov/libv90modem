@@ -14,7 +14,7 @@
  * (as in v8ans) */
 #define SQUELCH_AMP 110
 #define PREAMBLE    10      /* the ten ONEs before the sync character */
-#define X2_LEAD     10      /* an x2 client's marks of carrier before its first CM (spec X6) */
+#define X2_LEAD     10      /* an x2 client's marks of carrier before each CM (spec X6) */
 
 static void go(v8orig_t *v, v8o_state s) { v->state = s; v->t = 0; }
 
@@ -148,7 +148,12 @@ v8o_state v8orig_tick(v8orig_t *v, int16_t rx, int16_t *tx)
             *tx = v21mod_tick(&v->mod, 1, &done);
             if (v->x2_neg) *tx = (int16_t)-*tx;
             v->t++;
-            if (done && --v->x2_lead >= 0 && v->jm_seen) { v->n++; start_cj(v); return v->state; }
+            if (done) {
+                v->x2_lead--;
+                /* CJ before the turn, or once the marks after it have gone */
+                if (v->jm_seen && v->x2_lead >= X2_LEAD) { v->n++; start_cj(v); return v->state; }
+                if (v->x2_lead == X2_LEAD) v->x2_neg ^= 1;
+            }
         } else {
             *tx = v21mod_tick(&v->mod, v->bits[v->pos], &done);
             if (v->x2_neg) *tx = (int16_t)-*tx;
@@ -156,12 +161,13 @@ v8o_state v8orig_tick(v8orig_t *v, int16_t rx, int16_t *tx)
             if (done) {
                 if (++v->pos >= v->nbits) {
                     v->pos = 0;
-                    /* x2: each complete CM turns the carrier over from the
-                     * next sample, and ten marks follow before the next CM:
-                     * a receiver that takes the step for a start bit
-                     * (modem/v8rx.h, jm_flip) spends it on them, not on the
-                     * CM's own ten ONEs */
-                    if (v->cfg.x2_cm) { v->x2_neg ^= 1; v->x2_lead = X2_LEAD; }
+                    /* x2: the carrier turns over between two CMs. Ten marks
+                     * first, as many as V.8 puts before a sequence (Table 1):
+                     * they end this one for the receiver. Ten more follow
+                     * before the next CM: a receiver that takes the step for
+                     * a start bit (modem/v8rx.h, jm_flip) spends it on them,
+                     * not on the CM's own ten ONEs */
+                    if (v->cfg.x2_cm) v->x2_lead = PREAMBLE + X2_LEAD;
                 }
                 if (v->jm_seen && at_octet_boundary(v)) { v->n++; start_cj(v); return v->state; }
             }

@@ -92,7 +92,7 @@ static void js_found(k56c_t *c)
     int64_t m, v, s2;
     /* the pad, by TRN1C's level against 0x4f's behind each pad */
     m = c->c_n ? c->c_a / c->c_n : 0;
-    v = c->c_n ? c->c_a2 / c->c_n - m * m : 0;
+    v = c->c_n ? (c->c_n * c->c_a2 - c->c_a * c->c_a) / ((int64_t)c->c_n * c->c_n) : 0;
     c->pad = 0;
     if (!c->cfg.alaw) {
         int32_t one = v90_ucode_linear(0, ONE_MAG), best = -1;

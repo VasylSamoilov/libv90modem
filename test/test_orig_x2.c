@@ -14,8 +14,9 @@
 /* ---- C2: Phase 1 and Phase 2 ---- */
 
 /* our CM: ten marks of carrier first, then each CM's carrier the opposite
- * of the last one's: the caller's samples against a modulator of the same
- * bits that never inverts (the test's own reference), correlated per CM */
+ * of the last one's, turned over ten marks after the CM's last stop bit: the
+ * caller's samples against a modulator of the same bits that never inverts
+ * (the test's own reference), correlated per CM and over those marks */
 static void cm_inverted(void)
 {
     v21mod_t ref;
@@ -39,8 +40,8 @@ static void cm_inverted(void)
     v21mod_init(&ref, V21L_MARK, V21L_SPACE, 8000, 300, (int16_t)(3000 * 181 / 128));
     /* the lead: 10 bits of mark, the same sign as the reference */
     for (k = at; k < TXN; k++) {
-        /* each CM after ten marks */
-        int j = bitn % (int)(10 + n_cm), bit = j < 10 ? 1 : cmb[j - 10];
+        /* ten marks, the CM, ten marks */
+        int per = 20 + (int)n_cm, j = bitn % per, bit = j < 10 || j >= 10 + n_cm ? 1 : cmb[j - 10];
         int16_t r = v21mod_tick(&ref, bit, &done);
         corr += (double)r * otx[k];
         if (done) {
@@ -48,7 +49,12 @@ static void cm_inverted(void)
             if (bitn == 10) {
                 CHECK(corr > 0);        /* ten marks, the first CM's sign */
                 corr = 0;
-            } else if (bitn > 10 && bitn % (int)(10 + n_cm) == 0) {
+            } else if (bitn > 10 && bitn % per == 0) {
+                CHECK(corr * prev > 0);         /* the marks before the turn */
+                corr = 0;
+            } else if (bitn > 10 && bitn % per == 10) {
+                corr = 0;                       /* the marks after it */
+            } else if (bitn > 10 && bitn % per == 10 + n_cm) {
                 int sgn = corr > 0 ? 1 : -1;
                 /* only whole CMs: CJ cuts the last one short */
                 if (k >= O.v8.at_cj) break;
@@ -161,15 +167,15 @@ static void data_index1(void)
  * caller may yet turn out to be no x2 client. Our x2 client tests bits 23
  * and 24 of it (x2c_server_is_x2; the Courier's own test reads 18 of its
  * INFO0 and 23 / 24 of ours, x2-facts.md "Phase 2 marker") and sends its
- * marker: the x2 call is as before but for our INFO0a's samples. b7b0541 (before 0.8.2's change), data_index1's call for 20 s:
- * the hash (FNV-1a) of the answerer's octets, all and from the end of its
- * INFO0 state on, of the caller's samples, and the frames each end got.
- * With ANS_MODE_V34_NO_3429 the answerer's whole call is as before. */
-#define X3_A_ALL   0x37153a9bu
-#define X3_A_AFTER 0xe72e3d4fu
-#define X3_O_ALL   0xe3f10b94u
-#define X3_GOOD_O  1015L
-#define X3_GOOD_A  960L
+ * marker: the x2 call differs by our INFO0a's samples alone. Of
+ * data_index1's call for 20 s: the hash (FNV-1a) of the answerer's octets,
+ * all (with ANS_MODE_V34_NO_3429) and from the end of its INFO0 state on
+ * (with or without), of the caller's samples, and the frames each end got. */
+#define X3_A_ALL   0x4ae404fau
+#define X3_A_AFTER 0x755f30d8u
+#define X3_O_ALL   0xcbad7d66u
+#define X3_GOOD_O  1008L
+#define X3_GOOD_A  954L
 
 typedef struct { uint32_t a_all, a_after, o_all; int on; } x3h_t;
 static void fnv(uint32_t *h, unsigned v) { *h = (*h ^ v) * 16777619u; }
@@ -337,6 +343,79 @@ static void reneg_bad_b1(void)
     CHECK_EQ_I(O.e.x2.renegs, 1);
 }
 
+/* a server that answers our S with its marker, before our MP, and repeats
+ * its record until it has our E: more than 43 of them */
+static x2tx_t early;
+static hdlc_t HS;
+static int early_on, early_recs;
+static int early_down(uint8_t o)
+{
+    (void)o;
+    if (!early_on) {
+        if (O.phase != ORIG_X2 || O.e.x2.state != X2CL_RENEG || A.phase != ANS_X2 || A.u.x2.tx.fpos != X2MAP_N) return -1;
+        early = A.u.x2.tx;
+        x2tx_data(&early, O.e.x2.new_index, 0, h_get, &HS);
+        x2tx_go(&early);
+        early_on = 1;
+        return -1;                  /* the frame's last octet; the marker from the next */
+    }
+    if (early.seg == X2TX_RREC && early.records == X2TX_RREC_N && early.rec_frame == 1 && early_recs < 100) {
+        early.records--; early_recs++;
+    }
+    return x2tx_tick(&early);
+}
+
+static void early_marker(void)
+{
+    long good, bad;
+    int k;
+    lc_reset(); LC.max_rx = 54666; LC.down = early_down;
+    memset(&HS, 0, sizeof HS); early_on = early_recs = 0;
+    start(X2A, X2O, 0, 0);
+    CHECK(to_data(40000));
+    for (k = 0; k < 400 && O.phase == ORIG_X2 && !O.e.x2.renegs; k++) run(10);
+    CHECK(early_on && early_recs == 100);
+    CHECK_EQ_I(O.e.x2.renegs, 1);
+    run(100);
+    good = HO.good; bad = HO.bad;
+    run(2000);
+    printf("  a marker before our MP, %d records: %d down, %ld good / %ld bad frames in 2 s\n",
+           X2TX_RREC_N + early_recs, O.rx_bitrate, HO.good - good, HO.bad - bad);
+    CHECK_EQ_I(O.rx_bitrate, 54666); CHECK_EQ_I(O.e.x2.retrains, 0);
+    CHECK(HO.good - good >= 100); CHECK_EQ_I(HO.bad - bad, 0);
+}
+
+/* A server that repeats 09B0 until it hears our S: 40 words (a short line)
+ * and 300 (some 350 ms of round trip) in place of 99, and 099F with a wrong
+ * octet */
+static int jw_hurt;
+static int jw_down(uint8_t o)
+{
+    if (jw_hurt && A.phase == ANS_X2 && A.u.x2.tx.seg == X2TX_JW && A.u.x2.tx.n == 99 * 12 + 4) { jw_hurt = 0; return o ^ 0x80; }
+    return o;
+}
+static void j_words(void)
+{
+    static const struct { int words, hurt; } J[] = { { 40, 0 }, { 300, 0 }, { 99, 1 } };
+    int i;
+    for (i = 0; i < 3; i++) {
+        long lim;
+        int more = J[i].words - 99;
+        lc_reset(); LC.max_rx = 32000; LC.down = jw_down; jw_hurt = J[i].hurt;
+        start(X2A, X2O, 0, 0);
+        for (lim = L.n + 8L * 40000; L.n < lim && O.phase != ORIG_FAILED && more != 0; step()) {
+            x2tx_t *t = &A.u.x2.tx;
+            if (A.phase != ANS_X2 || t->seg != X2TX_JW || t->n != 12) continue;
+            /* at the second word: past the words left out, or over it again */
+            if (more < 0) { t->n -= 12 * more; more = 0; }
+            else { t->n = 0; more--; }
+        }
+        CHECK_EQ_I(more, 0);
+        call_ok(J[i].hurt ? "099F damaged" : J[i].words < 99 ? "40 J words" : "300 J words", 2000, 32000, 28800);
+        CHECK_EQ_I(jw_hurt, 0); CHECK_EQ_I(O.e.x2.retrains, 0);
+    }
+}
+
 /* D-C1, Review Focus 4: A-law at both ends */
 static void alaw(void)
 {
@@ -428,7 +507,7 @@ int main(int argc, char **argv)
         { "data_index1", data_index1 }, { "fall_forward", fall_forward }, { "pad3", pad3 }, { "pad6", pad6 },
         { "up28800_default", up28800_default }, { "up31200", up31200 }, { "record_switch", record_switch },
         { "our_retrain", our_retrain }, { "server_retrain", server_retrain }, { "retrain_third", retrain_third },
-        { "reneg_bad_b1", reneg_bad_b1 }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
+        { "reneg_bad_b1", reneg_bad_b1 }, { "early_marker", early_marker }, { "j_words", j_words }, { "alaw", alaw }, { "alaw_transcoded", alaw_transcoded },
         { "lost_index14", lost_index14 }, { "bounded_waits", bounded_waits }, { "info0a_3429", info0a_3429 },
     };
     int ncases = (int)(sizeof cases / sizeof cases[0]), only = t_case_arg(argc, argv, ncases), i;

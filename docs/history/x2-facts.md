@@ -199,6 +199,12 @@ client's J; then it sends, in G.711 octets, without a gap:
   `c925` `09B0`, a halt word, `c929` `099F`; `c92c` 6000; `c92f` 1152;
   `c932` 10002 with a halt after it. Matches **RE (D-Modem)** x2-details.md
   "Phase 3" and **RE (courier-emu)** script.json.
+- The J words' count is not fixed: `c925` (`09B0`) repeats until the
+  server has the client's S; `a5da` then moves the script to `c929`
+  (`099F` once). `[our run: the I-modem's DSP program, bit-exact path,
+  2026-12-27]`: 87, 94, 160, 220, 227 and 374 words `09B0` at 281, 321,
+  721, 1081, 1121 and 2001 octets each way. Our client follows the words;
+  our server sends 99.
 - The 20 lead octets: **our disassembly** (`c919`). D-Modem's segment table
   starts at the preamble; whether its silence covers them does not matter to
   the client.
@@ -320,10 +326,12 @@ of those from what it measured itself, not from our record.
 Since x2 8 we have banks for all 15 indices in each pad mode ("Banks"), so
 word 1 is `7FFF`, the I-modem's.
 
-Sequence (**RE (D-Modem)**): the client sends Phase 4 (S, S-bar, TRN at 4
-then 16 points), its MP until our record has been decoded, then MP', then
-E, then V.34 data. The server sends sync frames until the MP, then its
-record, whole records, until E, then the start segment.
+Sequence (**RE (D-Modem)**; there TRN is on 4, then 16 points, ours is on 16
+throughout, the points the J words ask, V.34 10.1.3.8: the I-modem decides on
+16 from TRN's start): the client sends Phase 4 (S, S-bar, TRN), its MP until
+our record has been decoded, then MP', then E, then V.34 data. The server sends
+sync frames until the MP, then its record, whole records, until E, then the
+start segment.
 
 - The client's MP, MP' and E are on 16 points: E is five symbols of four
   ones. **RE (D-Modem)**, x2-details.md "Phase 4" ("E (20 ones, 5
@@ -434,6 +442,11 @@ Client-initiated only; the server never sends the marker first. **RE
   rate's levels renegotiates and hangs up. A marker sent before the
   client's S makes the Courier retrain on 16 points without an MP and hang
   up. **RE (D-Modem)**.
+- **Observed (digital capture, 2026-12-27, mu-law, index 1)**: the I-modem's
+  marker came 154 ms after our S began, on a round trip of 91 ms and some 50 ms
+  before our MP. Its records were `733C` 62 times, then `F33C` once it had our
+  MP, and went on for 1887 records, to the end of the call: no E of ours came.
+  So neither the MP before the marker nor the count of 43 can be relied on.
 - The I-modem itself sends the marker at frame 16882 of the data levels
   (12.66 s, frames from the start segment); D-Modem waits for the MP and
   sends its own only 16000 frames later if none came. Our design answers
@@ -1174,6 +1187,14 @@ Our client's choices where the facts give the server's side only. Each is
 - **Phase 1.** Our CM offers V.34 and no PCM, with the PSTN access octet
   (as a V.34 caller of ours). Ten marks of carrier before the first CM,
   the V.21 carrier inverted after each complete CM [spec X6, FW].
+  `[OURS]`: the inversion comes ten marks after the CM's last stop bit, not
+  with its end. V.8 puts ten ONEs between two sequences (Table 1), so they end
+  the CM for any receiver. The I-modem decides a bit from about one bit of signal; at
+  an inversion right behind the stop bit it read that bit as a space at some
+  delays of the line, and took the last octet `2a` one bit further on, as
+  `15`: V.34 then, no x2 `[our run: the I-modem's DSP program, bit-exact
+  path, 2026-12-27]`. With one mark in between our own answerer read an `FF`
+  behind every second CM, and so never two alike in a row.
   `[OURS]`: ten marks again after each inversion. Our own answerer's V.8
   receiver reads the 180 degree step as a start bit and makes an `FF`
   character of what follows (the `jm_flip` case, `modem/v8rx.h`); without
@@ -1192,9 +1213,11 @@ Our client's choices where the facts give the server's side only. Each is
 - **Phase 3 down, the client's reading** `[OURS]`: the preamble is the
   first of 4 octets in a row above 600 (linear, 16-bit scale) after our J
   began (its levels are 1100 and more even behind 6 dB; one loud sample of
-  noise does not start it); every later segment is taken at its fixed
-  place from there; the J words must give `09B0` at least 90 times of 99
-  or the script's place is not trusted (`X2C_ERR_NO_SCRIPT`). Our measure
+  noise does not start it); TRN is taken at its fixed
+  place from there, the J words until `099F`, and every later segment at
+  its fixed place after it; 9 in 10 of the words before it must be `09B0`,
+  judged from the 99th on and at the end, or the script's place is not
+  trusted (`X2C_ERR_NO_SCRIPT`). Our measure
   of the line is the TRN's: one level, so the spread of its magnitude is
   the noise (`v34up_rate_n` of it).
 - **The pad** `[OURS]`: measured on the first 64 sync frames (levels A

@@ -830,6 +830,54 @@ static int slip_try(const v90arx_t *r, int32_t c, int n, int64_t g, int64_t *en)
     return far;
 }
 
+/* An output is f x - b d. The taps f were learnt on inverted signs, so the
+ * outputs under true signs are their negatives; the levels d of before m0 are
+ * inverted with them, those from m0 on are true already, and each output that
+ * had one of these fed back gets it with the other sign. */
+int v90arx_invert(v90arx_t *r, int32_t m0, int32_t tol, int32_t *y, int max)
+{
+    const int K = V90ARX_SLIP_HIST - 1;
+    int32_t dm = newest_m(r);
+    int n = (int)(dm - m0 + 1), a, i, s;
+    if (n < 1 || n > V90ARX_NB || n > max) return 0;
+    for (a = 0; a < n; a++) {
+        int64_t fb = 0, e;
+        int32_t h = r->hy[(r->neq - (uint32_t)a) & (uint32_t)K];
+        if (h == V90ARX_HY_FILL) return 0;
+        for (i = a + 1; i < n; i++) fb += (int64_t)r->b[i - a - 1] * r->d[r->dpos + i];
+        e = -(h + (int64_t)asr64(2 * fb, 16 - V90ARX_YF));
+        y[n - 1 - a] = (int32_t)e;
+        e -= (int64_t)r->d[r->dpos + a] * (1 << V90ARX_YF);
+        if (e > tol || e < -tol) return 0;
+    }
+    for (a = 0; a < n; a++) r->hy[(r->neq - (uint32_t)a) & (uint32_t)K] = y[n - 1 - a];
+    for (i = 0; i < r->nout; i++) {
+        v90arx_dec_t *o = &r->out[i];
+        if (o->m < m0) { o->y = -o->y; o->e = -o->e; o->sign ^= 1; }
+        else { int32_t lev = o->y - o->e; o->y = y[o->m - m0]; o->e = o->y - lev; }
+    }
+    for (a = n; a < V90ARX_NB; a++) {
+        int p = (r->dpos + a) % V90ARX_NB;
+        r->d[p] = r->d[p + V90ARX_NB] = (int16_t)-r->d[p];
+    }
+    for (a = n; a < V90ARX_SLIP_HIST; a++) {
+        int32_t *h = &r->hy[(r->neq - (uint32_t)a) & (uint32_t)K], *k = &r->kl[(dm - a) & K];
+        if (*h != V90ARX_HY_FILL) *h = -*h;
+        if (kl_known(*k)) *k = -*k;
+    }
+    for (a = n; a < 256; a++) r->sb[(dm - a) & 255] = (int16_t)-r->sb[(dm - a) & 255];
+    for (i = 0; i < V90ARX_NF; i++) r->f[i] = -r->f[i];
+    for (i = 0; i < V90ARX_NCH; i++) { r->h[i] = -r->h[i]; r->href[i] = -r->href[i]; }
+    for (s = 0; s < 2; s++) {
+        for (i = 0; i < V90ARX_NF; i++) r->snap[s].f[i] = -r->snap[s].f[i];
+        for (i = 0; i < V90ARX_NCH; i++) r->snap[s].h[i] = -r->snap[s].h[i];
+    }
+    /* a design under way is of the old signs */
+    if (r->dsn.step != 0) { r->dsn.step = 0; r->redo = 1; }
+    r->eqnext_m = -1; r->hnext_m0 = -1;
+    return n;
+}
+
 /* the reports' budget: one back every V90ARX_SLIP_REFILL network samples,
  * up to V90ARX_SLIP_TOKENS (counted when a report comes, not per symbol) */
 static void slip_refill(v90arx_t *r)
