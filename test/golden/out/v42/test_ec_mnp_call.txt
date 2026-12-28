@@ -1,12 +1,12 @@
 far end with V.42: 2972 ms, proto 1/1 framing 0 n401 1 opt 0
-far end without V.42: 9276 ms, proto 2/2 framing 3 n401 256 opt 3
+far end without V.42: 9280 ms, proto 2/2 framing 3 n401 256 opt 3
 at once: 8476 ms, proto 2/2 framing 3 n401 256 opt 3
-blocks of 64: 9253 ms, proto 2/2 framing 3 n401 64 opt 2
-far end offers 64: 9632 ms, proto 2/2 framing 3 n401 64 opt 0
+blocks of 64: 9257 ms, proto 2/2 framing 3 n401 64 opt 2
+far end offers 64: 9636 ms, proto 2/2 framing 3 n401 64 opt 0
 start-stop framing: 10972 ms, proto 2/2 framing 2 n401 256 opt 3
 far end start-stop: 10972 ms, proto 2/2 framing 2 n401 256 opt 3
-300 bit/s, 300 ms: 12004 ms, proto 2/2 framing 3 n401 256 opt 3
+300 bit/s, 300 ms: 12130 ms, proto 2/2 framing 3 n401 256 opt 3
 reply without parameter 8: state 2 framing 3 k 8 n401 64 opt 0
 reply with 260: state 2 framing 3 k 8 n401 256 opt 1
 reply with a small k: state 2 framing 2 k 4 n401 64 opt 2
-test_ec_mnp_call: 140 checks, 0 failures
+test_ec_mnp_call: 157 checks, 0 failures

@@ -394,7 +394,7 @@ static void test_cfg(void)
          * the SNR's history; 48 more on both with the carrier kept for a
          * hit (modem/v34up.h); 16 more, 8 on 32-bit ARM, with the
          * sides of V.90 (v90m_set_v90_sides) */
-        size_t expect = 109792, was = 119456;       /* the last 2104 computed, not measured */
+        size_t expect = 109840, was = 119504;
 #else
         size_t expect = v90m_mem_size(), was = expect + 9664;
 #endif
@@ -2951,7 +2951,7 @@ static void test_ec_mnp_cfg(void)
         size_t expect = 54920;
 #elif defined(__arm__)
         /* ARMv5, ARMv7 and CI's armv7hf */
-        size_t expect = 54676;
+        size_t expect = 54680;
 #else
         size_t expect = v90m_ec_mem_size();
 #endif

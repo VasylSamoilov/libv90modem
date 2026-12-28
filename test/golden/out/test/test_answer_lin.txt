@@ -20,6 +20,13 @@
   the line settling from  -400 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from  -700 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from -1000 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  the caller's timing moves by  0.02 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
+  the caller's timing moves by -0.02 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
+  the caller's timing moves by  0.05 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 41333 after a renegotiation, 0 bad bits, SNR 60.0 dB
+  the caller's timing moves by -0.05 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
+  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock  1 ppm off: fit 87 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
+  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock -1 ppm off: fit 82 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
+  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock  5 ppm off: fit 81 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
   the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock  1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
@@ -40,4 +47,4 @@
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 166 checks, 0 failures
+answer_lin: 207 checks, 0 failures

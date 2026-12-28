@@ -1970,7 +1970,7 @@ channel"):
   or the V.34 and Phase 2 state outside it) would.
   (`docs/history/audit-0.6.md`, Task 29.)
 - **The V.42 endpoint** (`v90m_ec_mem_size()`) is 54920 octets on x86-64
-  and 54676 on i386 and 32-bit ARM, 256 of them the far end's manufacturer
+  and 54680 on i386 and 32-bit ARM, 256 of them the far end's manufacturer
   ID (`v90m_ec_get_remote_id`); 54640 and 54396 in 0.8.0 (0.7.7: 50448,
   50196 and 50200): LAPM keeps both ends' USR HST sets between the XID and the DM,
   the endpoint its commit window and what was agreed
