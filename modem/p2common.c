@@ -5,7 +5,7 @@ const int16_t p2_sr[6] = { 2400, 2743, 2800, 3000, 3200, 3429 };
 const int8_t p2_car[6][2][2] = {
     { {2, 3}, {3, 4} }, { {3, 5}, {2, 3} }, { {3, 5}, {2, 3} },
     { {3, 5}, {2, 3} }, { {4, 7}, {3, 5} }, { {4, 7}, {4, 7} } };
-const int8_t p2_top[6] = { 9, 10, 10, 12, 13, 14 };
+const int8_t p2_top[6] = { 9, 11, 11, 12, 13, 14 };
 
 int tone_under_probe(proberx_t *prx, int *tone_blocks, int16_t x, int m)
 {
