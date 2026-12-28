@@ -182,6 +182,16 @@ static void noisy_watch(v34dx_t *p)
     retrain(p, WHY_OURS);
 }
 
+/* The rate a restore may go back to: the one the drop came from, but no
+ * higher than what data mode has shown the line to carry (v34dx.h, data_n1):
+ * the measure that would cap it there is of 4-point signals too, and can
+ * read several dB better than the data */
+static int restore_n(const v34dx_t *p)
+{
+    int from = p->up_flags >> 4;
+    return p->data_n1 && from > p->data_n1 ? p->data_n1 : from;
+}
+
 /* The far end's S in data mode (s_heard): the far end renegotiating after
  * a drop of ours: often the same
  * event, a bearer's shift its frame watch caught some seconds after
@@ -196,10 +206,11 @@ static void noisy_watch(v34dx_t *p)
  * B1 came at the restored rate our receiver could not decode (#26) */
 void sup34_far_reneg(v34dx_t *p)
 {
-    if (p->state == DX_DATA && (p->up_flags & DX_UP_DROPPED) && (p->up_flags >> 4) > p->line_n
+    int to = restore_n(p);
+    if (p->state == DX_DATA && (p->up_flags & DX_UP_DROPPED) && to > p->line_n
         && !search_unmeasured(p)) {
         p->rx_cap = (uint8_t)(p->rx_rate / 2400);
-        p->line_n = p->up_flags >> 4; set_mp_limits(p, 0);
+        p->line_n = to; set_mp_limits(p, 0);
         p->up_flags |= DX_UP_LAST; rate_moved(p);
         supnote(&p->note, SUPR_FAR_RESTORE, SUPA_RATE_UP, CEV_FAR, p->line_n * 2400);
     }
@@ -221,7 +232,7 @@ void sup34_far_reneg(v34dx_t *p)
  * up-step: a drop within the grace after it doubles the grace. */
 static void frames_reneg(v34dx_t *p, int resync)
 {
-    if ((p->up_flags & DX_UP_DROPPED) && (p->up_flags >> 4) > p->line_n && may_raise(p)) {
+    if ((p->up_flags & DX_UP_DROPPED) && restore_n(p) > p->line_n && may_raise(p)) {
         p->line_n++; set_mp_limits(p, 0);
         p->up_flags |= DX_UP_LAST; rate_moved(p);
     }
