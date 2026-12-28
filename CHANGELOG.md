@@ -8,25 +8,32 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.6 (2026-12-28)
+
+A better choice of V.34's receive rate after a retrain, and received fax pages
+without damaged rows. Programs built against 0.9.x and 0.10.x keep working: no
+struct changes size, no default changes and the shared library is still
+`libv90modem.so.0.9`.
 
 V.34:
 
 - After a retrain, our receive rate is no higher than what data mode had
-  already shown the line to carry (10 s or more of it undisturbed). It came from the 4-point training signal
-  alone, which can read several dB better than the data does: in a call log
-  21600 bit/s was asked for after each retrain and given up a second later, on
-  a line that held 19200. A renegotiation that restores the rate from before a
-  drop has the same limit. The up-steps go on as before, should the line be
-  better. A call's first start-up, and V.90's upstream, are as they were. Tried
-  in simulation only.
+  already shown the line to carry (10 s or more of it undisturbed). It came
+  from the 4-point training signal alone, which can read several dB better than
+  the data does: in a call log 21600 bit/s was asked for after each retrain and
+  given up a second later, on a line that held 19200. A renegotiation that
+  restores the rate from before a drop has the same limit. The up-steps go on
+  as before, should the line be better. A call's first start-up, and V.90's upstream, are as they were. The
+  fault itself was tried in simulation only; five calls from a hardware modem
+  on a clean line went as before.
 
 Fax:
 
 - `v90mfax_enc_size` and `v90mfax_enc_init`, the page coder in memory of the
   program, as the decoder has them since 0.10.5. With both a received page can
   be coded again without a damaged row in it: programs that show a TIFF file
-  may refuse a whole page for one. See [docs/fax.md](docs/fax.md).
+  may refuse a whole page for one. Tried with pages from a hardware modem, not
+  with a fax machine. See [docs/fax.md](docs/fax.md).
 
 ## 0.10.5 (2026-12-28)
 
