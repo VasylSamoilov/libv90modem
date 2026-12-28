@@ -78,9 +78,9 @@ static void level_cap(void)
     CHECK_EQ_I(suphst_level(2000, 0), 1000);
     CHECK_EQ_I(suphst_level(2000, 1), 2000);
     CHECK_EQ_I(suphst_level(2001, 0), 1000);
-    CHECK_EQ_I(suphst_fwd_cap(0), HST_FWD_MAX_CODE);
+    CHECK_EQ_I(suphst_fwd_cap(0, 0), HST_FWD_MAX_CODE); CHECK_EQ_I(suphst_fwd_cap(0, 1), HST_FWD_MAX_CODE);
     CHECK_EQ_I(HST_FWD_MAX_CODE, 4);
-    CHECK_EQ_I(suphst_fwd_cap(1), 7);
+    CHECK_EQ_I(suphst_fwd_cap(1, 0), 6); CHECK_EQ_I(suphst_fwd_cap(1, 1), 7);
 }
 
 static void up(void)

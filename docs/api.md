@@ -49,8 +49,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 5 |
-| `const char *v90m_version(void)` | "0.10.5": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 6 |
+| `const char *v90m_version(void)` | "0.10.6": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -647,7 +647,7 @@ if (x.check != V90M_STOP_NONE)
 | `V90M_STOP_RATE` (`rate`) | no data signalling rate in common, or one that cannot be set up |
 | `V90M_STOP_CLEARDOWN_FAR` (`cleardown_far`) | the far modem cleared down (a renegotiation's MP exchange whose MP carries no rate) |
 | `V90M_STOP_CLEARDOWN_OURS` (`cleardown_ours`) | `v90m_cleardown` (the same, ours) |
-| `V90M_STOP_RETRAINS` (`retrains`) | one more retrain was due past the limit (`V90M_END_RETRAIN_FAILED`); why it was due: `v90m_restarts.last` |
+| `V90M_STOP_RETRAINS` (`retrains`) | one more retrain was due past the limit (`V90M_END_RETRAIN_FAILED`); why it was due: `v90m_restarts.last`. V.34: from the third retrain within 30 s on, each one takes both directions one rate lower, and at the lowest rates the next one ends the call; each minute of data without a break allows one rate more again |
 | `V90M_STOP_RETRAIN_FAILED` (`retrain_failed`) | a retrain's start-up failed (`V90M_END_RETRAIN_FAILED`); how: `v90m_diag.error` |
 | `V90M_STOP_OTHER` (`other`) | another cause: `v90m_diag.error` |
 
@@ -1802,6 +1802,16 @@ without the watch folding its tests away: 5.7 KB more ARMv5 code in the
 three (a single body with the watch's tests counted 0.27 % more). On,
 the trials run only after a step in the error, for 56 symbols, two
 receivers more than the one.
+
+### HST at 16800 bit/s
+
+Experimental, off by default. With `V90M_HAS_HST_16800`,
+`v90m_set_hst_16800(m, 1)` after creation or each reset, before processing
+samples, offers 16800 bit/s for either direction, calling and answering. The
+far end sends at it on a line of about 30 dB of SNR or better. We send at it,
+holding the forward channel, only with `V90M_OPT_HST_FWD_FULL` as well, which
+alone lifts our forward channel to 14400. The points were not yet tried with a
+real modem.
 
 ### HST's forward ceiling and level
 

@@ -294,20 +294,28 @@ typedef struct {
     int32_t     snr_db10;           /* receiver SNR when our MP was made, 0.1 dB */
     int         line_n;             /* what that allows, units of 2400 bit/s */
     /* data mode */
-    int16_t     rates_done;
+    uint8_t     rates_done;
+    /* What data mode has shown the line to carry (units of 2400 bit/s, 0
+     * not known), kept through retrains: the highest rate whose limit the
+     * error's mean was within, noted each 1.024 s (data_seen), the last
+     * (data_n) and the one before it (data_n1, below). The next start-up's
+     * receive ceiling is the one before: the last may hold what came with
+     * the far end's retrain */
+    uint8_t     data_n;
     uint8_t     up_grace;           /* renegotiating back up (0.8.0): s since our last renegotiation
                                        before an up-step, V34DX_UP_GRACE_MS, longer after an up-step that
                                        did not hold (SUP_NEXT_GRACE) */
     uint8_t     up_flags;           /* DX_UP_*, and in bits 4:7 the receive rate a drop of ours came
                                        from (units of 2400 bit/s): up-steps go no higher. (rates_done,
-                                       up_grace and up_flags: the int that was rates_done) */
+                                       data_n, up_grace and up_flags: the int that was rates_done) */
     int         tx_rate, rx_rate;   /* bit/s */
-    int16_t     tx_ready;
+    uint8_t     tx_ready;
+    uint8_t     data_n1;            /* (data_n, above) */
     uint16_t    t_rate;             /* when our receive ceiling last moved by our own hand (a drop,
                                        an up-step, a restore), in units of 8192 samples (1.024 s;
                                        wraps after 18.6 h): the grace runs from it, not from a
                                        renegotiation for the frames (0.8.0 review C1; with
-                                       tx_ready: the int that was tx_ready) */
+                                       tx_ready and data_n1: the int that was tx_ready) */
     int16_t     in_reneg;
     uint8_t     up_flags2;          /* RESYNC_*, resync.h (0.8.0 review C1; with in_reneg and slip_on, the int that
                                        was in_reneg) */
@@ -365,6 +373,8 @@ int16_t v34dx_tick_slip(v34dx_t *p, int16_t rx, v34slip_t *sl);
  * ceiling for our receive direction first. Returns 0, or -1 when not in
  * data mode. */
 int     v34dx_renegotiate(v34dx_t *p, int max_rx_rate);
+/* new ceilings in bit/s (0 none), for the next renegotiation's MP and the up-steps */
+void    v34dx_set_ceilings(v34dx_t *p, int max_rx_rate, int max_tx_rate);
 /* From data mode: cleardown (11.7); ends in DX_FAILED / DX_ERR_HANGUP. */
 int     v34dx_cleardown(v34dx_t *p);
 /* From Phase 4 on: give up and ask for a retrain; the state goes to DX_RETRAIN. */

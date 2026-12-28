@@ -10,4 +10,4 @@ block_size 160: 8 events; 3648 octets to the caller, 256 to us, 0 wrong
 block_size 4000: 8 events; 3648 octets to the caller, 256 to us, 0 wrong
   HST data, intact: pass
   blocks of 1, 160 and 4000: the same samples, events and endpoint status: pass
-test_answer_hst_xid: 57 checks, 0 failures
+test_answer_hst_xid: 64 checks, 0 failures

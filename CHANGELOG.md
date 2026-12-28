@@ -20,6 +20,8 @@ V.42 and MNP:
   everything again asks for a retrain (`V90M_CAUSE_EC_SILENT`), as a far end
   that answers no polls does; that one is asked for after 2 polls (3 s) in the
   place of 3 where the far end goes on sending frames. Simulation only.
+- That count of losses stands still while a link is idle and while either
+  end's user does not read.
 - Fixed: V.42 went on sending blocks twice for the rest of a call, with a far
   end that answers a repeated block with REJ, once a few had been repeated.
 - Fixed: `rx_frames_bad` was 1 in many calls without any bad frame: the end of
@@ -49,7 +51,8 @@ HST:
   1.3 s at 12000 and 14400 (it was 0.1 to 0.2 s after the first), 0.1 s at 9600
   and below.
 - HST at 16800 bit/s, both ways, asked for on a line of about 30 dB of
-  SNR or better, only with `V90M_OPT_HST_FWD_FULL`; without it nothing changes.
+  SNR or better, only after `v90m_set_hst_16800` (new); without it nothing
+  changes. We send at it only with `V90M_OPT_HST_FWD_FULL` as well.
   The points were read in a real modem's firmware; simulation and own answerer only.
 - HST holding the fast channel answers the far end's 100 ms tone on the
   slow channel, a request for a training without a frame, with the training at
@@ -250,8 +253,16 @@ V.90 and V.92, calling:
   V.34 is below 28800; it was a minute, and never without the sign. When V.90
   fails there, the call goes on in V.34; it was cleared after three tries. A
   digital modem that sends no Sd then is not asked for V.90 again, and three
-  returns without a minute of V.90 data are the last. Data in
-  V.34 counts the retrains in a row afresh, calling and answering.
+  returns without a minute of V.90 data are the last.
+- **Changed:** V.34, either role, also after a V.90 Phase 2: from the third
+  retrain within 30 s on, each retrain takes both directions one rate lower. At
+  the lowest rates the next one ends the call (`V90M_END_RETRAIN_FAILED`). Each
+  minute of data without a break allows one rate more again. Nothing ended
+  such a call before. V.34 sets no limit on repeated retrains. In calls with a
+  USR Courier I-Modem, both directions, four retrains 12 s apart ended at
+  19200; the end of the call and the way up ran in simulation only.
+- V.34 after a V.90 Phase 2: data in V.34 counts the retrains in a row afresh,
+  as in a call that began in V.34.
 - V.90 and V.92 client: a rate renegotiation of ours that finds no Rd within
   1 s and a round trip gives way to a retrain. After samples lost or doubled
   on the line the data frames have moved and no Rd can be found; both ends
@@ -316,6 +327,33 @@ V.90 and V.92, answering:
   them, or came back up to 4000 bit/s short. The renegotiation takes some
   0.2 s longer.
 - `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+
+## 0.10.6 (2026-12-28)
+
+A better choice of V.34's receive rate after a retrain, and received fax pages
+without damaged rows. Programs built against 0.9.x and 0.10.x keep working: no
+struct changes size, no default changes and the shared library is still
+`libv90modem.so.0.9`.
+
+V.34:
+
+- After a retrain, our receive rate is no higher than what data mode had
+  already shown the line to carry (10 s or more of it undisturbed). It came
+  from the 4-point training signal alone, which can read several dB better than
+  the data does: in a call log 21600 bit/s was asked for after each retrain and
+  given up a second later, on a line that held 19200. A renegotiation that
+  restores the rate from before a drop has the same limit. The up-steps go on
+  as before, should the line be better. A call's first start-up, and V.90's upstream, are as they were. The
+  fault itself was tried in simulation only; five calls from a hardware modem
+  on a clean line went as before.
+
+Fax:
+
+- `v90mfax_enc_size` and `v90mfax_enc_init`, the page coder in memory of the
+  program, as the decoder has them since 0.10.5. With both a received page can
+  be coded again without a damaged row in it: programs that show a TIFF file
+  may refuse a whole page for one. Tried with pages from a hardware modem, not
+  with a fax machine. See [docs/fax.md](docs/fax.md).
 
 ## 0.10.5 (2026-12-28)
 

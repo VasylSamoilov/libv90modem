@@ -112,7 +112,7 @@ static void v34_cfg(orig_t *o, v34orig_cfg *q)
     c.level = v34_nominal_level(o->cfg.level);
     c.law = o->cfg.law;
     c.io_delay = o->cfg.echo_delay;
-    c.max_tx_rate = o->cfg.max_tx_bps; c.max_rx_rate = o->cfg.max_rx_bps;
+    c.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx); c.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
     c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
     /* K56flex agreed: INFO1c carries the client's flag (k56-facts.md "Phase 2") */
     if (o->k56_res == V8R_RES_AGREED) c.k56_off = k56c_info1c_off(o->cfg.law == 2);
@@ -949,11 +949,23 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
         start_x2(o);
         return tx;
     }
-    if (o->e.v34.retrains != o->rt_seen)
+    if (o->e.v34.retrains != o->rt_seen) {
         /* ours: v34dx's in data mode or Phases 3 and 4 (its why), else
          * Phase 2's own or a first S that never came */
         ev_retrains(o, o->e.v34.retrains, o->e.v34.retrains_ours,
                     o->e.v34.state != V34O_TRAINING && o->e.v34.dx.state == DX_RETRAIN ? o->e.v34.dx.retrain_ours : WHY_OURS);
+        if (o->e.v34.state == V34O_RETRAIN) {       /* it begins (modem/v34loop.h) */
+            if (v34loop_retrain(&o->loop, o->ev.now, &o->e.v34.dx)) { fail(o, o->connected ? ORIG_END_RETRAIN : ORIG_END_NO_CARRIER); return 0; }
+            o->e.v34.cfg.max_tx_rate = v34loop_cap(o->e.v34.cfg.max_tx_rate, o->loop.tx);
+            o->e.v34.cfg.max_rx_rate = v34loop_cap(o->e.v34.cfg.max_rx_rate, o->loop.rx);
+        }
+    }
+    /* data has moved for a minute since the ceilings went down: one rate more */
+    if ((o->loop.rx | o->loop.tx) && v34loop_up(&o->loop, o->ev.now, o->e.v34.state == V34O_DATA)) {
+        o->e.v34.cfg.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx);
+        o->e.v34.cfg.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
+        v34dx_set_ceilings(&o->e.v34.dx, o->e.v34.cfg.max_rx_rate, o->e.v34.cfg.max_tx_rate);
+    }
     if (o->e.v34.state == V34O_ENDED) { fail(o, v34_end(o)); tx = 0; return tx; }   /* carrier loss included */
     if (o->e.v34.from_v90) {
         if (o->e.v34.state == V34O_DATA) v34_v90_watch(o);

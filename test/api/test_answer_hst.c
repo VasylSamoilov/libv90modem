@@ -364,7 +364,7 @@ static void our_event(void *u, v90m_event ev)
     }
 }
 
-typedef struct { unsigned mods; int link, raw, bittime, alaw, max_down, max_up, level; unsigned opts; } our_cfg;
+typedef struct { unsigned mods; int link, raw, bittime, alaw, max_down, max_up, level, r16800; unsigned opts; } our_cfg;
 static void our_init(our_t *o, const our_cfg *c)
 {
     v90m_cfg mc; int err;
@@ -384,6 +384,7 @@ static void our_init(our_t *o, const our_cfg *c)
     mc.getbit = our_get; mc.putbit = our_put; mc.on_event = our_event; mc.user = o;
     o->m = v90m_create(&mc, &err);
     CHECK(o->m != NULL);
+    if (c->r16800 && (c->mods & V90M_MOD_HST)) CHECK_EQ_I(v90m_set_hst_16800(o->m, 1), V90M_OK);
     if (c->link) CHECK_EQ_I(v90m_ec_link_hst(o->ec, o->m), V90M_OK);
 }
 
@@ -765,6 +766,7 @@ static our_cfg hst_ours(void)
     c.mods = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_HST;
     c.link = 1;
     c.opts = V90M_OPT_HST_FWD_FULL;      /* our forward channel at every agreed rate */
+    c.r16800 = 1;
     return c;
 }
 
@@ -839,12 +841,12 @@ static void rates_ceiling(void)
 {
     hstcall_cfg hc;
     our_cfg oc = hst_ours();
-    oc.opts = 0;
+    oc.r16800 = 0;
     hc_defaults(&hc);
     hc.rates = 0xFC;
-    printf("rates: 16800 offered, without V90M_OPT_HST_FWD_FULL\n");
+    printf("rates: 16800 offered, without v90m_set_hst_16800\n");
     hst_call(&hc, &oc, DATA_BACK, DATA_FWD, 107u, 1200000L);
-    CHECK_EQ_I(ans()->u.hst.link.agreed_rates, 0x7C);
+    CHECK_EQ_I(ans()->u.hst.link.agreed_rates, 0x7C); CHECK_EQ_I(ans()->u.hst.link.cap_fwd_code, 6);
     data_checks(6, 450, 1);
 }
 static void rates(void) { rates_part(2, 7, 1); rates_ceiling(); }

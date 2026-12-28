@@ -134,6 +134,7 @@
 #define HP_MOD_HST               ANS_MOD_HST
 #define HP_FULL_LEVEL(a)         (((a)->cfg.v8_opts & ANS_OPT_HST_FULL_LEVEL) != 0)
 #define HP_FWD_FULL(a)           (((a)->cfg.v8_opts & ANS_OPT_HST_FWD_FULL) != 0)
+#define HP_16800(a)              (((a)->cfg.v8_opts & ANS_OPT_HST_16800) != 0)
 #define HP_ADAPT
 #include "hst_pump.h"
 

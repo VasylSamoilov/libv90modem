@@ -14,4 +14,4 @@ xid_reversal: reversals 1; 1024 octets to the caller, 2048 from it, 0 wrong
   one reversal, the data intact: pass
 xid_back300: RATES 9600/300; 4096 octets to the caller, 256 from it, 0 wrong
   RATES rx 300, the data intact: pass
-test_answer_hst_xid: 52 checks, 0 failures
+test_answer_hst_xid: 57 checks, 0 failures

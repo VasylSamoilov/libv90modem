@@ -40,7 +40,7 @@ rates: code 6, back 300, start 300
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
-rates: 16800 offered, without V90M_OPT_HST_FWD_FULL
+rates: 16800 offered, without v90m_set_hst_16800
   connected: HST 1, tx 7200 rx 450; now tx 14400 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 0
   data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
   CONNECTED as HST at the opening rate: pass
@@ -91,4 +91,4 @@ recovery: the caller's receiver drops out of data; 2 x T401: our short training
   a retrain: DATA_STOPPED, DATA_MOVING; retrains 2; the caller's receiver at 14400: pass
   retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 4096 to the caller, 768 to us, 0 wrong
   the data both ways intact, and moving again: pass
-test_answer_hst: 167 checks, 0 failures
+test_answer_hst: 178 checks, 0 failures

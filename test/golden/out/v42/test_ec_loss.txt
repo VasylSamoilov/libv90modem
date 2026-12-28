@@ -1,7 +1,15 @@
   LAPM, 33600 bit/s, a bit error rate of 1e-3: wanted after 11982 ms; 0, 1e-5, 3e-5: never
   LAPM,  2400 bit/s, a bit error rate of 1e-3: wanted after 81209 ms; 0, 1e-5, 3e-5: never
   MNP, 33600 bit/s, a bit error rate of 1e-3: wanted after 1575 ms; 0, 1e-5, 3e-5: never
-  MNP,  2400 bit/s, a bit error rate of 1e-3: wanted after 190894 ms; 0, 1e-5, 3e-5: never
+  MNP,  2400 bit/s, a bit error rate of 1e-3: wanted after 191685 ms; 0, 1e-5, 3e-5: never
   LAPM, 33600 bit/s, 1e-3: the receiving end after 22036 ms
   LAPM, 33600 bit/s, 1e-3, no REJ: after 11982 ms, REJs 0, T401 10
-test_ec_loss: 217 checks, 0 failures
+  LAPM, 33600 bit/s, 30 s without reading: wanted after -1 ms; 30 s idle, then a loss: -1
+  LAPM, 33600 bit/s, 30 s without reading, a loss before: wanted after -1 ms; 30 s idle, then a loss: -1
+  LAPM, 14400 bit/s, 30 s without reading: wanted after -1 ms; 30 s idle, then a loss: -1
+  LAPM, 14400 bit/s, 30 s without reading, a loss before: wanted after -1 ms; 30 s idle, then a loss: -1
+  MNP, 33600 bit/s, 30 s without reading: wanted after -1 ms; 30 s idle, then a loss: -1
+  MNP, 33600 bit/s, 30 s without reading, a loss before: wanted after -1 ms; 30 s idle, then a loss: -1
+  MNP, 14400 bit/s, 30 s without reading: wanted after -1 ms; 30 s idle, then a loss: -1
+  MNP, 14400 bit/s, 30 s without reading, a loss before: wanted after -1 ms; 30 s idle, then a loss: -1
+test_ec_loss: 297 checks, 0 failures

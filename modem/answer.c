@@ -193,6 +193,7 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
     a->v92_both = 0; a->v92_data = 0; a->rd_gone = 0; a->v92_norate = 0;
     a->via_bell = 0; a->step = ANS_MOD_NONE; a->step_ms = 0; a->v23_try = 0; a->v32_late = 0; a->ans_ms = ANS_MS_NONE;
     memset(&a->ev, 0, sizeof a->ev);
+    memset(&a->loop, 0, sizeof a->loop);
     a->pcm_up = local.has_pcm && (cfg->modes & ANS_MODE_V92) != 0 && (sides & V8_PCM_DIGITAL);
     /* V.92 Quick Connect is part of V.92 (a QC1a taken: 9.2.4.1);
      * ANS_MODE_NO_QC answers it as 0.7.3 did; a K56flex agreement takes

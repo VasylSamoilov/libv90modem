@@ -80,4 +80,4 @@ ec answering T400 3000 ms, calling 750 ms: a caller whose ODP starts 2 s after C
   tx_level 16384 both, V.90 A-law back to back: data mode (56000 / 33600 bit/s), 0 samples at full scale
   tx_level 16384, V.22 (a caller without 2400): V.22 1200 bit/s
 opt_hst_xid: answering with and without V90M_MOD_HST, calling (ignored): OK; a fresh endpoint's HST info: via 0, values -1, trigger 0
-api: 1690 checks, 0 failures
+api: 1691 checks, 0 failures

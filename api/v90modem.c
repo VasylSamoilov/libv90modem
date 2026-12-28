@@ -329,10 +329,10 @@ static void user_putbit(void *p, int bit) { v90m_t *m = p; m->cfg.putbit(m->cfg.
 static V90M_NOINLINE void copy_search(v90m_t *m)
 {
     int c = m->was_mod;
-    linecopy_search(&m->copy, !m->was_moving || c == V90M_CONN_V21 || c == V90M_CONN_V23 || c == V90M_CONN_BELL103
+    linecopy_search(&m->copy, c == V90M_CONN_V21 || c == V90M_CONN_V23 || c == V90M_CONN_BELL103
                               || c == V90M_CONN_HST ? 0 : m->was_rx);
 }
-#define COPY_STEP(m, x) do { if (linecopy_step(&(m)->copy, (uint8_t)(x))) copy_search(m); } while (0)
+#define COPY_STEP(m, x) do { if ((m)->was_moving && linecopy_step(&(m)->copy, (uint8_t)(x))) copy_search(m); } while (0)
 #define COPY_LIN(x) ((unsigned)((x) ^ ((x) >> 8)))
 
 /* A host monitoring the carrier can leave the bit pump unconnected. */
@@ -510,6 +510,15 @@ int v90m_set_v90_sides(v90m_t *m, int sides)
     if (!(m->cfg.modulations & V90M_MOD_V90)) return V90M_EINVAL;
     if (m->busy) return V90M_ESTATE;
     return (ENGINE_ORIG(m) ? orig_v90_sides(&m->u.o, sides) : answer_v90_sides(&m->u.a, sides)) == 0 ? V90M_OK : V90M_ESTATE;
+}
+
+int v90m_set_hst_16800(v90m_t *m, int on)
+{
+    if (!m || !(m->cfg.modulations & V90M_MOD_HST)) return V90M_EINVAL;
+    if (m->busy || (ENGINE_ORIG(m) ? m->u.o.ev.now : m->u.a.ev.now)) return V90M_ESTATE;
+    if (ENGINE_ORIG(m)) m->u.o.cfg.hst_opts = (uint8_t)((m->u.o.cfg.hst_opts & ~ORIG_HST_OPT_16800) | (on ? ORIG_HST_OPT_16800 : 0));
+    else m->u.a.cfg.v8_opts = (uint16_t)((m->u.a.cfg.v8_opts & ~ANS_OPT_HST_16800) | (on ? ANS_OPT_HST_16800 : 0));
+    return V90M_OK;
 }
 
 /* V.8 has made us the side of V.90 that the other engine has: that engine

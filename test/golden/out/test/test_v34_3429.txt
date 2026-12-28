@@ -68,9 +68,9 @@
   renegotiated at 3429: rx 33600 -> 19200 -> 33600, tx -> 21600, no errors
   retrained: 3429 sym/s, 28800 / 28800 bit/s, no errors
   calling: renegotiated to 16800 and retrained at 3429, 33600 / 33600 bit/s
-  noise bursts 1 s in 2.5 s, 15 dB down, 88 s: from 33600 bit/s, 3 drops, at most 6 renegotiations between two; in data, 12000 bit/s
+  noise bursts 1 s in 2.5 s, 15 dB down, 88 s: from 33600 bit/s, 3 drops, at most 6 renegotiations between two; in data, 4800 bit/s
   noise without a pause, 15 dB down and 1 dB a second louder: from 33600 bit/s, 2 drops, at most 2 renegotiations between two, 2 in all; retrained, 4800 bit/s
-  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 4 drops, 22 renegotiations, at most 6 between two; in data, 9600 bit/s
+  noise bursts 1 s every 2.40 s, 15 dB down, 88 s: 3 drops, 17 renegotiations, at most 6 between two; in data, 9600 bit/s
   noise bursts 1 s every 2.62 s, 15 dB down, 88 s: 2 drops, 11 renegotiations, at most 5 between two; in data, 9600 bit/s
   noise bursts 1 s every 3.00 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 12000 bit/s
   noise bursts 1 s every 3.50 s, 15 dB down, 88 s: 2 drops, 14 renegotiations, at most 7 between two; in data, 14400 bit/s

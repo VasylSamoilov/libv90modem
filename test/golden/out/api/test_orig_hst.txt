@@ -22,9 +22,9 @@ xid_comp: caller protocol 2 hst 1, V.42 bis 1 (tx 1 rx 1, 2048/32, on 1/1), 1638
   16 KiB each way intact, no end: pass
 far_clear: ends caller 3, answerer 4 at 11892 ms
   CLEARDOWN_FAR on our caller, CLEARDOWN_OURS there: pass
-opts_wiring: ad (none, FULL_LEVEL, FWD_FULL, ADAPT, +FWD_FULL, +FULL_LEVEL) 0 0 0 3 2 1; forward ceiling codes 4 4 7 4 7 4; our HST RMS 1433, with FULL_LEVEL 2867 (ratio 0.500); 0 octets wrong
+opts_wiring: ad (none, FULL_LEVEL, FWD_FULL, ADAPT, +FWD_FULL, +FULL_LEVEL) 0 0 0 3 2 1; forward ceiling codes 4 4 6 4 6 4; our HST RMS 1433, with FULL_LEVEL 2867 (ratio 0.500); 0 octets wrong
   ADAPT's rules: both; the ceiling's not with FWD_FULL, the level's not with FULL_LEVEL; none without ADAPT: pass
-  the forward ceiling: 16800 with FWD_FULL, else HST_FWD_MAX_CODE: pass
+  the forward ceiling: 14400 with FWD_FULL, else HST_FWD_MAX_CODE: pass
   our HST at half its RMS without FULL_LEVEL (6 dB under), within 3 %: pass
 adapt_lift: our caller holding forward from 7972 ms; the lift at 38305 ms (30333 ms on), to 14400, its record at 32298 ms of data, snr 291; 1 records, 0 shadow, 1 DECISION events; the answerer's 4 records, 0 shadow; 1024 octets to the caller, 65536 from it, 0 wrong; ends 0 0
   holding forward, asked for more each 15 s, 30 s of LTs none sent again: the ceiling lifted (hst_cap, rate_up, 14400): pass

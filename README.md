@@ -15,7 +15,7 @@ It was written for v90d, a dial-up server that runs in a Grandstream HT802
 analogue telephone adapter, from the ITU-T recommendations. The HT802 has answered real modems (see "Tried on real modems").
 Both roles have also connected to a USR Courier with V.FC.
 
-**The API is not stable before version 1.0.** This is 0.10.5; what changed
+**The API is not stable before version 1.0.** This is 0.10.6; what changed
 from one version to the next is in `CHANGELOG.md`.
 
 ## How to use
@@ -316,7 +316,7 @@ calling side.
 ## Memory and CPU
 
 One modem, either role, takes `v90m_mem_size()` octets, at most
-`V90M_MEM_SIZE` (108 KiB) on every platform: 110144 on x86-64, 109672 on i386, 109840 on
+`V90M_MEM_SIZE` (108 KiB) on every platform: 110160 on x86-64, 109672 on i386, 109856 on
 32-bit ARM (0.7.7: 106320, 105860 and 106016). The answering side's state sets it; the calling side's, whose
 modulations after V.8 share memory, is some 52 KiB, so making the calling
 side smaller no longer lowers `v90m_mem_size()`. A V.42 endpoint takes at
@@ -398,7 +398,7 @@ clears down; `-m` picks what the caller offers:
 
 ```
 $ build/call_loop
-libv90modem 0.10.5
+libv90modem 0.10.6
 caller   CONNECT 38666/52000 V.92
 answerer CONNECT 52000/38666 V.92
 caller   got "hello from the answerer"

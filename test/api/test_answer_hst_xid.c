@@ -157,10 +157,11 @@ static void our_init(our_t *o, const our_cfg *c)
     CHECK(o->ec != NULL);
     v90m_cfg_default(&mc);
     mc.role = V90M_ROLE_ANSWER; mc.modulations = c->mods; mc.max_down_bps = c->max_down;
-    mc.options = V90M_OPT_HST_FWD_FULL | c->opts;   /* our forward channel up to 16800, as the cases were written for */
+    mc.options = V90M_OPT_HST_FWD_FULL | c->opts;   /* our forward channel up to 16800 (below), as the cases were written for */
     mc.getbit = our_get; mc.putbit = our_put; mc.on_event = our_event; mc.user = o;
     o->m = v90m_create(&mc, &err);
     CHECK(o->m != NULL);
+    CHECK_EQ_I(v90m_set_hst_16800(o->m, 1), c->mods & V90M_MOD_HST ? V90M_OK : V90M_EINVAL);
     if (c->link) CHECK_EQ_I(v90m_ec_link_hst(o->ec, o->m), V90M_OK);
 }
 static answer_t *ans(void) { return v90m__answer(O.m); }

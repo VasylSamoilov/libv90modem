@@ -1162,9 +1162,18 @@ static void loss_clear(v42ec_t *e)
     e->loss_va = mnp ? e->l.mnp.ack : e->l.lapm.va;
 }
 
+/* the far end takes nothing (d 0: RNR, credit 0), or we do not (d 1): the
+ * frames stand still and say nothing of the line */
+static int loss_halted(const v42ec_t *e, int d)
+{
+    if (e->protocol == V42EC_PROTO_MNP) return !d && e->l.mnp.credit <= 0;
+    return d ? e->l.lapm.own_busy != 0 : e->l.lapm.peer_busy != 0;
+}
+
 static void loss_tick(v42ec_t *e, unsigned ms)
 {
     int mnp = e->protocol == V42EC_PROTO_MNP, d;
+    int out = mnp ? e->l.mnp.vh != (uint8_t)(e->l.mnp.ack + 1) : e->l.lapm.vh != e->l.lapm.va;
     uint32_t retx = (uint32_t)(mnp ? e->l.mnp.tx_retx : e->l.lapm.tx_i_retx);
     uint8_t va = mnp ? e->l.mnp.ack : e->l.lapm.va;
     int32_t late = 0;
@@ -1174,7 +1183,7 @@ static void loss_tick(v42ec_t *e, unsigned ms)
         e->loss_on = 1; e->loss_retx = retx;
         e->loss_end = mnp ? (uint8_t)(e->l.mnp.vh - 1) : e->l.lapm.vh;
     }
-    if (va != e->loss_va) { e->loss_va = va; e->loss_still = 0; }
+    if (va != e->loss_va || !out || loss_halted(e, 0)) { e->loss_va = va; e->loss_still = 0; }
     else if (e->loss_still < 60000) e->loss_still += (int32_t)ms;
     /* sequence numbers: modulo 256 in MNP, 128 in LAPM; at most a window apart */
     if (e->loss_on) {
@@ -1184,7 +1193,9 @@ static void loss_tick(v42ec_t *e, unsigned ms)
     for (d = 0; d < 2; d++) {
         int32_t most = loss_most(e, d);
         int up = d ? !mnp && e->l.lapm.rej_exc : e->loss_on;
-        int64_t v = (int64_t)e->loss_ms[d] + (up ? (int64_t)ms : -3 * (int64_t)ms) + (d ? 0 : late);
+        int64_t v;
+        if (up && loss_halted(e, d)) continue;
+        v = (int64_t)e->loss_ms[d] + (up ? (int64_t)ms : -3 * (int64_t)ms) + (d ? 0 : late);
         e->loss_ms[d] = v < 0 ? 0 : v > most ? most : (int32_t)v;
     }
 }

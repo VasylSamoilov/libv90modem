@@ -21,6 +21,7 @@ short_lts: 15 LTs in short forms, 49 of 49 octets in order intact; frames bad 0,
 far_ld: far_ld 1, peer_ld_reason 255
 t401: 14400/450 2932 ms, 9600/450 3088 ms, 450/9600 11027 ms, 9600/300 3887 ms
 throughput: clean >= 70 % at 14400/450 and 9600/300: yes; bit errors: >= 55 %, at most k sent again per LT lost: yes
+bad line: 6 links of 5 minutes at 14400/450 with 800 bit errors in a million: held
 back_kept: 9600 to 12000 by marks while we hold the back channel: at most 0 LTs again, data intact
 back_old: the caller back once: at most 5 LTs again; our LAs lost for 3 s: 4000 octets more within 4386 ms, data intact
-test_ec_hst: 363 checks, 0 failures
+test_ec_hst: 382 checks, 0 failures

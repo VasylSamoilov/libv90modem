@@ -28,7 +28,7 @@ destructive_peer: LN 1 from both ends at once mid-transfer: one reset each end, 
 ln_order: LN 3 after the pending LTs, LN 2 at once, data held until the LNA; LN: 13 sends, then LD 4
 stall: alternating credit ends in N400; credit 0 with LAs stays up 180 s; silent at credit 0: 13 T401s
 idle_silent: nothing outstanding, the far end silent for an hour: still up, 1200 LAs (T404)
-hst_hold_n400: n400 2, an LT out through a 12000 ms hold: up, then N400 6300 ms after it
+hst_hold_n400: n400 2, an LT out through a 12000 ms hold: up, then N400 9400 ms after it
 storm: 14400 bit/s, 100 ms, 0 per 1000 lost: 1586 octets/s, 1491 LTs, 7 sent again
 storm: 33600 bit/s, 20 ms, 0 per 1000 lost: 3755 octets/s, 3524 LTs, 4 sent again
 storm: 33600 bit/s, 100 ms, 0 per 1000 lost: 2302 octets/s, 2161 LTs, 26 sent again

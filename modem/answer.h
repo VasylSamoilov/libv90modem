@@ -110,6 +110,7 @@
 #include "hst.h"
 #include "qcd.h"
 #include "callev.h"
+#include "v34loop.h"
 
 typedef enum {
     ANS_V8, ANS_V22, ANS_V21, ANS_FAILED,
@@ -209,9 +210,11 @@ typedef enum {
                                    (V90M_OPT_NO_V8). x2, K56flex (V.8bis) and V.92 Quick
                                    Connect, which need V.8, are not offered */
 /* answer_cfg.v8_opts also (0.9.0; the octet's other bits, answer_t keeps its
- * size): HST, our forward channel up to 16800 (V90M_OPT_HST_FWD_FULL);
+ * size): HST, our forward channel up to 14400 (V90M_OPT_HST_FWD_FULL);
  * without it, HST_FWD_MAX_CODE (hst.h) */
 #define ANS_OPT_HST_FWD_FULL 0x02u
+/* ... and HST's 16800 bit/s offered, for either direction (v90m_set_hst_16800) */
+#define ANS_OPT_HST_16800 0x8000u
 /* ... and HST at the configured level (V90M_OPT_HST_FULL_LEVEL); without
  * it, every HST signal of ours 6 dB under it (ans_hst.c hst_level) */
 #define ANS_OPT_HST_FULL_LEVEL 0x04u
@@ -476,6 +479,7 @@ typedef struct {
                                 above left before ev */
     callev_t   ev;         /* who began the retrains and renegotiations (v90m_get_restarts);
                                 in the holes the order above took away (16 bytes) */
+    v34loop_t  loop;       /* V.34's retrains that follow each other */
 } answer_t;
 
 /* answer_t.k56: one octet, so that answer_t keeps its size on every target */

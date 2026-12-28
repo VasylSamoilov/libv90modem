@@ -48,6 +48,7 @@ static void hst_fail(orig_t *o, int why) { o->phase = ORIG_FAILED; o->connected 
 #define HP_MOD_HST               ORIG_MOD_HST
 #define HP_FULL_LEVEL(a)         (((a)->cfg.hst_opts & ORIG_HST_OPT_FULL_LEVEL) != 0)
 #define HP_FWD_FULL(a)           (((a)->cfg.hst_opts & ORIG_HST_OPT_FWD_FULL) != 0)
+#define HP_16800(a)              (((a)->cfg.hst_opts & ORIG_HST_OPT_16800) != 0)
 #define HP_ADAPT
 #include "hst_pump.h"
 

@@ -269,7 +269,7 @@ firmware's DSP (BF §3).
   shows the set: the public one, through Opus (some 14 dB SNR on the forward
   channel), cannot tell 12000, 14400 and 16800 apart. [IM]
 - Rates we offer: forward 4800 to 14400, and 16800 with
-  V90M_OPT_HST_FWD_FULL; back 450 and 300. The recorded Couriers offered all
+  v90m_set_hst_16800; back 450 and 300. The recorded Couriers offered all
   six (rates 0xFC), and the caller asked for 16800 (0x37). It waits for a call
   that shows the points right: a simulated far end with some labels exchanged
   was asked down to 14400, up again 11 s later, and then ended the call. [OURS]
@@ -699,7 +699,7 @@ LI  LR  c1  p1: len 6 "1,0,0,0,0,255"  p2: 3  p3: k = 8  p4: N401 = 0x0040 = 64
   "HST profile"). [OURS]
 - Our offer: flags 0x07; rates = the codes n = 2..7 with 2400 x n <=
   `max_down_bps` (0x7C at the default, 0xFC with
-  V90M_OPT_HST_FWD_FULL), because the mask governs our fast
+  v90m_set_hst_16800), because the mask governs our fast
   channel at connect; `max_up_bps` does not trim the mask and is enforced at
   reversal (SPEC D20). [OURS]
 - No 0xC0, or an empty agreed mask: plain MNP over the HST channels, the pump
@@ -1531,7 +1531,7 @@ and T400 (750 ms, held for an LR's start) stay as they are until R3.
 | XID path: whether a Courier calling us puts the set in its XID, and with which settings (R2 question 1) | assumed as recorded | R2 |
 | XID path: 0xF1 = 0x06 (constant, not read by the I-Modem [IM]); another F1 (R2 question 2) | echoed | R2 |
 | XID path: compression over MNP-HST; a response with no V.42 bis set (R2 question 3) | no compression set offered | R2 |
-| XID path: rates 0xFC, 16800 taken (R2 question 4) | 0x7C, 0xFC with V90M_OPT_HST_FWD_FULL | R2 |
+| XID path: rates 0xFC, 16800 taken (R2 question 4) | 0x7C, 0xFC with v90m_set_hst_16800 | R2 |
 | XID path: the caller's back channel on our AB or on a timer; our gap and our carrier off after the DM (R2 question 5) | 935 ms, off within 100 ms | R2 |
 | XID path: the caller's N401 on MNP-HST; the longest it takes (R2 question 6) | we send 64, take 256 | R2 |
 | XID path: our LA and LTs before its first LA; an LR on this path (R2 question 7) | sent at once, none expected | R2 |

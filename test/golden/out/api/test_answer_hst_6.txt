@@ -181,4 +181,4 @@ courier_cap: as courier, our forward channel at most 9600
   its reversal: our receiver in data on it at 14400 (RATES rx 14400): pass
   the data both ways intact: pass
 v90m_get_status against the getters: 2313 moments, 0 off
-test_answer_hst: 816 checks, 0 failures
+test_answer_hst: 867 checks, 0 failures

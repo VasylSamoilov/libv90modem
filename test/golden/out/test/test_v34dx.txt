@@ -52,9 +52,25 @@
   up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 16800 (drops 1), back at 28800 bit/s 11.6 s after the line recovered; renegotiations 3
   edge_no_flap: the up-step to 31200 at 34.55 dB; 300 s at 35.05 +- 1 dB: 1 up-step(s), 1 drops, grace 10 s, 31200 bit/s
   burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 2 drops, 1 up-steps, grace 20 s (most 20), our renegotiations 3 (all 3), state 8
-  swing: 600 s at 30 +- 6 dB, once a minute: 6 drops, 5 up-steps, our renegotiations 16, 16800 bit/s, state 8
+  swing: 600 s at 30 +- 6 dB, once a minute: 6 drops, 5 up-steps, our renegotiations 17, 14400 bit/s, state 8
   caller's renegotiation, line at 28 dB 3200 sym/s  A->C 26400 bit/s   79200 bits 0 errors   C->A 24000 bit/s   72000 bits 0 errors
   the line at 20 dB once the renegotiation's MPs are agreed: state 10, error 0, retrain_ours 2
+  retrain, no drop before it: start-up 0 at 28.2 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 1 at 30.8 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 2 at 30.6 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 3 at 30.4 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, after a drop: start-up 0 at 31.2 dB, 24000 bit/s, then 19200; renegotiations 3
+  retrain, after a drop: start-up 1 at 30.8 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, after a drop: start-up 2 at 30.6 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, after a drop: start-up 3 at 30.4 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, a clean line: start-up 0 at 31.2 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 1 at 30.8 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 2 at 30.6 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 3 at 30.4 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, the line better: start-up 0 at 31.2 dB, 24000 bit/s, then 14400; renegotiations 2
+  retrain, the line better: start-up 1 at 40.3 dB, 16800 bit/s, then 31200; renegotiations 2
+  retrain, the line better: start-up 2 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
+  retrain, the line better: start-up 3 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
   answerer's cleardown, the far tone during it: state 11, error 7 after 229 ms
   caller's cleardown, the far tone during it: state 11, error 7 after 230 ms
   B1 level -6.25%                    3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
@@ -79,4 +95,4 @@
   caller's signal lost in data mode: carrier lost after 2522 ms
   the call modem, Tone A in place of the first S: state 10 after 60 ms
   as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-v34dx: 5429 checks, 0 failures
+v34dx: 5566 checks, 0 failures

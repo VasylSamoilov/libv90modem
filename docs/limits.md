@@ -634,6 +634,14 @@ each way with no error, no lock lost, no retrain.
   packet every 15 s left a 900 s call at 4800 bit/s); from 0.8.0's line E4
   V.34 and V.90's upstream renegotiate back up once the line is good again
   (Phase 4's rule for 5 s, a grace of 10 s doubling on a flap).
+- **V.34 data heard worse than its training**: the receive rate comes from
+  the 4-point TRN, the data's error can be several dB above it. After a
+  retrain the rate is held to what data mode has shown (`v34dx.h`, `data_n1`;
+  `test_v34dx`, "retrain, ..."). A call's first start-up has nothing to go by:
+  it may still start a rate too high, and the drop that follows goes well
+  under what the line carries (21600 to 12000 where 19200 holds). Where the
+  line gets better during a retrain, the rate comes back by the up-steps, some
+  12 s later, and may stay a step short.
 - **A whole-packet shift** (a late or repeated packet; V.34 and V.90's
   upstream): 0.7.7's frame watch retrained; from 0.8.0 a renegotiation at
   the same rates. The error watch, quicker than the frame watch, is first

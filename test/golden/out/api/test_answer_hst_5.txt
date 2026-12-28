@@ -193,4 +193,4 @@ tone_retrain: holding forward, the back channel at 300, the caller's tone below 
   retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 3968 to the caller, 512 to us, 0 wrong
   the data both ways intact: pass
 v90m_get_status against the getters: 953 moments, 0 off
-test_answer_hst: 360 checks, 0 failures
+test_answer_hst: 382 checks, 0 failures

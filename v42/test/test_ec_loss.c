@@ -9,6 +9,8 @@
  *   - no errors, or a bit error rate of 1e-5 or 3e-5, for 20 minutes: never,
  *     2400 bit/s too, where T401 runs out on every full window;
  *   - single bursts of 20, 300 and 1000 ms, one a minute: never;
+ *   - an idle link, then one burst as data begins again; the far user reading
+ *     nothing for 30 s, with and without a burst just before: never;
  *   - two asked for at most, forgotten after a minute without losses. */
 #include <stdint.h>
 #include <string.h>
@@ -20,6 +22,7 @@ static v42ec_t A, B;
 static uint8_t qa[DELAY_MAX], qb[DELAY_MAX];   /* bits on their way to B, to A */
 static uint32_t at, rnd;
 static int rate, frac, delay, burst;            /* bit/s; bits left over; bits; ms of noise to come */
+static int idle, noread;                        /* A's user sends nothing; B's reads nothing */
 static int no_rej;                              /* B sends no REJ */
 static double ber;                              /* in what A sends */
 static uint32_t wa, wb;
@@ -45,9 +48,10 @@ static void ms(void)
     }
     if (burst > 0) burst--;
     v42ec_tick(&A, 1); v42ec_tick(&B, 1);
-    put(&A, &wa); put(&B, &wb);
+    if (!idle) put(&A, &wa);
+    put(&B, &wb);
     while (v42ec_read(&A, b, sizeof b) > 0) ;
-    while (v42ec_read(&B, b, sizeof b) > 0) ;
+    while (!noread && v42ec_read(&B, b, sizeof b) > 0) ;
 }
 static void start(int bps, int mnp)
 {
@@ -57,7 +61,7 @@ static void start(int bps, int mnp)
     if (mnp) { cb.mnp.enable = 1; cb.t400_ms = V42EC_T400_ANS_MS; }
     v42ec_init(&A, &ca); v42ec_init(&B, &cb);
     if (mnp) { A.mnp_orig = V42EC_MNP_ORIG_DIRECT; A.t400 = 1; }
-    rate = bps; frac = 0; delay = bps * 60 / 1000; at = DELAY_MAX; ber = 0; burst = no_rej = 0; wa = wb = 0; rnd = 1;
+    rate = bps; frac = 0; delay = bps * 60 / 1000; at = DELAY_MAX; ber = 0; burst = no_rej = idle = noread = 0; wa = wb = 0; rnd = 1;
     memset(qa, 1, sizeof qa); memset(qb, 1, sizeof qb);
     CHECK_EQ_I(v42ec_set_rates(&A, bps, bps), 0); CHECK_EQ_I(v42ec_set_rates(&B, bps, bps), 0);
     for (t = 0; t < 20000 && (v42ec_state(&A) != V42EC_CONNECTED || v42ec_state(&B) != V42EC_CONNECTED); t++) ms();
@@ -115,6 +119,23 @@ int main(void)
             start(33600, mnp);
             for (j = 0, u = -1; j < 10 && u < 0; j++) { burst = LEN[i]; u = wants(&B, 60000 + 37 * j); }
             CHECK_EQ_I(t, -1); CHECK_EQ_I(u, -1); CHECK_EQ_I(v42ec_state(&A), V42EC_CONNECTED);
+        }
+
+    for (mnp = 0; mnp < 2; mnp++)
+        for (i = 0; i < 2; i++) {
+            static const int BPS[2] = { 33600, 14400 };
+            start(BPS[i], mnp); idle = 1;
+            CHECK_EQ_I(wants(&A, 30000), -1);
+            idle = 0; burst = 40; t = wants(&A, 20000);
+            for (j = 0; j < 2; j++) {
+                start(BPS[i], mnp); burst = j ? 40 : 0; if (j) (void)wants(&A, 40);
+                noread = 1; u = wants(&A, 30000);
+                noread = 0; if (u < 0) u = wants(&A, 20000);
+                printf("  %s, %5d bit/s, 30 s without reading%s: wanted after %d ms; 30 s idle, then a loss: %d\n",
+                       mnp ? "MNP" : "LAPM", BPS[i], j ? ", a loss before" : "", u, t);
+                CHECK_EQ_I(u, -1);
+            }
+            CHECK_EQ_I(t, -1); CHECK_EQ_I(v42ec_state(&A), V42EC_CONNECTED);
         }
 
     start(33600, 0); ber = 1e-3;

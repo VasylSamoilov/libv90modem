@@ -33,4 +33,9 @@ restarts: who began the renegotiations and retrains, and why
     caller    renegotiations ours 0 far 1, retrains ours 0 (host 0) far 0; last renegotiation far
     answerer  renegotiations ours 1 far 0, retrains ours 0 (host 0) far 0; last renegotiation rx_errors
   our V.90 cleardown, the downstream gone: end 4 at 11316 ms (v90a error 12, state 5, ds 7, clearing 1)
-restarts: 222 checks, 0 failures
+  V.34, the answerer retrains after every 1 s of data: 15 retrains, 33600 then 4800/4800 bit/s, ended 94 s after the first
+  V.34, the caller retrains after every 5 s of data: 15 retrains, 33600 then 4800/4800 bit/s, ended 150 s after the first
+  V.34, the answerer retrains after every 30 s of data: 5 retrains, 33600 then 33600/33600 bit/s, still up 161 s after the first
+  V.34, 4 retrains of the answerer, then none: 33600, down to 28800, back to 33600 bit/s in 2 steps
+  V.34, 4 retrains of the caller, then none: 33600, down to 28800, back to 33600 bit/s in 2 steps
+restarts: 356 checks, 0 failures

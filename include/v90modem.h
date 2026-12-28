@@ -66,8 +66,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 10
-#define V90M_VERSION_PATCH 5
-/* "0.10.5": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 6
+/* "0.10.6": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -520,7 +520,7 @@ typedef enum {
 #define V90M_OPT_NO_V8          0x8000u
 /* Not a modulation (EXPERIMENTAL, added in 0.9.0): an option bit, in
  * .options only. Answering HST: our forward channel (what we send when we
- * hold it) up to 16800 bit/s. Without it, from 0.9.0, at
+ * hold it) up to 14400 bit/s. Without it, from 0.9.0, at
  * most 9600 from the first rate change on: one a far end asks above it
  * (0x3R by marks) is acknowledged and left at 9600 (from above, a switch by
  * marks to 9600), a retrain (0x2R) above it is at 9600, and our reversal
@@ -528,8 +528,7 @@ typedef enum {
  * rate agreed, which the far end's receiver expects (the XID start opens
  * at 9600 and has none). What the far end sends forward is not held by it
  * (max_up_bps holds that), nor are the rates agreed in the LRs
- * (max_down_bps, which holds both), but for 16800: we offer it, for either
- * direction, only with this option. Why: a USR Courier V.Everything lost some 80 % of our LTs at
+ * (max_down_bps, which holds both). Why: a USR Courier V.Everything lost some 80 % of our LTs at
  * 12000 and 14400 on the bench (15 to 40 % at 9600) while asking to go up,
  * where its own forward channel at 12000 and 14400 reached us with none
  * lost (docs/history/hst-facts.md, [REC] 2026-12-05..08). max_down_bps
@@ -968,6 +967,15 @@ int      v90m_set_v32_uncoded(v90m_t *m);
 #define V90M_V90_ANALOG  1
 #define V90M_V90_DIGITAL 2
 int      v90m_set_v90_sides(v90m_t *m, int sides);
+
+/* HST's 16800 bit/s (EXPERIMENTAL): on 1 offers it, for either direction, 0
+ * (as created) does not. The far end sends at it on a line good enough; we
+ * send at it, holding the forward channel, only with V90M_OPT_HST_FWD_FULL
+ * as well. Its points were not yet tried with a real modem.
+ * V90M_EINVAL without V90M_MOD_HST; else errors and reset as
+ * v90m_set_legacy. */
+#define V90M_HAS_HST_16800 1
+int      v90m_set_hst_16800(v90m_t *m, int on);
 
 /* Answering, before the first sample: what V.34 does when the caller's MP
  * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).

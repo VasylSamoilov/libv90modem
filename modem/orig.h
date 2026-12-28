@@ -115,6 +115,7 @@
 #include "../v32/v32.h"
 #include "../vfc/vfc_call.h"
 #include "callev.h"
+#include "v34loop.h"
 #include "hst.h"
 
 typedef enum {
@@ -331,6 +332,7 @@ typedef struct {
      * engine's counts as last seen (orig_tick), ours of the retrains, and
      * V.22bis's retrain under way (WHY_* + 1, 0 none) */
     callev_t   ev;
+    v34loop_t  loop;         /* V.34's retrains that follow each other */
     int        rt_seen, rt_ours_seen, rt_ours, v22_why;
     uint32_t   v22_at;       /* ... and where it began (ev's clock) */
     /* (0.9.0, #26) V.34's echo search (ORIG_OPT_ECHO_SEARCH): its state. Not in
@@ -382,12 +384,13 @@ typedef char orig_hst_size_check[sizeof(((orig_t *)0)->e.hst) <= sizeof(v90a_t) 
 #define ORIG_USB1_MS 200
 #define ORIG_USB1_DPH 0x48000000u   /* 2250 / 8000 of a turn */
 /* orig_cfg.hst_opts: V90M_OPT_HST_FWD_FULL (our forward channel up to
- * 16800 once we hold it), V90M_OPT_HST_FULL_LEVEL (HST at the configured
+ * 14400 once we hold it), V90M_OPT_HST_FULL_LEVEL (HST at the configured
  * level, not 6 dB under) and V90M_OPT_HST_ADAPT (the supervisor's ceiling
  * and level rules, holding forward: orig_hst.c's tick_ad), as answering */
 #define ORIG_HST_OPT_FWD_FULL   0x01u
 #define ORIG_HST_OPT_FULL_LEVEL 0x02u
 #define ORIG_HST_OPT_ADAPT      0x04u
+#define ORIG_HST_OPT_16800      0x08u   /* 16800 bit/s offered (v90m_set_hst_16800) */
 void        orig_hst_xid_open(orig_t *o);
 void        orig_start_hst_xid(orig_t *o);
 int16_t     orig_hst_tick(orig_t *o, int16_t rx);

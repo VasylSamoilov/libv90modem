@@ -1800,6 +1800,41 @@ static void test_strict_peer(void)
     CHECK(k <= 2 * A.k_tx);
 }
 
+/* The sender held after five go-backs in a run, the last REJ lost: an RR that
+ * acknowledges everything leaves T401 running, whose poll lets it go on. */
+static void test_hold_ends(void)
+{
+    static const uint8_t info[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    uint8_t f[V42HDLC_MAX_PAYLOAD + 8], s[3] = { 0x03, 0x09, 0 };
+    int r, k, fcs = 0, n, t, polls = 0, last = 0;
+    setup(); CHECK(connect_pair());
+#define FILL() while (v42lapm_can_send(&A) >= 8 && v42lapm_unacked(&A) < 3) v42lapm_send(&A, info, 8)
+#define DRAIN() while ((n = v42lapm_tx_frame(&A, f, &fcs)) > 0) if (!(f[1] & 1)) last = f[1] >> 1
+    FILL(); DRAIN();
+    v42lapm_rx_frame(&A, s, 3, 0);                      /* REJ 0: all three again */
+    for (r = 1; r < 5; r++) {
+        DRAIN();
+        k = last + 1;
+        CHECK(v42lapm_can_send(&A) >= 8); v42lapm_send(&A, info, 8);
+        DRAIN();
+        CHECK_EQ_I(last, k);
+        s[2] = (uint8_t)(k << 1); v42lapm_rx_frame(&A, s, 3, 0);    /* REJ for the newest */
+    }
+    CHECK_EQ_I(v42lapm_can_send(&A), 0);                /* held */
+    DRAIN();
+    s[1] = 0x01; s[2] = (uint8_t)((last + 1) << 1); v42lapm_rx_frame(&A, s, 3, 0);     /* RR: all of it */
+    CHECK_EQ_I(v42lapm_unacked(&A), 0);
+    for (t = 0; t < 20000 && v42lapm_can_send(&A) < 8; t++) {
+        v42lapm_tick(&A, 1);
+        while ((n = v42lapm_tx_frame(&A, f, &fcs)) > 0)
+            if (f[1] == 0x01 && (f[2] & 1)) { polls++; s[2] = (uint8_t)((last + 1) << 1 | 1); v42lapm_rx_frame(&A, s, 3, 0); }
+    }
+    printf("  held sender: goes on after %d ms, %d poll(s)\n", t, polls);
+    CHECK(v42lapm_can_send(&A) >= 8); CHECK_EQ_I(A.state, V42LAPM_CONNECTED); CHECK_EQ_I(polls, 1);
+#undef FILL
+#undef DRAIN
+}
+
 int main(void)
 {
     test_establish_encodings();
@@ -1817,6 +1852,7 @@ int main(void)
     test_rej_wide(32); test_rej_wide(113); test_rej_wide(127);
     test_repeat_acked();
     test_strict_peer();
+    test_hold_ends();
     test_t401_recovery();
     test_line_restored();
     test_n400();

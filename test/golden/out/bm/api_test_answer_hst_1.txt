@@ -30,4 +30,4 @@ rates: code 3, back 300, start 450
   in data at the best agreed rate and the back speed: pass
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   the data both ways, intact: pass
-test_answer_hst: 59 checks, 0 failures
+test_answer_hst: 63 checks, 0 failures

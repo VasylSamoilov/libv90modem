@@ -865,7 +865,7 @@ static void rx_s(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
             l->timer_rec = 0;
             go_back(l, nr);
             t401_stop(l);
-        } else if (!was_rec && l->va == l->vs) {
+        } else if (!was_rec && l->va == l->vs && l->again != AGAIN_HOLD) {
             t401_stop(l);
         }
         break;

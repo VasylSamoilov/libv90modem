@@ -268,6 +268,12 @@ the signal, the sender may have been in the page still, and it is refused.
 Else nothing tells whether rows are missing at its end: show the page as
 possibly incomplete.
 
+Programs that show a TIFF file may refuse a whole page for one damaged row.
+To store a page without any, code it again from the rows the decoder hands
+on: `v90mfax_enc_row` in the `v90mfax_row_fn`, `v90mfax_enc_end` after the
+last. Keep the count of bad rows with it: such a page looks whole and is not.
+`v90mfax_enc_init` and `v90mfax_dec_init` do it without an allocation.
+
 So without error correction we ask the program for MH even where the far end
 takes MR (`next_page` with `want`): of 400 single wrong bits 2 went unseen in
 MH, 70 in MR. It costs time, about a third more for a page of text. Leave MH

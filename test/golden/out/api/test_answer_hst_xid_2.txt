@@ -16,4 +16,4 @@ xid_1200: CONNECTED 2 at 1200; a set 0; LAPM 1
   V.22, no set, LAPM: pass
 xid_no_mod_hst: a set 0; LAPM 1
   no set; LAPM: pass
-test_answer_hst_xid: 55 checks, 0 failures
+test_answer_hst_xid: 64 checks, 0 failures

@@ -138,4 +138,4 @@ v8_nocommon: V.22 and V.21 offered, no HST, a CM of V.32 only: ended 1, end 7 (V
 v8_nocommon: V.22 and V.21 offered, HST not linked: ended 1, end 7 (V90M_END_NO_COMMON 7)
   V.22 and V.21 offered, HST not linked: V90M_END_NO_COMMON, never connected: pass
 v90m_get_status against the getters: 3076 moments, 0 off
-test_answer_hst: 298 checks, 0 failures
+test_answer_hst: 318 checks, 0 failures

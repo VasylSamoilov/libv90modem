@@ -707,6 +707,7 @@ define V90M_HAS_V32_UNCODED 1
 define V90M_HAS_V90_SIDES 1
 define V90M_V90_ANALOG 1
 define V90M_V90_DIGITAL 2
+define V90M_HAS_HST_16800 1
 define V90M_HAS_V34_PRECODING 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
@@ -860,6 +861,7 @@ func v90m_renegotiate
 func v90m_reset
 func v90m_retrain
 func v90m_rule_name
+func v90m_set_hst_16800
 func v90m_set_legacy
 func v90m_set_v32_uncoded
 func v90m_set_v34_precoding

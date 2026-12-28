@@ -1119,6 +1119,29 @@ static void throughput(void)
            p3 >= 550 && p4 >= 550 && r3 > 0 && r3 <= 800 && r4 > 0 && r4 <= 800 ? "yes" : "NO");
 }
 
+/* 8 bit errors in 10000 on the forward channel: the link holds for 5 minutes
+ * as long as LTs still get through */
+static void bad_line(void)
+{
+    int s;
+    unsigned long got = 0;
+    for (s = 0; s < 6; s++) {
+        long t0;
+        hst_setup(peer_bm(0x07), 14400, 450, 127, 0x7C, 6);
+        CHECK(connect(8000) > 0);
+        data_reset();
+        rng = 0x9E3779B9u * (uint32_t)(2 * s + 1);
+        fwd_err_ppm = 800;
+        t0 = now;
+        while (now - t0 < 300000 && v42ec_state(&E) == V42EC_CONNECTED) { step(); data_step(up_made + 512, 0); }
+        CHECK_EQ_I(v42ec_state(&E), V42EC_CONNECTED);
+        CHECK_EQ_I(up_bad, 0);
+        got += up_got;
+    }
+    CHECK(got > 6u * 300u * 80u);
+    printf("bad line: 6 links of 5 minutes at 14400/450 with 800 bit errors in a million: held\n");
+}
+
 /* holding the back channel (450 bit/s), the caller's LTs at 9600: a change
  * that stopped neither channel (kept) draws no LA that repeats an N(R), so
  * the caller sends nothing again (A.7.3.5 a) */
@@ -1220,6 +1243,7 @@ int main(void)
     far_ld();
     t401();
     throughput();
+    bad_line();
     back_kept();
     back_old();
     T_REPORT("test_ec_hst");

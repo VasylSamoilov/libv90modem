@@ -373,10 +373,13 @@ static int lt_ready(const mnp_t *m)
 }
 
 /* retransmission from the first unacknowledged LT (A.7.3.5), or the end of
- * the link when that LT has been sent again N400 times (A.7.3.6) */
+ * the link when that LT has been sent again N400 times (A.7.3.6). HST, which
+ * Annex A does not cover, counts the retransmissions since N(R) last moved:
+ * a line that loses a third of the LTs keeps its link */
 static void go_back(mnp_t *m)
 {
-    if (m->again_n[(uint8_t)(m->ack + 1) % MNP_MAX_K] >= m->cfg.n400) {
+    int n = m->hst ? m->retries : m->again_n[(uint8_t)(m->ack + 1) % MNP_MAX_K];
+    if (n >= m->cfg.n400) {
         finish(m, LD_RETRY, MNP_R_N400);
         return;
     }

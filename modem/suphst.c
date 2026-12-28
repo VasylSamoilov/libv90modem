@@ -11,7 +11,7 @@
  *    V90M_OPT_HST_ADAPT (and not _FULL_LEVEL), from 6 dB under, 3 to 9 dB
  *    under in 3 dB steps, holding forward, by the share of our LTs sent
  *    again (suphst_lvl, hst.h HST_LV_*: new in #51);
- *  - forward ceiling: 9600 (HST_FWD_MAX_CODE), 16800 with
+ *  - forward ceiling: 9600 (HST_FWD_MAX_CODE), 14400 with
  *    V90M_OPT_HST_FWD_FULL ([REC] 2026-12-05..08); with
  *    V90M_OPT_HST_ADAPT (and not _FWD_FULL), from 9600 lifted to 14400 and
  *    put back by the share of our LTs sent again (suphst_fwd, hst.h
@@ -38,9 +38,9 @@ int suphst_level(int level, int full)
     return full ? level : level / 2;
 }
 
-uint8_t suphst_fwd_cap(int full)
+uint8_t suphst_fwd_cap(int full, int r16800)
 {
-    return (uint8_t)(full ? 7 : HST_FWD_MAX_CODE);
+    return (uint8_t)(!full ? HST_FWD_MAX_CODE : r16800 ? 7 : 6);
 }
 
 /* the agreed rate next below r; 0 none (the next above: suphst_code_up) */

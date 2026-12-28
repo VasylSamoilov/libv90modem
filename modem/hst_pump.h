@@ -16,6 +16,7 @@
  *   HP_MOD_HST            the modulation number of HST
  *   HP_FULL_LEVEL(a)      V90M_OPT_HST_FULL_LEVEL's (0 or 1)
  *   HP_FWD_FULL(a)        V90M_OPT_HST_FWD_FULL's (0 or 1)
+ *   HP_16800(a)           v90m_set_hst_16800's (0 or 1)
  *   HP_ADAPT              defined: V90M_OPT_HST_ADAPT's rules (tick_ad)
  * and MS(ms), samples in ms. Each file compiles the pump on its own modem,
  * with no indirection: the answerer's code is what it was before the
@@ -68,11 +69,11 @@ static uint8_t rates_under(int bps)
 }
 
 /* the rates we offer in the XID and in our LR, for a ceiling in bit/s:
- * 16800 only with V90M_OPT_HST_FWD_FULL. Its points were never heard on a
+ * 16800 only with v90m_set_hst_16800. Its points were never heard on a
  * line, and a far end with other points loses the call in the simulation */
 static uint8_t offer_under(const HP_T *a, int bps)
 {
-    return (uint8_t)(rates_under(bps) & (HP_FWD_FULL(a) ? 0xFFu : 0x7Fu));
+    return (uint8_t)(rates_under(bps) & (HP_16800(a) ? 0xFFu : 0x7Fu));
 }
 
 /* the highest code in a rate mask, 0 none */
@@ -94,7 +95,7 @@ static int hst_level(const HP_T *a)
 
 static uint8_t fwd_cap(const HP_T *a)
 {
-    return suphst_fwd_cap(HP_FWD_FULL(a));
+    return suphst_fwd_cap(HP_FWD_FULL(a), HP_16800(a));
 }
 
 /* a training of ours at code (the opening, a retrain, recovery, a rate

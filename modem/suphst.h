@@ -21,8 +21,9 @@
 
 /* our HST level from the configured one (V90M_OPT_HST_FULL_LEVEL: full) */
 int     suphst_level(int level, int full);
-/* our forward channel's ceiling, a code (V90M_OPT_HST_FWD_FULL: 16800) */
-uint8_t suphst_fwd_cap(int full);
+/* our forward channel's ceiling, a code (V90M_OPT_HST_FWD_FULL: 14400, or
+ * 16800 with v90m_set_hst_16800) */
+uint8_t suphst_fwd_cap(int full, int r16800);
 
 /* the rules' state at a call's start in HST (ans_start_hst, _xid) */
 void    suphst_start(hst_t *h);

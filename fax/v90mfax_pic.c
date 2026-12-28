@@ -19,12 +19,16 @@ struct v90mfax_dec { t4_dec_t d; };
 
 v90mfax_enc_t *v90mfax_enc_create(int coding, int width, int yres)
 {
-    v90mfax_enc_t *e;
-    if (coding < V90MFAX_MH || coding > V90MFAX_MMR) return NULL;
-    if (!(e = malloc(sizeof *e))) return NULL;
-    /* T.4 4.2.2: K is 2 at the standard resolution, 4 at the fine one */
-    if (t4_enc_init(&e->e, (t4_coding)coding, width, yres > 5000 ? 4 : 2, 0)) { free(e); return NULL; }
+    v90mfax_enc_t *e = malloc(sizeof *e);
+    if (v90mfax_enc_init(e, coding, width, yres)) { free(e); return NULL; }
     return e;
+}
+size_t v90mfax_enc_size(void) { return sizeof(v90mfax_enc_t); }
+int v90mfax_enc_init(v90mfax_enc_t *e, int coding, int width, int yres)
+{
+    if (!e || coding < V90MFAX_MH || coding > V90MFAX_MMR) return V90MFAX_EINVAL;
+    /* T.4 4.2.2: K is 2 at the standard resolution, 4 at the fine one */
+    return t4_enc_init(&e->e, (t4_coding)coding, width, yres > 5000 ? 4 : 2, 0) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 void v90mfax_enc_destroy(v90mfax_enc_t *e) { free(e); }
 int v90mfax_enc_row(v90mfax_enc_t *e, const uint8_t *row, uint8_t *out, size_t room)

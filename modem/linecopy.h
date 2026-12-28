@@ -27,7 +27,7 @@
 #define LC_TAIL 160     /* a receiver's delay: a copy's bits come up to this many samples after it */
 
 typedef struct {
-    uint32_t n, bn;         /* samples and bits taken */
+    uint32_t n, bn;         /* samples of data mode and bits taken */
     uint32_t stop;          /* the bit count at which linecopy__bits is due: a word full, or with lag every bit */
     uint32_t until;         /* with lag: the sample the bits are compared up to */
     int      lag;           /* the copy's distance in bits, 0 none */
@@ -67,10 +67,10 @@ static inline void linecopy_search(linecopy_t *c, int bps)
     k = (int)((end / LC_BLOCK - 1) & (LC_HIST / LC_BLOCK - 1));
     d = ((k - *e) & (LC_HIST / LC_BLOCK - 1)) * LC_BLOCK;
     *e = (uint8_t)k;
-    if (d < LC_DMIN || d > LC_DMAX || end < LC_HIST) return;
+    if (d < LC_DMIN || d > LC_DMAX) return;
     need = (LC_BITS * 8000 + bps - 1) / bps;
     if (need < LC_BLOCK) need = LC_BLOCK;
-    if (need > LC_HIST - LC_DMAX) return;
+    if (need > LC_HIST - LC_DMAX || end < (uint32_t)(need + d)) return;
     for (k = 1; k <= need; k++) if (c->h[(end - (uint32_t)k) & (LC_HIST - 1)] != c->h[(end - (uint32_t)(k + d)) & (LC_HIST - 1)]) return;
     lag = (int)(((int32_t)d * bps + 4000) / 8000);
     c->until = end + LC_TAIL;
