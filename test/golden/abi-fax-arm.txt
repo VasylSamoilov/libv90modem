@@ -154,7 +154,9 @@ func v90mfax_destroy
 func v90mfax_enc_create
 func v90mfax_enc_destroy
 func v90mfax_enc_end
+func v90mfax_enc_init
 func v90mfax_enc_row
+func v90mfax_enc_size
 func v90mfax_ended
 func v90mfax_get_block
 func v90mfax_get_status

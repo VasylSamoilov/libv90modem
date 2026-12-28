@@ -652,6 +652,77 @@ static void own_decoder(void)
     free(d); v90mfax_enc_destroy(e);
 }
 
+/* the coder in the program's own memory, twice in the same: what _create's
+ * gives, also after a page that was left in the middle */
+static void own_coder(void)
+{
+    static const int cod[3] = { V90MFAX_MH, V90MFAX_MR, V90MFAX_MMR };
+    uint8_t row[ROWOCT], a[V90MFAX_ROW_MAX], b[V90MFAX_ROW_MAX];
+    v90mfax_enc_t *o = malloc(v90mfax_enc_size());
+    int c, y, yres, n;
+    for (c = 0; c < 6; c++) {
+        v90mfax_enc_t *e = v90mfax_enc_create(cod[c % 3], 1728, yres = c < 3 ? 3850 : 7700);
+        int differ = 0;
+        CHECK_EQ_I(v90mfax_enc_init(o, cod[c % 3], 1728, yres), V90MFAX_OK);
+        for (y = 0; y < 60; y++) {
+            draw(row, 1728, 0, y, yres);
+            n = v90mfax_enc_row(e, row, a, sizeof a);
+            if (v90mfax_enc_row(o, row, b, sizeof b) != n || n < 0 || memcmp(a, b, (size_t)n)) differ++;
+        }
+        if (c % 2) {
+            n = v90mfax_enc_end(e, a, sizeof a);
+            if (v90mfax_enc_end(o, b, sizeof b) != n || n <= 0 || memcmp(a, b, (size_t)n)) differ++;
+        }
+        CHECK_EQ_I(differ, 0);
+        v90mfax_enc_destroy(e);
+    }
+    CHECK_EQ_I(v90mfax_enc_init(NULL, V90MFAX_MH, 1728, 3850), V90MFAX_EINVAL);
+    CHECK_EQ_I(v90mfax_enc_init(o, V90MFAX_JBIG, 1728, 3850), V90MFAX_EINVAL);
+    CHECK_EQ_I(v90mfax_enc_init(o, V90MFAX_MH, V90MFAX_MAX_WIDTH + 1, 3850), V90MFAX_EINVAL);
+    free(o);
+}
+
+/* a page with damaged rows, coded again from what the decoder hands on: as
+ * many rows, and none of them bad */
+typedef struct { v90mfax_enc_t *e; uint8_t *out; size_t n, room; int bad; } again_t;
+static void again_row(void *user, const uint8_t *row, int bad)
+{
+    again_t *g = (again_t *)user;
+    int n = v90mfax_enc_row(g->e, row, g->out + g->n, g->room - g->n);
+    if (n > 0) g->n += (size_t)n;
+    g->bad += bad != 0;
+}
+static void drop_row(void *user, const uint8_t *row, int bad) { (void)user; (void)row; (void)bad; }
+static void coded_again(void)
+{
+    static uint8_t page[60 * V90MFAX_ROW_MAX], out[60 * V90MFAX_ROW_MAX];
+    uint8_t row[ROWOCT];
+    size_t at[61], n = 0;
+    v90mfax_enc_t *e = malloc(v90mfax_enc_size());
+    v90mfax_dec_t *d = malloc(v90mfax_dec_size());
+    again_t g;
+    long rows, bad = -1, bad2 = -1;
+    int y;
+    CHECK_EQ_I(v90mfax_enc_init(e, V90MFAX_MH, 1728, 3850), V90MFAX_OK);
+    for (y = 0; y < 60; y++) {
+        at[y] = n; draw(row, 1728, 0, y, 3850);
+        n += (size_t)v90mfax_enc_row(e, row, page + n, sizeof page - n);
+    }
+    at[60] = n; n += (size_t)v90mfax_enc_end(e, page + n, sizeof page - n);
+    for (y = 10; y < 60; y += 20) page[(at[y] + at[y + 1]) / 2] ^= 0x3C;
+    g.e = e; g.out = out; g.n = 0; g.room = sizeof out; g.bad = 0;
+    CHECK_EQ_I(v90mfax_enc_init(e, V90MFAX_MH, 1728, 3850), V90MFAX_OK);
+    CHECK_EQ_I(v90mfax_dec_init(d, V90MFAX_MH, 1728, again_row, &g), V90MFAX_OK);
+    CHECK_EQ_I(v90mfax_dec_write(d, page, n), 1);
+    rows = v90mfax_dec_end(d, &bad); g.n += (size_t)v90mfax_enc_end(e, out + g.n, sizeof out - g.n);
+    CHECK(bad > 0); CHECK_EQ_I(g.bad, bad);
+    CHECK_EQ_I(v90mfax_dec_init(d, V90MFAX_MH, 1728, drop_row, NULL), V90MFAX_OK);
+    CHECK_EQ_I(v90mfax_dec_write(d, out, g.n), 1);
+    CHECK_EQ_I(v90mfax_dec_end(d, &bad2), rows); CHECK_EQ_I(bad2, 0);
+    printf("  coded again: %ld rows, %ld bad before and %ld after\n", rows, bad, bad2);
+    free(d); free(e);
+}
+
 static void args(void)
 {
     v90mfax_cfg c;
@@ -1313,7 +1384,7 @@ int main(int argc, char **argv)
     }
     if (!one || one == NONE_HOME) none_home();
     if (!one || one == STOPPED) stopped();
-    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); live_block(); events(); carrier_off_early(); }
+    if (!one || one == ARGS) { args(); odd_page(); max_rate(); own_decoder(); own_coder(); coded_again(); live_block(); events(); carrier_off_early(); }
     if (!one || one == COLOUR) colour();
     snprintf(here, sizeof here, "%s", argc > 0 ? argv[0] : "test_v90mfax");
     if (!one || one == CODER) coder();
