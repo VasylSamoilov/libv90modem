@@ -135,6 +135,7 @@ static const cpx ABCD[4] = { { -6, -2 }, { 2, -6 }, { 6, 2 }, { -2, 6 } };
 /* the whole of what mode m sends for data d[n] (n a multiple of a symbol's
  * bits), from the first symbol of the alternations to the turn-off's last */
 static int ref_data;                               /* the first data symbol */
+static const char *ref_start;                      /* V.17: segment 2's first 23 bits where they are not Table 4's */
 static void reference(int m, int brief, const int *d, int n)
 {
     int i, k, q[8], nb = nbits(m);
@@ -146,10 +147,10 @@ static void reference(int m, int brief, const int *d, int n)
         /* the scrambler's past that gives Table 4's print, solved for
          * in fp_code.c; here only checked: the first bits are pushed as printed */
         {
-            const char *p = "00010001000100010001000110011001";
+            const char *p = ref_start ? ref_start : "00010001000100010001000110011001";
             for (i = 0; p[i]; i++) sbits[ns++] = p[i] - '0';
         }
-        for (i = 32; i < (brief ? 76 : 5952); i++) scr(m, 1);
+        for (i = ns; i < (brief ? 76 : 5952); i++) scr(m, 1);
         for (i = 0; i < ns; i += 2) {
             st = sbits[i] ? (sbits[i + 1] ? 0 : 1) : (sbits[i + 1] ? 3 : 2);     /* 00 C 01 D 11 A 10 B */
             add(ABCD[st].re, ABCD[st].im);
@@ -224,6 +225,29 @@ static double rrc(double t, double a)              /* t in symbols */
         s += 2 * h * cos(2 * PI * f * t) * df;
     }
     return s;
+}
+
+/* the reference as samples of an RMS; V.17's 2400 symbols a second are three
+ * phases of the pulse */
+static void modulate17(double level)
+{
+    static double h[3][121];
+    double pw = 0;
+    int i, k;
+    for (i = 0; i < 363; i++) h[i % 3][i / 3] = rrc((i - 180) / 10.0, 0.25);
+    nsmp = nref * 10 / 3 + 40;
+    for (i = 0; i < nsmp; i++) {
+        double re = 0, im = 0, w = 2 * PI * 1800 * i / 8000;
+        for (k = (3 * i - 180 + 9) / 10; k <= (3 * i + 180) / 10; k++) {
+            int d = 3 * i - 10 * k + 180;
+            if (k < 0 || k >= nref || d < 0 || d >= 363) continue;
+            re += ref[k].re * h[d % 3][d / 3]; im += ref[k].im * h[d % 3][d / 3];
+        }
+        re = re * cos(w) - im * sin(w);
+        smp[i] = (int16_t)lrint(re * 500); pw += re * re * 250000;
+    }
+    level /= sqrt(pw / nsmp);
+    for (i = 0; i < nsmp; i++) smp[i] = (int16_t)lrint(smp[i] * level);
 }
 
 /* symbols `from` .. `to` out of the samples, `at` the first one's middle
@@ -427,6 +451,7 @@ typedef struct {
     uint32_t seed;
     int    gap_at, gap_n;       /* samples after the first data bit's, zeros */
     int    chop;                /* stop dead at this sample of the transmitter's (0: no) */
+    const char *start;          /* V.17: segment 2 begins with these bits */
     int    v21_like;            /* HDLC's shape: flags, then bits with no more than five ones */
 } run_t;
 static run_t base(int m) { run_t r; memset(&r, 0, sizeof r); r.tx = r.rx = m; r.lev = -13; r.snr = 100; r.seed = 1; r.n = fp_bitrate((fp_mode)m) / 2 / nbits(m) * nbits(m); return r; }
@@ -493,7 +518,13 @@ static void run(const run_t *r)
     fp_rx_init(&R, (fp_mode)r->rx, r->brief, r->keep, putb, NULL);
     fp_tx_init(&t, (fp_mode)r->tx, r->brief, r->tep, lev, getb, NULL);
     for (i = 0; i < 600; i++) v32line_tick(&L, 0, at_rx, NULL);
-    while (!fp_tx_done(&t) && !(r->chop && n >= r->chop)) {
+    if (r->start) {
+        static int d[400000];
+        for (i = 0; i < nsrc; i++) d[i] = bitsrc[i];
+        ref_start = r->start; reference(r->tx, r->brief, d, nsrc); ref_start = NULL;
+        modulate17(lev);
+        for (i = 0; i < nsmp; i++) v32line_tick(&L, smp[i], at_rx, NULL);
+    } else while (!fp_tx_done(&t) && !(r->chop && n >= r->chop)) {
         v32line_tick(&L, fp_tx_tick(&t), at_rx, NULL); n++;
         if (r->gap_n && t_data >= 0 && gap_from < 0) { gap_from = t_data + r->gap_at; gap_to = gap_from + r->gap_n; }
     }
@@ -869,12 +900,39 @@ static void t_both(int none)
     CHECK(sizeof(fp_rx_t) < 4096); CHECK(sizeof(fp_tx_t) < 512);
 }
 
+/* ---- segment 2 of V.17 from other scrambler starts than Table 4's ---- */
+
+static void t_starts(int part)
+{
+    /* the first is like the alternations for three symbols more. A start that
+     * is so for over FP_EARLY symbols is not found, one in twenty of any */
+    static const char *const start[] = {
+        "10111101000100010011101", "00010001000100010001000", "01100001010110100100111", "11000101101000111010010",
+    };
+    static const struct { double lev, snr, df, ppm; int law, bad; } c[] = {
+        { -13, 100, 0, 0, 0, 0 }, { -43, 35, 7, 100, 0, 0 }, { -20, 38, 2, 30, 1, 1 }, { -20, 38, -7, -50, 2, 1 }, { -20, 38, 7, 100, 1, 2 },
+    };
+    unsigned i, k; int m;
+    (void)part;
+    for (i = 0; i < sizeof start / sizeof *start; i++) for (k = 0; k < sizeof c / sizeof *c; k++) for (m = FP_V17_7200; m <= FP_V17_14400; m++) {
+        run_t r = base(m);
+        if (SHORT && (i || (int)k % 4 != m - FP_V17_7200)) continue;
+        r.start = start[i]; r.lev = c[k].lev; r.snr = c[k].snr; r.df = c[k].df; r.ppm = c[k].ppm; r.law = c[k].law; r.bad = c[k].bad;
+        r.seed = 900 + 10 * i + k;
+        run(&r); CHECK(whole(start[i], &r, 0));
+        /* a page's short training begins from the same start */
+        r.brief = r.keep = 1;
+        run(&r); CHECK(whole("short from the same start", &r, 0));
+    }
+}
+
 int main(int argc, char **argv)
 {
     static const struct { void (*f)(int part); int part; } c[] = {
         { t_print, 0 }, { t_samples, 0 }, { t_lines, 0 }, { t_lines, 1 }, { t_lines, 2 }, { t_lines, 3 },
         { t_long, 0 }, { t_long, 1 }, { t_long, 2 }, { t_noise, 0 }, { t_noise, 1 }, { t_short, 0 }, { t_short, 1 },
         { t_gaps, 0 }, { t_gaps, 1 }, { t_alien, 0 }, { t_alien, 1 }, { t_alien, 2 }, { t_alien, 3 }, { t_both, 0 },
+        { t_starts, 0 },
     };
     int n = (int)(sizeof c / sizeof *c), only = t_case_arg(argc, argv, n), k;
     for (k = 1; k <= n; k++) if (T_CASE(only, k)) c[k - 1].f(c[k - 1].part);

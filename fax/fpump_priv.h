@@ -43,6 +43,7 @@ typedef struct {
     int       run;              /* V.27 ter's guard: bits in a row that repeat */
     int       ph;               /* phase of the last symbol, eighths of a turn; V.17: state A..D */
     v32_enc_t enc;
+    uint32_t  start;            /* V.17: the scrambler before segment 2; 0: Table 4's */
 } fp_coder;
 int  fp_scramble(const fp_mod *m, fp_coder *c, int bit);
 int  fp_descramble(const fp_mod *m, fp_coder *c, int bit);
@@ -101,6 +102,15 @@ typedef struct {
     int        flips, since, good, bad, lost;
 } fp_rx21;
 
+/* symbols decided about the end of V.17's segment 2: FP_EARLY before the
+ * bridge should begin, and FP_AFTER from there */
+#define FP_EARLY 40
+#define FP_AFTER 24
+#define FP_TAIL  (FP_EARLY + FP_AFTER)
+
+/* symbols kept to find where a known start of the scrambler sets in */
+#define FP_SEEN 64
+
 typedef struct {
     const fp_mod   *m;
     const fp_shape *s;
@@ -130,6 +140,11 @@ typedef struct {
     int        k;                       /* training symbol at the equaliser's output, then data's */
     int        k0, kend;                /* ... it began with, and the first of data */
     int        ones, nones;
+    int        blind;                   /* V.17's segment 2 without its reference: a FIND_ stage */
+    int32_t    w0, f0;                  /* the centre tap and the carrier the training began with */
+    uint32_t   found[4]; int nfound[4]; /* the descrambler for each quarter turn, and the ones in a row out of it */
+    uint8_t    tail[FP_TAIL];           /* the points decided about segment 2's end, */
+    uint32_t   tail_reg;                /* and the scrambler before them */
     fp_coder   ref, c;
     int        yprev;
     v32_vit_t  vit;
@@ -140,6 +155,8 @@ typedef struct {
     int        good; fp_fam gfam; uint8_t gshape;
     int16_t    gwr[FP_EQN], gwi[FP_EQN];        /* Q13 */
     int32_t    gfreq, gclock;
+    uint32_t   gstart;                  /* V.17: its scrambler's start if not Table 4's, or 0 */
+    int16_t    sr[FP_SEEN], si[FP_SEEN];        /* the last symbols of the alternations, by their number */
 } fp_rxq;
 
 struct fp_rx {

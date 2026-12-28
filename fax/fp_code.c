@@ -173,7 +173,7 @@ void fp_train_point(const fp_mod *m, fp_coder *c, int brief, int k, int *x, int 
         return;
     }
     if (k == alt) {
-        c->reg = m->fam == FP_FAM_V17 ? V17_START : m->fam == FP_FAM_V29 ? V29_START : V27_START;
+        c->reg = m->fam == FP_FAM_V17 ? (c->start ? c->start : V17_START) : m->fam == FP_FAM_V29 ? V29_START : V27_START;
         c->run = 0;
         if (m->fam == FP_FAM_V27) c->ph = 0;
     }

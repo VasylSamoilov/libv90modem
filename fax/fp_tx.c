@@ -34,7 +34,7 @@ void fp_tx_init(fp_tx_t *t, fp_mode mode, int short_train, int tep, int level, f
     t->tep = t->quiet = t->sym = t->nsym = t->tail = t->flush = t->acc = 0;
     for (i = 0; i < FP_TXL; i++) t->br[i] = t->bi[i] = 0;
     t->cph = t->dph = 0; t->gain = 0;
-    t->c.reg = 0; t->c.run = 0; t->c.ph = 0; t->c.enc.y = 0; t->c.enc.st = 0;
+    t->c.reg = 0; t->c.run = 0; t->c.ph = 0; t->c.start = 0; t->c.enc.y = 0; t->c.enc.st = 0;
     if (!t->m) {
         if (mode != FP_V21) t->done = 1;
         return;

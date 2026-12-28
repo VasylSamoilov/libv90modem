@@ -328,6 +328,14 @@ V.90 and V.92, answering:
   0.2 s longer.
 - `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
 
+Fax:
+
+- Fixed: V.17 from a sender whose scrambler begins its training from another
+  state than V.17's Table 4 gives was refused at every rate, 14400 to 7200
+  bit/s. It is now received, the short trainings between pages too. Pages
+  from such a hardware modem came without a wrong pixel at 14400, 12000, 9600
+  and 7200 bit/s. What we send has not changed.
+
 ## 0.10.6 (2026-12-28)
 
 A better choice of V.34's receive rate after a retrain, and received fax pages

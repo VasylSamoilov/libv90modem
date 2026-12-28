@@ -67,7 +67,7 @@ void fp_rxq_init(fp_rx_t *r, const fp_mod *m, int brief, int keep)
     uint32_t e;
     int i;
     q->kept = keep && q->good && q->gfam == (fp_fam)m->fam && q->gshape == m->shape;
-    if (!q->kept) q->good = 0;
+    if (!q->kept) { q->good = 0; q->gstart = 0; }
     q->m = m; q->s = &fp_shapes[m->shape]; q->brief = brief;
     for (i = 0; i < 2 * FP_RING; i++) q->bi[i] = q->bq[i] = 0;
     q->pos = 0;
@@ -187,6 +187,90 @@ static void learn(fp_rxq *q, int32_t pr, int32_t pi, int dx, int dy, int32_t c, 
         for (k = 0; k < n; k++) { q->wr[k] = clip(q->wr[k], 8 * Q24); q->wi[k] = clip(q->wi[k], 8 * Q24); }
 }
 
+/* V.17's segment 2 from another start of the scrambler than Table 4's. Its
+ * bits still follow the scrambler's rule, so its state can be read from them.
+ * FIND_NOT: the reference is Table 4's. FIND_DONE: it is the sender's own.
+ * FIND_CIRCLE: the four points have one distance from the middle, and the
+ *   equaliser learns that alone, whatever the carrier's phase.
+ * FIND_BITS: decisions, right but for a quarter turn or more. Of the four
+ *   turns the one whose bits descramble to ones is the sender's. */
+enum { FIND_NOT, FIND_DONE, FIND_CIRCLE, FIND_BITS };
+#define FIND_AFTER  256         /* symbols the reference gets to explain the signal */
+#define FIND_LEARN  512         /* symbols on the circle */
+#define FIND_ONES   64          /* ones in a row that settle it; the state is 23 bits */
+
+static void find_begin(fp_rxq *q)
+{
+    int i;
+    for (i = 0; i < FP_EQN; i++) q->wr[i] = q->wi[i] = 0;
+    q->wr[q->s->eqn / 2] = q->w0;
+    q->freq = q->f0;
+    for (i = 0; i < 4; i++) { q->found[i] = 0; q->nfound[i] = 0; }
+    q->k0 = q->k;
+    q->blind = FIND_CIRCLE;
+}
+
+/* the point to learn from, for the output (pr, pi) */
+static void find_point(fp_rxq *q, int32_t pr, int32_t pi, int *dx, int *dy)
+{
+    static const uint8_t dibit[4] = { 3, 2, 0, 1 };     /* Table 4: A 11, B 10, C 00, D 01 */
+    int s, turn, i;
+    if (q->blind == FIND_CIRCLE) {
+        int32_t a = (int32_t)isqrt_u64((uint64_t)((int64_t)pr * pr + (int64_t)pi * pi)), r = (int32_t)isqrt_u64((uint64_t)TARGET);
+        if (a < 1) a = 1;
+        *dx = (int)((int64_t)pr * r / a); *dy = (int)((int64_t)pi * r / a);
+        if (q->k - q->k0 >= FIND_LEARN) q->blind = FIND_BITS;
+        return;
+    }
+    s = fp_slice4(pr, pi, dx, dy);
+    for (turn = 0; turn < 4; turn++) {
+        fp_coder c = q->ref;
+        c.reg = q->found[turn];
+        for (i = 1; i >= 0; i--)
+            q->nfound[turn] = fp_descramble(q->m, &c, dibit[(s + turn) & 3] >> i & 1) ? q->nfound[turn] + 1 : 0;
+        q->found[turn] = c.reg;
+        if (q->nfound[turn] < FIND_ONES) continue;
+        q->ref.reg = c.reg;
+        q->ref.ph = (s + turn) & 3;
+        q->theta -= (uint32_t)turn << 30;
+        q->blind = FIND_DONE;
+        return;
+    }
+}
+
+/* Where the bridge began. Another start than Table 4's need not begin with the
+ * opposites of A and B, and then the alternations' last symbol was taken some
+ * symbols late. The segment before is the scrambler fed with ones, the bridge
+ * is Table 5's 16 bits: the boundary both fit best gives the symbol count */
+static void find_bridge(fp_rxq *q)
+{
+    static const uint8_t tab4[4] = { 2, 3, 1, 0 }, turned[4] = { 1, 0, 2, 3 };  /* Tables 4 and 6 */
+    int at, i, j, best = 0, slip = 0;
+    for (at = 0; at <= FP_EARLY + 2; at++) {
+        fp_coder c = q->ref;
+        int same = 0;
+        c.reg = q->tail_reg;
+        for (i = 0; i < FP_TAIL; i++) {
+            int in = 3, d, s;
+            if (i >= at) { j = (i - at) * 2 & 15; in = 0x0111 >> (14 - j) & 3; }
+            d = fp_scramble(q->m, &c, in >> 1) << 1; d |= fp_scramble(q->m, &c, in & 1);
+            s = i < at ? tab4[d] : i ? (q->tail[i - 1] + turned[d]) & 3 : -1;
+            same += s == q->tail[i];
+        }
+        if (same > best) { best = same; slip = FP_EARLY - at; }
+    }
+    if (best >= FP_TAIL * 3 / 4) {
+        uint32_t reg = q->tail_reg;
+        q->k += slip;
+        /* the scrambler run back to its start: the short trainings to come
+         * begin from the same one */
+        for (i = 2 * (q->m->eq[0] - FP_EARLY + slip); i > 0; i--)
+            reg = reg >> 1 | (~(reg ^ reg >> 18) & 1) << 22;
+        q->gstart = reg;
+    }
+    q->blind = FIND_NOT;                                /* looked for once */
+}
+
 /* the training's steps: large first, small when it has to be good */
 static int train_step(const fp_rxq *q)
 {
@@ -239,7 +323,7 @@ static void symbol(fp_rx_t *r)
 {
     fp_rxq *q = &r->u.q;
     int32_t zr, zi, c, s, pr, pi, er, ei;
-    int dx = 0, dy = 0, sh, v = -1, n = q->k, eqend = q->m->alt[q->brief] + q->m->eq[q->brief];
+    int dx = 0, dy = 0, sh, v = -1, i, n = q->k, eqend = q->m->alt[q->brief] + q->m->eq[q->brief];
     int ones = q->kend - q->m->ones;
 
     equalise(q, &zr, &zi);
@@ -248,12 +332,22 @@ static void symbol(fp_rx_t *r)
     pi = (zi * c - zr * s) >> 15;
 
     if (n < eqend) {
-        fp_train_point(q->m, &q->ref, q->brief, n, &dx, &dy);
+        /* not three quarters of the signal explained by the reference */
+        if (q->m->fam == FP_FAM_V17 && !q->kept && !q->brief && q->blind == FIND_NOT
+            && n == q->k0 + FIND_AFTER && q->mse > 40 * 4096 / 4) find_begin(q);
+        if (q->blind == FIND_DONE && n == eqend - FP_EARLY) q->tail_reg = q->ref.reg;
+        if (q->blind > FIND_DONE) find_point(q, pr, pi, &dx, &dy);
+        else if (q->blind == FIND_DONE && n >= eqend - FP_EARLY) q->tail[n - eqend + FP_EARLY] = (uint8_t)fp_slice4(pr, pi, &dx, &dy);
+        else fp_train_point(q->m, &q->ref, q->brief, n, &dx, &dy);
         sh = train_step(q);
     } else if (n < ones) {
         /* V.17's bridge: some set bits in it that ours has not */
-        fp_slice4(pr, pi, &dx, &dy);
+        i = fp_slice4(pr, pi, &dx, &dy);
         sh = 8;
+        if (q->blind == FIND_DONE && n < eqend + FP_AFTER) {
+            q->tail[n - eqend + FP_EARLY] = (uint8_t)i;
+            if (n == eqend + FP_AFTER - 1) find_bridge(q);
+        }
     } else {
         if (n == ones) {
             q->step = DATA;
@@ -291,6 +385,31 @@ static void symbol(fp_rx_t *r)
  * than it holds */
 static int through(const fp_rxq *q) { return q->kept && q->m->fam != FP_FAM_V27; }
 
+/* With the scrambler's start known, which of the last symbols was segment 2's
+ * first: the one with which the alternations and what follows them are most
+ * like what came, whatever the phase */
+static void find_start(fp_rxq *q)
+{
+    int px[2], py[2], ex[FP_SEEN], ey[FP_SEEN], s, j, x, y, n = q->m->eq[1];
+    int64_t best = -1;
+    fp_coder c = q->ref;
+    c.start = q->gstart;
+    for (j = 0; j < 2; j++) fp_train_point(q->m, &c, 1, j, &px[j], &py[j]);
+    for (j = 0; j < n; j++) fp_train_point(q->m, &c, 1, q->m->alt[1] + j, &ex[j], &ey[j]);
+    for (s = 1; s <= n; s++) {
+        int64_t re = 0, im = 0;
+        for (j = 0; j < FP_SEEN && j <= q->nalt; j++) {         /* j symbols ago */
+            int at = (q->nalt - j) & (FP_SEEN - 1);
+            if (j < s) { x = ex[s - 1 - j]; y = ey[s - 1 - j]; }
+            else { x = px[~(j - s) & 1]; y = py[~(j - s) & 1]; }        /* the last is a B */
+            re += (int64_t)q->sr[at] * x + (int64_t)q->si[at] * y;
+            im += (int64_t)q->si[at] * x - (int64_t)q->sr[at] * y;
+        }
+        re >>= 12; im >>= 12;
+        if (re * re + im * im > best) { best = re * re + im * im; q->since = s; }
+    }
+}
+
 /* on to the training: `since` symbols ago was the alternation's last */
 static void start_training(fp_rx_t *r)
 {
@@ -299,8 +418,11 @@ static void start_training(fp_rx_t *r)
     int64_t re = 0, im = 0;
     int32_t pw = 0, g, k;
     int32_t vr[2], vi[2];
-    int px[2], py[2], i, x, y, n = q->s->eqn, last = q->nalt - q->since, age;
+    int px[2], py[2], i, x, y, n = q->s->eqn, last, age;
+    if (q->gstart) find_start(q);
+    t.start = q->gstart;
     t.reg = 0; t.run = 0; t.ph = 0; t.enc.y = 0; t.enc.st = 0;
+    last = q->nalt - q->since;
     /* A and B against what came: gain and phase together */
     for (i = 0; i < 2; i++) {
         int p = (last + 1 + i) & 1;                     /* the last is a B */
@@ -360,6 +482,8 @@ static void start_training(fp_rx_t *r)
             + (uint32_t)q->freq;
     }
     q->k0 = q->k;
+    q->w0 = q->wr[n / 2]; q->f0 = q->freq;
+    q->blind = FIND_NOT;
     q->kend = fp_train_syms(q->m, q->brief);
     q->step = TRAIN;
     q->freeze = 0;
@@ -380,6 +504,7 @@ static void alternations(fp_rx_t *r)
         equalise(q, &vr, &vi);
         if (q->nalt < q->s->eqn / 2) { q->nalt++; return; }     /* not full yet */
     }
+    q->sr[q->nalt & (FP_SEEN - 1)] = (int16_t)clip(vr, 32767); q->si[q->nalt & (FP_SEEN - 1)] = (int16_t)clip(vi, 32767);
     if (q->agc_n < 2) { q->ar[p] = vr; q->ai[p] = vi; q->agc_n++; q->nalt++; return; }
     like = (vr >> 4) * (q->ar[p] >> 4) + (vi >> 4) * (q->ai[p] >> 4);
     if (like > 0) {

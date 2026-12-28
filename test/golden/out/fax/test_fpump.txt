@@ -30,4 +30,4 @@
   V.17 9600  received as V.21 .. V.17 14400 (. waits, F failed): .....F=FF
   V.17 12000 received as V.21 .. V.17 14400 (. waits, F failed): .....FF=F
   V.17 14400 received as V.21 .. V.17 14400 (. waits, F failed): .....FFF=
-test_fpump: 272978 checks, 0 failures
+test_fpump: 273138 checks, 0 failures

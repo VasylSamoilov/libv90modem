@@ -340,5 +340,9 @@ confirmed.
 - The receiver never asks the sender to wait (RNR): `write` must keep up.
 - One machine calling another that calls as well ends in `V90MFAX_NO_ANSWER`
   (the one that gives up last: `V90MFAX_FAR_DISCONNECT`), two that were both called in `V90MFAX_NOT_FAX`: neither has a sign of its own.
+- V.17 from a sender whose scrambler begins the training from another state
+  than Table 4's is received, but for a state whose first symbols go on like
+  the alternations before them for over 40 symbols: one in twenty of all
+  states. Such a training fails, and the sender tries again or falls back.
 - V.29 has no talker echo protection of its own in the standard; with `tep`
   we send V.17's ahead of it.
