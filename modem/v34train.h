@@ -42,14 +42,16 @@ void v34_rot4(int q, int32_t *re, int32_t *im);
  * watches that tone through a moving average that nulls the two side lines. */
 typedef struct {
     int      len;                   /* averaging length */
-    int      div;                   /* S is believed when its carrier line holds more than
+    int16_t  div;                   /* S is believed when its carrier line holds more than
                                        2 / div of the power: 8 (a quarter) by default; 16
                                        where nothing but S can be on the line, for channels
                                        that tilt the three lines of S against each other */
+    int16_t  cut;                   /* Q15: the first and the last sample of the average weigh
+                                       1 - cut (2743 and 2800), else 0 */
     uint32_t ph, dph;
     int16_t  mr[32], mi[32]; int mpos;
     int32_t  sr, si;                /* moving sums */
-    int32_t  zr[32], zi[32]; int zpos;
+    int32_t  zr[32], zi[32]; int zpos;  /* the averages of the last 32 samples */
     int64_t  pw;                    /* smoothed input power */
     int32_t  present;               /* samples for which S (or S-bar) has been there */
     int32_t  holdoff;

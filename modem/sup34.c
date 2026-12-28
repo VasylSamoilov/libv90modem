@@ -596,7 +596,7 @@ static void find_reneg(v34dx_t *p, int rule)
  * it: its carrier by some angle, which the phase found shows, and the frames
  * of it that the decoder counts. Packets of 10 ms, up to 4; of those that
  * the phase allows the one nearest to what the echo moved by (an ATA may add
- * to it). At 3429 baud no whole packet is whole symbols: every move reads
+ * to it). At 3429 and 2743 baud no whole packet is whole symbols: every move reads
  * as the far end's path (a renegotiation) */
 static void skipped(v34dx_t *p)
 {

@@ -1,5 +1,5 @@
-/* V.34 QAM modulator: complex symbols at 2400 / 3000 / 3200 / 3429 per second in,
- * real pass-band samples at 8 kHz out.
+/* V.34 QAM modulator: complex symbols at V.34 Table 1's six rates in, real
+ * pass-band samples at 8 kHz out.
  *
  *   symbols -> root-raised-cosine pulse (10 % excess band, polyphase, so the
  *   spectrum is flat over carrier +- 0.45 S as V.34 5.4 wants) -> carrier
@@ -39,7 +39,7 @@ typedef struct {
     int32_t  nsym;                  /* symbols taken */
 } v34mod_t;
 
-/* sym_rate 2400, 3000, 3200 or 3429 (24000 / 7, v34sr.h); carrier car_num / car_den of it; preemph
+/* sym_rate 2400, 2743 (19200 / 7, v34sr.h), 2800, 3000, 3200 or 3429 (24000 / 7); carrier car_num / car_den of it; preemph
  * 0..10; level: RMS in sample units; pwr_red_db 0..7 (more is clamped).
  * Returns 0, or -1 for a symbol rate or filter that does not exist. */
 int     v34mod_init(v34mod_t *m, int sym_rate, int car_num, int car_den, int preemph,
