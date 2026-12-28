@@ -584,15 +584,16 @@ int main(void)
         CHECK(r.a.state != P2N_X2); CHECK_EQ_I(r.a.x2_marker, -1);
 
         /* refused: a bad CRC, the marker 900 ms after the end of L1, a body
-         * with another index in bits 1..3 (49: 4, plain V.34; 41: 0). Each
-         * leaves the V.34 path as it is without x2: the same samples. */
+         * with two different symbol rates (39: 4 and 3; 41: 0 and 4) or one
+         * that does not exist (7f: 7). Each leaves the V.34 path as it is
+         * without x2: the same samples. */
         {
             static const struct { int at, body, bad; const char *what; } no[] = {
                 { 170, 0x4d, 1, "bad CRC" }, { 160 + 900, 0x4d, 0, "late" },
-                { 170, 0x49, 0, "index 4" }, { 170, 0x41, 0, "index 0" },
-                { 170, 0x4d, 2, "fill bit 0" } };
+                { 170, 0x39, 0, "indices 4 and 3" }, { 170, 0x41, 0, "indices 0 and 4" },
+                { 170, 0x7f, 0, "index 7" }, { 170, 0x4d, 2, "fill bit 0" }, { 170, 0x36, 1, "36, bad CRC" } };
             int j;
-            for (j = 0; j < 5; j++) {
+            for (j = 0; j < (int)(sizeof no / sizeof no[0]); j++) {
                 s.mk_at = no[j].at; s.mk_body = no[j].body; s.mk_bad = no[j].bad & 1; s.mk_nofill = no[j].bad >> 1; s.seconds = 4;
                 ac.x2 = 1; g_slot = 0; run(&s, &r, &ac, &cc);
                 ac.x2 = 0; g_slot = 1; run(&s, &r0, &ac, &cc);
@@ -604,6 +605,30 @@ int main(void)
                 CHECK_EQ_I(r.a.state, r0.a.state);
                 CHECK(same);
             }
+        }
+        /* V.34 chosen by the marker: Phase 2 ends with its symbol rate and
+         * carrier, without L2, INFO1c and INFO1a. 5b asks 3429's high carrier,
+         * which does not exist. */
+        {
+            static const struct { int body, sr, hi; } v[] = {
+                { 0x36, 3000, 0 }, { 0x49, 3200, 1 }, { 0x48, 3200, 0 }, { 0x01, 2400, 1 }, { 0x5a, 3429, 0 }, { 0x5b, 3429, 0 } };
+            int j;
+            s.mk_at = 170; s.mk_bad = 0; s.mk_nofill = 0; s.seconds = 4; ac.x2 = 1; g_slot = 0;
+            for (j = 0; j < (int)(sizeof v / sizeof v[0]); j++) {
+                s.mk_body = v[j].body;
+                run(&s, &r, &ac, &cc);
+                printf("  p2ans marker %02x: state %d, %d baud, %s carrier, %.0f ms after L1 began\n", (unsigned)v[j].body,
+                       (int)r.a.state, r.a.sym_rate, r.a.rx_hi_carrier ? "high" : "low", (r.a_done_at - r.l1_at) / 8.0);
+                CHECK_EQ_I(r.a.state, P2N_DONE); CHECK_EQ_I(r.a.x2_marker, -1);
+                CHECK_EQ_I(r.a.sym_rate, v[j].sr);
+                CHECK_EQ_I(r.a.rx_hi_carrier, v[j].hi); CHECK_EQ_I(r.a.tx_hi_carrier, v[j].hi);
+                CHECK(r.a_done_at - r.l1_at >= 8 * (170 + 60) && r.a_done_at - r.l1_at <= 8 * (170 + 90));
+            }
+            /* a symbol rate outside the mask is not taken */
+            ac.sr_mask = P2N_SR_2400 | P2N_SR_3200; s.mk_body = 0x36;
+            run(&s, &r, &ac, &cc);
+            CHECK(r.a_done_at < 0 || r.a.sym_rate != 3000);
+            ac.sr_mask = 0;
         }
         /* the 800 ms after the end of L1 count to the start of the marker
          * frame (its lead-in), not to its end: one that begins just inside
