@@ -97,6 +97,7 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
     int k, i, samples, best = 0, grace = V34DX_UP_GRACE_MS / 1000;
     int16_t best_db10 = 0;
     uint8_t noisy_fl = 0, far_precoded = 0, rx_cap = 0, up_fail = DX_UPF_NONE, was_data = 0, capped = 0;
+    uint8_t data_n = 0, data_n1 = 0;
     /* a retrain of a call that has been in data mode (this engine, ended
      * DX_RETRAIN, is the call's last): the best of its receive rate and
      * the rate a drop of ours came from. A Phase 4 below it is booked as a
@@ -122,6 +123,9 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
          * start-up's B1 failed too: back to the rate before the up-step */
         rx_cap = p->rx_cap; up_fail = p->up_fail; was_data = p->was_data;
         if (rx_cap && p->in_reneg) up_fail = DX_UPF_ONCE;
+        /* what data mode has shown (data_seen), unless our receiver's own
+         * trouble brought the retrain: it, not the line, may have changed */
+        if (p->retrain_ours <= WHY_OURS) { data_n = p->data_n; data_n1 = p->data_n1; }
         if (up_fail == DX_UPF_TWICE) { if (best > rx_cap) best = rx_cap; up_fail = DX_UPF_NONE; }
     }
     memset(p, 0, sizeof *p);
@@ -130,6 +134,7 @@ int v34dx_init(v34dx_t *p, const v34dx_cfg *cfg)
     p->up_grace = (uint8_t)grace;
     p->best_db10 = best_db10; p->noisy_fl = noisy_fl; p->far_precoded = far_precoded;
     p->rx_cap = rx_cap; p->up_fail = up_fail; p->was_data = was_data; p->capped = capped;
+    p->data_n = data_n; p->data_n1 = data_n1;
     if (best > 0) p->up_flags = (uint8_t)(((best > 15 ? 15 : best) << 4) | DX_UP_DROPPED);  /* (up_watch: nothing while the rate is up there) */
     if (v34mod_init(&p->mod, cfg->sym_rate, cfg->tx_car_num, cfg->tx_car_den, cfg->tx_preemph,
                     cfg->level, cfg->tx_pwr_red) != 0 || cfg->rx_car_den <= 0) {
@@ -202,6 +207,17 @@ static void set_mp_limits(v34dx_t *p, int measure)
         p->line_n += V34UP_RATE_PLUS;       /* (tools/burst-sweep.sh only: past the rule's rate) */
 #endif
         if (p->rx_cap && p->up_fail != DX_UPF_ONCE && p->line_n > p->rx_cap) p->line_n = p->rx_cap;
+        /* A retrain: the 4-point TRN can read several dB better than the
+         * data that follows it. No higher than what data mode has shown
+         * already; TRN's rate booked as a drop's, for the up-steps, should
+         * the data be better now */
+        if (p->data_n1 && p->line_n > p->data_n1) {
+            int from = p->line_n > top ? top : p->line_n;
+            int most = p->cfg.sym_rate == 2400 ? 9 : p->cfg.sym_rate == 3000 ? 12 : p->cfg.sym_rate == 3200 ? 13 : 14;
+            if (from > most) from = most;       /* (the symbol rate's highest) */
+            if (from > (p->up_flags >> 4)) p->up_flags = (uint8_t)((from << 4) | (p->up_flags & 0x0F) | DX_UP_DROPPED);
+            p->line_n = p->data_n1;
+        }
     }
     nrx = p->line_n;
     if (p->cfg.max_rx_rate && nrx > p->cfg.max_rx_rate / 2400) nrx = p->cfg.max_rx_rate / 2400;
@@ -212,6 +228,27 @@ static void set_mp_limits(v34dx_t *p, int measure)
     if (ntx < low) ntx = low;
     if (p->cfg.answer) { p->mp.max_ca = (uint8_t)nrx; p->mp.max_ac = (uint8_t)ntx; }
     else               { p->mp.max_ac = (uint8_t)nrx; p->mp.max_ca = (uint8_t)ntx; }
+}
+
+/* In data mode, each 8192 samples: the highest rate the error watch would
+ * leave alone on this data (data_n; v34up_rate_n's rule, less its slack).
+ * Only while the data is within the limit of the rate in force, after
+ * DATA_SEEN_MS of it with nothing renegotiated (a bearer's slips raise the
+ * error too, and say nothing of the noise: with 1 s in place of 10, calls
+ * on a bearer slipping each 1 to 2.5 s, the slip watch off, retrained more
+ * and carried 1 to 6 % less), and not where the start-up trained in noise (suptrn.h): what is
+ * wrong there is our receiver's, and a retrain mends it */
+#define DATA_SEEN_MS 10000
+static void data_seen(v34dx_t *p)
+{
+    int32_t mse = v34up_mse_mean(&p->up);
+    int n;
+    if (!p->up.rx_ready || p->in_reneg || p->clearing || p->far_clear || p->t < MS(DATA_SEEN_MS)
+        || mse > p->up.mse_limit || (p->noisy_fl & SUP_NF_ON)) return;
+    n = v34up_rate_n(v34up_snr_db10(mse) + V34UP_SLACK_DB10, p->cfg.sym_rate);
+    if (n < p->rx_rate / 2400) n = p->rx_rate / 2400;
+    p->data_n1 = p->data_n;
+    p->data_n = (uint8_t)(n > 14 ? 14 : n);
 }
 
 static void load_mp(v34dx_t *p)
@@ -831,6 +868,9 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
         /* 11.6.1.2: after the S-to-S-bar transition, our S. If the S-bar was
          * missed the far modem is waiting all the same. */
         if (p->rxmode == RX_SEQ || p->t > MS(T_RENEG_S_MS)) start_reneg_tx(p);
+        break;
+    case DX_DATA:
+        if ((p->now & 8191) == 0) data_seen(p);
         break;
     default:
         break;
