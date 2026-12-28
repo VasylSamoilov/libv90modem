@@ -294,6 +294,10 @@ int  v90mfax_read_caps(v90mfax_caps *c, const unsigned char *fif, int len, int d
 typedef struct v90mfax_enc v90mfax_enc_t;
 v90mfax_enc_t *v90mfax_enc_create(int coding, int width, int yres);
 void v90mfax_enc_destroy(v90mfax_enc_t *e);
+/* the same in the program's own memory, v90mfax_enc_size() octets aligned as
+ * malloc's: V90MFAX_OK or V90MFAX_EINVAL. No _destroy; another init begins anew */
+size_t v90mfax_enc_size(void);
+int  v90mfax_enc_init(v90mfax_enc_t *e, int coding, int width, int yres);
 /* octets written, 0 among them; V90MFAX_ENOMEM: room is too little, nothing done */
 int  v90mfax_enc_row(v90mfax_enc_t *e, const uint8_t *row, uint8_t *out, size_t room);
 int  v90mfax_enc_end(v90mfax_enc_t *e, uint8_t *out, size_t room);     /* the page's end; a new one may follow */

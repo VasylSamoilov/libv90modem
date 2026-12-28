@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+Fax:
+
+- `v90mfax_enc_size` and `v90mfax_enc_init`, the page coder in memory of the
+  program, as the decoder has them since 0.10.5. With both a received page can
+  be coded again without a damaged row in it: programs that show a TIFF file
+  may refuse a whole page for one. See [docs/fax.md](docs/fax.md).
+
 ## 0.10.5 (2026-12-28)
 
 Fewer stops after a caller's retrain, V.90 and x2 calls to servers that we did
