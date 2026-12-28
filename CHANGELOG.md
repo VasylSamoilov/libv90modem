@@ -8,6 +8,19 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.34:
+
+- After a retrain, our receive rate is no higher than what data mode had
+  already shown the line to carry (10 s or more of it undisturbed). It came from the 4-point training signal
+  alone, which can read several dB better than the data does: in a call log
+  21600 bit/s was asked for after each retrain and given up a second later, on
+  a line that held 19200. A renegotiation that restores the rate from before a
+  drop has the same limit. The up-steps go on as before, should the line be
+  better. A call's first start-up, and V.90's upstream, are as they were. Tried
+  in simulation only.
+
 ## 0.10.5 (2026-12-28)
 
 Fewer stops after a caller's retrain, V.90 and x2 calls to servers that we did

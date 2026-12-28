@@ -598,6 +598,57 @@ int main(void)
         CHECK_EQ_I(P.c.stop_note & DX_NOTE_FAR, 0);    /* the caller's own, at the caller */
     }
 
+    /* ---- the rate after the far end's retrain: the data heard worse than
+     * the 4-point signals of training (a caller's log: 21600 from TRN,
+     * given up a second later, each time, on a line that held 19200).
+     * dn: the data's SNR; the first start-up trains at t0 dB, the later ones
+     * at 31 (21600). Up to 0.10.5 each was at 21600 again ---- */
+    {
+        static const struct { const char *what; double t0, dn, dn2; int first, least, most; } rt[] = {
+            { "no drop before it", 28, 23.8, 23.8, 19200, 19200, 19200 },
+            { "after a drop",      31, 23.8, 23.8, 21600, 19200, 19200 },
+            { "a clean line",      31, 31,   31,   21600, 21600, 21600 },
+            { "the line better",   31, 20.5, 40,   21600, 14400, 19200 },
+        };
+        for (k = 0; k < 4; k++) {
+            int r;
+            mkcfg(&a, &c, 4, 1, 1, &CLEAN);
+            pair_init(&a, &c, &CLEAN);
+            for (r = 0; r < 4; r++) {
+                double tr = r ? (rt[k].dn2 > 31 ? rt[k].dn2 : 31) : rt[k].t0, dn = r ? rt[k].dn2 : rt[k].dn;
+                int began;
+                long end;
+                P.line.c.noise_a = 1500.0 / pow(10, tr / 20.0);
+                CHECK_EQ_I(pair_to_data(8000), 1);
+                began = P.a.rx_rate;
+                /* (the third data mode too short to say anything) */
+                end = P.n + (r == 2 ? 8000L : 8000L * (r ? 30 : 45));
+                while (P.n < end && P.a.state < DX_RETRAIN) {
+                    P.line.c.noise_a = 1500.0 / pow(10, (P.c.txsig == DXS_DATA ? dn : tr) / 20.0);
+                    pair_run(8);
+                }
+                printf("  retrain, %s: start-up %d at %.1f dB, %d bit/s, then %d; renegotiations %d\n",
+                       rt[k].what, r, P.a.snr_db10 / 10.0, began, P.a.rx_rate, P.a.n_reneg);
+                CHECK_EQ_I(P.a.state, DX_DATA);
+                if (r == 0) CHECK_EQ_I(began, rt[k].first);
+                else if (r == 1 || k < 3) {
+                    CHECK(began >= rt[k].least && began <= rt[k].most);
+                    if (k < 3) { CHECK_EQ_I(P.a.n_reneg, 0); CHECK_EQ_I(P.a.rate_drops, 0); }
+                }
+                if (k == 3 && r == 1) CHECK(P.a.rx_rate >= 26400);     /* up again */
+                /* the far end stops for its tone */
+                P.line.c.mute_ca = 1; P.line.c.tone_a_hz = 1200; P.line.c.tone_amp = 1500;
+                end = P.n + 8000;
+                while (P.n < end && P.a.state != DX_RETRAIN) pair_run(8);
+                CHECK_EQ_I(P.a.state, DX_RETRAIN); CHECK_EQ_I(P.a.retrain_ours, 0);
+                P.line.c.mute_ca = 0; P.line.c.tone_a_hz = 0;
+                P.c.state = DX_RETRAIN;
+                CHECK_EQ_I(v34dx_init(&P.a, &a), 0); CHECK_EQ_I(v34dx_init(&P.c, &c), 0);
+                bend_init(&P.ua, &P.a, 0x1234567, 0x7654321); bend_init(&P.uc, &P.c, 0x7654321, 0x1234567);
+            }
+        }
+    }
+
     /* ---- cleardown (11.7), both ways ---- */
     for (k = 0; k < 2; k++) {
         v34dx_t *me = k ? &P.c : &P.a, *far = k ? &P.a : &P.c;
