@@ -2321,6 +2321,63 @@ static void test_v34_precoding(void)
     v90m_destroy(o);
 }
 
+/* v90m_set_v34_symbol_rates: its arguments and states in both roles, what
+ * our INFO0 then says to a caller (Table 14 bits 12 and 13), and a reset */
+static void test_v34_symbol_rates(void)
+{
+    static const unsigned ON[4] = { 0, V90M_V34_SR_2743, V90M_V34_SR_2800, V90M_V34_SR_2743 | V90M_V34_SR_2800 };
+    static v34peer_t p;
+    v34peer_cfg pc;
+    v90m_cfg c;
+    v90m_t *m;
+    int err;
+    long n;
+    int k, role;
+    for (role = 0; role < 2; role++) {
+        v90m_cfg_default(&c);
+        c.getbit = ones_get; c.putbit = bits_put; c.role = role ? V90M_ROLE_ORIGINATE : V90M_ROLE_ANSWER;
+        c.modulations = V90M_MOD_V22 | V90M_MOD_V34;
+        m = v90m_create(&c, &err);
+        CHECK(m != NULL);
+        if (!m) return;
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(NULL, 0), V90M_EINVAL);
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, 4), V90M_EINVAL);
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, V90M_V34_SR_2743), V90M_OK);
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, 0), V90M_OK);
+        { int16_t x = 0, y; for (n = 0; n < 1600; n++) v90m_process_linear(m, &x, &y, 1); }
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, 0), V90M_ESTATE);
+        CHECK_EQ_I(v90m_reset(m, &c), V90M_OK);
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, 0), V90M_OK);
+        c.modulations = V90M_MOD_V22;
+        CHECK_EQ_I(v90m_reset(m, &c), V90M_OK);
+        CHECK_EQ_I(v90m_set_v34_symbol_rates(m, 0), V90M_EINVAL);
+        v90m_destroy(m);
+    }
+    v90m_cfg_default(&c);
+    c.getbit = ones_get; c.putbit = bits_put;
+    m = v90m_create(&c, &err);
+    CHECK(m != NULL);
+    if (!m) return;
+    for (k = 0; k < 5; k++) {               /* the last: a reset alone, both off again */
+        int16_t rx = 0, tx;
+        unsigned on = k < 4 ? ON[k] : 0;
+        CHECK_EQ_I(v90m_reset(m, &c), V90M_OK);
+        if (k < 4) CHECK_EQ_I(v90m_set_v34_symbol_rates(m, on), V90M_OK);
+        v34peer_default(&pc, 3000);
+        pc.dx.getbit = ones_get; pc.dx.putbit = bits_put;
+        v34peer_init(&p, &pc);
+        for (n = 0; n < 8000L * 15 && p.state != VP_TRAINING; n++) {
+            v90m_process_linear(m, &rx, &tx, 1);
+            rx = v34peer_tick(&p, tx);
+        }
+        CHECK_EQ_I(p.state, VP_TRAINING);
+        CHECK_EQ_I(p.p2.info0a.sr2743, (on & V90M_V34_SR_2743) != 0);
+        CHECK_EQ_I(p.p2.info0a.sr2800, (on & V90M_V34_SR_2800) != 0);
+        CHECK_EQ_I(p.p2.info0a.sr3429, 1);
+    }
+    v90m_destroy(m);
+}
+
 static void test_end_codes(void)
 {
     static const struct { unsigned mods; const char *what; } lost[] = {
@@ -3074,6 +3131,7 @@ int main(void)
     test_v34_early_reneg(0);
     test_v34_early_reneg(1);
     test_v34_precoding();
+    test_v34_symbol_rates();
     test_end_codes();
     test_callbacks();
     test_destroy_calling();

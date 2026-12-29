@@ -44,7 +44,7 @@ typedef void (*v34dx_putbit_fn)(void *user, int bit);
 
 typedef struct {
     int answer;             /* 1 answer modem, 0 call modem */
-    int sym_rate;           /* 2400, 3000 or 3200, both directions */
+    int sym_rate;           /* 2400, 2743, 2800, 3000, 3200 or 3429, both directions */
     int tx_car_num, tx_car_den;     /* our carrier (the far receiver's choice) */
     int rx_car_num, rx_car_den;     /* the far transmitter's carrier (our choice) */
     int tx_preemph;         /* pre-emphasis filter index the far receiver asked, 0..10 */

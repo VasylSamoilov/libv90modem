@@ -709,6 +709,9 @@ define V90M_V90_ANALOG 1
 define V90M_V90_DIGITAL 2
 define V90M_HAS_HST_16800 1
 define V90M_HAS_V34_PRECODING 1
+define V90M_HAS_V34_SYMBOL_RATES 1
+define V90M_V34_SR_2743 1
+define V90M_V34_SR_2800 2
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
 define V90M_V8_V32 8
@@ -865,6 +868,7 @@ func v90m_set_hst_16800
 func v90m_set_legacy
 func v90m_set_v32_uncoded
 func v90m_set_v34_precoding
+func v90m_set_v34_symbol_rates
 func v90m_set_v90_sides
 func v90m_spec_attach
 func v90m_spec_freeze

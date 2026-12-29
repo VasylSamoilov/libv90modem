@@ -331,21 +331,34 @@ int main(void)
     CHECK_EQ_I(r.c.state, P2L_DONE); CHECK_EQ_I(r.a.state, P2N_DONE);
     CHECK_EQ_I(r.a.info0c.sr3429, 1); CHECK_EQ_I(r.a.info0c.allow3429, 1); CHECK_EQ_I(r.c.info0a.sr3429, 1);
     CHECK_EQ_I(r.a.info0c.sr2743, 0); CHECK_EQ_I(r.a.info0c.sr2800, 0); CHECK_EQ_I(r.a.info0c.max_sr_diff, 0);
+    CHECK_EQ_I(r.a.info1c.sr[1].max_rate, 0); CHECK_EQ_I(r.a.info1c.sr[2].max_rate, 0);
     CHECK(r.a.info1c.sr[5].max_rate >= 13 && r.a.info1c.sr[5].max_rate <= 14);
     CHECK_EQ_I(r.a.info1c.sr[5].hi_carrier, 0);
     CHECK(r.a.info1c.sr[5].max_rate > r.a.info1c.sr[4].max_rate);
     CHECK_EQ_I(r.c.sym_rate, 3429); CHECK_EQ_I(r.a.sym_rate, 3429); CHECK_EQ_I(r.c.sym_idx, 5);
     CHECK_EQ_I(r.c.info1a.up_sr, 5); CHECK_EQ_I(r.c.info1a.down_sr, 5);
     CHECK_EQ_I(r.c.tx_hi_carrier, 0); CHECK_EQ_I(r.c.rx_hi_carrier, 0);
+    /* 2743 and 2800 on at both ends: INFO0c says them, INFO1c projects
+     * Table 8's highest rate for them, 26400, and 3429 is still taken */
+    ac.sr_mask = cc.sr_mask = P2N_SR_DEFAULT | P2N_SR_27XX;
+    run(&s, &r, &ac, &cc);
+    CHECK_EQ_I(r.c.state, P2L_DONE); CHECK_EQ_I(r.a.state, P2N_DONE);
+    CHECK_EQ_I(r.a.info0c.sr2743, 1); CHECK_EQ_I(r.a.info0c.sr2800, 1);
+    CHECK_EQ_I(r.c.info0a.sr2743, 1); CHECK_EQ_I(r.c.info0a.sr2800, 1);
+    CHECK_EQ_I(r.a.info1c.sr[1].max_rate, 11); CHECK_EQ_I(r.a.info1c.sr[2].max_rate, 11);
+    CHECK_EQ_I(r.c.sym_rate, 3429); CHECK_EQ_I(r.a.sym_rate, 3429);
+    cc.sr_mask = 0;
     /* an answerer without it (the opt-out's mask): INFO1c projects nothing for 3429, 3200 */
     ac.sr_mask = SR_OLD;
     run(&s, &r, &ac, &cc);
     CHECK_EQ_I(r.c.state, P2L_DONE); CHECK_EQ_I(r.c.info0a.sr3429, 0); CHECK_EQ_I(r.a.info0c.sr3429, 1);
     CHECK_EQ_I(r.a.info1c.sr[5].max_rate, 0); CHECK_EQ_I(r.c.sym_rate, 3200);
     /* K56flex agreed (k56_off): our INFO0c without it, as before */
-    ac.sr_mask = 0; cc.k56_off = 1;
+    ac.sr_mask = cc.sr_mask = P2N_SR_DEFAULT | P2N_SR_27XX; cc.k56_off = 1;
     run(&s, &r, &ac, &cc);
     CHECK_EQ_I(r.a.info0c.sr3429, 0); CHECK_EQ_I(r.a.info0c.allow3429, 0); CHECK_EQ_I(r.a.info1c.sr[5].max_rate, 0);
+    CHECK_EQ_I(r.a.info0c.sr2743, 0); CHECK_EQ_I(r.a.info0c.sr2800, 0);
+    CHECK_EQ_I(r.a.info1c.sr[1].max_rate, 0); CHECK_EQ_I(r.a.info1c.sr[2].max_rate, 0);
     CHECK_EQ_I(r.a.sym_rate, 3200);
     ans_cfg(&ac); call_cfg(&cc);
 

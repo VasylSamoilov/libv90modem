@@ -1,7 +1,8 @@
 /* The primary channel of V.34's half-duplex mode: phase 3's training
  * (12.3), then blocks of data, each behind its own S, S-bar, PP and B1
  * (12.5). The signal is V.34's own, so the modulator, receiver, encoder and
- * decoder are the library's; here is a receiver that is left and taken up again block by block:
+ * decoder are the library's; here is a receiver that is left and taken up
+ * again block by block:
  * the taps, level and clock rate found at the end of a training are kept,
  * and every block starts from them, whatever the one before ended in. */
 #include <string.h>

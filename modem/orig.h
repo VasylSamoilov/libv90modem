@@ -255,6 +255,7 @@ typedef struct {
                                 64-bit hosts) */
     uint8_t       hst_opts;  /* (0.9.0, #66) ORIG_HST_OPT_*: HST's options, as the answerer's
                                 (the same padding: no size change) */
+    uint8_t       v34_sr_on; /* P2N_SR_2743, P2N_SR_2800: V.34 offers that symbol rate too */
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;

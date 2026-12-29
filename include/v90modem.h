@@ -997,6 +997,24 @@ typedef enum {
     V90M_V34_PRECODING_28800
 } v90m_v34_precoding;
 int      v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode);
+
+/* V.34's optional symbol rates 2743 and 2800 (V.34 Table 1; 4800 to 26400
+ * bit/s, Table 8), either role, before the first sample. Both are off as
+ * created and after a reset: our INFO0 does not say them, nothing is
+ * projected for them and they are not taken. on, bits of V90M_V34_SR_*,
+ * offers those it names: our INFO0 says so (Table 14 bits 12 and 13), and
+ * Phase 2 takes one where the far modem has it too and the line probing
+ * projects more for it than for 2400, 3000, 3200 and 3429; 0 offers neither.
+ * V.90's and V.92's V.34 upstream (3000, 3200, 3429) and x2's and K56flex's
+ * (3200) are never at these rates. Calling after a K56flex agreement our
+ * INFO0 says neither; with x2 offered it says those that are on.
+ * V90M_OK; V90M_EINVAL for NULL, other bits, or without V90M_MOD_V34;
+ * V90M_ESTATE after start-up. Answering at 2800 was tried with one real
+ * modem; 2743, and calling at either, in simulation only. */
+#define V90M_HAS_V34_SYMBOL_RATES 1
+#define V90M_V34_SR_2743 0x1u
+#define V90M_V34_SR_2800 0x2u
+int      v90m_set_v34_symbol_rates(v90m_t *m, unsigned on);
 void     v90m_destroy(v90m_t *m);           /* NULL is fine; from a callback: see the top */
 
 /* The line: n received samples in, n samples to send out. Any n, 1
@@ -2214,7 +2232,7 @@ typedef struct {
     /* the data mode's symbols a second, in force or last reached (as
      * state.tx_bps; set at data mode, held through a retrain until data
      * mode is back): a V.34 direction 2400, 2743, 2800, 3000, 3200 or 3429
-     * (V.34 Table 1; this modem uses 2400, 3000, 3200, 3429), a PCM
+     * (V.34 Table 1), a PCM
      * direction (V.90, V.92, x2 or K56flex) 8000; 0 before data mode and
      * in every other modulation (V.32bis, V.22bis, V.21, V.23, HST). tx is
      * what we send, rx what we receive: answering V.90, x2 or K56flex tx

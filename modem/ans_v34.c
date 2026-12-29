@@ -16,7 +16,7 @@ void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
     c->x2 = v8ans_x2(&a->v8) ? (a->p2cfg.alaw ? 2 : 1) : 0;
     /* 3429 (0.8.0 F19) by default, x2 offered or not (0.8.2: p2ans), not
      * with ANS_MODE_V34_NO_3429 */
-    c->sr_mask = (a->cfg.modes & ANS_MODE_V34_NO_3429) ? P2N_SR_2400 | P2N_SR_3000 | P2N_SR_3200 : 0;
+    c->sr_mask = (P2N_SR_DEFAULT | a->cfg.v34_sr_on) & ~((a->cfg.modes & ANS_MODE_V34_NO_3429) ? P2N_SR_3429 : 0);
     c->k56 = (uint8_t)(ANS_K56_AGREED_OF(a) ? (a->p2cfg.alaw ? 2 : 1) : 0);     /* 2: A-law (spec K7) */
     c->tx_cap = (a->cfg.modes & ANS_MODE_V34_TX_CAP) != 0;
     c->precode = a->cfg.v34_precode;

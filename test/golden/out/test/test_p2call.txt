@@ -23,4 +23,4 @@
   clock from a tone at 1050 Hz, ci/cr -1/476: 4076/256 ppm
   clock at the limit (ci/cr 140): -256000/256 ppm
   clock at the limit, one past (ci/cr 140 + 1/x): -256000/256 ppm
-p2call: 324 checks, 0 failures
+p2call: 340 checks, 0 failures

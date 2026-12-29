@@ -25,6 +25,10 @@ static void hh(hh_t *h, int16_t s, int from)
     if (h->on) h->after = (h->after ^ (uint16_t)s) * 16777619u;
 }
 
+/* 1: `after` begins at the end of the sender's Phase 2, not of its INFO0
+ * state */
+static int hh_from_training;
+
 /* ---------------- the answering side: V.8, then v34ans ---------------- */
 typedef struct { v8ans_t v8; v34ans_t m; v34ans_cfg cfg; int phase; } ans_t;
 static ans_t A; static v34peer_t C; static line34_t L; static bend_t UA, UC; static hh_t HA, HC;
@@ -64,10 +68,16 @@ static int16_t a_tick(void *u, int16_t rx)
     } else if (a->phase == 1) {
         tx = v34ans_tick(&a->m, rx);
     }
-    hh(&HA, tx, a->phase == 1 && a->m.p2.state != P2N_INFO0);
+    hh(&HA, tx, a->phase == 1 && (hh_from_training ? a->m.state != V34A_PHASE2 : a->m.p2.state != P2N_INFO0));
     return tx;
 }
-static int16_t c_tick(void *u, int16_t rx) { int16_t t = v34peer_tick((v34peer_t *)u, rx); hh(&HC, t, 0); return t; }
+static int16_t c_tick(void *u, int16_t rx)
+{
+    v34peer_t *c = (v34peer_t *)u;
+    int16_t t = v34peer_tick(c, rx);
+    hh(&HC, t, hh_from_training && c->state > VP_PHASE2);
+    return t;
+}
 
 static void ans_start(const line34_cfg *lc, v34ans_cfg *ac, v34peer_cfg *pc)
 {
@@ -85,13 +95,11 @@ static void ans_start(const line34_cfg *lc, v34ans_cfg *ac, v34peer_cfg *pc)
     hh_init(&HA); hh_init(&HC);
 }
 
-/* force_n > 0: both ends' MPs ask force_n x 2400 for what they receive,
- * set as the MPs are made at the end of Phase 4's TRN (v34dx's
- * set_mp_limits, between the measure and the MP's first bit), where TRN's
- * rule (its 3 dB in hand) gives less: through G.711 at this level it stops
- * at 28800 or 31200, so that 31200 and 33600 are carried through the codec
- * all the same (the engines and the line under test there, not the rule).
- * past: how many MPs the rule alone would have left lower */
+/* force_n > 0: both ends' MPs ask at least force_n x 2400 bit/s for what
+ * they receive, also where the error measured on Phase 4's TRN allows less.
+ * It is set between v34dx's set_mp_limits and the first bit of the MP, so
+ * that a test can carry a chosen rate over its line.
+ * past: how many MPs asked less before they were raised */
 static int force_n, past;
 static void top_mp(v34dx_t *d)
 {
@@ -143,17 +151,20 @@ static answer_t AA; static orig_t O; static bend_t U2a, U2o; static hh_t H2a, H2
 static int16_t aa_tick(void *u, int16_t rx)
 {
     int16_t t = answer_tick((answer_t *)u, rx);
-    hh(&H2a, t, AA.phase == ANS_V34 && AA.v34.state == V34A_PHASE2 && AA.v34.p2.state != P2N_INFO0);
+    hh(&H2a, t, AA.phase == ANS_V34 && (hh_from_training ? AA.v34.state != V34A_PHASE2
+                                        : AA.v34.state == V34A_PHASE2 && AA.v34.p2.state != P2N_INFO0));
     return t;
 }
 static int16_t o_tick(void *u, int16_t rx)
 {
     int16_t t = orig_tick((orig_t *)u, rx);
-    hh(&H2o, t, O.phase == ORIG_V34 && O.e.v34.p2.state != P2L_INFO0);
+    hh(&H2o, t, O.phase == ORIG_V34 && (hh_from_training ? O.e.v34.state != V34O_PHASE2 : O.e.v34.p2.state != P2L_INFO0));
     return t;
 }
 
 #define MODES (V8_MOD_V34 | V8_MOD_V32 | V8_MOD_V22 | V8_MOD_V21)
+/* P2N_SR_2743, P2N_SR_2800: offered too by the answerer, by the caller */
+static uint8_t a_sr_on, o_sr_on;
 
 static void orig_start(const line34_cfg *lc, int law, int o_law, unsigned a_modes, unsigned o_opts, int max_bps)
 {
@@ -162,12 +173,14 @@ static void orig_start(const line34_cfg *lc, int law, int o_law, unsigned a_mode
     bend_init(&U2a, &AA.v34.dx, 0xACE1, 0xBEEF1); bend_init(&U2o, &O.e.v34.dx, 0xBEEF1, 0xACE1);
     memset(&ac, 0, sizeof ac);
     ac.level = 3000; ac.modes = MODES | a_modes; ac.getbit = bend_get; ac.putbit = bend_put; ac.user = &U2a;
+    ac.v34_sr_on = a_sr_on;
     answer_init(&AA, &ac);
     if (law == 2) { p2d_cfg pc = AA.p2cfg; pc.alaw = 1; answer_v90_cfg(&AA, &pc); }
     answer_v90_line(&AA, lc->io_delay, max_bps, max_bps);
     memset(&oc, 0, sizeof oc);
     oc.level = 3000; oc.modes = MODES; oc.getbit = bend_get; oc.putbit = bend_put; oc.user = &U2o;
     oc.law = o_law; oc.opts = o_opts; oc.max_tx_bps = oc.max_rx_bps = max_bps;
+    oc.v34_sr_on = o_sr_on;
     orig_init(&O, &oc);
     line34_init(&L, lc);
     hh_init(&H2a); hh_init(&H2o);

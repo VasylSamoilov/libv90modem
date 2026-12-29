@@ -67,4 +67,5 @@ bounded_waits:
 info0a_3429:
   x2 call: A 267e2a59 after c1f647f5, O 53c5d674; frames caller 1008 good 0 bad, answerer 954 good 0 bad; 32000 down / 28800 up, INFO0a with 3429
   x2 call (opt-out): A cfe8dfd7 after c1f647f5, O 53c5d674; frames caller 1008 good 0 bad, answerer 954 good 0 bad; 32000 down / 28800 up, INFO0a without 3429
-test_orig_x2: 233 checks, 0 failures
+  x2 call (2743 and 2800 on): A e9874ce7 after c1f647f5, O 3fefdefd; frames caller 1008 good 0 bad, answerer 954 good 0 bad; 32000 down / 28800 up, INFO0a with 3429
+test_orig_x2: 247 checks, 0 failures

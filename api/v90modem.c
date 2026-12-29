@@ -19,6 +19,7 @@
 #include "../modem/qc.h"
 #include "../modem/ans_scheme.h"
 #include "../modem/sup34.h"
+#include "../modem/v34sr.h"
 #include "../v90/v90_pcm.h"
 
 /* the public numbers are the internal ones (checked at compile time) */
@@ -560,6 +561,16 @@ int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)
     if (mode != V90M_V34_PRECODING_ON && mode != V90M_V34_PRECODING_OFF && mode != V90M_V34_PRECODING_28800) return V90M_EINVAL;
     if (m->busy || (m->u.a.phase != ANS_V8 && m->u.a.phase != ANS_V8BIS) || m->u.a.ev.now) return V90M_ESTATE;
     m->u.a.cfg.v34_precode = (uint8_t)mode;
+    return V90M_OK;
+}
+
+int v90m_set_v34_symbol_rates(v90m_t *m, unsigned on)
+{
+    uint8_t mask = (uint8_t)((on & V90M_V34_SR_2743 ? P2N_SR_2743 : 0) | (on & V90M_V34_SR_2800 ? P2N_SR_2800 : 0));
+    if (!m || (on & ~(V90M_V34_SR_2743 | V90M_V34_SR_2800)) || !(m->cfg.modulations & V90M_MOD_V34)) return V90M_EINVAL;
+    if (m->busy || (ENGINE_ORIG(m) ? m->u.o.ev.now : m->u.a.ev.now)) return V90M_ESTATE;
+    if (ENGINE_ORIG(m)) m->u.o.cfg.v34_sr_on = mask;
+    else m->u.a.cfg.v34_sr_on = mask;
     return V90M_OK;
 }
 
@@ -2393,8 +2404,7 @@ static void coding_none(v90m_coding *c)
 
 static void coding_of(const v34_params_t *p, int sym_rate, int num, int den, v90m_coding *c)
 {
-    /* 3429 stands for 24000 / 7 symbols a second */
-    int64_t n = (int64_t)10 * num * (sym_rate == 3429 ? 24000 : sym_rate), d = (int64_t)den * (sym_rate == 3429 ? 7 : 1);
+    int64_t n = (int64_t)10 * num * v34sr_num(sym_rate), d = (int64_t)den * v34sr_den(sym_rate);
     c->carrier_hz10 = (int32_t)((2 * n + d) / (2 * d));
     c->trellis = p->nstates;
     c->nonlinear = p->cfg.nonlinear != 0;

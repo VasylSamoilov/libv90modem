@@ -45,8 +45,8 @@ typedef struct {
     int level;          /* nominal transmit power: RMS in 16-bit sample units */
     int io_delay;       /* round-trip delay of our own sample path to the line terminals
                            and back, samples (a driver's buffering) */
-    int sr_mask;        /* symbol rates INFO1c may offer (P2N_SR_*); 0 = V.34 P2N_SR_DEFAULT (3429
-                           too, 0.8.0 F19, and INFO0c then says so); V.90 3000, 3200 and
+    int sr_mask;        /* symbol rates INFO1c may offer (P2N_SR_*); 0 = V.34 P2N_SR_DEFAULT
+                           (INFO0c says so); V.90 3000, 3200 and
                            3429 (0.9.0; INFO0a's bits 14 and 19 then say so) */
     int max_rate;       /* ceiling for the projected answer -> call rate, bit/s; 0 = none */
     /* V.90 (p2call_init_v90) only */
@@ -127,8 +127,8 @@ typedef struct {
                                        four empty bins, spread over 4 kHz: distortion, 0.1 dB */
     int          band_snr[6];       /* projected SNR per symbol rate index, as INFO1c asks, 0.1 dB */
     /* ---- the outcome, valid in P2L_DONE ---- */
-    int          sym_idx;           /* symbol rate index for both directions: 0, 3, 4 or 5 */
-    int          sym_rate;          /* 2400, 3000, 3200 or 3429 */
+    int          sym_idx;           /* symbol rate index for both directions: 0..5 */
+    int          sym_rate;          /* 2400, 2743, 2800, 3000, 3200 or 3429 */
     int          tx_hi_carrier;     /* call -> answer: INFO1a bit 25 */
     int          tx_preemph;        /* INFO1a bits 26:29, 0..10 */
     int          tx_pwr_red;        /* INFO1a bits 12:14, dB */

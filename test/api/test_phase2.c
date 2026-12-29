@@ -137,6 +137,8 @@ static void v90(void)
     CHECK_EQ_I(ph.ours.up3429, 1); CHECK_EQ_I(ph.ours.sr3429, 1); CHECK_EQ_I(ph.ours.allow3429, 1);
     CHECK_EQ_I(ph.ours.c1664, 1);
     CHECK_EQ_I(ph.peer.sr3429, 1); CHECK_EQ_I(ph.peer.allow3429, 1); CHECK_EQ_I(ph.peer.c1664, 1);
+    /* bits 12 and 13: V.90's upstream is not at 2743 or 2800 */
+    CHECK_EQ_I(ph.ours.sr2743, 0); CHECK_EQ_I(ph.ours.sr2800, 0); CHECK_EQ_I(ph.peer.sr2743, 0); CHECK_EQ_I(ph.peer.sr2800, 0);
     /* INFO1d: what the projection makes again of the probing kept */
     memset(&again, 0, sizeof again);
     p2d_project(&d->cfg, &d->info0a, d->snr, d->rx_level, &again);
