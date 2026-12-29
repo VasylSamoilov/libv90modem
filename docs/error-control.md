@@ -46,6 +46,8 @@ One endpoint on the bit pump of a connected modem:
 ```
 getbit  -> v90m_ec_tx_bit(ec)          every bit the modem sends
 putbit  -> v90m_ec_rx_bit(ec, bit)     every bit the modem receives
+getbits -> v90m_ec_tx_bits(ec, n)      V.34's bits by groups instead, where
+putbits -> v90m_ec_rx_bits(ec, w, n)   v90m_set_bit_groups has set them
 every ms   v90m_ec_tick_modem(ec, m, ms)
                                        timers (T400, T401, T403; MNP's T401, T402, T404)
 octets     v90m_ec_write / v90m_ec_read
