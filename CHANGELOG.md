@@ -337,6 +337,11 @@ V.90 and V.92, answering:
   for the difference. A component at 4000 Hz at the start of B1u is measured on
   its known symbols; the receiver had to find it from decisions that it made
   wrong. A caller off the network's clock is refused as before.
+- Fixed: V.92 answering, on a codec with linear samples: the followers of the
+  baseline and of the component at 4000 Hz (0.10.4) could settle together with
+  every other symbol read one point off, for 0.5 to 2 s on a clean line. The
+  blocks received meanwhile were dropped. The receiver now leaves that state
+  within some 10 ms. Checked on 14 recorded calls of a CX93001.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own

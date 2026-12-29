@@ -286,9 +286,12 @@ typedef struct {
     int32_t    bh_err, bh_slow;     /* base_held: mean error, Q10; slow mean of base_q4, Q11 */
     int32_t    lv_sum, lv_last;     /* level_check, LV_BLK symbols: their sum, the mean of the block before */
     int16_t    bh_n, bh_held;       /* symbols the slow mean has had, symbols the baseline has been held */
-    int16_t    sk_n, lv_n;          /* symbols so far in each block */
+    uint8_t    sk_n;                /* symbols so far in the block (to SKEW_BLK / 2) */
+    int8_t     apart;               /* looks in a row that found both followers off, < 0: the baseline downwards (every_other_off) */
+    int16_t    lv_n;                /* symbols so far in the block */
     int32_t    ec_inv;              /* ec_track_inv(), made as ec_at comes round to 0 */
     uint8_t    ec_at, turn;         /* the canceller's taps ec_track() moves next; whose turn it is (lin_symbol) */
+    int16_t    alt_slow;            /* slow level of alt_q4 (every_other_off), Q2 */
 } v92d_follow_t;
 
 typedef struct {

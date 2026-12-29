@@ -380,7 +380,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     refit_end(p);
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->fo.alt_q4 = 0; p->up_scale = 0;
-    p->fo.lv_n = 0; p->fo.lv_sum = p->fo.lv_last = 0;
+    p->fo.lv_n = 0; p->fo.lv_sum = p->fo.lv_last = 0; p->fo.apart = 0;
     p->fo.bh_n = p->fo.bh_held = 0; p->fo.bh_err = p->fo.bh_slow = 0;
     p->up_equalized = 0; p->eq.up_skew = 0;
     p->settle = 0;
@@ -1211,8 +1211,9 @@ static int32_t base_step(const v92d_t *p, int32_t e, int32_t tent, v92_row_t r, 
 
 /* A component at 4000 Hz adds to one symbol what it takes from the next. Its
  * size drifts as the baseline does. With linear samples it is followed too,
- * by 1/8 of each error, up to 3/8 of the spacing: at half a spacing it could
- * settle with every other symbol one point off. */
+ * by 1/8 of each error, up to 3/8 of the spacing. The limit does not keep it
+ * from settling with every other symbol one point off: every_other_off sees
+ * to that. */
 static int32_t alt_part(const v92d_t *p, int32_t k) { return (k & 1 ? -p->fo.alt_q4 : p->fo.alt_q4) >> 4; }
 
 /* k: the symbol's sample, e: its error, h: half the spacing */
@@ -1258,6 +1259,30 @@ static int base_held(v92d_t *p, int32_t e, int32_t h)
     return 0;
 }
 
+/* Leaves the state with every other symbol read one point off: the baseline is
+ * then half a spacing off and the component at 4000 Hz as much, or at its limit.
+ * Looks every 32 symbols: the baseline more than 5/8 of h (half the spacing)
+ * from its slow level, the component more than 3/8 of h from its own. After
+ * APART_LOOKS such looks in a row, the baseline on the same side, it goes back
+ * by h and the component to its slow level, which moves by a quarter of a unit
+ * a look. Called after base_held, which sets bh_slow; data mode only. */
+#define APART_LOOKS 3
+static void every_other_off(v92d_t *p, int32_t h)
+{
+    v92d_follow_t *f = &p->fo;
+    int32_t a, b;
+    if (p->data_k & 31) return;
+    a = f->alt_q4 - f->alt_slow * 4; b = p->base_q4 - f->bh_slow / 2048;
+    f->alt_slow = (int16_t)(f->alt_slow + (a > 0) - (a < 0));
+    if ((a <= h * 6 && a >= -h * 6) || (b <= h * 10 && b >= -h * 10)) { f->apart = 0; return; }
+    if (b > 0) f->apart = (int8_t)(f->apart > 0 ? f->apart + 1 : 1);
+    else f->apart = (int8_t)(f->apart < 0 ? f->apart - 1 : -1);
+    if (f->apart < APART_LOOKS && f->apart > -APART_LOOKS) return;
+    f->apart = 0;
+    p->base_q4 -= b > 0 ? h * 16 : -h * 16;
+    f->alt_q4 = f->alt_slow * 4;
+}
+
 /* The baseline follower takes its own decisions for right. After a burst of
  * wrong ones it can come to rest a whole number of spacings off: every symbol
  * is then on a point, the error is small, and all bits are wrong. The caller's
@@ -1292,7 +1317,9 @@ static V90M_NOINLINE void lin_symbol(v92d_t *p, int32_t y, int32_t e, int32_t h,
     int32_t c = !h ? e : e > h ? h : e < -h ? -h : e;
     if (!p->up_equalized) {
         if (!data || !base_held(p, e, h)) p->base_q4 += c * 2;
+        if (data && p->fo.bh_n == 1) p->fo.alt_slow = (int16_t)(p->fo.alt_q4 / 4);
         alt_step(p, p->data_k - 1, e, h);
+        if (data && h) every_other_off(p, h);
     }
     if (!data) return;
     if (c == e && (h || !e)) {      /* one of the two a symbol: they are the dear ones */

@@ -19,6 +19,7 @@
  *   and the two bench settings of answer_cfg: rx_linear reaches the V.92
  *   design, max_tx_code reaches INFO0d. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "test.h"
 #include "../modem/answer.h"
@@ -194,6 +195,41 @@ static res_t upset_call(int ms, int rms, int off, int from)
         atx = a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
     }
     r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 7L * A.rx_bitrate;
+    r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
+    return r;
+}
+
+/* a V.92 call in data mode with a component at 4000 Hz on the line, alt
+ * spacings of the points large, which grows from nothing in the first second.
+ * 2 s in, with side 1 or -1, the receiver is put where it reads every other
+ * symbol one point off: the baseline moved by half a spacing, the followed
+ * component by as much as its limit lets it. The call then goes on for 10 s.
+ * bad: the wrong bits from 0.1 s after that on, or without a side after 1 s.
+ * Where the limit leaves less than 3/8 of half a spacing of the component's
+ * move, every symbol can end one point off, which level_check takes up to
+ * 0.8 s to put right: from 1 s after it on */
+static res_t every_other_call(double alt, int base_side, int alt_side)
+{
+    res_t r = pcm_call(1, 1, 0);
+    v92d_t *p = &A.u.v92;
+    int32_t gap = p->cpd.map.pt[0][1] - p->cpd.map.pt[0][0], most = gap / 2 * 12;
+    uint8_t atx = last_tx;
+    long t, from = 8000;
+    for (t = 0; t < 8000L * 12; t++) {
+        double a = alt * gap * (t < 8000 ? (double)t / 8000 : 1);
+        int32_t in = v92call_tick_lin(&C, atx) + (int32_t)lround(t & 1 ? -a : a);
+        if (t == 16000 && base_side) {
+            int32_t was = p->fo.alt_q4;
+            p->base_q4 += base_side * gap * 8;
+            p->fo.alt_q4 += alt_side * gap * 8;
+            if (p->fo.alt_q4 > most) p->fo.alt_q4 = most;
+            if (p->fo.alt_q4 < -most) p->fo.alt_q4 = -most;
+            from = t + (labs((long)(p->fo.alt_q4 - was)) > gap * 3 ? 800 : 8000);
+        }
+        if (t == from) UA.n = UA.bad = 0;
+        atx = a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
+    }
+    r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 9L * A.rx_bitrate;
     r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
     return r;
 }
@@ -452,6 +488,22 @@ int main(void)
             l = upset_call(d[i].ms, d[i].rms, d[i].off, d[i].from);
             printf("  %d ms of noise of RMS %d, baseline %+d spacings: modulation %d, retrains %ld, %d bit/s up, %ld bad bits after %d ms\n",
                    d[i].ms, d[i].rms, d[i].off, A.modulation, (long)A.retrains, l.up, l.bad, d[i].from);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
+        }
+    }
+
+    /* (g) a component at 4000 Hz is followed up to the limit of 3/8 of the
+     * spacing, and the receiver leaves the state in which it reads every
+     * other symbol one point off */
+    {
+        static const double alt[] = { 0, 0.125, -0.125, 0.25, -0.25, 0.375, -0.375, 0.42, -0.42 };
+        unsigned i;
+        int k;
+        for (i = 0; i < sizeof alt / sizeof alt[0]; i++) for (k = 0; k < 5; k++) {
+            int b = k == 0 ? 0 : k <= 2 ? 1 : -1, a = k == 0 ? 0 : k & 1 ? 1 : -1;
+            l = every_other_call(alt[i], b, a);
+            printf("  4000 Hz of %+.3f spacings, baseline %+d half, followed part %+d half: retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
+                   alt[i], b, a, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
         }
     }
