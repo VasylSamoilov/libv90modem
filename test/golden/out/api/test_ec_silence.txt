@@ -18,10 +18,10 @@ ec_silence: the far end answers no poll, its line good
 V.34, noise that stays, in what the answerer hears
   36 dB: 33600 to 33600 bit/s, renegotiations 0, retrains 0, of them for error control 0, link kept, 310736 octets, 0 wrong
   34 dB: 33600 to 33600 bit/s, renegotiations 0, retrains 0, of them for error control 0, link kept, 245090 octets, 0 wrong
-  32 dB: 33600 to 26400 bit/s, renegotiations 5, retrains 0, of them for error control 0, link kept, 247382 octets, 0 wrong
-  30 dB: 33600 to 26400 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 259232 octets, 0 wrong
-  28 dB: 33600 to 24000 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 248527 octets, 0 wrong
-  26 dB: 33600 to 21600 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 242276 octets, 0 wrong
+  32 dB: 33600 to 28800 bit/s, renegotiations 5, retrains 0, of them for error control 0, link kept, 255663 octets, 0 wrong
+  30 dB: 33600 to 26400 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 263432 octets, 0 wrong
+  28 dB: 33600 to 24000 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 252861 octets, 0 wrong
+  26 dB: 33600 to 21600 bit/s, renegotiations 1, retrains 0, of them for error control 0, link kept, 248906 octets, 0 wrong
 V.34, the caller hears some of the time, and its host asks for a retrain as well
   -400 ms from ours: retrains 1, of them for error control 0, link kept, 223035 octets, 0 wrong
   -100 ms from ours: retrains 1, of them for error control 1, link kept, 222270 octets, 0 wrong
@@ -29,4 +29,4 @@ V.34, the caller hears some of the time, and its host asks for a retrain as well
    +40 ms from ours: retrains 1, of them for error control 1, link kept, 222142 octets, 0 wrong
   +100 ms from ours: retrains 1, of them for error control 2, link kept, 221761 octets, 0 wrong
   +400 ms from ours: retrains 1, of them for error control 2, link kept, 221761 octets, 0 wrong
-test_ec_silence: 346456 checks, 0 failures
+test_ec_silence: 346454 checks, 0 failures

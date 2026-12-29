@@ -139,7 +139,12 @@ int ecfind_verdict(const ecfind_t *f, int hint, int *d)
     if (r.z10 < s.z10) r.z10 = s.z10;
     if (f->n >= MIN_N && m.z10 >= MOVED_Z10(f->n) && m.z10 >= r.z10 + OVER_Z10(f->n) && m.z10 * 3 >= r.z10 * 4
         && m.gain16 >= 8 && m.gain16 <= 26) return ECF_MOVED;
-    if (f->n >= MIN_STAY && s.z10 >= STAY_Z10(f->n) && s.gain16 >= 8 && s.z10 + 5 >= m.z10) return ECF_STAYED;
+    if (f->n >= MIN_STAY && s.z10 >= STAY_Z10(f->n) && s.gain16 >= 8 && s.z10 + 5 >= m.z10) {
+        /* (the estimate against itself, a sample apart, falls well under
+         * three quarters: a peak beside 0 that far over 0 is a move) */
+        *d = f->c[ECF_SPAN] < f->c[ECF_SPAN + s.at] / 4 * 3 ? s.at : 0;
+        return ECF_STAYED;
+    }
     return ECF_OPEN;
 }
 

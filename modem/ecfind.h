@@ -75,7 +75,8 @@ int64_t ecfind_power(const ecfind_t *f);
  * we received: a jitter buffer that grew by it, or a packet lost); weighed
  * against where it was alone, it needs to stand out less than anywhere. */
 enum { ECF_OPEN, ECF_MOVED, ECF_STAYED };
-#define ECF_MOVE 2              /* an echo that moved no more than this has not moved */
+#define ECF_MOVE 2              /* an echo that moved no more than this has stayed: *d says by what
+                                   it moved all the same (a bearer's slip of a sample or two), 0 not */
 int  ecfind_verdict(const ecfind_t *f, int hint, int *d);
 
 #endif

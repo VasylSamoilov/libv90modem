@@ -8,7 +8,14 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.7 (2026-12-29)
+
+V.34 that follows a short slip of the line, and a long list of corrections to
+every modulation, both roles.
+Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
+the shared library is still `libv90modem.so.0.9`. What behaves differently
+without being asked for is marked **Changed**. The V.34 slip fix has been tried
+in simulation only.
 
 V.42 and MNP:
 
@@ -120,6 +127,14 @@ Bell 103 to V.32terbo, V.FC and V.8:
 
 V.34:
 
+- Fixed: V.34 after a slip of one or two samples on the way to us, or a lost
+  packet of 20 ms at 3429 symbols/s: our echo, now a sample or two off, was
+  no longer cancelled and counted as not moved, so that the rate fell to
+  7200 to 14400 bit/s or a retrain took 11 s. The canceller follows it, and the
+  call goes on at its rate after 1 s to 1.5 s. Simulation only.
+- V.34: a drop of the receive rate just after a resync goes by what that
+  resync's training measured, not by data mode's error, most of it wrong
+  decisions: 28800 bit/s goes to 16800 to 24000 where it went to 12000 to 16800.
 - Fixed: with x2 offered, a caller whose marker chooses V.34 and not x2 got no
   training, and the call ended after 14 s. It now goes on in V.34 at the
   symbol rate the marker names. Two calls of a USR Courier V.Everything
@@ -332,7 +347,7 @@ V.90 and V.92, answering:
   1333 bit/s less. It stayed low for the rest of the call after some of
   them, or came back up to 4000 bit/s short. The renegotiation takes some
   0.2 s longer.
-- `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+- `v90m_mem_size()` is 2216 octets more, under `V90M_MEM_SIZE` as before.
 
 ## 0.10.6 (2026-12-28)
 

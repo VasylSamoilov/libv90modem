@@ -25,6 +25,14 @@
   lost 20 ms five times, 4 s apart far echo 0.20: 0 retrains, 0 renegotiations, canceller moved 5 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 0.0 s, bad 1.5 s
   lost 20 ms, 8 s later jump +80   far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 2 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 0.9 s, bad 0.6 s
   (3429 baud)   lost 20 ms                       far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 33600 / 33600 bit/s (was 33600 / 33600), stopped 0.9 s, bad 0.6 s
+  (3200 baud, -2)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 1.0 s, bad 1.0 s
+  (3200 baud, -1)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 1.0 s, bad 1.0 s
+  (3200 baud, +1)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 1.0 s, bad 1.0 s
+  (3200 baud, +2)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 1.0 s, bad 1.0 s
+  (3429 baud, -2)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 33600 / 33600 bit/s (was 33600 / 33600), stopped 0.9 s, bad 0.9 s
+  (3429 baud, -1)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 33600 / 33600 bit/s (was 33600 / 33600), stopped 0.9 s, bad 0.9 s
+  (3429 baud, +1)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 33600 / 33600 bit/s (was 33600 / 33600), stopped 0.9 s, bad 0.9 s
+  (3429 baud, +2)   slip of the path to us           far echo 0.20: 0 retrains, 1 renegotiations, canceller moved 1 times, 33600 / 33600 bit/s (was 33600 / 33600), stopped 0.9 s, bad 0.9 s
   (without the search)   jump -160                        far echo 0.20: 1 retrains, 0 renegotiations, canceller moved 0 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 11.0 s, bad 1.0 s
   (without the search)   lost 20 ms                       far echo 0.20: 1 retrains, 0 renegotiations, canceller moved 0 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 11.0 s, bad 1.0 s
   jump +80, a far end that does not look: 0 retrains, 1 renegotiations, canceller moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200)
@@ -43,4 +51,4 @@
   one packet later to us, filled, a search running, far echo 0.03: 0 retrains, 0 renegotiations, moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 0.0 s
   one packet later to us, filled, a search running, far echo 0.06: 0 retrains, 0 renegotiations, moved 1 times, 31200 / 31200 bit/s (was 31200 / 31200), stopped 0.0 s
   an echo 800 samples later: 0 retrains, 3 renegotiations, moved 0 times, 12000 bit/s (was 31200)
-echo_search: 569 checks, 0 failures
+echo_search: 665 checks, 0 failures

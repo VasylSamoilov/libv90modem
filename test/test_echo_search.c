@@ -198,6 +198,25 @@ int main(void)
     }
     sr3429 = 0;
 
+    /* the bearer slips by a sample or two: the echo is that far off, which no
+     * training takes off (up to 0.10.6 it counted as stayed: the resync's B1
+     * failed, and the rate went to 7200 to 14400). Now the canceller
+     * follows, and the resync brings the same rate back */
+    for (sr3429 = 0; sr3429 < 2; sr3429++) for (k = 0; k < 4; k++) {
+        static const int by[4] = { -2, -1, 1, 2 };
+        event_t ev = { "slip of the path to us", 1, { { 0, 0, 1 } } };
+        ev.m[0].by = by[k];
+        line_cfg(&lc, 0.2);
+        if (!up(&lc)) continue;
+        rx0 = A.rx_bitrate; tx0 = A.bitrate;
+        printf("  (%d baud, %+d) ", (int)A.v34.dx.cfg.sym_rate, by[k]);
+        event_run(&ev, 0.2, &stopped);
+        CHECK_EQ_I(A.retrains, 0); CHECK_EQ_I(S->finds, 1); CHECK_EQ_I(S->find_by, by[k]);
+        CHECK_EQ_I(A.rx_bitrate, rx0); CHECK_EQ_I(A.bitrate, tx0); CHECK(stopped < 16000);
+        data_ok();
+    }
+    sr3429 = 0;
+
     /* the A/B: the same jump, and a loss, with the rules alone (no search
      * at either end). Printed, and what the rules do checked loosely: the
      * call goes on, and carries data afterwards */

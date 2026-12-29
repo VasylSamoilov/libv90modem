@@ -683,7 +683,7 @@ int main(void)
     {
         static const struct { const char *what; double t0, dn, dn2; int first, least, most; } rt[] = {
             { "no drop before it", 28, 23.8, 23.8, 21600, 21600, 21600 },
-            { "after a drop",      31, 23.8, 23.8, 24000, 19200, 19200 },
+            { "after a drop",      31, 23.8, 23.8, 24000, 19200, 21600 },
             { "a clean line",      31, 31,   31,   24000, 24000, 24000 },
             { "the line better",   31, 20.5, 40,   24000, 14400, 19200 },
         };

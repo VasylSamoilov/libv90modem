@@ -75,7 +75,7 @@ V.90: the start-up
   V.90, noise for good, 1000 s in V.34 at 19200: 3 interruptions, end 0
   V.34, noise +30 dB until 5 s into data: 21600 received at first, then 28800; 1 interruptions, retrains 0
   V.34, noise +36 dB until 5 s into data: 16800 received at first, then 26400; 1 interruptions, retrains 0
-  V.34, noise +30 dB swinging by 6 dB: 21600 received at first, then 21600; 11 interruptions, retrains 0
+  V.34, noise +30 dB swinging by 6 dB: 21600 received at first, then 19200; 16 interruptions, retrains 0
   V.90 the answerer gone from Phase 3 on: end 4 11371 ms after Phase 3 began (13211 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
   V.90 no Phase 3 heard: end 4 19173 ms after Phase 3 began (21013 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
   V.90 a retrain of the answerer's in every Phase 3: end 4 14942 ms after Phase 3 began (16782 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
