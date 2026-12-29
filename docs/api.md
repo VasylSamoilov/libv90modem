@@ -1348,6 +1348,12 @@ An alarm of the error watch or the frame watch while it looks waits for it
   same rates (`echo_tx_slip`), as we do when the data is not good again
   after the move (`echo_reneg`). At 3429 symbols a second no lost packet
   is whole symbols: every move renegotiates.
+- the echo moved by one or two samples (a bearer's slip; since the version
+  after 0.10.6, before it counted as stayed): the canceller moves there
+  (`echo_moved`), the receiver is not put back, and the rules' resync
+  trains it at the same rate. Left where it was, that echo is an error no
+  training takes off: the resync's B1 failed, and the rate fell to
+  half or less, or a retrain took 11 s (simulation).
 - the echo stayed, or nothing in time: what waited gets the answer V.34's
   rules give without the search (the resync, the frames, a B1's rule).
   That wait is what the search costs where nothing moved: a late packet

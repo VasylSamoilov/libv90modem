@@ -127,6 +127,16 @@ static void rate_down(v34dx_t *p, int one_step, int rule)
     int cause = rule == SUPR_DROP ? CEV_OF(WHY_RX_ERRORS) : CEV_B1;
     /* (the error's mean, v34up_mse_mean: 0.8.0 F20) */
     int n = DX_RATE_TRN(v34up_snr_db10(v34up_mse_mean(&p->up)) - Q_MARGIN_DB10, p->cfg.sym_rate), cur = p->rx_rate / 2400;
+    /* Just after a resync, whose B1 failed (one_step) or that did not help: its
+     * TRN has measured the line. The mean above is of data mode out of step,
+     * its wrong decisions' error, and says nothing of what the line carries:
+     * at 28800 some 25 dB on any line, half the rate. (No margin: a wrong
+     * decision of 4 points is rare, and hides nothing.) If TRN read too well,
+     * the next alarm takes the next step */
+    if ((one_step || ((p->up_flags2 & RESYNC_ENTRY) && p->t < MS(RESYNC_MS))) && v34up_trn_count(&p->up) >= 512) {
+        int t = DX_RATE_TRN(v34up_trn_mean_db10(&p->up), p->cfg.sym_rate);
+        if (t > n) n = t;
+    }
     if (n >= cur) n = cur - 1;
     /* (one_step: the measure says nothing is left, the error a slip's, it
      * may be: a step under the B1 that failed, not a retrain) */
@@ -711,21 +721,35 @@ static void resume_point(v34dx_t *p)
     skipped(p);
 }
 
+/* the canceller searched for reaches d samples later */
+static int in_reach(const v34dx_t *p, int d)
+{
+    int at = p->ecd.delay + (p->cfg.srch->find_far ? p->far_back : 0) + d;
+    return at >= 0 && at + EC_NTAP < ECDLY_HIST - 8;
+}
+
+/* ... and is put there */
+static void echo_shift(v34dx_t *p, int d)
+{
+    v34srch_t *s = p->cfg.srch;
+    if (s->find_far) p->far_back += d;
+    else { p->ecd.delay += d; p->far_back -= d; }
+    s->finds++; s->find_by = d;
+    s->moved = 1; s->moved_t = p->now;
+}
+
 /* the canceller moved to where the echo is now, d samples later; the
  * receiver put back after the next symbol. 0, or -1: out of reach */
 static int find_move(v34dx_t *p, int d, int rule)
 {
     v34srch_t *s = p->cfg.srch;
-    int at = p->ecd.delay + (s->find_far ? p->far_back : 0) + d;
-    if (at < 0 || at + EC_NTAP >= ECDLY_HIST - 8) return -1;
+    if (!in_reach(p, d)) return -1;
     supnote(&p->note, rule, SUPA_REPAIR, rule == SUPR_ECHO_B1_RESUME ? CEV_B1 : CEV_OF(WHY_RX_ERRORS), 0);
 #ifdef P34D_TRACE
     printf("          V.34 echo search: the %s echo moved %+d samples%s\n", s->find_far ? "far" : "near", d, p->in_reneg ? " (in a renegotiation)" : "");
 #endif
-    if (s->find_far) p->far_back += d;
-    else { p->ecd.delay += d; p->far_back -= d; }
-    s->finds++; s->find_moved++; s->find_settle = 1; s->find_good = 0; s->find_by = d;
-    s->moved = 1; s->moved_t = p->now;
+    echo_shift(p, d);
+    s->find_moved++; s->find_settle = 1; s->find_good = 0;
     find_begin(p, s->find_far, 1);
     s->resume = 1;
     return 0;
@@ -747,6 +771,32 @@ static void find_gives_up(v34dx_t *p)
     else if (wait) alarm_rule(p, s->inrow);
 }
 
+/* The echo a sample or two from where it was: the bearer slipped by as much,
+ * and what we receive with it. Left there, an echo 20 dB down is an error 18 dB
+ * down, which no training of the receiver takes off: the resync's B1 could
+ * not be decoded, and the rate fell to half. The canceller moves; the
+ * receiver is not put back (the far end's symbols moved by a part of one):
+ * the resync that the rules answer the alarm with trains it. A B1 that
+ * came bad for it: that renegotiation again, at the same rates */
+static void find_nudge(v34dx_t *p, int d, int b1)
+{
+    v34srch_t *s = p->cfg.srch;
+    supnote(&p->note, SUPR_ECHO_MOVED, SUPA_REPAIR, b1 ? CEV_B1 : CEV_OF(WHY_RX_ERRORS), 0);
+    echo_shift(p, d);
+    if (b1 && s->find_tries < FIND_TRIES) find_reneg(p, SUPR_ECHO_RENEG);
+    else if (p->in_reneg && !b1) find_begin(p, s->find_far, 1);
+    else if (b1 || s->find_wait) find_gives_up(p);
+    else search_stop(s);
+}
+
+/* Soon after a resync of ours: an echo that a slip moved is still an error of
+ * its own size, about the rate's limit when it is a quiet one, so that the
+ * data is good for a moment again and again. The search goes on through those */
+static int settling(const v34dx_t *p)
+{
+    return (p->up_flags2 & RESYNC_ENTRY) != 0 && p->t < MS(RESYNC_GAP_MS);
+}
+
 /* Each sample, after the receiver, while it searches. It can end in data
  * mode, before the alarm or while the alarm waits (find_wait); during a
  * renegotiation; or after one whose B1 failed (the far end is in data mode,
@@ -755,12 +805,12 @@ static void find_tick(v34dx_t *p)
 {
     v34srch_t *s = p->cfg.srch;
     int32_t n = s->find.n, noise;
-    int b1 = p->in_reneg && s->b1_bad, wait = s->find_wait && !p->in_reneg, this_one, other, v = ECF_STAYED, d, late;
+    int b1 = p->in_reneg && s->b1_bad, wait = s->find_wait && !p->in_reneg, this_one, other, v = ECF_STAYED, d = 0, late;
     /* good again with nothing moved: the frame watch, as without the search
      * (sane_start only after a move; after none it renegotiated before the
      * frame watch would have, and impair drift-100 then went another way:
      * the soak lost the call) */
-    if (p->up.rx_ready && !p->in_reneg && !wait && !s->find_moved && p->up.q_bad == 0) { search_stop(s); return; }
+    if (p->up.rx_ready && !p->in_reneg && !wait && !s->find_moved && p->up.q_bad == 0 && !settling(p)) { search_stop(s); return; }
     if (n == 0 || n % FIND_EVERY != 0 || s->find.pos + 1 != s->find.upto) return;
     late = clk_diff(p->now, s->find_t0) > FIND_TOTAL;
     /* an echo too quiet to be this error has not moved, whatever it did */
@@ -776,6 +826,7 @@ static void find_tick(v34dx_t *p)
     if (v == ECF_MOVED && !late && find_move(p, d, b1 ? SUPR_ECHO_B1_RESUME : SUPR_ECHO_MOVED) == 0) return;
     if (late || (v != ECF_STAYED && n >= FIND_MAX)) { find_gives_up(p); return; }
     if (v != ECF_STAYED || s->ph_n != -PH_OFF || s->resume) return;
+    if (this_one && d && !s->find_moved && !late && in_reach(p, d)) { find_nudge(p, d, b1); return; }
     if (s->find_moved) {
         if (p->in_reneg && !b1) find_begin(p, s->find_far, 0);           /* watch on, through it */
         else if (!b1 && p->up.q_bad == 0) ;                              /* (good so far) */

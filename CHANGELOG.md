@@ -120,6 +120,14 @@ Bell 103 to V.32terbo, V.FC and V.8:
 
 V.34:
 
+- Fixed: V.34 after a slip of one or two samples on the way to us, or a lost
+  packet of 20 ms at 3429 symbols/s: our echo, now a sample or two off, was
+  no longer cancelled and counted as not moved, so that the rate fell to
+  7200 to 14400 bit/s or a retrain took 11 s. The canceller follows it, and the
+  call goes on at its rate after 1 s to 1.5 s. Simulation only.
+- V.34: a drop of the receive rate just after a resync goes by what that
+  resync's training measured, not by data mode's error, most of it wrong
+  decisions: 28800 bit/s goes to 16800 to 24000 where it went to 12000 to 16800.
 - **Changed:** V.34's receive rate, calling and answering, comes some 2 dB nearer
   the line's limit: 6.7 dB and 3 dB a bit per symbol (it was 9 dB). 33600 bit/s
   has a limit of its own, 35.6 dB (it needed 38.4): our decoder alone loses 1 in
