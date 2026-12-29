@@ -803,6 +803,12 @@ As responder (we answer), from Annex A.7.1 (PS §3.1):
   not acted on, until one of its LNAs gets through (spec "MNP endpoint";
   Task 22b review I1; `mnp.c` `hst_attention`, `rate_lna`; `test_answer_hst`
   `retrain_no_lna_rev`). [OURS]
+- An LNA to a 0x2R/0x3R of ours that comes once we are done with that LN
+  (our own as holder is carried out as its LN leaves; the LNA is up to a
+  second behind on the back channel) still moves V(SA) on, when it is the
+  first (`ln_late`). BinModem's came so: our 0x1R then went with the same
+  N(SA), was acknowledged as a repeat, and both ends held the forward
+  channel until the call ended (2026-12-29; `far_above_turn`). [OURS]
 - Outside HST, LN types 1 to 3 map to `v90m_ec_send_break` and
   `v90m_ec_get_break`; on HST the octet carries the attention codes (spec
   "Frames, data transfer"). [OURS]
