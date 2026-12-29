@@ -214,11 +214,14 @@ static V90M_NOINLINE int64_t upd_small(int32_t *h, const int16_t *sb, int32_t m0
     int64_t an = 0;
     int i0 = (int)(m0 & 255), j = 0, n1 = i0 + 1 < V90ARX_NCH ? i0 + 1 : V90ARX_NCH;
     const int16_t *s = sb + i0;
-    for (; j + 4 <= n1; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+#define UPD8 UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); \
+        UPD2(j + 4, s[-4]); UPD2(j + 5, s[-5]); UPD2(j + 6, s[-6]); UPD2(j + 7, s[-7])
+    for (; j + 8 <= n1; j += 8, s -= 8) { UPD8; }
     for (; j < n1; j++, s--) UPD2(j, s[0]);
     s = sb + i0 - j + 256;
-    for (; j + 4 <= V90ARX_NCH; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+    for (; j + 8 <= V90ARX_NCH; j += 8, s -= 8) { UPD8; }
     for (; j < V90ARX_NCH; j++, s--) UPD2(j, s[0]);
+#undef UPD8
     return an;
 }
 #undef UPD2
@@ -1495,7 +1498,10 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
              * step wraps there as well, defined; the retrain follows) */
 #define FUPD(ii) do { int32_t v_ = (int32_t)((uint32_t)r->f[ii] - (uint32_t)((int32_t)((uint32_t)es * (uint32_t)x[ii] + (uint32_t)half) >> sh)); \
         r->f[ii] = v_; an += (int64_t)v_ * p; p = x[ii]; } while (0)
-            for (i = 0; i < V90ARX_NF; i += 4) { FUPD(i); FUPD(i + 1); FUPD(i + 2); FUPD(i + 3); }
+            /* (16 taps a pass: the loop's own four instructions, on an ARMv5,
+             * spread thin; NF and NB are multiples of 16) */
+#define UPD4(U, ii) U(ii); U((ii) + 1); U((ii) + 2); U((ii) + 3)
+            for (i = 0; i < V90ARX_NF; i += 16) { UPD4(FUPD, i); UPD4(FUPD, i + 4); UPD4(FUPD, i + 8); UPD4(FUPD, i + 12); }
 #undef FUPD
             r->fnext = an;
         }
@@ -1506,8 +1512,9 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
             int64_t an = 0;
 #define BUPD(ii) do { int32_t v_ = (int32_t)((uint32_t)r->b[ii] + (uint32_t)((int32_t)((uint32_t)es * (uint32_t)dl[ii] + (uint32_t)half) >> sh)); \
         r->b[ii] = v_; an += (int64_t)v_ * p; p = dl[ii]; } while (0)
-            for (i = 0; i < V90ARX_NB; i += 4) { BUPD(i); BUPD(i + 1); BUPD(i + 2); BUPD(i + 3); }
+            for (i = 0; i < V90ARX_NB; i += 16) { UPD4(BUPD, i); UPD4(BUPD, i + 4); UPD4(BUPD, i + 8); UPD4(BUPD, i + 12); }
 #undef BUPD
+#undef UPD4
             r->bnext = an;
         }
         r->eqnext_m = m + 1;

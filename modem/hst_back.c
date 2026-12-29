@@ -358,16 +358,10 @@ static void rx_mf(const hst_brx_t *r, int32_t frac, int32_t *yr, int32_t *yi)
     const int16_t *zr = r->zr + r->zn - 1 - i0, *zi = r->zi + r->zn - 1 - i0;   /* i0 samples back */
     int64_t ar = 0, ai = 0;
     int32_t t;
-    for (t = 0; t + 1 < n; t += 2) {                        /* two taps a turn: the loop's own cost halved */
-        ar += (int32_t)zr[-t] * h[t];
-        ai += (int32_t)zi[-t] * h[t];
-        ar += (int32_t)zr[-t - 1] * h[t + 1];
-        ai += (int32_t)zi[-t - 1] * h[t + 1];
-    }
-    if (t < n) {
-        ar += (int32_t)zr[-t] * h[t];
-        ai += (int32_t)zi[-t] * h[t];
-    }
+#define TAP(k) ar += (int32_t)zr[-(k)] * h[k]; ai += (int32_t)zi[-(k)] * h[k]
+    for (t = 0; t + 4 <= n; t += 4, zr -= 4, zi -= 4, h += 4) { TAP(0); TAP(1); TAP(2); TAP(3); }
+    for (; t < n; t++, zr--, zi--, h++) { TAP(0); }
+#undef TAP
     *yr = (int32_t)(ar / 16384);
     *yi = (int32_t)(ai / 16384);
 }

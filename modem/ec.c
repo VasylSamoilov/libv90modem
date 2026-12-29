@@ -66,16 +66,19 @@ int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
     e->x[e->pos] = e->x[e->pos + EC_NTAP] = tx;
     x = &e->x[e->pos];
 
-    /* eight taps a pass (EC_NTAP is a multiple of 8): the same sum. On
-     * ARMv5 a tap is a load of each and a multiply-accumulate; eight a pass
-     * spread the loop's three instructions thinner than four (3.5 per tap,
-     * not 4) */
-    for (i = 0; i < EC_NTAP; i += 8)
+    /* sixteen taps a pass (EC_NTAP is a multiple of 16): the same sum. On
+     * ARMv5 a tap is a load of each and a multiply-accumulate; the more a
+     * pass, the thinner the loop's own instructions are spread */
+    for (i = 0; i < EC_NTAP; i += 16)
     {
         acc += (int64_t)e->h[i] * x[i]; acc += (int64_t)e->h[i + 1] * x[i + 1];
         acc += (int64_t)e->h[i + 2] * x[i + 2]; acc += (int64_t)e->h[i + 3] * x[i + 3];
         acc += (int64_t)e->h[i + 4] * x[i + 4]; acc += (int64_t)e->h[i + 5] * x[i + 5];
         acc += (int64_t)e->h[i + 6] * x[i + 6]; acc += (int64_t)e->h[i + 7] * x[i + 7];
+        acc += (int64_t)e->h[i + 8] * x[i + 8]; acc += (int64_t)e->h[i + 9] * x[i + 9];
+        acc += (int64_t)e->h[i + 10] * x[i + 10]; acc += (int64_t)e->h[i + 11] * x[i + 11];
+        acc += (int64_t)e->h[i + 12] * x[i + 12]; acc += (int64_t)e->h[i + 13] * x[i + 13];
+        acc += (int64_t)e->h[i + 14] * x[i + 14]; acc += (int64_t)e->h[i + 15] * x[i + 15];
     }
     err = rx - (int32_t)((acc + (1 << 23)) >> 24);
 

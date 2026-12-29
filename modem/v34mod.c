@@ -53,25 +53,27 @@ void v34mod_put(v34mod_t *m, int32_t re, int32_t im)
     if (im < -16383) im = -16383;
     m->acc -= m->b;
     m->hpos = m->hpos ? m->hpos - 1 : V34MOD_NT - 1;
-    m->hr[m->hpos] = m->hr[m->hpos + V34MOD_NT] = (int16_t)re;
-    m->hi[m->hpos] = m->hi[m->hpos + V34MOD_NT] = (int16_t)im;
+    m->h[m->hpos] = m->h[m->hpos + V34MOD_NT] = im * 65536 + (re & 0xffff);
     m->nsym = clk_sat_inc(m->nsym);
 }
 
 int16_t v34mod_tick(v34mod_t *m)
 {
-    const int16_t *g, *hr, *hi;
+    const int16_t *g;
+    const int32_t *h;
     int32_t br = 0, bi = 0, c, s, y;
     int k, fr;
     if (m->acc >= m->b) v34mod_put(m, 0, 0);
-    g = m->rrc + m->acc * V34MOD_NT; hr = m->hr + m->hpos; hi = m->hi + m->hpos;
-    /* (four taps a pass: the same sums) */
-    for (k = 0; k + 4 <= V34MOD_NT; k += 4) {
-        int32_t g0 = g[k], g1 = g[k + 1], g2 = g[k + 2], g3 = g[k + 3];
-        br += hr[k] * g0; bi += hi[k] * g0; br += hr[k + 1] * g1; bi += hi[k + 1] * g1;
-        br += hr[k + 2] * g2; bi += hi[k + 2] * g2; br += hr[k + 3] * g3; bi += hi[k + 3] * g3;
+    g = m->rrc + m->acc * V34MOD_NT; h = m->h + m->hpos;
+    /* 13 taps a pass: both parts of a symbol with one load, on an ARMv5 four
+     * instructions a tap */
+#define TAP(i) do { int32_t w_ = h[i], g_ = g[i]; br += (int16_t)w_ * g_; bi += (w_ >> 16) * g_; } while (0)
+    for (k = 0; k < V34MOD_NT / 13; k++, h += 13, g += 13) {
+        TAP(0); TAP(1); TAP(2); TAP(3); TAP(4); TAP(5); TAP(6);
+        TAP(7); TAP(8); TAP(9); TAP(10); TAP(11); TAP(12);
     }
-    for (; k < V34MOD_NT; k++) { br += hr[k] * g[k]; bi += hi[k] * g[k]; }
+    for (k = 0; k < V34MOD_NT % 13; k++) TAP(k);
+#undef TAP
     br >>= 13; bi >>= 13;
     m->acc += m->a;
     /* carrier, sine interpolated between table entries */

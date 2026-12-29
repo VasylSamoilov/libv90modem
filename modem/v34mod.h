@@ -31,7 +31,7 @@ typedef struct {
     const int16_t *rrc;             /* [b][V34MOD_NT] */
     const int16_t *pre;             /* half of the symmetric pre-emphasis FIR, or 0 */
     int      a, b, acc;             /* S / 8000 = a / b; position in the symbol, 1 / b */
-    int16_t  hr[2 * V34MOD_NT], hi[2 * V34MOD_NT]; int hpos;    /* symbols, doubled */
+    int32_t  h[2 * V34MOD_NT]; int hpos;                        /* symbols, doubled: im in the high half, re in the low */
     int16_t  pb[2 * V34MOD_NPRE]; int ppos;                     /* pass-band samples, doubled */
     uint32_t ph, dph;               /* carrier */
     int32_t  gain;                  /* Q12 */

@@ -428,18 +428,24 @@ void v22rx_tick(v22rx_t *r, int16_t sample)
     r->cph += r->dph;
     r->tnext -= SAMPLE_STEP;
     if (r->tnext <= 0) {
-        int p = (int)((-r->tnext) >> 8), i, idx = r->rpos - 1;
+        int p = (int)((-r->tnext) >> 8), i, idx = (r->rpos - 1) & 127, left, run;
         const int16_t (*g)[2];
         int64_t ar = 0, ai = 0;
         int32_t br, bi, c, s, yr, yi;
         uint32_t ph;
         if (p >= V22_RXP) p = V22_RXP - 1;
         g = r->bank[p];
-        for (i = 0; i < V22_RXN; i++) {
-            int32_t x = r->ring[(idx - i) & 127];
-            ar += x * g[i][0];
-            ai += x * g[i][1];
+        /* the newest sample first, in the two straight runs of the ring that
+         * do not wrap, four taps a pass */
+#define TAP(k) x = q[-(k)]; ar += x * g[k][0]; ai += x * g[k][1]
+        for (left = V22_RXN; left > 0; left -= run, idx = 127) {
+            const int16_t *q = &r->ring[idx];
+            int32_t x;
+            run = left < idx + 1 ? left : idx + 1;
+            for (i = 0; i + 4 <= run; i += 4, q -= 4, g += 4) { TAP(0); TAP(1); TAP(2); TAP(3); }
+            for (; i < run; i++, q--, g++) { TAP(0); }
         }
+#undef TAP
         br = (int32_t)(ar >> 15); bi = (int32_t)(ai >> 15);
         /* derotate by the carrier phase at the output instant (p/24 sample back) */
         ph = r->cph - (uint32_t)(((uint64_t)r->dph * (uint32_t)p) / V22_RXP);

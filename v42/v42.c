@@ -1183,18 +1183,21 @@ static void loss_tick(v42ec_t *e, unsigned ms)
         e->loss_on = 1; e->loss_retx = retx;
         e->loss_end = mnp ? (uint8_t)(e->l.mnp.vh - 1) : e->l.lapm.vh;
     }
-    if (va != e->loss_va || !out || loss_halted(e, 0)) { e->loss_va = va; e->loss_still = 0; }
+    if (!out || va != e->loss_va || loss_halted(e, 0)) { e->loss_va = va; e->loss_still = 0; }
     else if (e->loss_still < 60000) e->loss_still += (int32_t)ms;
     /* sequence numbers: modulo 256 in MNP, 128 in LAPM; at most a window apart */
     if (e->loss_on) {
         int left = (e->loss_end - va) & (mnp ? 255 : 127);
         if (left == 0 || left > 64) e->loss_on = 0;
     }
+    /* nothing being lost, nor lately: both stay 0 */
+    if (!late && !e->loss_on && !e->loss_ms[0] && !e->loss_ms[1] && (mnp || !e->l.lapm.rej_exc)) return;
     for (d = 0; d < 2; d++) {
-        int32_t most = loss_most(e, d);
         int up = d ? !mnp && e->l.lapm.rej_exc : e->loss_on;
+        int32_t most;
         int64_t v;
         if (up && loss_halted(e, d)) continue;
+        most = loss_most(e, d);
         v = (int64_t)e->loss_ms[d] + (up ? (int64_t)ms : -3 * (int64_t)ms) + (d ? 0 : late);
         e->loss_ms[d] = v < 0 ? 0 : v > most ? most : (int32_t)v;
     }
@@ -1292,14 +1295,14 @@ void v42ec_tick(v42ec_t *e, unsigned ms)
         }
         sync(e);
     }
-    if (e->state != V42EC_CONNECTED || e->stopped) loss_clear(e);
-    else loss_tick(e, ms);
-    if (e->state == V42EC_CONNECTED && !e->stopped && e->silent_asks && !e->loss_ms[0] && !e->loss_ms[1]
+    if (e->state != V42EC_CONNECTED || e->stopped) { loss_clear(e); return; }
+    loss_tick(e, ms);
+    if (e->silent_asks && !e->loss_ms[0] && !e->loss_ms[1]
              && (e->protocol == V42EC_PROTO_MNP || !e->l.lapm.timer_rec)) {
         if (e->silent_ms > ms) e->silent_ms = (uint16_t)(e->silent_ms - ms);
         else e->silent_asks = 0;
     }
-    if (!e->stopped && e->state == V42EC_CONNECTED) watch_tick(e, ms);
+    watch_tick(e, ms);
 }
 
 int v42ec_set_rates(v42ec_t *e, int tx_bps, int rx_bps)

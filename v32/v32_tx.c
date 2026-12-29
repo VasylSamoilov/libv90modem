@@ -122,15 +122,20 @@ typedef char v32_check_pq[(1 << PQ_SHIFT) == V32_PQ ? 1 : -1];
 int16_t v32tx_tick(v32tx_t *t)
 {
     const int16_t *h, (*w)[2], *br, *bi;
-    int32_t acc = 0, ref = 0;
+    int32_t acc = 0, acq = 0, ref = 0;
     int64_t v;
     int j, n = t->pulse_len;
     t->newsym = 0;
     if (t->acc >= 10) { t->acc -= 10; next_symbol(t); t->newsym = 1; }
     h = t->pulse + 2 * n * t->acc;
     br = t->br + t->h; bi = t->bi + t->h;
-    for (j = 0; j < n; j++)
-        acc += br[j + V32_TXD] * h[2 * j] - bi[j + V32_TXD] * h[2 * j + 1];
+    /* six taps a pass (V.32's pulse has 12, HST's 30), each part's products
+     * summed apart: on an ARMv5 four loads and two multiply-accumulates a tap */
+#define TAP(i) acc += br[(i) + V32_TXD] * h[2 * (i)]; acq += bi[(i) + V32_TXD] * h[2 * (i) + 1]
+    for (j = 0; j + 6 <= n; j += 6) { TAP(j); TAP(j + 1); TAP(j + 2); TAP(j + 3); TAP(j + 4); TAP(j + 5); }
+    for (; j < n; j++) { TAP(j); }
+#undef TAP
+    acc -= acq;
     /* the echo canceller's reference, with V.32's own pulse only: another
      * pulse's user (HST's forward channel) has no canceller */
     if (t->pulse == &v32_txh[0][0][0]) {

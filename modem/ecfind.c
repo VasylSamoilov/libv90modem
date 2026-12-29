@@ -38,13 +38,16 @@ static int64_t dot(const ecfind_t *f, uint32_t last_y, uint32_t last_e)
     const int16_t *e = &f->e[(last_e - (ECF_BLK - 1)) & (ECF_HIST - 1)];
     int64_t s = 0;
     int j;
-    /* on ARMv5 two loads and a multiply-accumulate each */
-    for (j = 0; j < ECF_BLK; j += 8) {
-        int32_t a = (int32_t)y[j] * e[j];
-        a += (int32_t)y[j + 1] * e[j + 1]; a += (int32_t)y[j + 2] * e[j + 2]; a += (int32_t)y[j + 3] * e[j + 3];
-        a += (int32_t)y[j + 4] * e[j + 4]; a += (int32_t)y[j + 5] * e[j + 5]; a += (int32_t)y[j + 6] * e[j + 6];
-        s += a + (int32_t)y[j + 7] * e[j + 7];
+    /* on ARMv5 two loads and a multiply-accumulate each; eight products fit
+     * an int32, two eights a pass (ECF_BLK is a multiple of 16) */
+#define P(k) (int32_t)y[k] * e[k]
+#define EIGHT(k) P(k) + P((k) + 1) + P((k) + 2) + P((k) + 3) + P((k) + 4) + P((k) + 5) + P((k) + 6) + P((k) + 7)
+    for (j = 0; j < ECF_BLK; j += 16) {
+        int32_t a = EIGHT(j), b = EIGHT(j + 8);
+        s += a; s += b;
     }
+#undef EIGHT
+#undef P
     return s;
 }
 

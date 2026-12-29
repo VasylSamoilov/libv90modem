@@ -137,13 +137,12 @@ static void eq_out(const qamrx_t *r, int32_t *yr, int32_t *yi)
     const int16_t *x = &r->x[r->xpos];
     int64_t ar = 0, ai = 0;
     int k;
-    /* four taps a pass (QRX_NTAP is a multiple of 4), in order */
-    for (k = 0; k < QRX_NTAP; k += 4) {
-        ar += (int64_t)r->cr[k] * x[k];         ai += (int64_t)r->ci[k] * x[k];
-        ar += (int64_t)r->cr[k + 1] * x[k + 1]; ai += (int64_t)r->ci[k + 1] * x[k + 1];
-        ar += (int64_t)r->cr[k + 2] * x[k + 2]; ai += (int64_t)r->ci[k + 2] * x[k + 2];
-        ar += (int64_t)r->cr[k + 3] * x[k + 3]; ai += (int64_t)r->ci[k + 3] * x[k + 3];
-    }
+    /* 12 taps a pass (QRX_NTAP is a multiple of 12), in order */
+#define TAP(i) ar += (int64_t)r->cr[i] * x[i]; ai += (int64_t)r->ci[i] * x[i]
+#define TAP4(i) TAP(i); TAP((i) + 1); TAP((i) + 2); TAP((i) + 3)
+    for (k = 0; k < QRX_NTAP; k += 12) { TAP4(k); TAP4(k + 4); TAP4(k + 8); }
+#undef TAP4
+#undef TAP
     *yr = (int32_t)(ar >> 20); *yi = (int32_t)(ai >> 20);
 }
 
@@ -314,12 +313,13 @@ void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
         const int32_t most = (int32_t)(((uint32_t)1 << 31) >> mu_shift);
         if (r->cgrow > QRX_CHEAD - most) hold_taps(r);
         r->cgrow += most;
-        for (k = 0; k < QRX_NTAP; k += 2) {
-            r->cr[k] = add32(r->cr[k], add32(mul32(pr, x[k]), half) >> mu_shift);
-            r->ci[k] = add32(r->ci[k], add32(mul32(pi, x[k]), half) >> mu_shift);
-            r->cr[k + 1] = add32(r->cr[k + 1], add32(mul32(pr, x[k + 1]), half) >> mu_shift);
-            r->ci[k + 1] = add32(r->ci[k + 1], add32(mul32(pi, x[k + 1]), half) >> mu_shift);
+        /* eight taps a pass (QRX_NTAP is a multiple of 8) */
+#define TAP(i) r->cr[i] = add32(r->cr[i], add32(mul32(pr, x[i]), half) >> mu_shift); \
+        r->ci[i] = add32(r->ci[i], add32(mul32(pi, x[i]), half) >> mu_shift)
+        for (k = 0; k < QRX_NTAP; k += 8) {
+            TAP(k); TAP(k + 1); TAP(k + 2); TAP(k + 3); TAP(k + 4); TAP(k + 5); TAP(k + 6); TAP(k + 7);
         }
+#undef TAP
     }
     if (flags & QRX_CARRIER) {
         /* phase error Im{z conj(d)} / |d|^2 in rad, Q16 */
