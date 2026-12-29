@@ -50,6 +50,12 @@ V.92, answering:
 - The longest block of 10 ms of a call, in which the design of the caller's
   constellation chooses the moduli, takes a third fewer instructions. The moduli
   are the same.
+- **Changed**, on a codec with linear samples: a caller whose timing moves in
+  data mode is followed within a second. The receiver took 8 s, and a movement of
+  0.004 of a sample in 4 s cost a step of 4000 bit/s of the upstream on a clean
+  line. The filter that corrects such a movement during the start-up is now also
+  used in rate renegotiations, and in start-ups in which the timing still moves.
+  Checked on 21 recorded calls of a CX93001 and in simulation.
 
 Fax:
 

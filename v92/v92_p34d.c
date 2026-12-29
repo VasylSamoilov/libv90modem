@@ -268,7 +268,9 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
  * now into the one designed for. The filter stays on where B1u does not fit
  * without it, or where it lowers the error by a step of the upstream's rate
  * (up_measure).
- * A response still moving is a caller off the network's clock: no filter. */
+ * A response still moving is a caller off the network's clock: no filter unless
+ * B1u fits as it is.
+ * A renegotiation does the same after its own design. */
 #define REFIT_EVERY  1600       /* samples between two readings of the movement */
 #define REFIT_STEADY 629        /* the movement allowed in that time: 0.0006 of a sample, 0.4 ppm */
 #define REFIT_SWEEPS 6          /* Gauss-Seidel passes; the captured calls need 4 */
@@ -323,7 +325,8 @@ static void refit_end(v92d_t *p)
     int64_t d, t = (int64_t)(uint32_t)(p->now - f->at) + REFIT_EVERY;
     d = (int64_t)refit_moved(p) - f->was;
     f->on = 0;
-    f->steady = f->readings == 2 && (d < 0 ? -d : d) * REFIT_EVERY <= t * REFIT_STEADY;
+    /* (a renegotiation has time for one reading, and data mode has shown the clock) */
+    f->steady = p->in_reneg ? f->readings > 0 : f->readings == 2 && (d < 0 ? -d : d) * REFIT_EVERY <= t * REFIT_STEADY;
 }
 
 /* The filter g: g convolved with the estimate now is the design's response,
@@ -383,23 +386,42 @@ static int32_t up_raw(const v92d_t *p, int32_t k)
 
 /* The time at which the caller's symbols are taken drifts too, by thousandths
  * of a sample a minute: eq.up_skew follows, each SKEW_BLK symbols by 1/256 of
- * what is left (least squares of the errors on the slope, line_fit's model). */
+ * what is left (least squares of the errors on the slope, line_fit's model).
+ * That is a time constant of 8 s, for a caller whose clock stands. One whose
+ * clock still settles moves faster. The blocks are therefore also summed, up
+ * to SKEW_RUN of them, and what is left is taken away at once when it is over
+ * SKEW_SIGMA times its standard deviation. The deviation comes from the same
+ * sums: the variance of the errors divided by the sum of the slope squared. */
 #define SKEW_BLK 256        /* (every other one is measured) */
+#define SKEW_RUN 32         /* 1 s */
+#define SKEW_RUN_MIN 4      /* 0.13 s: longer than a short disturbance */
+#define SKEW_SIGMA 4
+static void skew_restart(v92_refit_t *r) { r->run_es = r->run_ss = r->run_ee = 0; r->runs = 0; }
 /* s: the slope at the symbol's sample */
 static void skew_follow(v92d_t *p, int32_t e, int32_t s)
 {
     v92d_follow_t *f = &p->fo;
+    v92_refit_t *r = &p->dsn.u.refit;
     if (p->up_equalized || !p->eq.up_skew) return;
-    f->sk_es += (int64_t)e * s; f->sk_ss += (int64_t)s * s;
+    f->sk_es += (int64_t)e * s; f->sk_ss += (int64_t)s * s; r->ee += (int64_t)e * e;
     if (++f->sk_n < SKEW_BLK / 2) return;
-    if (f->sk_ss > 65536) {
-        int64_t a = f->sk_acc + f->sk_es * (1 << 20) / f->sk_ss;
+    if (p->cd_quiet) skew_restart(r);           /* no signal: nothing to measure */
+    else if (f->sk_ss > 65536) {
+        int64_t a = f->sk_acc + f->sk_es * (1 << 20) / f->sk_ss, d, by;
+        r->run_es += f->sk_es; r->run_ss += f->sk_ss; r->run_ee += r->ee; r->runs++;
+        d = r->run_es * (1 << 20) / r->run_ss;
+        by = r->run_es * d >> 20;               /* the part of the error squared that d explains */
+        if (r->runs >= SKEW_RUN_MIN &&
+            by * (r->runs * (SKEW_BLK / 2)) > SKEW_SIGMA * SKEW_SIGMA * (r->run_ee - by)) {
+            a = f->sk_acc + d * 256;
+            skew_restart(r);
+        } else if (r->runs == SKEW_RUN) skew_restart(r);
         if (a > SKEW_MAX * 256) a = SKEW_MAX * 256;
         if (a < -SKEW_MAX * 256) a = -SKEW_MAX * 256;
         f->sk_acc = (int32_t)a;
         p->eq.up_skew = (int16_t)(a / 256 ? a / 256 : 1);       /* (0 is "not corrected") */
     }
-    f->sk_es = f->sk_ss = 0; f->sk_n = 0;
+    f->sk_es = f->sk_ss = 0; r->ee = 0; f->sk_n = 0;
 }
 
 /* E2u is over: symbol m is the first of B1u */
@@ -936,7 +958,7 @@ static void up_measure(v92d_t *p, int32_t k0)
         int32_t off = 0, skew = 0, alt = 0, err = 0, settle = settle_level(p, k0);
         int on = line_fit(p, k0, &off, &skew, &settle, &alt, &err), fits = on >= V92D_UP_EST - V92D_UP_EST / 8;
         /* once more through the filter, when its samples past the last are in */
-        if (!f->on && f->steady && refit_solve(p)) {
+        if (!f->on && (f->steady || (fits && f->kept)) && refit_solve(p)) {
             f->plain = (int16_t)(!fits ? 0 : err > INT16_MAX ? INT16_MAX : err > 0 ? err : 1);
             f->on = 1;
             p->up_scale = 0;
@@ -957,6 +979,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             v92_dec_any_start(&p->dec);
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
             p->fo.sk_acc = p->eq.up_skew * 256; p->fo.sk_es = p->fo.sk_ss = 0; p->fo.sk_n = 0;
+            f->ee = 0; skew_restart(f);
             p->data_k = k0;
             p->base_q4 = off * 16 + settle / 16; p->settle = settle; p->fo.alt_q4 = p->in_reneg ? 0 : alt;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
@@ -2178,7 +2201,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
                 p->dsn_state = 2;
                 memset(&p->dsn.u.refit, 0, sizeof p->dsn.u.refit);
                 p->dsn.u.refit.at = p->now;
-                if (p->cfg.rx_linear && !p->in_reneg) refit_begin(p);
+                if (p->cfg.rx_linear) refit_begin(p);
                 build_seqs(p);
                 if (p->state != V92D_PH4) break;
             }

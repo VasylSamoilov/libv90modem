@@ -111,6 +111,10 @@
  * was made for. */
 #define V92_REFIT_REACH 16      /* the filter reads so many samples each side */
 typedef struct {
+    int64_t  ee;                /* data mode, SKEW_BLK symbols: sum of the error squared (skew_follow) */
+    int64_t  run_es, run_ss, run_ee;    /* ... over up to SKEW_RUN such blocks: the sums of error * slope,
+                                   of the slope squared, of the error squared */
+    int32_t  runs;              /* ... blocks in them */
     int16_t  g[2 * V92_REFIT_REACH + 1];    /* Q14 */
     uint8_t  on;                /* the received samples go through g */
     uint8_t  steady;            /* the response had stopped moving when the training ended */

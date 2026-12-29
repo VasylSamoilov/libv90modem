@@ -178,6 +178,71 @@ static res_t drift_call(double echo, double late)
     return r;
 }
 
+/* a V.92 call in data mode whose caller's sampling time moves by late
+ * (samples) in s seconds (0: at once), 2 s with it standing there, and then a
+ * rate renegotiation begun by the caller. *top: the largest squared error of
+ * the decisions, Q4, *after: that after the renegotiation; *skew: the offset
+ * the receiver followed, in samples */
+static res_t moving_call(double late, double s, uint32_t *top, uint32_t *after, double *skew)
+{
+    res_t r = pcm_call(1, 1, 0);
+    uint8_t atx = last_tx;
+    long t, n = (long)(8000 * s), bad;
+    int32_t from = A.u.v92.eq.up_skew;
+    *top = 0;
+    UA.n = UA.bad = 0;
+    for (t = 0; t < n + 8000L * 2; t++) {
+        C.cfg.up_late = late * (t < n ? (double)t / (double)n : 1);
+        atx = a_octet(&A, v92call_tick_lin(&C, atx));
+        if (A.u.v92.acc.dn.e2 > *top) *top = A.u.v92.acc.dn.e2;
+    }
+    *skew = (A.u.v92.eq.up_skew - from) / 1048576.0;
+    r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.u.v92.rate_drops == 0 && A.u.v92.renegs == 0;
+    bad = UA.bad;
+    CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+    for (t = 0; t < 8000L * 6; t++) {
+        if (t == 8000L * 4) UA.n = UA.bad = 0;
+        atx = a_octet(&A, v92call_tick_lin(&C, atx));
+    }
+    *after = A.u.v92.acc.dn.e2;
+    r.ok = r.ok && A.u.v92.renegs == 1 && A.retrains == 0;
+    r.up = A.rx_bitrate; r.bad = bad + (UA.bad > 7 ? UA.bad : 0);   /* (the predictor takes 7 bits to lock) */
+    return r;
+}
+
+/* a V.92 call whose data comes 0.004 of a sample late, 1 s in: ms long noise of
+ * RMS rms in place of the line (0: silence), or added to it (add). Returns how
+ * far the followed offset went from where it was, at most, in samples; *left:
+ * the same after the noise */
+static double skew_pulled(int ms, int rms, int add, res_t *r, double *left)
+{
+    uint8_t atx;
+    int32_t from;
+    uint32_t seed = 1;
+    double most = 0;
+    long t, n = 8L * ms;
+    b1u_late = 0.004;
+    *r = pcm_call(1, 1, 0);
+    b1u_late = 0;
+    atx = last_tx;
+    from = A.u.v92.eq.up_skew;
+    for (t = 0; t < n + 8000L * 4; t++) {
+        int32_t x = v92call_tick_lin(&C, atx);
+        double d;
+        if (t < n) {
+            seed = seed * 1103515245u + 12345u;
+            x = x * add + (int32_t)((seed >> 16) & 0x7FFF) * (2 * rms) / 18918 - rms * 32767 / 18918;    /* uniform */
+        }
+        atx = a_octet(&A, (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x));
+        d = fabs((A.u.v92.eq.up_skew - from) / 1048576.0);
+        if (t == n) *left = 0;
+        if (d > *left) *left = d;
+        if (d > most) most = d;
+    }
+    r->ok = r->ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0;
+    return most;
+}
+
 /* a V.92 call in data mode, 1 s in: a burst of noise (ms long, RMS rms) at the
  * codec, or the baseline put `off` spacings beside the right one; 10 s more.
  * bad: the wrong bits from `from` ms after the burst's start on */
@@ -569,6 +634,40 @@ int main(void)
             printf("  drift over 40 s: echo %+.0f %%, timing %+.3f of a sample: retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
                    100 * d[i].echo, d[i].late, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up); CHECK(l.snr >= 550);
+        }
+    }
+
+    /* a caller whose clock settles in data mode: its sampling time moves by some
+     * thousandths of a sample within seconds, which the slow follower alone
+     * (time constant 8 s) corrects too late; the renegotiation after it designs
+     * on an estimate that still has the old time */
+    {
+        static const struct { double late, s; } d[] = { { 0, 0 }, { 0, 4 },
+            { 0.004, 4 }, { -0.004, 4 }, { 0.004, 1 }, { -0.004, 1 }, { 0.004, 16 }, { -0.004, 16 }, { 0.004, 0 }, { -0.004, 0 }, { 0.008, 4 }, { -0.008, 4 } };
+        uint32_t top, after, still = 0;
+        double skew;
+        unsigned i;
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            l = moving_call(d[i].late, d[i].s, &top, &after, &skew);
+            if (i == 0) still = top;
+            printf("  the caller's timing moves by %6.3f of a sample in %2.0f s of data mode: followed %7.4f, error squared up to %.1f, %.1f after a renegotiation, %d bit/s up, %ld bad bits\n",
+                   d[i].late, d[i].s, skew, top / 16.0, after / 16.0, l.up, l.bad);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(l.up, c.up);
+            CHECK(d[i].late == 0 ? fabs(skew) < 0.0002 : skew * d[i].late < 0 && fabs(skew) > 0.6 * fabs(d[i].late));
+            CHECK(top <= still + still * fabs(d[i].late) / 0.004); CHECK(after <= still + still / 2);
+        }
+    }
+
+    /* what is no movement of the caller's timing does not move the follower */
+    {
+        static const struct { int ms, rms, add; } d[] = { { 5, 12000, 1 }, { 50, 6000, 1 }, { 200, 5000, 1 },
+            { 30, 0, 0 }, { 100, 0, 0 }, { 400, 0, 0 }, { 5000, 15, 1 } };
+        unsigned i;
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            double left = 0, m = skew_pulled(d[i].ms, d[i].rms, d[i].add, &l, &left);
+            printf("  data 0.004 of a sample late, %4d ms of %s, RMS %d: the offset followed moves by %.4f at most, %.4f after it\n",
+                   d[i].ms, d[i].add ? "noise" : "silence", d[i].rms, m, left);
+            CHECK(l.ok); CHECK_EQ_I(A.u.v92.rate_drops, 0); CHECK(m < 0.0005);
         }
     }
 
