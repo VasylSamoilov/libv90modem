@@ -1,5 +1,8 @@
 link loss role 0, min 64, limit 128, cuts 2, raises 4, bytes 60000
 link loss role 1, min 64, limit 128, cuts 2, raises 4, bytes 60000
+link rnr role 0: limit 128, cuts 1, raises 2, bytes 60000
+link rnr role 1: limit 128, cuts 1, raises 2, bytes 60000
+link rnr role 0, ten seconds on end: limit 128, cuts 1, raises 2, bytes 60000
 probe_db10_32 against probe_db10: 200000 of 200000 pairs the same
 v34
   answerer: phase 1 rungs 7f evid 000 ms 5000 snr 370 avg 370 margin 39 fit 264 step 0 best -32768 level 3 below 0 run 0 hole 65535/65535 rates 33600/33600
@@ -15,4 +18,4 @@ v34 events
   host gap seen 80..8079 samples after it, hint 80..8079
   40 ms of silence: hole seen 240..8399 samples after it began, hole_ms 26, since_hole_ms up to 2950
   noise +20 dB: avg 366 before, 237 3 s after; step seen 5360 samples after, at most 87
-sup: 122 checks, 0 failures
+sup: 143 checks, 0 failures

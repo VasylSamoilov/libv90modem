@@ -21,6 +21,14 @@ HST:
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
 
+V.42:
+
+- Fixed: with a caller that often says its buffer is full (RNR), the payload
+  limit of our I frames stayed at half its size to the end of the call once a
+  disturbance had halved it. The clean time before the limit rises again
+  now stands still during RNR and no longer begins anew. Found in recordings
+  of calls from a Conexant CX93001.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to
