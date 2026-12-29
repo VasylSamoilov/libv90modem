@@ -204,6 +204,9 @@ V.34:
 
 V.90 and V.92, calling:
 
+- Fixed: `v90m_retrain` from inside `getbit` or `putbit` crashed the program,
+  or gave `putbit` zeros in the place of the rest of a frame. The retrain now
+  begins once the sample is done. Simulation and own answerer only.
 - Added: `v90m_set_v90_sides`: V.90 and V.92 as the analogue modem, the
   digital modem or either, in both roles. The analogue modem could only call
   and the digital modem only answer. The default is as before.

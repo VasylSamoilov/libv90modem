@@ -1,0 +1,24 @@
+retrain, renegotiation and cleardown asked for in getbit and putbit
+  V.90, the caller: 33600 / 56000 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 4 / 3
+  V.90, the answerer: 33600 / 56000 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 3 / 4
+  V.92, the caller: 38666 / 56000 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 4 / 3
+  V.92, the answerer: 38666 / 56000 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 3 / 4
+  V.34, the caller: 33600 / 33600 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 4 / 3
+  V.34, the answerer: 33600 / 33600 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 3 / 4
+  x2, the caller: 28800 / 32000 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 0 / 0
+  V.32bis, the caller: 14400 / 14400 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 0 / 0
+  V.32bis, the answerer: 14400 / 14400 bit/s
+    2 renegotiations, 2 retrains asked for in callbacks, ends 0 / 0
+  retrain, then cleardown: 1 retrains, end 0
+  cleardown, then retrain: 0 retrains, end 4
+  retrain, then the far end's cleardown: 0 retrains, end 3
+  retrain, then the far end's renegotiation: 1 retrains, end 0
+calls from callbacks: 413 checks, 0 failures
