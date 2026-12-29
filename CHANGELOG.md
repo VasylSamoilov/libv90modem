@@ -33,6 +33,12 @@ V.42 and MNP:
 
 HST:
 
+- Fixed: a caller that asked for a retrain above our 9600 limit was trained at
+  9600 without a word and could wait at its own rate, so that neither end
+  heard the other. We now say 9600 first, and a caller that asks again gets
+  the rate it asks. Simulation only.
+- HST: the 2 s we leave a caller on the fast channel are counted from its
+  data, not from the switch: its training took most of them.
 - HST: after a rate change by marks our LA was sent a second time, which asks
   a far end that keeps V.42 A.7.3.5 a) to send its blocks again. It is now
   repeated only after a change that stopped a channel.

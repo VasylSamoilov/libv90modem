@@ -1829,7 +1829,10 @@ as answering), while we hold the forward channel. Without it our forward
 channel goes no higher than 9600 from the first rate change on (a U.S.
 Robotics Courier V.Everything lost some 80 % of our frames at 12000 and
 14400 on the bench while asking for them); `V90M_OPT_HST_FWD_FULL` lifts
-that for good.
+that for good. A far end that asks a retrain above it (LN 0x2R) is told the
+ceiling, by our own 0x2R, before we train there; one that takes no notice
+and asks again gets the rate it asks, which is the ceiling from then on
+(simulation; before, both ends could wait at different rates).
 
 With it the ceiling (and, below, our level) follows how the far end
 takes our frames: the share of
