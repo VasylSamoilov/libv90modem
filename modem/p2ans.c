@@ -175,23 +175,47 @@ static void x2_stop(p2ans_t *p)
     dpskrx_expect(&p->rx, INFO_PAYLOAD(INFO0A_BITS));
 }
 
+/* A marker that chooses V.34: bits 1..3 are the symbol rate index of our
+ * transmitter, bits 4..6 the caller's, bit 0 the carrier of both. The caller
+ * sends no L1, L2 or INFO1c after it and takes no INFO1a: it waits for our
+ * Phase 3. Pre-emphasis, power reduction and MD are 0. Returns 0 when the
+ * choice is not one we can run (one symbol rate for both directions, in the
+ * mask). */
+static int v34_marker(p2ans_t *p, int m)
+{
+    int k = (m >> 1) & 7, cap = p->info0c.c1664 ? 14 : 12, top;
+    if (((m >> 4) & 7) != k || (k != 0 && k != 3 && k != 4 && k != 5) || !((p->cfg.sr_mask >> k) & 1)) return 0;
+    top = p2_top[k] < cap ? p2_top[k] : cap;
+    p->sym_idx = k; p->sym_rate = p2_sr[k];
+    p->rx_hi_carrier = p->tx_hi_carrier = k == 5 ? 0 : m & 1;       /* 3429 has one carrier */
+    p->tx_preemph = 0; p->tx_pwr_red = 0; p->md_len = 0;
+    p->rx_snr_db10 = 0;                                             /* the line was not probed */
+    memset(&p->info1c, 0, sizeof p->info1c);
+    p->info1c.sr[k].hi_carrier = (uint8_t)p->tx_hi_carrier;
+    p->info1c.sr[k].max_rate = (uint8_t)top;                        /* no projection: the highest rate */
+    p->info1c.freq_off = -512;
+    return 1;
+}
+
 /* While our L1 / L2 run (and the tones after them), the x2 client's marker:
- * a frame that checks out (fill 1111 before the sync), 6 in bits 1..3, within the window. Returns 1
- * when it is there. */
+ * a frame that checks out (fill 1111 before the sync) within the window. With
+ * 6 in bits 1..3 it starts x2, with two symbol rates V.34's Phase 3. Returns
+ * 1 when it ended Phase 2. */
 static int x2_marker(p2ans_t *p, int ev)
 {
-    int k, m = 0;
+    int k, m = 0, x2;
     if (p->x2_until < 0) return 0;
     /* a frame that began by the deadline may end after it */
     if (p->now > p->x2_until + X2_FRAME_SPAN) { x2_stop(p); return 0; }
     if (!(ev & DPSK_EV_FRAME) || p->now - X2_FRAME_SPAN > p->x2_until) return 0;
     for (k = 0; k < 7; k++) m |= p->rx.frame[k] << k;
-    if (((m >> 1) & 7) != X2_INDEX_PCM) return 0;
     if (p->rx.fill != 0xf) return 0;        /* the frame's fill, 1111 (p2ans_x2_info_frame) */
-    p->x2_marker = m;
+    x2 = ((m >> 1) & 7) == X2_INDEX_PCM;
+    if (!x2 && !v34_marker(p, m)) return 0;
+    if (x2) p->x2_marker = m;
     p->x2_until = -1;
     dpsktx_off(&p->tx); p->probing = 0;
-    go(p, P2N_X2);
+    go(p, x2 ? P2N_X2 : P2N_DONE);
     return 1;
 }
 

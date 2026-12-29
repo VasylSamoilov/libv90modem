@@ -21,8 +21,11 @@
  * one INFO frame with 7 bits (p2ans_x2_info_frame), sent in place of its L1,
  * L2 and INFO1c. One that checks out, carries 6 in bits 1..3 and begins by
  * 960 ms after the start of our L1 (800 ms after its end) ends Phase 2 in P2N_X2:
- * silent, x2_marker set. Anything else, and the V.34 path goes on as it
- * would without x2: L2 is sent as ever while the receiver listens.
+ * silent, x2_marker set. One that carries a symbol rate index there, the same
+ * as in bits 4..6, is an x2 client's choice of V.34: Phase 2 ends in P2N_DONE
+ * with that symbol rate and the carrier of bit 0. Anything else, and the V.34
+ * path goes on as it would without x2: L2 is sent as ever while the receiver
+ * listens.
  *
  * Sample-driven: one received sample in, one transmit sample out, 8 kHz.
  * Fixed-point, no allocation. */

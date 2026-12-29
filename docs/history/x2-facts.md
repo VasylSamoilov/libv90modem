@@ -145,6 +145,19 @@ client):
   does not check bits 1-3.
 - The Courier sends `4d` (high carrier, 6, 3200 baud). `69` is the answerer
   form, `48`/`49` are plain V.34 (not x2). **RE (courier-emu)**.
+- **A marker that is not x2 is still the end of Phase 2.** The caller sends no
+  L1, L2 or INFO1c after it; it waits for the server's Phase 3. A
+  V.Everything with Advanced Voice 2.4 build 209 on an HT802 (mu-law,
+  2026-12-28, two calls alike, `courier-x2.raw.xz`) sent `36`
+  (low carrier, 3, 3: 3000 baud both ways, CRC `b664`) 200 ms after the start
+  of our L1 and then nothing for 10 s, while we sent L2 and Tone A.
+  **recorded**. The I-modem as the answering server drops x2 there, takes the
+  caller's symbol rate from bits 4-6 and the carrier from bit 0, sets
+  pre-emphasis and power reduction to 0, and goes to the address it goes to
+  after its own INFO1a. **Our disassembly**: Ie030002 DSP `95f1`-`9647`,
+  `953e`-`954a`. We do the same where both symbol rates are equal (`p2ans.c`
+  `v34_marker`); our engine has one symbol rate for both directions, so any
+  other marker is passed over as before.
 - The CRC of body `4d` is `24dd`. **derived** (`info_crc` over the 7 bits).
 - The server does not answer the marker on the line; it is silent until the
   client's J. **RE (D-Modem, courier-emu)**.

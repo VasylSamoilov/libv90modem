@@ -113,7 +113,8 @@ first: below, "K56flex".) The menu decides:
 - **x2** (`V90M_MOD_X2` with `V90M_MOD_V34`, mu-law only): when the
   caller's CM offers V.34 and no PCM, our JM and INFO0a are an x2
   server's. A U.S. Robotics x2 client then sends its marker after our L1
-  and the call goes x2 (below); any other caller still gets V.34, but
+  and the call goes x2 (below), or V.34 at once, without probing, when its
+  marker names a V.34 symbol rate; any other caller still gets V.34, but
   sees an x2 server's JM (carrier inverted after each JM) and INFO0a, not
   the ones it would get without x2. That INFO0a offers 3429 as it does
   without x2 (from 0.8.2), so such a caller may train at 3429; the

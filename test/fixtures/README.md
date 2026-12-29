@@ -35,6 +35,10 @@ connect, so no user data. `fixtures.txt` says what it shows.
 16-bit linear receive. The first ends inside B1u, the others within 20 ms of the
 modem connecting: no login and no user data.
 
+`courier-x2.raw.xz` is a bench call of 2026-12-28 by Vasyl Samoilov, a
+U.S. Robotics Courier V.Everything with third-party firmware on an HT802
+running v90d: 5.5 s of a start-up that did not connect, so no user data.
+
 ## Recordings kept out of the tree: `make replay-extra`
 
 `courier-delay.raw.xz` (1.8 MB, the same leave) is the second recording:
