@@ -40,6 +40,18 @@ static inline void tu_putbit(void *u, int bit)
     k->n++;
     if (k->n > k->skip && (bit & 1) != want) k->errs++;
 }
+/* the same by groups of bits */
+static inline uint32_t tu_getbits(void *u, int n)
+{
+    uint32_t v = 0; int i;
+    for (i = 0; i < n; i++) v |= (uint32_t)tu_getbit(u) << i;
+    return v;
+}
+static inline void tu_putbits(void *u, uint32_t v, int n)
+{
+    int i;
+    for (i = 0; i < n; i++) tu_putbit(u, (int)(v >> i & 1));
+}
 static inline void tu_pair_init(tu_src_t *src, tu_sink_t *sink, uint32_t seed)
 {
     src->s = seed; src->n = 0;

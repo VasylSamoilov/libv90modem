@@ -113,7 +113,7 @@ static void v34_cfg(orig_t *o, v34orig_cfg *q)
     c.law = o->cfg.law;
     c.io_delay = o->cfg.echo_delay;
     c.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx); c.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
-    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user; c.groups = o->cfg.groups;
     /* K56flex agreed: INFO1c carries the client's flag (k56-facts.md "Phase 2") */
     if (o->k56_res == V8R_RES_AGREED) c.k56_off = k56c_info1c_off(o->cfg.law == 2);
     /* 3429 (0.8.0 F19) by default, not with ORIG_OPT_V34_NO_3429 (nor
@@ -933,9 +933,11 @@ static void v34_v90_watch(orig_t *o)
     }
 }
 
-static int16_t tick_v34(orig_t *o, int16_t rx)
+static v34slip_t *v34_slip(orig_t *o) { return (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL; }
+
+/* after the engine's sample, tx what it sends */
+static int16_t v34_done(orig_t *o, int16_t tx)
 {
-    int16_t tx = v34orig_tick_slip(&o->e.v34, rx, (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL);
     /* x2 offered: the first Phase 2 has heard the server's reversal
      * before its L1, and its INFO0a is an x2 server's */
     /* K56flex agreed: the first Phase 2's INFO1a flagged it */
@@ -979,6 +981,28 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
         o->bitrate = v34orig_tx_rate(&o->e.v34); o->rx_bitrate = v34orig_rx_rate(&o->e.v34);
     } else if (!o->connected && o->t > MS(V34_TOTAL_MS)) fail(o, ORIG_END_NO_CARRIER);
     return tx;
+}
+
+static int16_t tick_v34(orig_t *o, int16_t rx) { return v34_done(o, v34orig_tick_slip(&o->e.v34, rx, v34_slip(o))); }
+
+int orig_v34_steady(const orig_t *o)
+{
+    const v34dx_t *d = &o->e.v34.dx;
+    return o->phase == ORIG_V34 && o->e.v34.state == V34O_DATA && d->state == DX_DATA
+           && o->connected && o->modulation == ORIG_MOD_V34 && !o->e.v34.from_v90 && !(o->loop.rx | o->loop.tx)
+           && d->tx_rate == o->bitrate && d->rx_rate == o->rx_bitrate && o->e.v34.retrains == o->rt_seen;
+}
+
+int orig_v34_run(orig_t *o, int16_t rx, int16_t *tx)
+{
+    v34dx_t *d = &o->e.v34.dx;
+    v34slip_t *sl = v34_slip(o);
+    o->t = clk_sat_inc(o->t);
+    *tx = sl ? v34dx_tick_slip(d, rx, sl) : v34dx_tick(d, rx);
+    if (d->state == DX_DATA && d->tx_rate == o->bitrate && d->rx_rate == o->rx_bitrate) return 1;
+    v34orig_dx_done(&o->e.v34);
+    *tx = v34_done(o, *tx);
+    return 0;
 }
 
 static int16_t tick_v90(orig_t *o, int16_t rx)

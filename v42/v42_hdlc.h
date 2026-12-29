@@ -80,6 +80,12 @@ static inline int v42hdlc_tx_bit(v42hdlc_tx_t *t)
     }
     return bit;
 }
+/* Up to n (1 .. 32) line bits at once into *w, the first in time lowest, the
+ * bits above them 0: the same bits, and the same state after them, as that
+ * many calls of v42hdlc_tx_bit. Stops where v42hdlc_tx_need_frame is true,
+ * so that a frame can be loaded there. Returns how many bits it gave, 0 when
+ * it is true already. */
+int  v42hdlc_tx_bits(v42hdlc_tx_t *t, uint32_t *w, int n);
 
 /* ----------------------------------------------------------------- receive */
 enum {
@@ -168,5 +174,12 @@ static inline int v42hdlc_rx_bit(v42hdlc_rx_t *r, int bit)
     if (r->synced) v42hdlc_rx_collect(r, bit);
     return 0;
 }
+
+/* Feed n (1 .. 32) line bits at once, the first in time lowest in w. Stops
+ * after the bit at which v42hdlc_rx_bit would return something other than 0
+ * and returns that; *used is the number of bits taken, n when nothing
+ * completed. The same state after them as that many calls of
+ * v42hdlc_rx_bit. */
+int  v42hdlc_rx_bits(v42hdlc_rx_t *r, uint32_t w, int n, int *used);
 
 #endif

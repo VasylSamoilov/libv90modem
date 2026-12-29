@@ -510,6 +510,77 @@ static void test_noise(void)
     CHECK(r.good * 2000 < r.bad_fcs + 2000);
 }
 
+/* The group functions against the bit functions, with random splits: the same
+ * bits, and the same state after every group. The line carries frames of
+ * random octets and of ones, idle flags, aborts, inverted bits and runs of
+ * ones. */
+static uint32_t rnd32(void) { return (uint32_t)rnd() << 17 ^ (uint32_t)rnd() << 6 ^ (uint32_t)rnd(); }
+
+static void test_groups(void)
+{
+    static v42hdlc_tx_t ta, tb;
+    static v42hdlc_rx_t ra, rb;
+    long step, frames = 0, bad = 0, aborted = 0;
+    v42hdlc_tx_init(&ta); v42hdlc_rx_init(&ra);
+    v42hdlc_rx_set_fcs(&ra, V42HDLC_FCS_EITHER);
+    tb = ta; rb = ra;
+    for (step = 0; step < 400000; step++) {
+        int n = 1 + (int)(rnd() % 32), i, k, got, used, ra1 = 0, ra2 = 0, first = 0;
+        uint32_t w, v = 0;
+        if (rnd() % 300 == 0) { v42hdlc_tx_abort(&ta); v42hdlc_tx_abort(&tb); }
+        if (rnd() % 900 == 0) { i = (int)(rnd() % 4); v42hdlc_tx_flags(&ta, i); v42hdlc_tx_flags(&tb, i); }
+        if (v42hdlc_tx_need_frame(&ta)) {
+            CHECK_EQ_I(v42hdlc_tx_bits(&tb, &w, n), 0);
+            CHECK(memcmp(&ta, &tb, sizeof ta) == 0);
+            if (rnd() % 3 == 0) {
+                uint8_t f[V42HDLC_MAX_PAYLOAD];
+                int len = 1 + (int)(rnd() % (rnd() % 4 ? 20 : V42HDLC_MAX_PAYLOAD)), kind = (int)(rnd() % 3);
+                for (i = 0; i < len; i++) f[i] = (uint8_t)(kind == 0 ? rnd() : kind == 1 ? 0xFF : rnd() | rnd());
+                k = (int)(rnd() & 1);
+                CHECK_EQ_I(v42hdlc_tx_frame(&ta, f, len, k), 0);
+                CHECK_EQ_I(v42hdlc_tx_frame(&tb, f, len, k), 0);
+                got = v42hdlc_tx_bits(&tb, &w, n);
+            } else {
+                w = (uint32_t)v42hdlc_tx_bit(&tb); got = first = 1;     /* a flag's first bit */
+            }
+        } else {
+            got = v42hdlc_tx_bits(&tb, &w, n);
+        }
+        CHECK(got >= 1 && got <= n);
+        for (i = 0; i < got; i++) {
+            if (i) CHECK(!v42hdlc_tx_need_frame(&ta));
+            v |= (uint32_t)v42hdlc_tx_bit(&ta) << i;
+        }
+        CHECK(v == w);
+        CHECK(got == n || first || v42hdlc_tx_need_frame(&ta));
+        CHECK(memcmp(&ta, &tb, sizeof ta) == 0);
+
+        /* damage on the line; bits above the group must not matter */
+        if (rnd() % 200 == 0) w ^= 1u << (rnd() % (unsigned)got);
+        if (rnd() % 700 == 0) w = 0xFFFFFFFFu;
+        if (rnd() % 700 == 0) w = rnd32();
+        if (rnd() % 5000 == 0) { v42hdlc_rx_cut(&ra); v42hdlc_rx_cut(&rb); }
+        if (rnd() % 5000 == 0) { i = 4 + (int)(rnd() % 270); v42hdlc_rx_set_max(&ra, i); v42hdlc_rx_set_max(&rb, i); }
+        for (k = 0; k < got; k += used) {
+            uint32_t g = w >> k;
+            if (got - k < 32) g |= rnd32() << (got - k);
+            ra2 = v42hdlc_rx_bits(&rb, g, got - k, &used);
+            CHECK(used >= 1 && used <= got - k);
+            for (i = 0; i < used; i++) {
+                ra1 = v42hdlc_rx_bit(&ra, (int)(w >> (k + i)) & 1);
+                if (i < used - 1) CHECK_EQ_I(ra1, 0);
+            }
+            CHECK_EQ_I(ra1, ra2);
+            CHECK(memcmp(&ra, &rb, sizeof ra) == 0);
+            if (ra1 > 0) frames++;
+            else if (ra1 == V42HDLC_RX_ABORT) aborted++;
+            else if (ra1 < 0) bad++;
+        }
+    }
+    printf("groups: %ld frames, %ld discarded, %ld aborted\n", frames, bad, aborted);
+    CHECK(frames > 3000 && bad > 100 && aborted > 100);
+}
+
 int main(void)
 {
     test_busy_closing_flag();
@@ -520,5 +591,6 @@ int main(void)
     test_resync();
     test_tail();
     test_noise();
+    test_groups();
     T_REPORT("test_hdlc");
 }

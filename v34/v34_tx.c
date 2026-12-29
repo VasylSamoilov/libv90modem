@@ -4,6 +4,7 @@
  * regenerate B1 as a known reference. Integer only. */
 #include <string.h>
 #include "v34_priv.h"
+#include "../modem/compiler.h"
 
 void v34_tx_init(v34_tx_t *tx, const v34_params_t *p, v34_getbit_fn get,
                  void *user)
@@ -26,18 +27,42 @@ int v34_tx_in_b1(const v34_tx_t *tx)
     return tx->pos < 8 ? tx->b1_buf : tx->b1;
 }
 
-static unsigned tx_bit(v34_tx_t *tx)
+void v34_scramble_words(v34_scr_t *s, uint32_t *w, unsigned n)
 {
-    int b = tx->b1 ? 1 : (tx->get(tx->user) & 1);
-    return (unsigned)v34_scramble(&tx->scr, b);
+    uint32_t h = V90M_BITREV32(s->sr) >> 9;
+    unsigned tap = s->tap, k, c;
+    for (k = 0; k < n; k += c) {
+        uint32_t m, y;
+        c = n - k < 16 ? n - k : 16;
+        m = (1u << c) - 1;
+        y = (w[k >> 5] >> (k & 31)) ^ h ^ (h >> (23 - tap));
+        y &= m;
+        if (tap < 16) { y ^= y << tap; y ^= y << 2 * tap; y &= m; }
+        w[k >> 5] = (w[k >> 5] & ~(m << (k & 31))) | y << (k & 31);
+        h = h >> c | y << (23 - c);
+    }
+    s->sr = V90M_BITREV32(h) >> 9;
 }
 
-static unsigned tx_bits(v34_tx_t *tx, unsigned n)   /* first bit = LSB */
+/* the n bits of a mapping frame, scrambled */
+static void tx_fetch(v34_tx_t *tx, uint32_t w[V34_FRAME_WORDS], unsigned n)
 {
-    unsigned v = 0, i;
-    for (i = 0; i < n; i++)
-        v |= tx_bit(tx) << i;
-    return v;
+    unsigned i, k, c;
+    w[0] = w[1] = w[2] = w[3] = 0;
+    for (k = 0, i = 0; k < n; k += c, i++) {
+        c = n - k < 32 ? n - k : 32;
+        if (tx->b1) {
+            w[i] = 0xFFFFFFFFu >> (32 - c);
+        } else if (tx->getn) {
+            w[i] = tx->getn(tx->user, (int)c) & (0xFFFFFFFFu >> (32 - c));
+        } else {
+            uint32_t v = 0;
+            unsigned j;
+            for (j = 0; j < c; j++) v |= (uint32_t)(tx->get(tx->user) & 1) << j;
+            w[i] = v;
+        }
+    }
+    v34_scramble_words(&tx->scr, w, n);
 }
 
 static int16_t sat16(int32_t v)
@@ -65,7 +90,8 @@ static void tx_frame(v34_tx_t *tx)
 {
     const v34_params_t *p = tx->p;
     unsigned b = p->map.b, K = p->map.K, q = p->map.q, P = p->map.P;
-    unsigned high, j, i1[4], i23[4], qv[8];
+    unsigned high, j, i1[4], i23[4], qv[8], pos = 0;
+    uint32_t w[V34_FRAME_WORDS];
     uint8_t ring[8];
 
     /* 8.2: frame switching */
@@ -74,26 +100,25 @@ static void tx_frame(v34_tx_t *tx)
     if (high)
         tx->swc = (uint8_t)(tx->swc - P);
 
-    /* 9.3: parser */
+    /* 9.3: parser. b bits in a high frame, b - 1 in a low one */
+    tx_fetch(tx, w, high ? b : b - 1);
     if (b > 12) {
         /* a low frame carries K-1 shell bits, S(i,K) = 0 */
-        uint32_t r0 = tx_bits(tx, high ? K : K - 1);
+        uint32_t r0 = v34_word_get(w, &pos, high ? K : K - 1);
         v34_shell_map(p, r0, ring);
         for (j = 0; j < 4; j++) {
-            i1[j] = tx_bit(tx);
-            i23[j] = tx_bits(tx, 2);                    /* I2 + 2 * I3 (9-25) */
-            qv[2 * j] = tx_bits(tx, q);
-            qv[2 * j + 1] = tx_bits(tx, q);
+            i1[j] = v34_word_get(w, &pos, 1);
+            i23[j] = v34_word_get(w, &pos, 2);                    /* I2 + 2 * I3 (9-25) */
+            qv[2 * j] = v34_word_get(w, &pos, q);
+            qv[2 * j + 1] = v34_word_get(w, &pos, q);
         }
     } else {
         /* 9.3.2: 8, 9, 11 or 12 bits; I3 exists in the first n - 8 groups */
         unsigned n = high ? b : b - 1;
         memset(ring, 0, sizeof ring);
         for (j = 0; j < 4; j++) {
-            i1[j] = tx_bit(tx);
-            i23[j] = tx_bit(tx);
-            if (j + 8 < n)
-                i23[j] |= tx_bit(tx) << 1;
+            i1[j] = v34_word_get(w, &pos, 1);
+            i23[j] = v34_word_get(w, &pos, j + 8 < n ? 2 : 1);
             qv[2 * j] = qv[2 * j + 1] = 0;
         }
     }

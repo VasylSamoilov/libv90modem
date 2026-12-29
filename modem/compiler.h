@@ -8,6 +8,7 @@
  *                     body for two entry points, one of them with a constant
  *                     argument that folds its tests away
  *   V90M_CLZ32(x)     the number of leading zero bits of x, x != 0
+ *   V90M_BITREV32(x)  x with its 32 bits in the reverse order (plain C)
  *
  * -DV90M_NO_BUILTINS takes the fallback everywhere (the tests build both). */
 #ifndef V90M_COMPILER_H
@@ -46,6 +47,15 @@ static inline int V90M_CLZ32(uint32_t x)
     if (!(x & 0x80000000u)) n += 1;
     return n;
 #endif
+}
+
+static inline uint32_t V90M_BITREV32(uint32_t x)
+{
+    x = x >> 16 | x << 16;
+    x = (x >> 8 & 0x00FF00FFu) | (x & 0x00FF00FFu) << 8;
+    x = (x >> 4 & 0x0F0F0F0Fu) | (x & 0x0F0F0F0Fu) << 4;
+    x = (x >> 2 & 0x33333333u) | (x & 0x33333333u) << 2;
+    return (x >> 1 & 0x55555555u) | (x & 0x55555555u) << 1;
 }
 
 #endif

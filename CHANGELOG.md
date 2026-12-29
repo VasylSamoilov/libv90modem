@@ -146,6 +146,17 @@ Bell 103 to V.32terbo, V.FC and V.8:
 
 V.34:
 
+- V.34 needs less of the processor, 1.6 to 2.6 million ARM instructions a second
+  in a build for size (-Os): divisions by a constant are products, and the
+  sample sent is encoded to G.711 once instead of twice. What is sent and
+  received is the same bit for bit.
+- Added: `v90m_set_bit_groups`: V.34 gives and takes its data by groups of up
+  to 32 bits instead of a callback for every bit, and `v90m_ec_tx_bits` and
+  `v90m_ec_rx_bits` do the same for V.42 and MNP. The bits are the same. A host
+  that does not call them sees no difference. `v90m_mem_size()` is 64 octets
+  more on x86-64 and 24 on 32-bit ARM, under `V90M_MEM_SIZE` as before.
+- V.34 in data mode takes each sample by a shorter way, through less code. What
+  is sent and received, and every event, is the same.
 - Fixed: V.34 after a slip of one or two samples on the way to us, or a lost
   packet of 20 ms at 3429 symbols/s: our echo, now a sample or two off, was
   no longer cancelled and counted as not moved, so that the rate fell to
