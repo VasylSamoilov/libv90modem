@@ -11,7 +11,7 @@ void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
     c->law = a->p2cfg.alaw ? 2 : 1;
     c->io_delay = a->echo_delay;
     c->max_tx_rate = v34loop_cap(a->max_down, a->loop.tx); c->max_rx_rate = v34loop_cap(a->max_up, a->loop.rx);
-    c->getbit = a->cfg.getbit; c->putbit = a->cfg.putbit; c->user = a->cfg.user;
+    c->getbit = a->cfg.getbit; c->putbit = a->cfg.putbit; c->user = a->cfg.user; c->groups = a->cfg.groups;
     /* (2: A-law x2, INFO0a bit 21 as well: spec X4) */
     c->x2 = v8ans_x2(&a->v8) ? (a->p2cfg.alaw ? 2 : 1) : 0;
     /* 3429 (0.8.0 F19) by default, x2 offered or not (0.8.2: p2ans), not

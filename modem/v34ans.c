@@ -55,7 +55,7 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
      * again) */
     dx->max_tx_rate = cfg->tx_cap ? v34_tx_ceiling(cfg->max_tx_rate, p2->info1c.sr[p2->sym_idx].max_rate)
                                   : cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     dx->srch = cfg->srch;
     dx->noisy_rt = cfg->noisy_rt;
 }
@@ -175,7 +175,7 @@ int v34_call_cfg_from_v90(const info1a_t *i, int rx_hi_carrier, int c1664, int r
     /* with tx_cap, bits 30:33 of Table 11/V.90: the caller's projection
      * for digital -> analogue, our transmitter */
     dx->max_tx_rate = cfg->tx_cap ? v34_tx_ceiling(cfg->max_tx_rate, i->max_rate) : cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     return 0;
 }
 

@@ -53,7 +53,7 @@ void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, const info0_t *f
      * a clean line while its MP offers 33600 (the call runs at 31200), and
      * the cap would cost those calls a step. */
     dx->max_tx_rate = cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     dx->srch = cfg->srch;
     dx->noisy_rt = (int16_t)(cfg->noisy_rt != 0);
 }

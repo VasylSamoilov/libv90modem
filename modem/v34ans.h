@@ -28,6 +28,8 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    const v34_groups_t *groups;     /* the same bits by groups, used in their place, with user;
+                                       NULL: bit by bit */
     int x2;                 /* offer x2 in Phase 2 (p2ans_cfg.x2): V.8 made our JM x2's */
     uint8_t k56;            /* K56flex was agreed in V.8bis (answer_t.k56, ANS_K56_AGREED): Phase 2
                                (p2ans_cfg.k56) may flag INFO1a, first and in a retrain */

@@ -258,6 +258,7 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    const v34_groups_t *groups;     /* V.34: the same bits by groups (v34dx_cfg.groups), or NULL */
     /* the same bits without the way through the watch for repeated packets
      * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
     v22_getbit_fn host_getbit;

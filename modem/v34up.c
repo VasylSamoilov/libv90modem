@@ -141,6 +141,14 @@ static void sure_set(v34up_t *u)
     u->rx.sure_e2 = (uint64_t)((int64_t)u->gain * u->gain / 16);
 }
 
+/* the decoder from its start again for p, delivering to the same place */
+static void rx_again(v34_rx_t *rx, const v34_params_t *p)
+{
+    v34_putbits_fn putn = rx->putn;
+    v34_rx_init(rx, p, rx->put, rx->user);
+    rx->putn = putn;
+}
+
 /* Some callers change level between E and B1. At 33600 a 6% drop
  * moves the outer points by a whole cell, so decision-directed tracking
  * cannot pull the gain back. Compare the first mapping frame against
@@ -183,7 +191,7 @@ void v34up_b1_gain(v34up_t *u)
 
     u->gain = (u->gain * scale + 512) / 1024;
     sure_set(u);
-    v34_rx_init(rx, &u->par, rx->put, rx->user);
+    rx_again(rx, &u->par);
     for (i = 0; i < 8; i++) {
         x[i].re = clip16(x[i].re * 1024 / scale);
         x[i].im = clip16(x[i].im * 1024 / scale);
@@ -365,10 +373,8 @@ int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
 
 int v34up_retry(v34up_t *u, const v34_cfg_t *alt)
 {
-    v34_putbit_fn put = u->vrx.put;
-    void *user = u->vrx.user;
     if (v34_params_init(&u->par, alt) != 0) return -1;
-    v34_rx_init(&u->vrx, &u->par, put, user);
+    rx_again(&u->vrx, &u->par);
     u->gain = (int32_t)v34_gain_q14(u->par.energy_tx_q8);
     sure_set(u);
     return 0;

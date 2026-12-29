@@ -26,6 +26,8 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    const v34_groups_t *groups;     /* the same bits by groups, used in their place, with user;
+                                       NULL: bit by bit */
     int k56_off;            /* K56flex agreed by V.8bis: INFO1c's offset (p2call_cfg.k56_off) */
     int noisy_rt;           /* (0.9.0, #30) the training watch (v34dx_cfg.noisy_rt) */
     struct v34srch *srch;   /* (0.9.0, #26) the echo search's state (v34dx_cfg.srch), the

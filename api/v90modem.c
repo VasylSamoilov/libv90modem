@@ -142,6 +142,8 @@ struct v90m {
         dec_link_t link;        /* the host's last v90m_link_report */
     } dec;
     linecopy_t copy;            /* received signal that came twice (modem/linecopy.h) */
+    v90m_getbits_fn getbits;    /* the host's callbacks for groups of bits, NULL none */
+    v90m_putbits_fn putbits;
     union { answer_t a; orig_t o; } u;     /* by engine_orig */
 };
 
@@ -324,6 +326,34 @@ static uint8_t v23_opts_of(const v90m_cfg *cfg)
 static int user_getbit(void *p) { v90m_t *m = p; return m->cfg.getbit(m->cfg.user); }
 static void user_putbit(void *p, int bit) { v90m_t *m = p; m->cfg.putbit(m->cfg.user, linecopy_bit(&m->copy, bit)); }
 
+/* V.34's bits, by groups, whichever callbacks the host has */
+static uint32_t user_getbits(void *p, int n)
+{
+    v90m_t *m = p;
+    uint32_t w = 0;
+    int i;
+    if (m->getbits) return m->getbits(m->cfg.user, n);
+    for (i = 0; i < n; i++) w |= (uint32_t)(m->cfg.getbit(m->cfg.user) & 1) << i;
+    return w;
+}
+
+static void user_putbits(void *p, uint32_t w, int n)
+{
+    v90m_t *m = p;
+    int i;
+    if (m->copy.lag) {
+        uint32_t x = 0;
+        for (i = 0; i < n; i++) x |= (uint32_t)linecopy_bit(&m->copy, (int)(w >> i & 1)) << i;
+        w = x;
+    } else {
+        linecopy_word(&m->copy, V90M_BITREV32(w) >> (32 - n), n);
+    }
+    if (m->putbits) { m->putbits(m->cfg.user, w, n); return; }
+    for (i = 0; i < n; i++, w >>= 1) m->cfg.putbit(m->cfg.user, (int)(w & 1));
+}
+
+static const v34_groups_t user_groups = { user_getbits, user_putbits };
+
 /* a block of received samples for the search. Not in FSK, whose steady tones
  * repeat, nor in HST, whose back channel is FSK */
 static V90M_NOINLINE void copy_search(v90m_t *m)
@@ -379,6 +409,7 @@ static void engine_orig(v90m_t *m, const v90m_cfg *cfg)
     oc.getbit = user_getbit;
     oc.putbit = user_putbit;
     oc.user = m;
+    oc.groups = &user_groups;
     oc.host_getbit = cfg->getbit; oc.host_putbit = cfg->putbit; oc.host_user = cfg->user;
     oc.copy = &m->copy;
     orig_init(&m->u.o, &oc);
@@ -427,6 +458,7 @@ static void engine_answer(v90m_t *m, const v90m_cfg *cfg)
     ac.getbit = user_getbit;
     ac.putbit = user_putbit;
     ac.user = m;
+    ac.groups = &user_groups;
     ac.host_getbit = cfg->getbit; ac.host_putbit = cfg->putbit; ac.host_user = cfg->user;
     ac.copy = &m->copy;
     ac.rx_linear = cfg->codec_linear_rx != 0;
@@ -554,6 +586,13 @@ static void swap_engine(v90m_t *m)
     }
 }
 
+int v90m_set_bit_groups(v90m_t *m, v90m_getbits_fn getbits, v90m_putbits_fn putbits)
+{
+    if (!m) return V90M_EINVAL;
+    m->getbits = getbits;
+    m->putbits = putbits;
+    return V90M_OK;
+}
 int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)
 {
     if (!m || ENGINE_ORIG(m)) return V90M_EINVAL;
@@ -1883,7 +1922,9 @@ int v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m)
 }
 int    v90m_ec_tx_bit(v90m_ec_t *e) { return v42ec_tx_bit(&e->e); }
 void   v90m_ec_rx_bit(v90m_ec_t *e, int bit) { v42ec_rx_bit(&e->e, bit); }
-/* NULL (the header): every function checks its object but the two per-bit ones */
+uint32_t v90m_ec_tx_bits(v90m_ec_t *e, int n) { return n > 0 && n <= 32 ? v42ec_tx_bits(&e->e, n) : 0; }
+void   v90m_ec_rx_bits(v90m_ec_t *e, uint32_t bits, int n) { if (n > 0 && n <= 32) v42ec_rx_bits(&e->e, bits, n); }
+/* NULL (the header): every function checks its object but those for the line's bits */
 int v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status)
 {
     const v42watch_t *w;

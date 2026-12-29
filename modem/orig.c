@@ -113,7 +113,7 @@ static void v34_cfg(orig_t *o, v34orig_cfg *q)
     c.law = o->cfg.law;
     c.io_delay = o->cfg.echo_delay;
     c.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx); c.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
-    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user; c.groups = o->cfg.groups;
     /* K56flex agreed: INFO1c carries the client's flag (k56-facts.md "Phase 2") */
     if (o->k56_res == V8R_RES_AGREED) c.k56_off = k56c_info1c_off(o->cfg.law == 2);
     /* 3429 (0.8.0 F19) by default, not with ORIG_OPT_V34_NO_3429 (nor

@@ -279,6 +279,12 @@ static int tx_getbit(void *user)
     return p->cfg.getbit ? p->cfg.getbit(p->cfg.user) : 1;
 }
 
+static uint32_t tx_getbits(void *user, int n)
+{
+    v34dx_t *p = (v34dx_t *)user;
+    return p->cfg.groups->get(p->cfg.user, n);
+}
+
 static int tx_begin_data(v34dx_t *p)
 {
     v34_cfg_t c;
@@ -378,7 +384,11 @@ static void tx_symbol(v34dx_t *p, int32_t *re, int32_t *im)
     case DXS_E:
         nb = p->tx_pts == 16 ? 4 : 2;
         pt = v34_tmod_put(&p->tmod, (1u << nb) - 1); g = p->tx_g;
-        if (++p->txn * nb >= 20) { v34_tx_init(&p->vtx, &p->tpar, tx_getbit, p); p->tx_starts++; tx_go(p, DXS_DATA); }
+        if (++p->txn * nb >= 20) { 
+            v34_tx_init(&p->vtx, &p->tpar, tx_getbit, p);
+            if (p->cfg.groups) p->vtx.getn = tx_getbits;
+            p->tx_starts++; tx_go(p, DXS_DATA);
+        }
         break;
     default:    /* DXS_DATA */
         if (!p->tx_next && !v34_tx_in_b1(&p->vtx)) p->tx_ready = 1;
@@ -468,6 +478,12 @@ static void put_data(void *user, int bit)
     if (p->up.rx_ready && p->cfg.putbit) p->cfg.putbit(p->cfg.user, bit);
 }
 
+static void put_group(void *user, uint32_t bits, int n)
+{
+    v34dx_t *p = (v34dx_t *)user;
+    if (p->up.rx_ready) p->cfg.groups->put(p->cfg.user, bits, n);
+}
+
 /* E has just ended: B1 starts with the next symbol */
 static void rx_begin_data(v34dx_t *p)
 {
@@ -481,6 +497,7 @@ static void rx_begin_data(v34dx_t *p)
     c.scrambler = (uint8_t)far_poly(p);
     for (k = 0; k < 3; k++) { c.h[k][0] = p->cfg.ask_h[k][0]; c.h[k][1] = p->cfg.ask_h[k][1]; }
     if (v34up_data_begin(&p->up, &c, put_data, p) != 0) { fail(p, DX_ERR_RATE); return; }
+    if (p->cfg.groups) p->up.vrx.putn = put_group;
     v34up_set_limit(&p->up, &c, V34DX_SNR0_DB10 - V34DX_STAY_DB10);
     p->up_flags = (uint8_t)(p->up_flags & ~DX_HOLD);  /* B1 next: data again (review I1) */
     p->rxmode = RX_DATA;
