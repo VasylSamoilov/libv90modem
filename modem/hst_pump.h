@@ -150,7 +150,6 @@ static void rc_clear(hst_t *h)
     h->link.rate_order = 0;
     h->link.ln_req = 0;
     h->link.ln_own = 0; h->own_order = 0;
-    if (h->told == HST_TOLD_ASKED) h->told = HST_TOLD_NONE;
     h->link.ln_acted = 0;
     h->link.recover = 0;
     h->fq = 0;
@@ -363,33 +362,12 @@ static void fwd_retrain(HP_T *a, int why)
  * 0x2R or 0x3R we granted (rate_order, once our LNA has gone), carried
  * out between frames; and recovery */
 static void take_watch(HP_T *a, int code);
-
-/* the far end's 0x2R granted, above our ceiling: its receiver waits for a
- * training at R, and one at the ceiling is lost on it. The first time we
- * say the ceiling, our own 0x2R as holder, and train there once that LN is
- * out (1: that is under way). Asked again, it took no notice (BinModem
- * waited at 12000 for the rest of our turn): the ceiling is R from here on
- * [OURS]. An 0x3R is not one: a Courier's 0x35 and 0x36 left unchanged by us
- * cost nothing (hst-facts `Rate changes`, [REC]) */
-static int above_ceiling(hst_t *h)
-{
-    int order = h->link.rate_order, r;
-    if ((order & 0xF0) != 0x20 || (order & 15) <= h->link.cap_fwd_code || h->own_order) return 0;
-    r = best_code(h->link.agreed_rates & ((2u << h->link.cap_fwd_code) - 1));
-    if (h->told == HST_TOLD_YES || !r) { h->link.cap_fwd_code = (uint8_t)(order & 15); return 0; }
-    h->told = HST_TOLD_ASKED;
-    h->link.rate_order = 0;
-    h->link.ln_req = h->link.ln_own = h->own_order = 0x20 | r;
-    return 1;
-}
-
 static void rate_fwd(HP_T *a)
 {
     hst_t *h = HP_H(a);
     int r = h->rc_order & 15;
     switch (h->rc) {
     case HST_RC_NONE:
-        if (h->link.rate_order && !HP_RETRAINING(a) && above_ceiling(h)) break;
         if (h->link.rate_order && !HP_RETRAINING(a)) {
             h->rc_order = h->link.rate_order;
             h->rc_own = h->own_order && h->link.rate_order == h->own_order;   /* ours (fwd_ceiling) */
@@ -436,8 +414,7 @@ static void rate_fwd(HP_T *a)
             h->next = r;
             h->ones = 0;
             fwd_train(h, r);
-            HP_RETRAINING(a) = 1; HP_RT_COUNT(a, h->rc_own && h->told != HST_TOLD_ASKED ? WHY_OURS : WHY_FAR);  /* the far end's 0x2R / 0x3R, or ours */
-            if (h->rc_own && h->told == HST_TOLD_ASKED) h->told = HST_TOLD_YES;
+            HP_RETRAINING(a) = 1; HP_RT_COUNT(a, h->rc_own ? WHY_OURS : WHY_FAR);  /* the far end's 0x2R / 0x3R, or ours */
             h->cut = 0;
             h->rc = HST_RC_TRAIN;
         }

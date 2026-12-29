@@ -10,12 +10,12 @@ this library's own answering modem, never against a real modem or server.
 
 ## 0.10.7 (2026-12-29)
 
-V.34 that follows a short slip of the line, HST callers that ask for more than
-9600 bit/s, and a long list of corrections to every modulation, both roles.
+V.34 that follows a short slip of the line, and a long list of corrections to
+every modulation, both roles.
 Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
 the shared library is still `libv90modem.so.0.9`. What behaves differently
-without being asked for is marked **Changed**. The V.34 slip and HST rate fixes
-have been tried in simulation only.
+without being asked for is marked **Changed**. The V.34 slip fix has been tried
+in simulation only.
 
 V.42 and MNP:
 
@@ -40,12 +40,6 @@ V.42 and MNP:
 
 HST:
 
-- Fixed: a caller that asked for a retrain above our 9600 limit was trained at
-  9600 without a word and could wait at its own rate, so that neither end
-  heard the other. We now say 9600 first, and a caller that asks again gets
-  the rate it asks. Simulation only.
-- HST: the 2 s we leave a caller on the fast channel are counted from its
-  data, not from the switch: its training took most of them.
 - HST: after a rate change by marks our LA was sent a second time, which asks
   a far end that keeps V.42 A.7.3.5 a) to send its blocks again. It is now
   repeated only after a change that stopped a channel.

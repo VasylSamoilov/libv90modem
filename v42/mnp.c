@@ -1187,14 +1187,13 @@ void mnp_hst_poll(mnp_t *m, hst_link_t *L, unsigned ms, size_t queued)
     if (!m->hst || m->state != MNP_S_CONNECTED) return;
 
     /* the pump's state: a role taken anew starts the far end's time */
-    if (L->role != m->hst_role) { m->hst_role = L->role; m->far_ms = 0; m->far_wait = L->epoch == m->hst_epoch; m->attn_cmp = 0; }
-    else if (!m->far_wait && m->hst_role == HST_ROLE_BACK && m->far_ms < 1000000) m->far_ms += t;
+    if (L->role != m->hst_role) { m->hst_role = L->role; m->far_ms = 0; m->attn_cmp = 0; }
+    else if (m->hst_role == HST_ROLE_BACK && m->far_ms < 1000000) m->far_ms += t;
     m->hst_cap = L->cap_up_code;
     if (L->epoch != m->hst_epoch) {
         /* a reversal or rate change done: LTs go again; a reversal
          * granted above the cap is followed by our 0x2R now */
         m->hst_epoch = L->epoch;
-        m->far_wait = 0;                 /* a reversal's: the far end's training done, its data from here */
         m->attn_hold = 0;
         /* the far end's last code compared against no more once the change
          * done is not that code's: a reversal (any role change), a rate
