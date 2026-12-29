@@ -3,9 +3,9 @@ v90_slip: V.90's downstream slip watch (V90M_OPT_V90_SLIP_REPAIR) off and on, bo
   V.90  drift+20     down on  up    999 per mille, down  998; checked 5372012, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 10
   V.90  drift+60     down off up    811 per mille, down  942; checked 1635439, wrong 76; renegotiations 2, retrains 6; slip repairs 0 / 0
   V.90  drift+60     down on  up    997 per mille, down  995; checked 5361483, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 29
-  V.90  drift-60     down off no data    0 per mille, down    0; checked 0, wrong 0; renegotiations 16, retrains 8; slip repairs 0 / 0
+  V.90  drift-60     down off no data    0 per mille, down    0; checked 0, wrong 0; renegotiations 18, retrains 8; slip repairs 0 / 0
   V.90  drift-60     down on  up    997 per mille, down  995; checked 5362328, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 29
-  V.90  drift+100    down off no data    0 per mille, down    0; checked 0, wrong 0; renegotiations 20, retrains 8; slip repairs 0 / 0
+  V.90  drift+100    down off no data    0 per mille, down    0; checked 0, wrong 0; renegotiations 12, retrains 6; slip repairs 0 / 0
   V.90  drift+100    down on  up    996 per mille, down  992; checked 3922370, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 48
   V.90  drift-100    down off no data    0 per mille, down    0; checked 0, wrong 0; renegotiations 18, retrains 4; slip repairs 0 / 0
   V.90  drift-100    down on  up    996 per mille, down  993; checked 5354775, wrong 0; renegotiations 0, retrains 0; slip repairs 0 / 48

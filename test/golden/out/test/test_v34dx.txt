@@ -47,27 +47,27 @@
   A-law, renegotiation begun by the answer modem after 500 mapping frames in turn: data missing in 0, wrong in 0
   A-law, renegotiation begun by the call modem after 500 mapping frames in turn: data missing in 0, wrong in 0
   renegotiation with a Type 0 MP: precoder kept 3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-  noise rises to -27 dB in data mode: 1 renegotiation(s) of our own;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 19200 bit/s   76800 bits 0 errors
+  noise rises to -27 dB in data mode: 1 renegotiation(s) of our own;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 21600 bit/s   86400 bits 0 errors
   up_after_drop, the answerer hearing: 31200 bit/s, at 26 dB 19200 (drops 1), back at 31200 bit/s 11.6 s after the line recovered; renegotiations 2
-  up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 16800 (drops 1), back at 28800 bit/s 11.6 s after the line recovered; renegotiations 3
+  up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 19200 (drops 1), back at 28800 bit/s 11.6 s after the line recovered; renegotiations 2
   edge_no_flap: the up-step to 31200 at 34.55 dB; 300 s at 35.05 +- 1 dB: 1 up-step(s), 1 drops, grace 10 s, 31200 bit/s
   burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 2 drops, 1 up-steps, grace 20 s (most 20), our renegotiations 3 (all 3), state 8
-  swing: 600 s at 30 +- 6 dB, once a minute: 6 drops, 5 up-steps, our renegotiations 17, 14400 bit/s, state 8
+  swing: 600 s at 30 +- 6 dB, once a minute: 6 drops, 3 up-steps, our renegotiations 15, 19200 bit/s, state 8
   caller's renegotiation, line at 28 dB 3200 sym/s  A->C 26400 bit/s   79200 bits 0 errors   C->A 24000 bit/s   72000 bits 0 errors
   the line at 20 dB once the renegotiation's MPs are agreed: state 10, error 0, retrain_ours 2
   retrain, no drop before it: start-up 0 at 28.2 dB, 21600 bit/s, then 21600; renegotiations 0
   retrain, no drop before it: start-up 1 at 30.8 dB, 21600 bit/s, then 21600; renegotiations 0
   retrain, no drop before it: start-up 2 at 30.6 dB, 21600 bit/s, then 21600; renegotiations 0
   retrain, no drop before it: start-up 3 at 30.4 dB, 21600 bit/s, then 21600; renegotiations 0
-  retrain, after a drop: start-up 0 at 31.2 dB, 24000 bit/s, then 19200; renegotiations 3
-  retrain, after a drop: start-up 1 at 30.8 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, after a drop: start-up 2 at 30.6 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, after a drop: start-up 3 at 30.4 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, after a drop: start-up 0 at 31.2 dB, 24000 bit/s, then 21600; renegotiations 2
+  retrain, after a drop: start-up 1 at 30.8 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, after a drop: start-up 2 at 30.6 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, after a drop: start-up 3 at 30.4 dB, 21600 bit/s, then 21600; renegotiations 0
   retrain, a clean line: start-up 0 at 31.2 dB, 24000 bit/s, then 24000; renegotiations 0
   retrain, a clean line: start-up 1 at 30.8 dB, 24000 bit/s, then 24000; renegotiations 0
   retrain, a clean line: start-up 2 at 30.6 dB, 24000 bit/s, then 24000; renegotiations 0
   retrain, a clean line: start-up 3 at 30.4 dB, 24000 bit/s, then 24000; renegotiations 0
-  retrain, the line better: start-up 0 at 31.2 dB, 24000 bit/s, then 14400; renegotiations 2
+  retrain, the line better: start-up 0 at 31.2 dB, 24000 bit/s, then 16800; renegotiations 3
   retrain, the line better: start-up 1 at 40.3 dB, 16800 bit/s, then 31200; renegotiations 2
   retrain, the line better: start-up 2 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
   retrain, the line better: start-up 3 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
