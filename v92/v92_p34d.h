@@ -148,8 +148,14 @@ enum {
 #define V92D_MAX_ECHO_DELAY 1919 /* the longest echo delay that can be given */
 #define V92D_FBUF  2752     /* longest received sequence (Ja) plus a next frame sync */
 #define V92D_B1U_LEAD 2     /* data frames of Ki = 0 passed over before B1u at most (reading 57) */
-#define V92D_B1U_HEAD 3     /* data frames at the start of B1u in which a burst of errors is
-                               tolerated (see put_data) */
+#define V92D_B1U_HEAD 3     /* data frames at the start of B1u that may have any wrong bits (see put_data) */
+/* The data frames that a wrong symbol can reach: the decoder decides
+ * V92_VIT_DEPTH trellis frames of 4 symbols back, 8 data frames, and the
+ * descrambler takes 23 bits more, less than one frame. After as many right
+ * frames nothing of a fault is left in the decoder. A fault inside B1u is
+ * passed over when its wrong frames lie within this many and as many right
+ * ones follow (b1u_one_fault). */
+#define V92D_B1U_MEMORY (V92_VIT_DEPTH * 4 / V92_DFRAME + 1)
 #define V92D_UP_EST 144    /* B1u symbols the caller's gain is measured on (within the
                                255 samples the training receiver keeps) */
 /* (0.9.4) The B1u gate, start-ups alone (not a renegotiation's B1u). Of
@@ -395,8 +401,11 @@ typedef struct {
     int        rx_on;
     int32_t    b1_left;             /* bits of B1u still to come */
     int16_t    b1_bad, b1_bad_tail; /* at most 48 frames × 72 bits */
-    int        b1_sym;              /* samples of the first data frame taken, -1: it has been judged */
-    int16_t    b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
+    uint8_t    b1_first, b1_last;   /* data frames of B1u (0 to 47) with the first and the last bit of b1_bad_tail */
+    int16_t    b1_off;              /* symbols further than a quarter of the spacing from their point,
+                                       from B1u's first to the last decision on it */
+    int16_t    b1_sym;              /* samples of the first data frame taken, -1: it has been judged */
+    uint8_t    b1_zero, b1_leads;   /* ... those with Ki = 0; data frames passed over before B1u */
     int32_t    settle;              /* the part of base_q4 that is a level falling to nothing
                                        (settle_level), Q8 (in what was half of the two ints
                                        above: v92d_t keeps its size) */

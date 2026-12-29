@@ -116,25 +116,40 @@ int v92d_init(v92d_t *p, const v92d_cfg *cfg)
 
 static void hd_word(v92hd_t *h, uint32_t w, int nb);
 
+/* B1u with wrong bits after its first frames: 1 if one short fault of the line
+ * explains them and the data after B1u can be read. The wrong frames lie
+ * together, enough right ones follow them, and the symbols lie on their points
+ * as they do on a line good enough for the rate: at least 13 of 16 within a
+ * quarter of the spacing, the share that on_watch asks for in data mode.
+ * Noise that is too much for the rate can leave right frames at B1u's end, but
+ * not that share. */
+static int b1u_one_fault(const v92d_t *p)
+{
+    return p->b1_last - p->b1_first < V92D_B1U_MEMORY && V92_B1U_FRAMES - 1 - p->b1_last >= V92D_B1U_MEMORY
+           && 16 * p->b1_off <= 3 * (p->data_k - p->m_b1u - p->dsn.dly);
+}
+
 static void put_data(void *user, int bit)
 {
     v92d_t *p = (v92d_t *)user;
     if (p->b1_left > 0) {                       /* B1u: 48 data frames of ones (8.7.1) */
         if (!bit) {
             p->b1_bad++;
-            if (p->b1_left <= (V92_B1U_FRAMES - V92D_B1U_HEAD) * (int32_t)p->cpd.map.K) p->b1_bad_tail++;
+            if (p->b1_left <= (V92_B1U_FRAMES - V92D_B1U_HEAD) * (int32_t)p->cpd.map.K) {
+                p->b1_last = (uint8_t)(V92_B1U_FRAMES - (p->b1_left + p->cpd.map.K - 1) / p->cpd.map.K);
+                if (!p->b1_bad_tail++) p->b1_first = p->b1_last;
+            }
         }
         if (--p->b1_left == 0) {
-            /* A burst of errors in the first V92D_B1U_HEAD frames of B1u is
-             * tolerated when the remaining frames are entirely correct
-             * (b1_bad_tail counts the errors after them). The cause of such
-             * an initial burst is not yet known. The descrambler's memory
-             * lets an error late in frame 3 spill into frame 4, which is
-             * then rejected, so the window is effectively slightly under 3
-             * frames. It does not move the frame boundary or leak training
-             * bits. After a rate renegotiation as at start-up: a USR Courier
-             * (3453C) sends the burst at both. */
-            if (p->b1_bad > 8 && p->b1_bad_tail) fail(p, V92D_ERR_B1);
+            /* Up to 8 wrong bits are accepted anywhere, and any number in the
+             * first V92D_B1U_HEAD frames when all bits after them are right
+             * (b1_bad_tail counts the others): one kind of real modem sends a
+             * burst there, at start-up and after a rate renegotiation, of
+             * unknown cause. The descrambler's memory lets an error late in
+             * frame 3 spill into frame 4, where it counts. The frame boundary
+             * does not move and no training bits leak. Later wrong bits are
+             * accepted when b1u_one_fault says so. */
+            if (p->b1_bad > 8 && p->b1_bad_tail && !b1u_one_fault(p)) fail(p, V92D_ERR_B1);
             else {
                 /* the carrier watch's reference: the power B1u came with
                  * (which points the moduli use is not ours to guess) */
@@ -386,7 +401,7 @@ static void upstream_start(v92d_t *p, int32_t m)
     p->settle = 0;
     p->m_b1u = m;
     p->data_k = m + p->dsn.dly;
-    p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
+    p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
     p->b1_sym = 0; p->b1_leads = 0; p->b1_zero = 0;
     p->up_rate = V92_UP_BPS(p->cpd.drn);
     p->bad_seen = 0; p->bad_kept = 0; p->bad_hold = 0; p->bad_at[0] = p->bad_at[1] = 0;
@@ -417,7 +432,7 @@ static void b1u_lead(v92d_t *p, int16_t y)
     if (dec_init(p, m) != 0) { fail(p, V92D_ERR_B1); return; }
     v92_dec_any_start(&p->dec);
     p->m_b1u += V92_DFRAME;
-    p->b1_left = (int32_t)V92_B1U_FRAMES * m->K; p->b1_bad = p->b1_bad_tail = 0;
+    p->b1_left = (int32_t)V92_B1U_FRAMES * m->K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
     p->b1_sym = 0; p->b1_zero = 0; p->b1_leads++;
     p->cd_acc = 0; p->cd_n = 0;
 }
@@ -846,7 +861,7 @@ static void up_measure(v92d_t *p, int32_t k0)
         p->up_equalized = 1;
         p->data_k = k0;
         p->base_q4 = 0; p->fo.alt_q4 = 0;
-        p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
+        p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
         return;
     }
     if (p->cfg.rx_linear) {
@@ -861,7 +876,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             p->fo.sk_acc = p->eq.up_skew * 256; p->fo.sk_es = p->fo.sk_ss = 0; p->fo.sk_n = 0;
             p->data_k = k0;
             p->base_q4 = off * 16 + settle / 16; p->settle = settle; p->fo.alt_q4 = p->in_reneg ? 0 : alt;
-            p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
+            p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
             return;
         }
         /* once more through the filter, when its samples past the last are in */
@@ -889,7 +904,7 @@ static void up_measure(v92d_t *p, int32_t k0)
     p->m_b1u -= V92_DFRAME * p->b1_leads;
     p->data_k = p->m_b1u + p->dsn.dly;
     p->base_q4 = 0; p->fo.alt_q4 = 0;
-    p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
+    p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
     p->b1_sym = 0; p->b1_zero = 0; p->b1_leads = 0;
 }
 
@@ -1329,6 +1344,16 @@ static V90M_NOINLINE void lin_symbol(v92d_t *p, int32_t y, int32_t e, int32_t h,
     level_check(p, y, h);
 }
 
+/* 1: the symbol lies within a quarter of the spacing of its point, on the side it is on */
+static inline int on_point(int32_t e, int32_t tent, v92_row_t r, int eta)
+{
+    int lc = r.lc;
+    int32_t h;
+    if ((e > 0 && eta < lc - 1) || eta == -lc) h = row_point(r, eta + 1) - tent;
+    else h = tent - row_point(r, eta - 1);
+    return 4 * (int64_t)(e < 0 ? -e : e) < h;
+}
+
 /* The decisions' watch, once a data mode symbol (e = y - tent, as for
  * base_step, with i and eta). The caller's symbols sit on the points: within a quarter of
  * the spacing on their side (up_fit's rule) are 98 % of them in simulation,
@@ -1347,13 +1372,9 @@ static V90M_NOINLINE void lin_symbol(v92d_t *p, int32_t y, int32_t e, int32_t h,
  * modem/sup92.h). */
 static void on_watch(v92d_t *p, int32_t e, int32_t tent, v92_row_t r, int eta)
 {
-    int lc = r.lc;
     uint32_t on = p->on_win & 0x3FF, hist = (p->on_win >> 10) & 0xFFFF, begun = (p->on_win >> 26) & 1,
              bad = p->on_win >> 27;
-    int32_t h;
-    if ((e > 0 && eta < lc - 1) || eta == -lc) h = row_point(r, eta + 1) - tent;
-    else h = tent - row_point(r, eta - 1);
-    if (4 * (int64_t)(e < 0 ? -e : e) < h) on++;
+    if (on_point(e, tent, r, eta)) on++;
     if ((p->data_k & (ON_WIN - 1)) == 0) {
         if (begun) {
             uint32_t c = 0, x;
@@ -2377,6 +2398,7 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 else if (!p->up_equalized && !p->cd_quiet) p->base_q4 += base_step(p, y - tent, tent, row, eta, q);
                 if (p->state == V92D_DATA && p->rx_ready && !p->cd_quiet) { on_watch(p, y - tent, tent, row, eta); dn_watch(p, y - tent, q); }
                 if (p->cfg.up_slip && p->state == V92D_DATA && p->rx_ready) slip_watch(p);
+                if (p->b1_left > 0 && !on_point(y - tent, tent, row, eta)) p->b1_off++;
                 if (p->settle) {                /* the level at the next sample */
                     int32_t was = p->settle;
                     p->settle = settle_next(was);

@@ -342,6 +342,11 @@ V.90 and V.92, answering:
   every other symbol read one point off, for 0.5 to 2 s on a clean line. The
   blocks received meanwhile were dropped. The receiver now leaves that state
   within some 10 ms. Checked on 14 recorded calls of a CX93001.
+- **Changed**, V.92 answering: a short disturbance of the line in B1u, the 72 ms
+  before the caller's first data, no longer costs a retrain. It is passed over
+  when 9 right data frames follow its wrong ones and the other symbols lie on
+  their points. A line too poor for the rate is refused as before. Checked on
+  two recorded calls of a CX93001 and in simulation.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own
