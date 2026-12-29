@@ -74,6 +74,7 @@ Negative returns.
 | `v90m_t *v90m_init(void *mem, size_t len, const v90m_cfg *cfg, int *err)` | the modem in memory of the caller's, at least `v90m_mem_size()` octets, aligned for any type; nothing is allocated, and `v90m_destroy()` frees no memory but still ends the call and releases any linked HST endpoint. Errors as `v90m_create`, and `V90M_EINVAL` for mem NULL or misaligned, `V90M_ENOMEM` for len too small |
 | `int v90m_set_legacy(v90m_t *m, v90m_conn mode)` | Before the first sample select `V90M_CONN_V22` with only `V90M_MOD_V22`, or `V90M_CONN_V32` with only `V90M_MOD_V32BIS`. `V90M_CONN_BELL212A` needs both V.22 and Bell 212A enabled: the answerer sends the Bell tone at once, the caller takes Bell 212A or V.22 at 1200 bit/s, whichever tone it hears, and sends no V.8 menu. `V90M_CONN_BELL103` needs only Bell 103 enabled: the answerer sends its 2225 Hz mark at once. Returns `V90M_OK` on success, `V90M_EINVAL` for NULL or an incompatible offer, or `V90M_ESTATE` after startup. Reset clears the selection. |
 | `int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)` | Answering, before the first sample: what V.34 does when the caller's MP asks us to precode. `V90M_V34_PRECODING_ON` (the default, and what V.34 asks): with the caller's coefficients, at every rate. `V90M_V34_PRECODING_OFF`: the coefficients are ignored, which V.34 does not allow; for a caller that fails with precoding. `V90M_V34_PRECODING_28800`: as ON, but at 3429 baud such a caller is sent 28800 bit/s at most for the whole call (rule `precode_cap`), for the Trust Communicator 28K8 of #133. `V90M_OK`; `V90M_EINVAL` for NULL, a calling modem or another value; `V90M_ESTATE` after start-up. Reset restores ON |
+| `int v90m_set_v34_symbol_rates(v90m_t *m, unsigned on)` | Either role, before the first sample: V.34's optional symbol rates 2743 and 2800 (V.34 Table 1; 4800 to 26400 bit/s, Table 8), both off as created. `on`: `V90M_V34_SR_2743` (1), `V90M_V34_SR_2800` (2), either or both; 0 turns both off. Our INFO0 then says those rates (Table 14 bits 12 and 13), and Phase 2 takes one where the far modem has it too and the probing projects more for it than for 2400, 3000, 3200 and 3429: a line that ends between some 2900 and 3200 Hz. V.90's, V.92's, x2's and K56flex's V.34 upstream is never at them. `V90M_OK`; `V90M_EINVAL` for NULL, other bits, or without `V90M_MOD_V34`; `V90M_ESTATE` after start-up. Reset turns both off. Answering at 2800 was tried in one call with a real modem, 2743 and calling in simulation only ([limits.md](limits.md)). `V90M_HAS_V34_SYMBOL_RATES` says the header has it |
 | `int v90m_reset(v90m_t *m, const v90m_cfg *cfg)` | back to the start of a new call (the line went off-hook), same memory, the role and everything else from cfg. `V90M_OK`; or `V90M_EINVAL` (m or cfg NULL, a value out of range), `V90M_ENOTSUP`, or `V90M_ESTATE` (from a callback of m's), the modem left as it was |
 | `void v90m_destroy(v90m_t *m)` | NULL is fine; from a callback it takes effect at the end of the sample under way (above) |
 
@@ -776,9 +777,8 @@ Appended in 0.8.1, after `line` (the first members appended after 0.8.0;
 Each is the data mode's, in force or last reached, like `state.tx_bps`:
 0 before data mode, set when it is reached, held through a retrain or a
 rate renegotiation and after the end, cleared by `v90m_reset`. A V.34
-direction reads 2400, 2743, 2800, 3000, 3200 or 3429 (V.34 Table 1; this
-modem uses 2400, 3000, 3200 and 3429). A PCM direction reads 8000 (its
-symbols are the network's samples), so that 0 keeps meaning "no V.34-family
+direction reads 2400, 2743, 2800, 3000, 3200 or 3429 (V.34 Table 1). A PCM
+direction reads 8000 (its symbols are the network's samples), so that 0 keeps meaning "no V.34-family
 data mode": V.32bis, V.22bis, V.22, V.21, Bell, V.23 and HST read 0 both
 ways.
 
@@ -1346,7 +1346,7 @@ An alarm of the error watch or the frame watch while it looks waits for it
   costs no renegotiation; one on the path to the far end leaves the far
   end's receiver out of step with our frames, and we renegotiate at the
   same rates (`echo_tx_slip`), as we do when the data is not good again
-  after the move (`echo_reneg`). At 3429 symbols a second no lost packet
+  after the move (`echo_reneg`). At 3429 and 2743 symbols a second no lost packet
   is whole symbols: every move renegotiates.
 - the echo moved by one or two samples (a bearer's slip; since the version
   after 0.10.7, before it counted as stayed): the canceller moves there

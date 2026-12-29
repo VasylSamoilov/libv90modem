@@ -71,6 +71,18 @@ static int search_unmeasured(const v34dx_t *p)
         && (s->find_moved || !s->find_stayed || s->find_loud);
 }
 
+/* At 2743 and 2800 sup34_reneg_limits measures only when it has this many
+ * symbols of the far end's TRN. The error is a mean over 64 symbols, and it
+ * starts from the larger error that the S before the TRN leaves; after four
+ * times 64 symbols 2 % of that is left. Our own TRN (100 ms) ends some 80
+ * symbols into the far end's when we began the renegotiation, some 400 when
+ * the far end did. */
+#define RENEG_MEASURE_SYMS 256
+static int reneg_settled(const v34dx_t *p)
+{
+    return (p->cfg.sym_rate != 2743 && p->cfg.sym_rate != 2800) || p->up.trn_n >= RENEG_MEASURE_SYMS;
+}
+
 /* A rate renegotiation's MP: our receive ceiling no higher than what our
  * receiver makes of the far end's own TRN and MP there (4-point, as Phase
  * 4's measure), when our receiver is on them by the end of our TRN (always
@@ -88,7 +100,7 @@ void sup34_reneg_limits(v34dx_t *p)
      * watch again, the drop (review: C1 / I2). Nor where the echo search
      * leaves it out (search_unmeasured) */
     if (p->rxmode == RX_SEQ && !(p->up_flags & DX_RN_FRAMES) && !(p->up_flags2 & RESYNC_ON)
-        && !search_unmeasured(p)) {
+        && reneg_settled(p) && !search_unmeasured(p)) {
         int n = DX_RATE_DATA(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);
         if (p->cfg.sym_rate == 3429 && p->line_n >= 14) {
             if (v34dx_33600_stays(&p->up, p->rx_rate == 33600)) n = 14;
@@ -596,8 +608,8 @@ static void find_reneg(v34dx_t *p, int rule)
  * it: its carrier by some angle, which the phase found shows, and the frames
  * of it that the decoder counts. Packets of 10 ms, up to 4; of those that
  * the phase allows the one nearest to what the echo moved by (an ATA may add
- * to it). At 3429 and 2743 baud no whole packet is whole symbols: every move reads
- * as the far end's path (a renegotiation) */
+ * to it). At 3429 and 2743 baud no whole packet is whole symbols: every move
+ * reads as the far end's path (a renegotiation) */
 static void skipped(v34dx_t *p)
 {
     v34srch_t *s = p->cfg.srch;

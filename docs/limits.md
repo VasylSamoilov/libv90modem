@@ -157,6 +157,30 @@ before it listens for the reversal. One that came earlier was lost and cost
   `info0a_3429`). Not yet tried against a live x2 client or the emulated
   Courier with that INFO0a. Not 3429: x2's and K56flex's upstream (3200
   baud, as their clients are built).
+- **V.34 at 2743 and 2800 symbols a second (off by default): one call with a
+  real modem, at 2800; 2743 in simulation only.** A program turns them on
+  with `v90m_set_v34_symbol_rates`. Answering a Conexant CX93001 with 2800 as
+  the only symbol rate allowed: 24000 bit/s to it and 26400 from it, then
+  26400 both ways, 34 s of data without a retrain. With 2743 as the only one
+  that modem projected no rate for it in its INFO1c, and Phase 2 ended without
+  a symbol rate. No real modem has been called or answered with all six on
+  offer; that choice, and calling, are tried in simulation only: both roles,
+  every rate of V.34 Table 8 for them, 4800 to 26400 bit/s, through G.711
+  mu-law and A-law (`test_v34_27xx`). They are taken only where the two
+  directions together are projected higher than at 2400, 3000, 3200 and 3429.
+  On simulated lines that end between 2900 and 3200 Hz that gave up to
+  9600 bit/s more, both directions added up, and never less. On a line good
+  enough for 3000 or more nothing changes but the bits of INFO0 and INFO1c
+  that say them. When they are on, an x2 client's and an x2 server's INFO0
+  have those bits as well, as they have 3429's; not yet tried against a live
+  one.
+- **A rate raised by a renegotiation of ours soon after it was lowered may
+  come back lower than the line allows** at 3000, 3200 and 3429 on a line
+  with a short round trip: our receiver's error is read some 100 symbols
+  into the far end's TRN, before what the S left in it is gone. In a clean
+  simulated call from 9600 bit/s back up: 24000 at 3000 in the place of
+  28800, 21600 at 3200 in the place of 31200, 24000 at 3429 in the place of
+  33600. Not at 2743 and 2800, where that reading waits for 256 symbols.
 - **V.90's and V.92's V.34 upstream at 3429 (0.9.0, on by default):
   simulation, our own pair, recorded callers and one live software
   caller; the tilt gate is not calibrated.** Live, BinModem 6.2.5 (over

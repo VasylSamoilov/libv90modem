@@ -1,0 +1,133 @@
+  S detector at 2743: carrier line -0.26 dB, side lines -75.1 and -75.0 dB
+  S / S-bar at 2743, carrier 3/5: found -1 samples from where it is on the line
+  S / S-bar at 2743, carrier 2/3: found -1 samples from where it is on the line
+  S detector at 2800: carrier line -0.43 dB, side lines -70.4 and -70.3 dB
+  S / S-bar at 2800, carrier 3/5: found -2 samples from where it is on the line
+  S / S-bar at 2800, carrier 2/3: found -1 samples from where it is on the line
+  mu-law answering  4800 bit/s both ways at 2743: 14392 / 14392 bits, TRN 36.4 / 38.1 dB
+  mu-law answering  7200 bit/s both ways at 2743: 21588 / 21588 bits, TRN 36.4 / 38.1 dB
+  mu-law answering  9600 bit/s both ways at 2743: 28784 / 28784 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 12000 bit/s both ways at 2743: 35980 / 35980 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 14400 bit/s both ways at 2743: 43176 / 43176 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 16800 bit/s both ways at 2743: 50372 / 50372 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 19200 bit/s both ways at 2743: 57568 / 57568 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 21600 bit/s both ways at 2743: 64764 / 64764 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 24000 bit/s both ways at 2743: 71960 / 71960 bits, TRN 36.4 / 38.1 dB
+  mu-law answering 26400 bit/s both ways at 2743: 79156 / 79156 bits, TRN 36.4 / 38.1 dB
+  mu-law answering  4800 bit/s both ways at 2800: 14400 / 14400 bits, TRN 36.6 / 38.6 dB
+  mu-law answering  7200 bit/s both ways at 2800: 21600 / 21600 bits, TRN 36.6 / 38.6 dB
+  mu-law answering  9600 bit/s both ways at 2800: 28800 / 28800 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 12000 bit/s both ways at 2800: 36000 / 36000 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 14400 bit/s both ways at 2800: 43200 / 43200 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 16800 bit/s both ways at 2800: 50400 / 50400 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 19200 bit/s both ways at 2800: 57600 / 57600 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 21600 bit/s both ways at 2800: 64800 / 64800 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 24000 bit/s both ways at 2800: 72000 / 72000 bits, TRN 36.6 / 38.6 dB
+  mu-law answering 26400 bit/s both ways at 2800: 79200 / 79200 bits, TRN 36.6 / 38.6 dB
+  A-law  answering  4800 bit/s both ways at 2743: 14392 / 14392 bits, TRN 36.6 / 39.1 dB
+  A-law  answering  7200 bit/s both ways at 2743: 21588 / 21588 bits, TRN 36.6 / 39.1 dB
+  A-law  answering  9600 bit/s both ways at 2743: 28784 / 28784 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 12000 bit/s both ways at 2743: 35980 / 35980 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 14400 bit/s both ways at 2743: 43176 / 43176 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 16800 bit/s both ways at 2743: 50372 / 50372 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 19200 bit/s both ways at 2743: 57568 / 57568 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 21600 bit/s both ways at 2743: 64764 / 64764 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 24000 bit/s both ways at 2743: 71960 / 71960 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 26400 bit/s both ways at 2743: 79156 / 79156 bits, TRN 36.6 / 39.1 dB
+  A-law  answering  4800 bit/s both ways at 2800: 14400 / 14400 bits, TRN 36.6 / 39.1 dB
+  A-law  answering  7200 bit/s both ways at 2800: 21600 / 21600 bits, TRN 36.6 / 39.1 dB
+  A-law  answering  9600 bit/s both ways at 2800: 28800 / 28800 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 12000 bit/s both ways at 2800: 36000 / 36000 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 14400 bit/s both ways at 2800: 43200 / 43200 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 16800 bit/s both ways at 2800: 50400 / 50400 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 19200 bit/s both ways at 2800: 57600 / 57600 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 21600 bit/s both ways at 2800: 64800 / 64800 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 24000 bit/s both ways at 2800: 72000 / 72000 bits, TRN 36.6 / 39.1 dB
+  A-law  answering 26400 bit/s both ways at 2800: 79200 / 79200 bits, TRN 36.6 / 39.1 dB
+  mu-law calling    4800 bit/s both ways at 2743: 14392 / 14392 bits, TRN 36.1 / 38.6 dB
+  mu-law calling    7200 bit/s both ways at 2743: 21588 / 21588 bits, TRN 36.1 / 38.6 dB
+  mu-law calling    9600 bit/s both ways at 2743: 28784 / 28784 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   12000 bit/s both ways at 2743: 35980 / 35980 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   14400 bit/s both ways at 2743: 43176 / 43176 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   16800 bit/s both ways at 2743: 50372 / 50372 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   19200 bit/s both ways at 2743: 57568 / 57568 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   21600 bit/s both ways at 2743: 64764 / 64764 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   24000 bit/s both ways at 2743: 71960 / 71960 bits, TRN 36.1 / 38.6 dB
+  mu-law calling   26400 bit/s both ways at 2743: 79156 / 79156 bits, TRN 36.1 / 38.6 dB
+  mu-law calling    4800 bit/s both ways at 2800: 14400 / 14400 bits, TRN 37.0 / 38.6 dB
+  mu-law calling    7200 bit/s both ways at 2800: 21600 / 21600 bits, TRN 37.0 / 38.6 dB
+  mu-law calling    9600 bit/s both ways at 2800: 28800 / 28800 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   12000 bit/s both ways at 2800: 36000 / 36000 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   14400 bit/s both ways at 2800: 43200 / 43200 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   16800 bit/s both ways at 2800: 50400 / 50400 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   19200 bit/s both ways at 2800: 57600 / 57600 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   21600 bit/s both ways at 2800: 64800 / 64800 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   24000 bit/s both ways at 2800: 72000 / 72000 bits, TRN 37.0 / 38.6 dB
+  mu-law calling   26400 bit/s both ways at 2800: 79200 / 79200 bits, TRN 37.0 / 38.6 dB
+  A-law  calling    4800 bit/s both ways at 2743: 14392 / 14392 bits, TRN 36.6 / 39.1 dB
+  A-law  calling    7200 bit/s both ways at 2743: 21588 / 21588 bits, TRN 36.6 / 39.1 dB
+  A-law  calling    9600 bit/s both ways at 2743: 28784 / 28784 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   12000 bit/s both ways at 2743: 35980 / 35980 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   14400 bit/s both ways at 2743: 43176 / 43176 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   16800 bit/s both ways at 2743: 50372 / 50372 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   19200 bit/s both ways at 2743: 57568 / 57568 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   21600 bit/s both ways at 2743: 64764 / 64764 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   24000 bit/s both ways at 2743: 71960 / 71960 bits, TRN 36.6 / 39.1 dB
+  A-law  calling   26400 bit/s both ways at 2743: 79156 / 79156 bits, TRN 36.6 / 39.1 dB
+  A-law  calling    4800 bit/s both ways at 2800: 14400 / 14400 bits, TRN 37.3 / 39.1 dB
+  A-law  calling    7200 bit/s both ways at 2800: 21600 / 21600 bits, TRN 37.3 / 39.1 dB
+  A-law  calling    9600 bit/s both ways at 2800: 28800 / 28800 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   12000 bit/s both ways at 2800: 36000 / 36000 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   14400 bit/s both ways at 2800: 43200 / 43200 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   16800 bit/s both ways at 2800: 50400 / 50400 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   19200 bit/s both ways at 2800: 57600 / 57600 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   21600 bit/s both ways at 2800: 64800 / 64800 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   24000 bit/s both ways at 2800: 72000 / 72000 bits, TRN 37.3 / 39.1 dB
+  A-law  calling   26400 bit/s both ways at 2800: 79200 / 79200 bits, TRN 37.3 / 39.1 dB
+  mu-law, 3429 on: 3429 sym/s, 33600 / 33600 bit/s, from Phase 3 on the same samples
+  mu-law, 3429 off: 3200 sym/s, 31200 / 31200 bit/s, from Phase 3 on the same samples
+  A-law, 3429 on: 3429 sym/s, 33600 / 33600 bit/s, from Phase 3 on the same samples
+  A-law, 3429 off: 3200 sym/s, 31200 / 31200 bit/s, from Phase 3 on the same samples
+  no codec, 3429 on: 3429 sym/s, 33600 / 33600 bit/s, from Phase 3 on the same samples
+  no codec, 3429 off: 3200 sym/s, 31200 / 31200 bit/s, from Phase 3 on the same samples
+  mu-law, noise, 20 ms, -100 ppm, 3429 on: 3429 sym/s, 31200 / 31200 bit/s, from Phase 3 on the same samples
+  mu-law, noise, 20 ms, -100 ppm, 3429 off: 3200 sym/s, 28800 / 28800 bit/s, from Phase 3 on the same samples
+  mu-law, more noise, 50 ms, +100 ppm, 3429 on: 3429 sym/s, 21600 / 21600 bit/s, from Phase 3 on the same samples
+  mu-law, more noise, 50 ms, +100 ppm, 3429 off: 3200 sym/s, 19200 / 19200 bit/s, from Phase 3 on the same samples
+  ends at 2850 Hz, noise 0, 2743 and 2800 off: 2400 sym/s, 19200 / 21600 bit/s
+  ends at 2850 Hz, noise 0, 2743 and 2800 on : 2400 sym/s, 19200 / 21600 bit/s
+  ends at 2950 Hz, noise 0, 2743 and 2800 off: 2400 sym/s, 21600 / 21600 bit/s
+  ends at 2950 Hz, noise 0, 2743 and 2800 on : 2743 sym/s, 24000 / 26400 bit/s
+  ends at 3050 Hz, noise 0, 2743 and 2800 off: 2400 sym/s, 19200 / 21600 bit/s
+  ends at 3050 Hz, noise 0, 2743 and 2800 on : 2743 sym/s, 24000 / 26400 bit/s
+  ends at 3050 Hz, noise 50, 2743 and 2800 off: 2400 sym/s, 16800 / 16800 bit/s
+  ends at 3050 Hz, noise 50, 2743 and 2800 on : 2743 sym/s, 19200 / 19200 bit/s
+  ends at 3150 Hz, noise 100, 2743 and 2800 off: 2400 sym/s, 12000 / 12000 bit/s
+  ends at 3150 Hz, noise 100, 2743 and 2800 on : 2743 sym/s, 14400 / 14400 bit/s
+  ends at 3150 Hz, noise 20, 2743 and 2800 off: 2400 sym/s, 19200 / 21600 bit/s
+  ends at 3150 Hz, noise 20, 2743 and 2800 on : 2800 sym/s, 24000 / 26400 bit/s
+  ends at 3200 Hz, noise 50, 2743 and 2800 off: 2400 sym/s, 16800 / 16800 bit/s
+  ends at 3200 Hz, noise 50, 2743 and 2800 on : 2800 sym/s, 19200 / 19200 bit/s
+  ends at 3300 Hz, noise 0, 2743 and 2800 off: 3000 sym/s, 28800 / 28800 bit/s
+  ends at 3300 Hz, noise 0, 2743 and 2800 on : 3000 sym/s, 28800 / 28800 bit/s
+  answering at 2743, caller's clock -100 ppm: 20 s at 26400 / 24000 bit/s, no errors
+  calling at 2743, our clock -100 ppm: 20 s at 24000 / 26400 bit/s, no errors
+  answering at 2743, caller's clock +100 ppm: 20 s at 26400 / 24000 bit/s, no errors
+  calling at 2743, our clock +100 ppm: 20 s at 24000 / 26400 bit/s, no errors
+  caller asks for everything at 2743, low carrier: 21600 / 21600 bit/s, no errors
+  caller asks for everything at 2743, high carrier: 21600 / 21600 bit/s, no errors
+  a caller with 2743 alone: 26400 / 26400 bit/s, no errors
+  answering at 2800, caller's clock -100 ppm: 20 s at 26400 / 26400 bit/s, no errors
+  calling at 2800, our clock -100 ppm: 20 s at 26400 / 26400 bit/s, no errors
+  answering at 2800, caller's clock +100 ppm: 20 s at 26400 / 26400 bit/s, no errors
+  calling at 2800, our clock +100 ppm: 20 s at 26400 / 26400 bit/s, no errors
+  caller asks for everything at 2800, low carrier: 21600 / 21600 bit/s, no errors
+  caller asks for everything at 2800, high carrier: 21600 / 21600 bit/s, no errors
+  a caller with 2800 alone: 26400 / 26400 bit/s, no errors
+  answering at 2743: rx 26400 -> 14400 -> 26400, tx -> 16800, no errors
+  retrained: 2743 sym/s, 26400 / 26400 bit/s, no errors
+  calling: renegotiated to 16800 and retrained at 2743, 26400 / 26400 bit/s
+  answering at 2800: rx 26400 -> 14400 -> 26400, tx -> 16800, no errors
+  retrained: 2800 sym/s, 26400 / 26400 bit/s, no errors
+  calling: renegotiated to 16800 and retrained at 2800, 26400 / 26400 bit/s
+test_v34_27xx: 2262 checks, 0 failures

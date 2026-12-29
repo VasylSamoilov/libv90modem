@@ -21,6 +21,19 @@ HST:
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
 
+V.34:
+
+- Added: V.34's optional symbol rates 2743 and 2800, 4800 to 26400 bit/s,
+  calling and answering, off by default. `v90m_set_v34_symbol_rates(m,
+  V90M_V34_SR_2743 | V90M_V34_SR_2800)` before the first sample offers them;
+  without it every call sends what it sent before. One is then taken where the
+  far modem has it too and the line probing projects more for it than for
+  2400, 3000, 3200 and 3429: on simulated lines that end between 2900 and
+  3200 Hz up to 9600 bit/s more, both directions added up. V.90's and V.92's
+  upstream is as before. Answering at 2800, with no other symbol rate allowed,
+  tried in one call with a Conexant CX93001; 2743 and calling in simulation
+  only.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to
