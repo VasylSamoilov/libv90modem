@@ -20,8 +20,6 @@ HST:
   could go with a number the far end had already seen. It acknowledged it and
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Simulation only.
-- HST: the 2 s we leave a caller on the fast channel are counted from its
-  data, not from the switch: its training took most of them.
 
 ## 0.10.7 (2026-12-29)
 

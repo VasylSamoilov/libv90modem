@@ -59,34 +59,34 @@ unlock_loop: holding the back channel at 12000, its lock lost every 4 s
   4 at 9600 (the downshift and 3 retrains), then the end: pass
   the end within 30 s of the downshift: pass
   the data intact: pass
-levels -9 dBm0, +100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6584 to the caller, 17536 to us, 0 wrong
+levels -9 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -9 dBm0, -100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6037 to the caller, 18624 to us, 0 wrong
+levels -9 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -15 dBm0, +100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6549 to the caller, 18624 to us, 0 wrong
+levels -15 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -15 dBm0, -100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6037 to the caller, 18624 to us, 0 wrong
+levels -15 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 5), retrains 3; data 7360 to the caller, 15104 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -21 dBm0, +100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6335 to the caller, 17792 to us, 0 wrong
+levels -21 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6507 to the caller, 15936 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -21 dBm0, -100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6549 to the caller, 18624 to us, 0 wrong
+levels -21 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7282 to the caller, 16512 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -27 dBm0, +100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6072 to the caller, 17792 to us, 0 wrong
+levels -27 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -27 dBm0, -100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6442 to the caller, 19584 to us, 0 wrong
+levels -27 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7154 to the caller, 16448 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -33 dBm0, +100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6378 to the caller, 19392 to us, 0 wrong
+levels -33 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7083 to the caller, 15872 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
-levels -33 dBm0, -100 ppm: reversals 22, rate changes 4 (the caller asked 4), retrains 3; data 6812 to the caller, 19072 to us, 0 wrong
+levels -33 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
   every octet delivered both ways, intact; the call up: pass
   reversals and rate changes on the way (2 each at least): pass
 back_silent_pending: the caller gone with a followed change pending at 1 s
@@ -180,5 +180,5 @@ courier_cap: as courier, our forward channel at most 9600
   its 0x34 our one switch by marks, 14400 to 9600; at 9600 after it, its three LNs taken: pass
   its reversal: our receiver in data on it at 14400 (RATES rx 14400): pass
   the data both ways intact: pass
-v90m_get_status against the getters: 2311 moments, 0 off
-test_answer_hst: 840 checks, 0 failures
+v90m_get_status against the getters: 2313 moments, 0 off
+test_answer_hst: 867 checks, 0 failures

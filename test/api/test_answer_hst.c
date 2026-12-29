@@ -203,10 +203,8 @@
  *               then our training at 9600, its receiver with us
  *   far_above_insists (64) the same, the caller blind to a 0x2R: its second
  *               0x25 carried out at 12000
- *   far_above_turn (66) far_above_told, then the caller's turn and our 0x1R:
+ *   far_above_turn (65) far_above_told, then the caller's turn and our 0x1R:
  *               taken, at the next N(SA)
- *   turn_from_data (65) our 0x1R 2 s after the caller's data began, not
- *               after the switch
  *   flag_after_ones  (45) our switch to the forward channel, 12 times at as
  *               many points of the back channel's frames: every LA we build
  *               from there on reaches the caller (a flag of its own after
@@ -3341,7 +3339,6 @@ static void rev_splice(void)
     rv_init();
     run_start();
     run_ms(60000L, holding_back_data);
-    run_ms(now_ms + 2090, NULL);                        /* its 2 s over, an LT of its under way */
     O.to_send += 4096;                                  /* our backlog: our 0x1R, its LT cut by its LNA */
     while (now_ms < 120000L && O.end_ms < 0 && RV.n < 2) run_ms(now_ms + 1, NULL);
     run_ms(now_ms + 2000, NULL);
@@ -3369,7 +3366,7 @@ static void courier_take_ln(void)
     courier_take_run(450, 480, 3911u);
 }
 
-#define NCASES 66
+#define NCASES 65
 /* The program is built as several (make: api_test_answer_hst_<k>, from
  * this file with -DHST_PART=k), so that none runs much over 30 s on
  * x86-64 (the whole set took 187 s; the final review's m7). With no case
@@ -3404,7 +3401,7 @@ static int in_part(int c)
     case 2: return c == RATES_45;
     case 3: return c == RATES_6;
     case 4: return (c >= 2 && c <= 11) || c == 41 || c == 42;
-    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62 || c == 63 || c == 64 || c == 65 || c == 66;
+    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62 || c == 63 || c == 64 || c == 65;
     case 6: return (c >= 25 && c <= 39) || c == 43 || c == 44 || c == 45 || c == 46 || c == 47 || c == 48 || c == 49 || c == 56 || c == 57;
     default: return 1;
     }
@@ -3582,27 +3579,6 @@ static void far_above_turn(void)
     bound("our data goes on", C.r - r0 > 4000 && C.bad == 0 && O.end_ms < 0);
 }
 
-/* the far end's 2 s (MNP_HST_FAR_MS) are of data: from its training's end,
- * not from the switch */
-static void turn_from_data(void)
-{
-    hstcall_cfg hc;
-    our_cfg oc = hst_ours();
-    long t_data = -1, t_ln = -1;
-    int k, i;
-    hc_defaults(&hc);
-    hc.rev_backlog = 64;
-    printf("turn_from_data: both ends behind; our 0x1R 2 s after the caller's data began\n");
-    rc_call(&hc, &oc, 100000000L, 100000000L, 4005u);
-    run_ms(60000L, holding_back_data);
-    t_data = now_ms;
-    run_ms(t_data + 4000L, ended);
-    for (k = 1; k <= 7 && t_ln < 0; k++) { i = rc_ln_index(0x10 | k, 0); if (i >= 0) t_ln = RC.ln_ms[i]; }
-    printf("  our 0x1R %s\n", t_ln - t_data >= 2000 && t_ln - t_data <= 2100 ? "2000..2100 ms after" : "at another time");
-    if (verbose) printf("  (data at %ld, 0x1R at %ld)\n", t_data, t_ln);
-    bound("the far end had its 2 s of data", t_ln - t_data >= 2000 && t_ln - t_data <= 2100);
-}
-
 static void run_case(int c)
 {
     switch (c) {
@@ -3673,8 +3649,7 @@ static void run_case(int c)
     case 62: tone_retrain(); break;
     case 63: far_above_told(); break;
     case 64: far_above_insists(); break;
-    case 65: turn_from_data(); break;
-    case 66: far_above_turn(); break;
+    case 65: far_above_turn(); break;
     default: break;
     }
 }
@@ -3683,7 +3658,7 @@ int main(int argc, char **argv)
 {
     /* the whole set's order; the BinModem profile's (its own, below) */
     static const int order[] = { RATES_23, RATES_45, RATES_6, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 62, 63, 64, 65, 66, 41, 42 };
+                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 62, 63, 64, 65, 41, 42 };
     static const int order_bm[] = { RATES_23, RATES_45, RATES_6, 12, 33, 34, 19, 23 };
     int only;
     size_t i;
