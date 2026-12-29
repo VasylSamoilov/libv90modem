@@ -47,7 +47,7 @@ rev_back300: the same, the back channel at 300
 rev_many: both ends behind, 20 reversals
   20 reversals (the caller's 20) within 120 s; the caller's trainings 13, the long one first 1, short after 1
   the caller's trainings: long the first time, short after: pass
-  then: reversals 26 (the caller's 26); data 7695 octets to the caller, 19264 to us, 0 wrong
+  then: reversals 26 (the caller's 26); data 7475 octets to the caller, 23040 to us, 0 wrong
   then the data delivered, intact; both ends count the same: pass
   data never stopped after the post-agreement retrain: pass
 rev_lost: the caller never trains after our LNA
@@ -81,7 +81,7 @@ rev_ours_pending: our 0x1R out, then v90m_retrain before its LNA
   the reversals counted alike at both ends: pass
   the data both ways, intact; the call up: pass
 rev_ping: a 70-octet ping every 2500 ms for 120 s, our reply when it is in
-  answered 48 of 48; round trip mean 2432 ms, max 7940 ms (2440 ms from 20 s on); reversals 3; 0 wrong
+  answered 48 of 48; round trip mean 2537 ms, max 8700 ms (2700 ms from 20 s on); reversals 1; 0 wrong
   every ping answered, none wrong: pass
   round trip under 3 s on the mean; from 20 s on, under 3 s each: pass
   fewer than 15 reversals in 2 min: pass
@@ -192,5 +192,22 @@ tone_retrain: holding forward, the back channel at 300, the caller's tone below 
   the caller's receiver in data at 14400: pass
   retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 3968 to the caller, 512 to us, 0 wrong
   the data both ways intact: pass
-v90m_get_status against the getters: 953 moments, 0 off
-test_answer_hst: 382 checks, 0 failures
+far_above_told: our ceiling 9600, the caller's 0x25: our 0x24, both at 9600
+  our 0x24 sent; our trainings after its 0x25: at 9600 1, at 12000 0, the last at 9600; its receiver's code 4, state 3
+  we say 9600 (our own 0x24) before we train there: pass
+  told, one training, at 9600: pass
+  its receiver in data at our rate: pass
+  retrains 2, reversals 0; LNs ours 1, last 0x24, the caller's last 0x25, violations 0; data 60000 to the caller, 2048 to us, 0 wrong
+  the data both ways intact: pass
+far_above_insists: the same, a caller that takes no 0x2R: its second 0x25 carried out
+  our 0x24 sent; our trainings after its 0x25: at 9600 1, at 12000 1, the last at 12000; its receiver's code 5, state 3
+  we say 9600 (our own 0x24) before we train there: pass
+  asked again: our training at 12000, as asked, and we stay there: pass
+  its receiver in data at our rate: pass
+  retrains 3, reversals 0; LNs ours 1, last 0x24, the caller's last 0x25, violations 0; data 60000 to the caller, 2048 to us, 0 wrong
+  the data both ways intact: pass
+turn_from_data: both ends behind; our 0x1R 2 s after the caller's data began
+  our 0x1R 2000..2100 ms after
+  the far end had its 2 s of data: pass
+v90m_get_status against the getters: 1212 moments, 0 off
+test_answer_hst: 415 checks, 0 failures
