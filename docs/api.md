@@ -49,8 +49,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 6 |
-| `const char *v90m_version(void)` | "0.10.6": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 7 |
+| `const char *v90m_version(void)` | "0.10.7": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -1349,7 +1349,7 @@ An alarm of the error watch or the frame watch while it looks waits for it
   after the move (`echo_reneg`). At 3429 symbols a second no lost packet
   is whole symbols: every move renegotiates.
 - the echo moved by one or two samples (a bearer's slip; since the version
-  after 0.10.6, before it counted as stayed): the canceller moves there
+  after 0.10.7, before it counted as stayed): the canceller moves there
   (`echo_moved`), the receiver is not put back, and the rules' resync
   trains it at the same rate. Left where it was, that echo is an error no
   training takes off: the resync's B1 failed, and the rate fell to

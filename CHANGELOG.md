@@ -8,7 +8,14 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.7 (2026-12-29)
+
+V.34 that follows a short slip of the line, HST callers that ask for more than
+9600 bit/s, and a long list of corrections to every modulation, both roles.
+Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
+the shared library is still `libv90modem.so.0.9`. What behaves differently
+without being asked for is marked **Changed**. The V.34 slip and HST rate fixes
+have been tried in simulation only.
 
 V.42 and MNP:
 
@@ -340,7 +347,7 @@ V.90 and V.92, answering:
   1333 bit/s less. It stayed low for the rest of the call after some of
   them, or came back up to 4000 bit/s short. The renegotiation takes some
   0.2 s longer.
-- `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+- `v90m_mem_size()` is 2216 octets more, under `V90M_MEM_SIZE` as before.
 
 ## 0.10.6 (2026-12-28)
 
