@@ -21,6 +21,15 @@ HST:
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
 
+Fax:
+
+- `v90m_set_fax_answer`: answering, a caller whose V.8 says that it sends a
+  fax gets a fax machine's JM until its CJ, as T.30 asks, and the call ends
+  with the new `V90M_END_FAX`; the program goes on with T.30 on the same line.
+  `v90m_fax_since` counts the samples since the JM, for the 75 ms before DIS.
+  Off by default: such a call ends in `V90M_END_NO_COMMON` as before.
+  Simulation only.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to

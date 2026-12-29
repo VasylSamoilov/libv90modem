@@ -1,0 +1,24 @@
+fax_answer: what is taken
+fax_answer: the whole JM, then silence
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 25 samples since it
+    the JM ended 10 ms after the CJ
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 12 samples since it
+    the JM ended 10 ms after the CJ
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 79 samples since it
+    the JM ended 10 ms after the CJ
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 66 samples since it
+    the JM ended 10 ms after the CJ
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 53 samples since it
+    the JM ended 10 ms after the CJ
+  a Super G3 caller: end 12, JM function 4 modes 00e0, 40 samples since it
+    the JM ended 10 ms after the CJ
+  V.21 in the menu: end 12, JM function 4 modes 00e0, 24 samples since it
+  a caller to 9600: end 12, JM function 4 modes 00c0, 25 samples since it
+  V.27 ter alone here: end 12, JM function 4 modes 0080, 26 samples since it
+  only V.34 named: end 12, JM function 4 modes 0000, 25 samples since it
+  HST on offer: end 12, JM function 4 modes 00e0, 26 samples since it
+  a V.22 answerer: end 12, JM function 4 modes 00e0, 26 samples since it
+  CJ cut short: end 12, JM function 4 modes 00e0, 65 samples since it
+  no CJ: end 12, JM function 4 modes 00e0, 20 samples since it
+fax_answer: what is not
+test_fax_answer: 215 checks, 0 failures

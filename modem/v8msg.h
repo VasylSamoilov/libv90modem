@@ -14,6 +14,7 @@
 
 /* call function = option bits b5..b7 of callf0, b5 as LSB */
 #define V8_CALLF_DATA 6      /* b5=0 b6=1 b7=1 */
+#define V8_CALLF_FAX  4      /* b5=0 b6=0 b7=1: transmit facsimile from call terminal */
 
 /* modulation modes: bit n = Table 4/V.8 item n */
 #define V8_MOD_V34      (1u << 1)

@@ -316,7 +316,9 @@ enum {
     ANS_END_X2_FAILED,      /* the x2 start-up, or a rate change of the client's, did not complete */
     ANS_END_K56_FAILED,     /* past the point of no return, the K56flex start-up, a rate change
                                or retrain did not complete, or the third retrain in a row */
-    ANS_END_HST_FAILED      /* an HST call had no MNP link within its limit */
+    ANS_END_HST_FAILED,     /* an HST call had no MNP link within its limit */
+    ANS_END_FAX             /* V.8 is done with a caller that sends a fax (v8ans_offer_fax);
+                               answer_t.t: the samples since the JM's last */
 };
 
 typedef struct {

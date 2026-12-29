@@ -487,6 +487,7 @@ enum v90m_end.V90M_END_RETRAIN_FAILED 8
 enum v90m_end.V90M_END_X2_FAILED 9
 enum v90m_end.V90M_END_K56_FAILED 10
 enum v90m_end.V90M_END_HST_FAILED 11
+enum v90m_end.V90M_END_FAX 12
 type v90m_phase size 4
 enum v90m_phase.V90M_PHASE_NONE 0
 enum v90m_phase.V90M_PHASE_TONE 1
@@ -708,6 +709,10 @@ define V90M_HAS_V90_SIDES 1
 define V90M_V90_ANALOG 1
 define V90M_V90_DIGITAL 2
 define V90M_HAS_HST_16800 1
+define V90M_HAS_FAX_ANSWER 1
+define V90M_FAX_V27TER 1
+define V90M_FAX_V29 2
+define V90M_FAX_V17 4
 define V90M_HAS_V34_PRECODING 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
@@ -821,6 +826,7 @@ func v90m_ec_tx_idle
 func v90m_ec_write
 func v90m_ec_write_space
 func v90m_err_name
+func v90m_fax_since
 func v90m_g711_decode
 func v90m_g711_encode
 func v90m_get_conn
@@ -861,6 +867,7 @@ func v90m_renegotiate
 func v90m_reset
 func v90m_retrain
 func v90m_rule_name
+func v90m_set_fax_answer
 func v90m_set_hst_16800
 func v90m_set_legacy
 func v90m_set_v32_uncoded

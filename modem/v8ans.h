@@ -57,9 +57,10 @@ typedef enum { V8A_SILENCE, V8A_ANSAM, V8A_JM, V8A_POST, V8A_DONE } v8a_state;
 #define V8A_QCX_ONHOLD    0x80  /* the QC1a heard had WXYZ 1111: ignored */
 /* oct: the QC1a's information octet once V8A_QC_HEARD (before it, the
  * tracker's held copy); grid 0..5; tq_lo, tq_hi: TONEq's time in ms */
-typedef struct { uint8_t flags, oct, aux, grid, tq_lo, tq_hi, opts, spare; } v8a_qc_t;
-/* opts (not Quick Connect's: kept in the record's tail so that v8ans_t
- * keeps its size): */
+typedef struct { uint8_t flags, oct, aux, grid, tq_lo, tq_hi, opts, fax; } v8a_qc_t;
+/* opts and fax (not Quick Connect's: kept in the record's tail so that v8ans_t
+ * keeps its size). fax: v8ans_offer_fax's modulations, V8_MOD_V17, V8_MOD_V29
+ * and V8_MOD_V27TER, which fit in 8 bits. opts: */
 #define V8A_OPT_NO_V8 0x01   /* v8ans_no_v8 */
 
 typedef struct {
@@ -95,6 +96,13 @@ void v8ans_offer_x2(v8ans_t *v);
  * the caller's CI, CM and QC1a not listened for, no JM; then V8A_RES_NO_CM,
  * as for a caller that never answered the tone. */
 void v8ans_no_v8(v8ans_t *v);
+/* Between v8ans_init and the first tick: a CM with the call function
+ * V8_CALLF_FAX is answered with a JM of the same function that has those of
+ * `modes` (V8_MOD_V17, V8_MOD_V29, V8_MOD_V27TER; 0: not offered) that the CM
+ * has too. V8A_DONE comes with the JM's last sample (no V8A_POST). */
+void v8ans_offer_fax(v8ans_t *v, unsigned modes);
+/* 1: the JM was, or is, a fax machine's (v8ans_offer_fax) */
+int  v8ans_fax(const v8ans_t *v);
 /* 1 when x2 was offered and the CM selected V.34 without PCM: our JM is x2's,
  * and Phase 2 is to offer x2 too (p2ans_cfg.x2) */
 int  v8ans_x2(const v8ans_t *v);
