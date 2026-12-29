@@ -311,6 +311,8 @@ typedef struct {
     int8_t     back;                /* back from V.34 in this retrain: V.34 again if it fails */
     int8_t     v34_only;            /* a return from V.34 brought no Sd: no V.90 any more */
     int8_t     pcm_data;            /* this call has carried data in V.90 or V.92 */
+    uint8_t    in_tick;             /* v90a_tick is running: 1, or 2 once v90a_retrain was called in it
+                                       (from getbit or putbit): the retrain begins at the tick's end */
     int        gone;                /* the retrain is for a downstream gone (V90A_ERR_CARRIER if it fails) */
     int        rt_check;            /* ended in Phase 3 / 4 or a renegotiation: retrain */
     int        reneg_ours;          /* our renegotiation under way: 1 asked for, 2 for the line (down),

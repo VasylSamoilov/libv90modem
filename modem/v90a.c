@@ -333,6 +333,7 @@ static int16_t tick(v90a_t *a, int16_t rx)
 int16_t v90a_tick(v90a_t *a, int16_t rx)
 {
     int16_t y;
+    int asked;
     if (a->state == V90A_RETRAIN) {
         /* 9.5.2 / 9.7.2: 70 ms of silence, then Tone A and Phase 2 */
         a->now++; a->t++;
@@ -344,7 +345,13 @@ int16_t v90a_tick(v90a_t *a, int16_t rx)
         }
         return 0;
     }
+    a->in_tick = 1;
     y = tick(a, rx);
+    asked = a->in_tick == 2;
+    a->in_tick = 0;
+    /* the retrain takes the place of any other change in this sample, except
+     * the digital modem's cleardown (9.7), which ends the call */
+    if (asked && !(a->state == V90A_ENDED && a->error == V90A_ERR_CLEARDOWN)) { v90a__begin_retrain(a, WHY_OURS); return y; }
     /* our cleardown goes on to its end (V90A_ERR_HANGUP) whatever the
      * digital modem does meanwhile: its Tone B is not a retrain then */
     if (a->clearing) a->rt_due = 0;
@@ -405,7 +412,11 @@ int v90a_cleardown(v90a_t *a)
 int v90a_retrain(v90a_t *a)
 {
     if ((a->state != V90A_DATA && a->state != V90A_RENEG) || a->clearing || a->rt_recent >= V90A_MAX_RETRAINS) return -1;
-    v90a__begin_retrain(a, 1);
+    /* begin_retrain clears the transmitter and the receiver. In a callback one
+     * of them is in the middle of a frame, so v90a_tick does it afterwards;
+     * the state already says that data mode is over */
+    if (a->in_tick) { a->in_tick = 2; a->state = V90A_RETRAIN; a->tx_ready = a->rx_ready = 0; }
+    else v90a__begin_retrain(a, WHY_OURS);
     return 0;
 }
 
