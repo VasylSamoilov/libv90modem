@@ -21,6 +21,11 @@ HST:
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
 
+V.92, answering:
+
+- On a codec with linear samples, the measurements on B1u, all in one block of
+  10 ms, take fewer instructions. The results are the same bit for bit.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to
