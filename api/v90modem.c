@@ -1238,6 +1238,13 @@ static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
         if (!(m)->dead && (m)->swap) { swap_engine(m); i++; } \
     }
 
+/* the codeword of the calling side's sample tx */
+static uint8_t orig_g711(const orig_t *o, int alaw, int16_t tx)
+{
+    if (o->phase == ORIG_V34) return pcm_encode_as(alaw, tx, o->e.v34.dx.tx_oct);
+    return pcm_encode(alaw, tx);
+}
+
 int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
@@ -1246,7 +1253,7 @@ int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    RUN_ENGINE(m, i, n, rx[i], tx[i] = pcm_encode(alaw, orig_tick_octet(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i]), rx[i])),
+    RUN_ENGINE(m, i, n, rx[i], tx[i] = orig_g711(&m->u.o, alaw, orig_tick_octet(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i]), rx[i])),
                tx[i] = answer_tick_pcm(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, NULL, rx, NULL, tx);
     return block_end(m, i, n, tx, NULL);
@@ -1260,7 +1267,7 @@ int v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = pcm_encode(alaw, orig_tick(&m->u.o, rx[i])), tx[i] = answer_tick_lin(&m->u.a, rx[i]));
+    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = orig_g711(&m->u.o, alaw, orig_tick(&m->u.o, rx[i])), tx[i] = answer_tick_lin(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, rx, NULL, NULL, tx);
     return block_end(m, i, n, tx, NULL);
 }

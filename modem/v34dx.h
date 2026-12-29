@@ -285,6 +285,8 @@ typedef struct {
                                        data's mean over it, the noise it trained in is gone
                                        (with rx16, the int that was rx16) */
     /* sequences */
+    uint8_t     tx_oct;             /* with cfg.law, the codeword of the sample last sent (here for
+                                       v34dx_t to keep its size) */
     uint16_t    jsr; int32_t jbits, j_at; int j_type;
     int         seq_j, seq_mp;
     int         got_j, got_jp, far_16pt; uint32_t t_jp;

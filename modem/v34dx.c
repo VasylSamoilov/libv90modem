@@ -730,7 +730,10 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
         if (p->state == DX_FAILED) return 0;
     }
     y = v34mod_tick(&p->mod);
-    if (p->cfg.law) y = (int16_t)v90_octet_linear(p->cfg.law == 2, pcm_encode(p->cfg.law == 2, y));
+    if (p->cfg.law) {
+        p->tx_oct = pcm_encode(p->cfg.law == 2, y);
+        y = (int16_t)v90_octet_linear(p->cfg.law == 2, p->tx_oct);
+    }
 
 #ifdef P34D_TRACE
     ecdly_put(&p->ecd, v34dx_trace_tx(y));  /* live/replay.c: what the box really sent */

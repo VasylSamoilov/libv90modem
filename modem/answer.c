@@ -387,6 +387,7 @@ uint8_t answer_tick_lin(answer_t *a, int16_t rx)
     int alaw = a->p2cfg.alaw;
     int16_t tx = answer_tick(a, rx);
     if (a->s->pcm_out) return a->pcm;
+    if (a->s == &ans_v34) return pcm_encode_as(alaw, tx, a->v34.dx.tx_oct);
     return pcm_encode(alaw, tx);
 }
 
