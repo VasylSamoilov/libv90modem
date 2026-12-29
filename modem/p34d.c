@@ -256,7 +256,7 @@ static void seq_bit(p34d_t *p, int bit, int half)
 static void put_data(void *user, int bit)
 {
     p34d_t *p = (p34d_t *)user;
-    if (p->up.rx_ready && p->cfg.putbit) p->cfg.putbit(p->cfg.user, bit);
+    if (p->up.rx_ready && p->cfg.putbit) p->cfg.putbit(p->cfg.user, p->cfg.copy ? linecopy_bit(p->cfg.copy, bit) : bit);
 }
 
 /* E has just ended: B1 starts with the next symbol */

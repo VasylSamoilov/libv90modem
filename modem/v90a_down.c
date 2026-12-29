@@ -514,8 +514,20 @@ static void design_cp(v90a_t *a)
 
 static void deliver(v90a_t *a, const uint8_t *bits, int n)
 {
-    int i;
+    linecopy_t *copy = a->cfg.copy;
+    int i, e;
     if (!a->cfg.putbit) return;
+    if (copy && copy->lag) {                    /* (known only between samples: the same for the frame) */
+        for (i = 0; i < n; i++) a->cfg.putbit(a->cfg.user, linecopy_bit(copy, bits[i]));
+        return;
+    }
+    for (i = 0; copy && i < n; i = e) {
+        uint32_t w = 0;                         /* bit 0 the last */
+        int j;
+        e = n - i < 32 ? n : i + 32;
+        for (j = i; j < e; j++) w = w << 1 | bits[j];
+        linecopy_word(copy, w, e - i);
+    }
     for (i = 0; i < n; i++) a->cfg.putbit(a->cfg.user, bits[i]);
 }
 
@@ -558,12 +570,12 @@ static void mp_bit(v90a_t *a, int bit)
 /* the seven ones among n bits; *run the ones in a row so far */
 static int ff_count(const uint8_t *bits, int n, int16_t *run)
 {
-    int i, c = 0;
+    int i, c = 0, r = *run;
     for (i = 0; i < n; i++) {
-        if (!bits[i]) *run = 0;
-        else if (++*run == FF_ONES) c++;
-        else if (*run > 2 * FF_ONES) *run = FF_ONES + 1;
+        r = bits[i] ? r + 1 : 0;
+        if (r == FF_ONES) c++;
     }
+    *run = (int16_t)(r > 2 * FF_ONES ? FF_ONES + 1 : r);
     return c;
 }
 
@@ -646,7 +658,7 @@ static void frame(v90a_t *a, int32_t m0)
     int D = a->dec.D, i, ones = 0;
     int bad = v90adec_frame(&a->dec, a->fu, a->fp, bits) < 0;
     v90_descramble_gpc_bits(&a->dscr, bits, D);
-    for (i = 0; i < D; i++) ones += bits[i];
+    if (a->ds != D_DATA) for (i = 0; i < D; i++) ones += bits[i];
     switch (a->ds) {
     case D_TRAIN:
         if (a->pcm && a->after_mp != 3) { v90a__train92(a, bits, D, m0); break; }

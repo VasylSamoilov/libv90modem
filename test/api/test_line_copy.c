@@ -12,6 +12,7 @@
 #include <string.h>
 #include "v90modem.h"
 #include "test.h"
+#include "../../modem/linecopy.h"
 #include "../../v42/v42_hdlc.h"
 #include "../../v90/v90_pcm.h"
 
@@ -146,17 +147,38 @@ static void clean(const char *name, unsigned mods, int alaw, int down, int sec)
     stop();
 }
 
+/* linecopy_word is linecopy_bit for each of its bits */
+static void words(void)
+{
+    static linecopy_t x, y;
+    uint32_t r = 1;
+    int i, j, bad = 0;
+    for (i = 0; i < 20000; i++) {
+        int n = 1 + i % 32;
+        uint32_t w;
+        r = r * 1664525u + 1013904223u;
+        w = (r ^ r >> 15) & (0xFFFFFFFFu >> (32 - n));
+        for (j = n - 1; j >= 0; j--) bad += linecopy_bit(&x, (int)(w >> j & 1)) != (int)(w >> j & 1);
+        linecopy_word(&y, w, n);
+        bad += x.bn != y.bn || x.now != y.now || memcmp(x.b, y.b, sizeof x.b) != 0;
+        for (j = 0; j < 40; j++) bad += linecopy__bit(&x, x.bn - 1 - (uint32_t)j * 7) != linecopy__bit(&y, y.bn - 1 - (uint32_t)j * 7);
+    }
+    CHECK_EQ_I(bad, 0);
+}
+
 int main(int argc, char **argv)
 {
     static const int LEN[] = { 80, 160, 240 }, LOW[] = { 0, 40000, 33333, 28000 };
     const unsigned v34 = V90M_MOD_V34, v90 = V90M_MOD_V34 | V90M_MOD_V90;
     int l, i, p, n = argc > 1 ? atoi(argv[1]) : 12;
+    words();
     for (l = 0; l < 2; l++)
         for (p = 0; p < 2; p++)
             for (i = 0; i < 3; i++) {
                 one("V.34", v34, l, LEN[i], p, n);
                 one("V.90", v90, l, LEN[i], p, n);
             }
+    for (l = 0; l < 2; l++) for (i = 0; i < 3; i++) one("V.92", v90 | V90M_MOD_V92, l, LEN[i], 1, n);
     options = V90M_OPT_V34_NO_3429;
     for (l = 0; l < 2; l++) one("V.34", v34, l, 160, 1, n);
     options = 0; linear = 1;

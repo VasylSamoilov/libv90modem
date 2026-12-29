@@ -67,6 +67,7 @@
 #ifndef V90D_MODEM_V90A_H
 #define V90D_MODEM_V90A_H
 #include <stdint.h>
+#include "linecopy.h"
 #include "seqhunt.h"
 #include "callev.h"
 #include "supnote.h"
@@ -122,6 +123,7 @@ typedef struct {
     v90a_getbit_fn getbit;          /* data to send */
     v90a_putbit_fn putbit;          /* data received */
     void *user;
+    linecopy_t *copy;               /* the watch for repeated packets, kept here, or NULL */
 } v90a_cfg;
 
 #define V90A_Z_CP   (12 * 16)       /* d >= 12 sigma: 2 Q(6) = 2e-9 for Gaussian noise */

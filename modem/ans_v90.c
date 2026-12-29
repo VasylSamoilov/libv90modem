@@ -89,7 +89,9 @@ static void start_p34(answer_t *a)
     c.down_rms = down_rms(a);           /* (0.8.0 F20: the start-up's rate from data mode's noise) */
     c.rx_linear = (uint8_t)(a->cfg.rx_linear != 0);
     c.noisy_rt = (int16_t)((a->cfg.v8_opts & ANS_V8_OPT_RETRAIN_CLEAN) != 0);     /* (0.9.0, #30) */
-    c.getbit = a->cfg.getbit; c.putbit = a->cfg.putbit; c.user = a->cfg.user;
+    if (a->cfg.copy) { c.getbit = a->cfg.host_getbit; c.putbit = a->cfg.host_putbit; c.user = a->cfg.host_user; }
+    else { c.getbit = a->cfg.getbit; c.putbit = a->cfg.putbit; c.user = a->cfg.user; }
+    c.copy = a->cfg.copy;
     /* V.34 Table 2: carrier as a ratio of the symbol rate (3429: 4/7 on
      * either carrier) */
     if (sr < 3 || sr > 5) sr = 0;
@@ -131,7 +133,9 @@ static void start_v92(answer_t *a)
     c.rate_up = (uint8_t)((a->cfg.v8_opts & ANS_V8_OPT_V92_RATE_UP) != 0);     /* (0.9.0, #31) */
     c.up_slip = (uint8_t)((a->cfg.v8_opts & ANS_V8_OPT_UP_SLIP) != 0);        /* (0.9.0, #68) */
     c.up_lc_cap = (uint8_t)((a->cfg.v8_opts & ANS_V8_OPT_V92_UP_LC) != 0);    /* (0.8.12, #88) */
-    c.getbit = a->cfg.getbit; c.putbit = a->cfg.putbit; c.user = a->cfg.user;
+    if (a->cfg.copy) { c.getbit = a->cfg.host_getbit; c.putbit = a->cfg.host_putbit; c.user = a->cfg.host_user; }
+    else { c.getbit = a->cfg.getbit; c.putbit = a->cfg.putbit; c.user = a->cfg.user; }
+    c.copy = a->cfg.copy;
     a->v92_data &= ~ANS_V92_NOW;
     if (v92d_init(&a->u.v92, &c) != 0) { ans_fail(a, ans_retrain_or(a, ANS_END_FAILED)); return; }
     if (a->rd_gone & ANS_RD_SPENT) a->u.v92.rd_unanswered = V92D_RD_SPENT;

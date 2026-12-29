@@ -22,6 +22,12 @@
   V.90 A-law, 20 ms in place, 12 times: 0 old frames, 66 lost, at most 37 ms without a frame, retrains 0
   V.34 A-law, 30 ms in place, 12 times: 0 old frames, 81 lost, at most 49 ms without a frame, retrains 0
   V.90 A-law, 30 ms in place, 12 times: 0 old frames, 96 lost, at most 49 ms without a frame, retrains 0
+  V.92 u-law, 10 ms in place, 12 times: 0 old frames, 43 lost, at most 33 ms without a frame, retrains 0
+  V.92 u-law, 20 ms in place, 12 times: 0 old frames, 69 lost, at most 42 ms without a frame, retrains 0
+  V.92 u-law, 30 ms in place, 12 times: 0 old frames, 99 lost, at most 45 ms without a frame, retrains 0
+  V.92 A-law, 10 ms in place, 12 times: 0 old frames, 42 lost, at most 28 ms without a frame, retrains 0
+  V.92 A-law, 20 ms in place, 12 times: 0 old frames, 70 lost, at most 37 ms without a frame, retrains 0
+  V.92 A-law, 30 ms in place, 12 times: 0 old frames, 100 lost, at most 48 ms without a frame, retrains 0
   V.34 3200 u-law, 20 ms in place, 12 times: 0 old frames, 56 lost, at most 40 ms without a frame, retrains 0
   V.34 3200 A-law, 20 ms in place, 12 times: 0 old frames, 58 lost, at most 40 ms without a frame, retrains 0
   V.90 linear u-law, 10 ms in place, 12 times: 0 old frames, 46 lost, at most 37 ms without a frame, retrains 0
@@ -41,4 +47,4 @@
   V.90 A-law, no copy, 30 s, 40000 bit/s at most: 11236 frames, 0 lost, 0 old
   V.90 A-law, no copy, 30 s, 33333 bit/s at most: 10218 frames, 0 lost, 0 old
   V.90 A-law, no copy, 30 s, 28000 bit/s at most: 9404 frames, 0 lost, 0 old
-line_copy: 74 checks, 0 failures
+line_copy: 87 checks, 0 failures

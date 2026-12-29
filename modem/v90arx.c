@@ -723,8 +723,15 @@ static void dsn_compare(v90arx_t *r, int slot, int known, int32_t lev, int32_t e
     int32_t y, en;
     int i, uc, pos;
     if (!gate) {
-        for (i = 0; i < V90ARX_NF; i++) a1 += (int64_t)q->fn[i] * x[i];
-        for (i = 0; i < V90ARX_NB; i++) a2 += (int64_t)q->hh[i] * dl[i];
+        /* (four taps a pass, as equalise's) */
+        for (i = 0; i < V90ARX_NF; i += 4) {
+            a1 += (int64_t)q->fn[i] * x[i]; a1 += (int64_t)q->fn[i + 1] * x[i + 1];
+            a1 += (int64_t)q->fn[i + 2] * x[i + 2]; a1 += (int64_t)q->fn[i + 3] * x[i + 3];
+        }
+        for (i = 0; i < V90ARX_NB; i += 4) {
+            a2 += (int64_t)q->hh[i] * dl[i]; a2 += (int64_t)q->hh[i + 1] * dl[i + 1];
+            a2 += (int64_t)q->hh[i + 2] * dl[i + 2]; a2 += (int64_t)q->hh[i + 3] * dl[i + 3];
+        }
         y = asr64(a1, 20) - asr64(a2, 16 - V90ARX_YF);
         en = y - (known ? lev : slice(&r->cons, slot, y, &uc, &pos));
         q->c0[0] += (int64_t)e * e; q->ev[0] += (int64_t)en * en;

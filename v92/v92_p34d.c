@@ -150,25 +150,34 @@ static void put_data(void *user, int bit)
     }
 }
 
-/* v92_dec's frame(): a data frame's bits to put_data one by one and, if
- * put_data gives them to the host in data mode, to the bits watch 32 at a
- * time. (Whether it does is the same for every bit of a frame: B1u is
- * whole data frames and never data mode, and the rest does not change
- * inside one. Should the host's putbit leave data mode, the watch starts
- * again in the next.) */
+/* v92_dec's frame(): a data frame's bits, 32 at a time to the bits watch and
+ * to the watch for repeated packets when they are the host's, else to
+ * put_data one by one. (Whether they are is the same for every bit of a
+ * frame: B1u is whole data frames and never data mode, and the rest does not
+ * change inside one, but for a host whose putbit leaves data mode: rx_ready
+ * is 0 from there on, and the bits watch starts again in the next.) */
 static void put_frame(void *user, const uint8_t *bits, int nbits)
 {
     v92d_t *p = (v92d_t *)user;
-    int watch = p->state == V92D_DATA && p->b1_left <= 0 && p->rx_ready && p->cfg.putbit && !p->cd_quiet;
+    linecopy_t *copy = p->cfg.copy;
+    int old = copy && copy->lag;                /* known only between samples: the same for the frame */
+    int watch = p->state == V92D_DATA;
     int n, j;
+    if (p->b1_left > 0 || !p->rx_ready || !p->cfg.putbit || p->cd_quiet) {
+        for (j = 0; j < nbits; j++) put_data(p, bits[j]);
+        return;
+    }
     for (n = 0; n < nbits; n += 32) {
         int e = nbits - n < 32 ? nbits - n : 32;
-        uint32_t w = 0;                         /* bit 0 the first */
+        uint32_t w = 0, c = 0;                  /* w: bit 0 the first; c: the last */
         for (j = 0; j < e; j++) {
             int b = bits[n + j];
-            put_data(p, b);
             w = w >> 1 | (uint32_t)b << 31;
+            c = c << 1 | (uint32_t)b;
+            if (old) b = linecopy_bit(copy, b);
+            if (p->rx_ready) p->cfg.putbit(p->cfg.user, b);
         }
+        if (copy && !old) linecopy_word(copy, c, e);
         if (watch) hd_word(&p->sbits.dm.hd, w >> (32 - e), e);
     }
 }
@@ -489,7 +498,7 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
 static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
 
 /* (*sl: the slope at k where it is made, for skew_follow) */
-static int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t *sl)
+static inline int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t *sl)
 {
     if (!p->up_equalized) {
         if (!p->eq.up_skew) return up_in(p, raw);

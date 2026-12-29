@@ -20,6 +20,7 @@
 #define V90D_MODEM_P34D_H
 #include <stdint.h>
 #include "linegone.h"
+#include "linecopy.h"
 #include "seqhunt.h"
 #include "ec.h"
 #include "ecdly.h"
@@ -60,6 +61,7 @@ typedef struct {
     p34d_getbit_fn getbit;  /* data to send */
     p34d_putbit_fn putbit;  /* data received */
     void *user;
+    linecopy_t *copy;       /* the watch for repeated packets, kept here, or NULL */
 } p34d_cfg;
 
 typedef enum {

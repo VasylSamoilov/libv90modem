@@ -96,6 +96,7 @@
 #include "v23.h"
 #include "tonedet.h"
 #include "async.h"
+#include "linecopy.h"
 #include "p2d.h"
 #include "p34d.h"
 #include "v34ans.h"
@@ -328,6 +329,12 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    /* the same bits without the way through the watch for repeated packets
+     * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
+    v22_getbit_fn host_getbit;
+    v22_putbit_fn host_putbit;
+    void         *host_user;
+    linecopy_t   *copy;
     /* bench settings; 0 in both is how it always was */
     uint8_t       rx_linear; /* (0 or 1) the receive samples are not companded (a codec run in 16-bit
                                 linear, answer_tick_lin): V.92 then designs the upstream

@@ -258,6 +258,12 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    /* the same bits without the way through the watch for repeated packets
+     * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
+    v22_getbit_fn host_getbit;
+    v22_putbit_fn host_putbit;
+    void         *host_user;
+    linecopy_t   *copy;
 } orig_cfg;
 
 typedef struct {

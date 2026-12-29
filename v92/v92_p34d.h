@@ -32,6 +32,7 @@
 #ifndef V90D_V92_P34D_H
 #define V90D_V92_P34D_H
 #include <stdint.h>
+#include "../modem/linecopy.h"
 #include "../modem/seqhunt.h"
 #include "../modem/callev.h"
 #include "../modem/supnote.h"
@@ -83,6 +84,7 @@ typedef struct {
     v92d_getbit_fn getbit;  /* data to send */
     v92d_putbit_fn putbit;  /* data received */
     void *user;
+    linecopy_t *copy;       /* the watch for repeated packets, kept here, or NULL */
 } v92d_cfg;
 
 typedef enum {

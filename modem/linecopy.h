@@ -97,4 +97,15 @@ static inline int linecopy_bit(linecopy_t *c, int bit)
     c->now = c->now << 1 | (uint32_t)bit;
     return ++c->bn < c->stop ? bit : linecopy__bits(c, bit);
 }
+
+/* linecopy_bit for n bits at once (1 .. 32; w: the newest lowest) while no
+ * copy is known (c->lag 0): every one of them is itself */
+static inline void linecopy_word(linecopy_t *c, uint32_t w, int n)
+{
+    int r = 32 - (int)(c->bn & 31);         /* bits to the end of the word under way */
+    if (n >= r) c->b[c->bn / 32 & (LC_BHIST / 32 - 1)] = (r < 32 ? c->now << r : 0) | w >> (n - r);
+    c->now = (n < 32 ? c->now << n : 0) | w;
+    c->bn += (uint32_t)n;
+    c->stop = (c->bn | 31) + 1;
+}
 #endif

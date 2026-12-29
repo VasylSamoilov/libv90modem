@@ -379,6 +379,8 @@ static void engine_orig(v90m_t *m, const v90m_cfg *cfg)
     oc.getbit = user_getbit;
     oc.putbit = user_putbit;
     oc.user = m;
+    oc.host_getbit = cfg->getbit; oc.host_putbit = cfg->putbit; oc.host_user = cfg->user;
+    oc.copy = &m->copy;
     orig_init(&m->u.o, &oc);
     m->engine_orig = 1;
 }
@@ -425,6 +427,8 @@ static void engine_answer(v90m_t *m, const v90m_cfg *cfg)
     ac.getbit = user_getbit;
     ac.putbit = user_putbit;
     ac.user = m;
+    ac.host_getbit = cfg->getbit; ac.host_putbit = cfg->putbit; ac.host_user = cfg->user;
+    ac.copy = &m->copy;
     ac.rx_linear = cfg->codec_linear_rx != 0;
     ac.max_tx_code = cfg->max_tx_code;
     ac.qc_level_db10 = (int16_t)cfg->qc_level_db10;

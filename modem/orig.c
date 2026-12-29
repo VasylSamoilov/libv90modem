@@ -170,7 +170,9 @@ static void v90_cfg(orig_t *o, v90a_cfg *q)
     c.sr_mask = (o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_3000 | P2N_SR_3200 : 0;
     c.slip_watch = (o->cfg.opts & ORIG_OPT_V90_SLIP) != 0;
     c.click_reneg = (o->cfg.opts & ORIG_OPT_CLICK_RENEG) != 0;
-    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    if (o->cfg.copy) { c.getbit = o->cfg.host_getbit; c.putbit = o->cfg.host_putbit; c.user = o->cfg.host_user; }
+    else { c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user; }
+    c.copy = o->cfg.copy;
     c.v34 = (o->cfg.modes & V8_MOD_V34) != 0;
     *q = c;
 }
