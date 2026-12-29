@@ -199,6 +199,14 @@
  *               channel at 9600 throughout, its at 14400
  *   rev_ping    (58) a ping every 2.5 s from the caller, our reply when it
  *               is in: round trips under 3 s, few reversals
+ *   far_above_told (63) our ceiling 9600, the caller's 0x25: our own 0x24,
+ *               then our training at 9600, its receiver with us
+ *   far_above_insists (64) the same, the caller blind to a 0x2R: its second
+ *               0x25 carried out at 12000
+ *   far_above_turn (66) far_above_told, then the caller's turn and our 0x1R:
+ *               taken, at the next N(SA)
+ *   turn_from_data (65) our 0x1R 2 s after the caller's data began, not
+ *               after the switch
  *   flag_after_ones  (45) our switch to the forward channel, 12 times at as
  *               many points of the back channel's frames: every LA we build
  *               from there on reaches the caller (a flag of its own after
@@ -3333,6 +3341,7 @@ static void rev_splice(void)
     rv_init();
     run_start();
     run_ms(60000L, holding_back_data);
+    run_ms(now_ms + 2090, NULL);                        /* its 2 s over, an LT of its under way */
     O.to_send += 4096;                                  /* our backlog: our 0x1R, its LT cut by its LNA */
     while (now_ms < 120000L && O.end_ms < 0 && RV.n < 2) run_ms(now_ms + 1, NULL);
     run_ms(now_ms + 2000, NULL);
@@ -3360,7 +3369,7 @@ static void courier_take_ln(void)
     courier_take_run(450, 480, 3911u);
 }
 
-#define NCASES 62
+#define NCASES 66
 /* The program is built as several (make: api_test_answer_hst_<k>, from
  * this file with -DHST_PART=k), so that none runs much over 30 s on
  * x86-64 (the whole set took 187 s; the final review's m7). With no case
@@ -3395,7 +3404,7 @@ static int in_part(int c)
     case 2: return c == RATES_45;
     case 3: return c == RATES_6;
     case 4: return (c >= 2 && c <= 11) || c == 41 || c == 42;
-    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62;
+    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62 || c == 63 || c == 64 || c == 65 || c == 66;
     case 6: return (c >= 25 && c <= 39) || c == 43 || c == 44 || c == 45 || c == 46 || c == 47 || c == 48 || c == 49 || c == 56 || c == 57;
     default: return 1;
     }
@@ -3502,6 +3511,98 @@ static void rev_bulk(long bytes, int from_caller, uint32_t seed)
            bytes, from_caller ? "the caller" : "us", (int)RV.n, drained, from_caller ? O.r : C.r, from_caller ? C.to_send : O.to_send, C.bad + O.bad);
 }
 
+/* a caller that asks a retrain above our ceiling (0x25, our ceiling 9600),
+ * after its 0x34 took us there. `insists`: it takes no notice of our own
+ * 0x24 (hstcall ignore_2r), its receiver waiting at 12000, and asks again */
+static void far_above(int insists)
+{
+    hstcall_cfg hc;
+    our_cfg oc = hst_ours();
+    int i, n4 = 0, n5 = 0, last = 0, i24;
+    hc_defaults(&hc);
+    hc.ignore_2r = insists;
+    hc.force_kind = 0x30; hc.force_rate_code = 4; hc.force_rate_at_ms = 12000;
+    hc.force_more[0].kind = 0x20; hc.force_more[0].code = 5; hc.force_more[0].at_ms = 14000;
+    if (insists) { hc.force_more[1].kind = 0x20; hc.force_more[1].code = 5; hc.force_more[1].at_ms = 18000; }
+    oc.opts = 0;                                         /* our ceiling: 9600 */
+    rc_call(&hc, &oc, 2048, 60000, insists ? 4003u : 4001u);
+    run_ms(150000L, data_done);
+    for (i = 0; i < RC.ntr; i++) if (RC.tr_ms[i] >= 13900) { n4 += RC.tr_code[i] == 4; n5 += RC.tr_code[i] == 5; last = RC.tr_code[i]; }
+    i24 = rc_ln_index(0x24, 0);
+    printf("  our 0x24 %s; our trainings after its 0x25: at 9600 %d, at 12000 %d, the last at %d; its receiver's code %d, state %d\n",
+           i24 >= 0 ? "sent" : "not sent", n4, n5, 2400 * last, HC.frx.d.code, HC.frx.state);
+    bound("we say 9600 (our own 0x24) before we train there", i24 >= 0 && n4 >= 1);
+    if (insists) bound("asked again: our training at 12000, as asked, and we stay there", n5 == 1 && last == 5);
+    else bound("told, one training, at 9600", n4 == 1 && n5 == 0);
+    bound("its receiver in data at our rate", HC.frx.state == HC_FRX_DATA && HC.frx.d.code == last);
+    rc_data_line();
+    bound("the data both ways intact", C.bad == 0 && O.bad == 0 && C.r == O.to_send && O.r == C.to_send && O.end_ms < 0);
+}
+static void far_above_told(void)
+{
+    printf("far_above_told: our ceiling 9600, the caller's 0x25: our 0x24, both at 9600\n");
+    far_above(0);
+}
+static void far_above_insists(void)
+{
+    printf("far_above_insists: the same, a caller that takes no 0x2R: its second 0x25 carried out\n");
+    far_above(1);
+}
+
+/* far_above_told, then the caller's turn on the forward channel and ours
+ * again: our 0x24's LNA came after our training, when our endpoint was done
+ * with that LN. Our next one, the 0x1R, needs the next N(SA): with the same
+ * the caller takes it for a repeat, an LNA alone, and both ends hold the
+ * forward channel until we give the call up */
+static void far_above_turn(void)
+{
+    hstcall_cfg hc;
+    our_cfg oc = hst_ours();
+    long t_ln = -1, r0, t0;
+    int k, i;
+    hc_defaults(&hc);
+    hc.force_kind = 0x30; hc.force_rate_code = 4; hc.force_rate_at_ms = 12000;
+    hc.force_more[0].kind = 0x20; hc.force_more[0].code = 5; hc.force_more[0].at_ms = 14000;
+    hc.force_more[1].kind = 0x10; hc.force_more[1].code = 4; hc.force_more[1].at_ms = 20000;
+    oc.opts = 0;                                         /* our ceiling: 9600 */
+    printf("far_above_turn: the same, then the caller's turn and ours again\n");
+    rc_call(&hc, &oc, 2048, 100000000L, 4007u);
+    run_ms(60000L, holding_back_data);
+    t0 = now_ms;
+    for (k = 1; k <= 7; k++) { i = rc_ln_index(0x10 | k, 0); if (i >= 0) t_ln = RC.ln_ms[i]; }
+    CHECK(t_ln < 0);                                     /* none of ours yet */
+    run_ms(t0 + 8000L, ended);
+    for (k = 1; k <= 7 && t_ln < 0; k++) { i = rc_ln_index(0x10 | k, 0); if (i >= 0) t_ln = RC.ln_ms[i]; }
+    r0 = C.r;
+    run_ms(t0 + 20000L, ended);
+    printf("  our 0x1R %s; the caller holds the %s channel; %s\n", t_ln >= 0 ? "sent" : "not sent",
+           HC.role == HC_ROLE_FWD ? "forward" : "back", O.end_ms >= 0 ? "the call ended" : "the call is up");
+    if (verbose) printf("  (we held back at %ld, 0x1R at %ld, the caller had %ld octets then, %ld after, end %ld)\n", t0, t_ln, r0, C.r, O.end_ms);
+    bound("our 0x1R taken: the caller gives the forward channel back", t_ln >= 0 && HC.role != HC_ROLE_FWD);
+    bound("our data goes on", C.r - r0 > 4000 && C.bad == 0 && O.end_ms < 0);
+}
+
+/* the far end's 2 s (MNP_HST_FAR_MS) are of data: from its training's end,
+ * not from the switch */
+static void turn_from_data(void)
+{
+    hstcall_cfg hc;
+    our_cfg oc = hst_ours();
+    long t_data = -1, t_ln = -1;
+    int k, i;
+    hc_defaults(&hc);
+    hc.rev_backlog = 64;
+    printf("turn_from_data: both ends behind; our 0x1R 2 s after the caller's data began\n");
+    rc_call(&hc, &oc, 100000000L, 100000000L, 4005u);
+    run_ms(60000L, holding_back_data);
+    t_data = now_ms;
+    run_ms(t_data + 4000L, ended);
+    for (k = 1; k <= 7 && t_ln < 0; k++) { i = rc_ln_index(0x10 | k, 0); if (i >= 0) t_ln = RC.ln_ms[i]; }
+    printf("  our 0x1R %s\n", t_ln - t_data >= 2000 && t_ln - t_data <= 2100 ? "2000..2100 ms after" : "at another time");
+    if (verbose) printf("  (data at %ld, 0x1R at %ld)\n", t_data, t_ln);
+    bound("the far end had its 2 s of data", t_ln - t_data >= 2000 && t_ln - t_data <= 2100);
+}
+
 static void run_case(int c)
 {
     switch (c) {
@@ -3570,6 +3671,10 @@ static void run_case(int c)
     case 60: courier_level(); break;
     case 61: courier_fall(); break;
     case 62: tone_retrain(); break;
+    case 63: far_above_told(); break;
+    case 64: far_above_insists(); break;
+    case 65: turn_from_data(); break;
+    case 66: far_above_turn(); break;
     default: break;
     }
 }
@@ -3578,7 +3683,7 @@ int main(int argc, char **argv)
 {
     /* the whole set's order; the BinModem profile's (its own, below) */
     static const int order[] = { RATES_23, RATES_45, RATES_6, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 62, 41, 42 };
+                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 62, 63, 64, 65, 66, 41, 42 };
     static const int order_bm[] = { RATES_23, RATES_45, RATES_6, 12, 33, 34, 19, 23 };
     int only;
     size_t i;

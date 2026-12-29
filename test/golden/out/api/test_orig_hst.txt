@@ -1,5 +1,5 @@
 HST calling through the V.42 XID, our caller against our answerer
-xid_call at 32319 ms: caller CONNECTED 3 at 2400/2400, RATES 12 at 450/9600 (indexes 0 1 2 3 4); answerer RATES 12 at 9600/450
+xid_call at 34250 ms: caller CONNECTED 3 at 2400/2400, RATES 12 at 450/9600 (indexes 0 1 2 3 4); answerer RATES 12 at 9600/450
   caller: CONNECTED V.22bis 2400/2400, DATA_MOVING, DATA_STOPPED, RATES HST 450/9600, DATA_MOVING: pass
   answerer: RATES HST 9600/450: pass
 xid_call: caller's HST info via 2, theirs 0x7/0x7c/0x6, ours 0x7/0x7c/0x6, by 1
@@ -9,10 +9,10 @@ xid_call: 16384 octets to the caller, 2048 from it, 0 wrong; ends 0 0; process e
 xid_call: caller stats 12 450/9600, retrains 0; answerer 12 9600/450; caller's diag phase 7, selection 12
 xid_call: frames bad, the caller's 0, the answerer's 0
   the switch counts no bad frame at either end: pass
-xid_call: holding back, an LA owed 1173 ms at most; our longest LT 57 octets of information
+xid_call: holding back, an LA owed 1082 ms at most; our longest LT 57 octets of information
   holding back: every LT taken acknowledged before our next LT (owed under 1.2 s), ours 57 octets at most: pass
   stats: HST both ends; the caller's diag selects HST in data: pass
-xid_reversal at 16778 ms: reversals 3 (caller), 3 (answerer); 2048 octets to the caller, 4096 from it, 0 wrong; ends 0 0
+xid_reversal at 18661 ms: reversals 3 (caller), 3 (answerer); 2048 octets to the caller, 4096 from it, 0 wrong; ends 0 0
   a reversal on both ends; 4 KiB from the caller, 2 KiB to it, intact: pass
 xid_clear: ends caller 4, answerer 3 at 11619 ms
   CLEARDOWN_OURS here, CLEARDOWN_FAR there: pass
@@ -43,4 +43,4 @@ no_xid: modulation 3, 2400/2400; protocol 1, hst 0; DATA_STOPPED 0; octets each 
 unlinked: modulation 3, 2400/2400; protocol 1, hst 0; DATA_STOPPED 0; octets each way 4096, 4096; 0 wrong
   V.22bis at 2400 to the end, LAPM, no HST, data intact: pass
 cfg: ENOTSUP without V.22, the links by role and MNP, ESTATE once connected
-orig_hst: 343 checks, 0 failures
+orig_hst: 333 checks, 0 failures

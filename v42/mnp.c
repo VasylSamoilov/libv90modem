@@ -132,6 +132,7 @@ void mnp_init(mnp_t *m, const mnp_cfg_t *c)
     m->ln_code = -1;
     m->vsa = m->vra = 1;
     m->rate_lna = 0;
+    m->ln_late = 0;
     m->rx_layout = MNP_LAYOUT_STD;
     m->gb_nr = -1;
     mnp2_tx_init(&m->tx2);
@@ -585,7 +586,16 @@ static void on_ln(mnp_t *m, int nsa, int code)
 
 static void on_lna(mnp_t *m, int nr)
 {
-    if (m->ln_code < 0) return;
+    if (m->ln_code < 0) {
+        /* HST: the LNA to a 0x2R/0x3R carried out before it came (our own
+         * as holder: the training's 0.1 s against the LNA's second on the
+         * back channel). The far end is an Annex A one and its V(RA) has
+         * stepped: ours follows, or our next LN is a repeat to it, an LNA
+         * alone (BinModem kept the forward channel after our 0x1R, and we
+         * took it too) */
+        if (m->ln_late && nr == m->vsa) { m->ln_late = 0; m->rate_lna = 1; m->vsa++; }
+        return;
+    }
     if (nr == m->vsa) {                                   /* A.7.4.6 */
         if (m->hst && (m->ln_code >> 4) == 1) {           /* our 0x1R granted */
             m->rev_rx = 1;
@@ -955,6 +965,7 @@ int mnp_send_ln(mnp_t *m, int code)
 {
     if (m->state != MNP_S_CONNECTED || m->ln_code >= 0) return -1;
     m->ln_code = code & 0xFF;
+    m->ln_late = 0;
     m->ln_send = 1;
     m->ln_tries = 0;
     if (m->ln_code == MNP_LN_DESTRUCTIVE && !m->hst) {
@@ -1079,6 +1090,7 @@ void mnp_start_xid(mnp_t *m, const mnp_cfg_t *c, const mnp_xid_t *x, const hst_l
     m->conf_la = 1;
     m->vsa = m->vra = 1;
     m->rate_lna = 0;
+    m->ln_late = 0;
     m->la_due = 1;
     m->stopped = 1;
 }
@@ -1090,6 +1102,18 @@ void mnp_hst_offer(mnp_t *m, const hst_link_t *L)
     m->hst_role = L->role;
     m->hst_cap = L->cap_up_code;
     m->hst_epoch = L->epoch;
+}
+
+/* our 0x2R/0x3R done with, no LNA in: V(SA) moves on (`has`: the far end
+ * has it) only for a far end that acknowledges them (rate_lna); not known
+ * yet, it stays, and a late LNA settles it (on_lna) */
+static void ln_drop(mnp_t *m, int has)
+{
+    if (m->rate_lna) m->vsa = (uint8_t)(m->vsa + (has != 0));
+    else m->ln_late = m->ln_tries > 0;
+    m->ln_code = -1;
+    m->ln_send = 0;
+    m->ln_t = 0;
 }
 
 /* mnp_hst_poll's last part: our attention LN, if one is due (below) */
@@ -1123,10 +1147,7 @@ static void hst_attention(mnp_t *m, hst_link_t *L, size_t queued)
     if (m->ln_code >= 0 && L->ln_req && m->hst_role == HST_ROLE_BACK
         && ((m->ln_code >> 4) == 2 || (m->ln_code >> 4) == 3) && ((L->ln_req >> 4) == 2 || (L->ln_req >> 4) == 3)) {
         if (!m->rate_lna || m->ln_tries == 0 || m->ln_tries >= 2 || L->ln_acted) {
-            if (m->rate_lna && m->ln_tries > 0) m->vsa++;
-            m->ln_code = -1;
-            m->ln_send = 0;
-            m->ln_t = 0;
+            ln_drop(m, m->ln_tries > 0);
         } else {
             m->ln_send = 1;
         }
@@ -1169,10 +1190,7 @@ static void hst_attention(mnp_t *m, hst_link_t *L, size_t queued)
 static void ln_carried_out(mnp_t *m, hst_link_t *L)
 {
     if (m->hst_role != HST_ROLE_BACK || !L->ln_acted || ((m->ln_code >> 4) != 2 && (m->ln_code >> 4) != 3)) return;
-    if (m->rate_lna) m->vsa++;
-    m->ln_code = -1;
-    m->ln_send = 0;
-    m->ln_t = 0;
+    ln_drop(m, 1);
     L->ln_acted = 0;
 }
 
@@ -1187,13 +1205,14 @@ void mnp_hst_poll(mnp_t *m, hst_link_t *L, unsigned ms, size_t queued)
     if (!m->hst || m->state != MNP_S_CONNECTED) return;
 
     /* the pump's state: a role taken anew starts the far end's time */
-    if (L->role != m->hst_role) { m->hst_role = L->role; m->far_ms = 0; m->attn_cmp = 0; }
-    else if (m->hst_role == HST_ROLE_BACK && m->far_ms < 1000000) m->far_ms += t;
+    if (L->role != m->hst_role) { m->hst_role = L->role; m->far_ms = 0; m->far_wait = L->epoch == m->hst_epoch; m->attn_cmp = 0; }
+    else if (!m->far_wait && m->hst_role == HST_ROLE_BACK && m->far_ms < 1000000) m->far_ms += t;
     m->hst_cap = L->cap_up_code;
     if (L->epoch != m->hst_epoch) {
         /* a reversal or rate change done: LTs go again; a reversal
          * granted above the cap is followed by our 0x2R now */
         m->hst_epoch = L->epoch;
+        m->far_wait = 0;                 /* a reversal's: the far end's training done, its data from here */
         m->attn_hold = 0;
         /* the far end's last code compared against no more once the change
          * done is not that code's: a reversal (any role change), a rate
@@ -1207,12 +1226,7 @@ void mnp_hst_poll(mnp_t *m, hst_link_t *L, unsigned ms, size_t queued)
             /* (#51) our own 0x2R as holder carried out: done with, as the
              * holder's own are (ln_carried_out); V(SA) moves on only for a
              * far end that acknowledges them */
-            if (m->ln_code >= 0 && (m->ln_code >> 4) == 2) {
-                if (m->rate_lna) m->vsa++;
-                m->ln_code = -1;
-                m->ln_send = 0;
-                m->ln_t = 0;
-            }
+            if (m->ln_code >= 0 && (m->ln_code >> 4) == 2) ln_drop(m, 1);
             m->own_rc = 0;
         }
         if (m->ln_code >= 0) ln_carried_out(m, L);

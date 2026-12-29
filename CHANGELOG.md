@@ -8,6 +8,21 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+HST:
+
+- Fixed: a caller that asked for a retrain above our 9600 limit was trained at
+  9600 without a word and could wait at its own rate, so that neither end
+  heard the other. We now say 9600 first, and a caller that asks again gets
+  the rate it asks. Simulation only.
+- Fixed: after a rate change of ours on the fast channel, our next request
+  could go with a number the far end had already seen. It acknowledged it and
+  did nothing: both ends then sent on the fast channel and the call ended 5 s
+  later. Simulation only.
+- HST: the 2 s we leave a caller on the fast channel are counted from its
+  data, not from the switch: its training took most of them.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to
