@@ -933,9 +933,11 @@ static void v34_v90_watch(orig_t *o)
     }
 }
 
-static int16_t tick_v34(orig_t *o, int16_t rx)
+static v34slip_t *v34_slip(orig_t *o) { return (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL; }
+
+/* after the engine's sample, tx what it sends */
+static int16_t v34_done(orig_t *o, int16_t tx)
 {
-    int16_t tx = v34orig_tick_slip(&o->e.v34, rx, (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL);
     /* x2 offered: the first Phase 2 has heard the server's reversal
      * before its L1, and its INFO0a is an x2 server's */
     /* K56flex agreed: the first Phase 2's INFO1a flagged it */
@@ -979,6 +981,28 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
         o->bitrate = v34orig_tx_rate(&o->e.v34); o->rx_bitrate = v34orig_rx_rate(&o->e.v34);
     } else if (!o->connected && o->t > MS(V34_TOTAL_MS)) fail(o, ORIG_END_NO_CARRIER);
     return tx;
+}
+
+static int16_t tick_v34(orig_t *o, int16_t rx) { return v34_done(o, v34orig_tick_slip(&o->e.v34, rx, v34_slip(o))); }
+
+int orig_v34_steady(const orig_t *o)
+{
+    const v34dx_t *d = &o->e.v34.dx;
+    return o->phase == ORIG_V34 && o->e.v34.state == V34O_DATA && d->state == DX_DATA
+           && o->connected && o->modulation == ORIG_MOD_V34 && !o->e.v34.from_v90 && !(o->loop.rx | o->loop.tx)
+           && d->tx_rate == o->bitrate && d->rx_rate == o->rx_bitrate && o->e.v34.retrains == o->rt_seen;
+}
+
+int orig_v34_run(orig_t *o, int16_t rx, int16_t *tx)
+{
+    v34dx_t *d = &o->e.v34.dx;
+    v34slip_t *sl = v34_slip(o);
+    o->t = clk_sat_inc(o->t);
+    *tx = sl ? v34dx_tick_slip(d, rx, sl) : v34dx_tick(d, rx);
+    if (d->state == DX_DATA && d->tx_rate == o->bitrate && d->rx_rate == o->rx_bitrate) return 1;
+    v34orig_dx_done(&o->e.v34);
+    *tx = v34_done(o, *tx);
+    return 0;
 }
 
 static int16_t tick_v90(orig_t *o, int16_t rx)

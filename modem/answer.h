@@ -565,6 +565,15 @@ uint8_t answer_tick_pcm(answer_t *a, uint8_t rx);
  * anyway; this entry only leaves out the G.711 decoder, and with it the
  * quantiser. Set cfg.rx_linear with it. */
 uint8_t answer_tick_lin(answer_t *a, int16_t rx);
+/* the codeword of the sample that answer_tick has just returned, tx */
+uint8_t answer_octet(const answer_t *a, int16_t tx);
+/* V.34 in data mode, the usual sample by a shorter way (modem/ans_v34.c).
+ * ans_v34_steady: 1 when ans_v34_run may take the next sample in the place
+ * of answer_tick. ans_v34_run: the sample, with *tx what is sent, the same
+ * in all as answer_tick; 1 while the call stays as it was (the data goes on
+ * at the same rates), 0 when anything changed: ask ans_v34_steady again */
+int      ans_v34_steady(const answer_t *a);
+int      ans_v34_run(answer_t *a, int16_t rx, int16_t *tx);
 /* the amplitude of the V.8, V.8 bis, V.21 and QC messages: the level x 181/128 (about the square root of 2) */
 static inline int16_t ans_msg_amp(const answer_t *a) { return (int16_t)(a->cfg.level * 181 / 128); }
 /* optional, between answer_init and the first tick: Phase 2 parameters other

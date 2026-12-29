@@ -341,6 +341,12 @@ static void user_putbits(void *p, uint32_t w, int n)
 {
     v90m_t *m = p;
     int i;
+    if (!m->putbits) {
+        /* a putbit that stops the data (v90m_retrain ...) gets no more of it */
+        const v34up_t *u = ENGINE_ORIG(m) ? &m->u.o.e.v34.dx.up : &m->u.a.v34.dx.up;
+        for (i = 0; i < n && u->rx_ready; i++, w >>= 1) user_putbit(m, (int)(w & 1));
+        return;
+    }
     if (m->copy.lag) {
         uint32_t x = 0;
         for (i = 0; i < n; i++) x |= (uint32_t)linecopy_bit(&m->copy, (int)(w >> i & 1)) << i;
@@ -348,8 +354,7 @@ static void user_putbits(void *p, uint32_t w, int n)
     } else {
         linecopy_word(&m->copy, V90M_BITREV32(w) >> (32 - n), n);
     }
-    if (m->putbits) { m->putbits(m->cfg.user, w, n); return; }
-    for (i = 0; i < n; i++, w >>= 1) m->cfg.putbit(m->cfg.user, (int)(w & 1));
+    m->putbits(m->cfg.user, w, n);
 }
 
 static const v34_groups_t user_groups = { user_getbits, user_putbits };
@@ -1259,11 +1264,62 @@ static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
     return V90M_OK;
 }
 
-/* a block's samples, each through the engine that runs: CALL or ANSWER; the
- * engine may change once within it (swap_engine). i is n at the end, or the
- * sample whose callback destroyed the modem */
-#define RUN_ENGINE(m, i, n, RX, CALL, ANSWER) \
-    for (i = 0; i < (n) && !(m)->dead;) { \
+/* the codeword of the calling side's sample tx */
+static uint8_t orig_g711(const orig_t *o, int alaw, int16_t tx)
+{
+    if (o->phase == ORIG_V34) return pcm_encode_as(alaw, tx, o->e.v34.dx.tx_oct);
+    return pcm_encode(alaw, tx);
+}
+
+/* 1 while V.34 carries data and after() has nothing to do for a sample of it
+ * but count: nothing pending, and the connection as after() last saw it */
+static int v34_steady(const v90m_t *m)
+{
+    int orig = ENGINE_ORIG(m);
+    if (!m->was_moving || m->was_ended || m->reneg_pending || m->line.gap_len || m->swap) return 0;
+    if (!(orig ? orig_v34_steady(&m->u.o) : ans_v34_steady(&m->u.a))) return 0;
+    return m->data_reached && m->diag.phase == V90M_PHASE_DATA && m->diag.iphase == iphase_of(m, orig)
+           && mod_of(m, orig) == m->was_mod && tx_of(m, orig) == m->was_tx && rx_of(m, orig) == m->was_rx;
+}
+
+/* the samples of a block that V.34 in data mode takes by a shorter way than
+ * the engine's tick and after(), with the same results: from the first one
+ * on, up to and including the one at which anything changes. rx16 or rx8 and
+ * tx16 or tx8 as the host has them, the others NULL. Returns how many were
+ * taken; when a callback destroyed the modem, the ones before that sample */
+static size_t run_v34(v90m_t *m, const int16_t *rx16, const uint8_t *rx8, int16_t *tx16, uint8_t *tx8, size_t n)
+{
+    int orig = ENGINE_ORIG(m), alaw = m->cfg.alaw != 0, on = 1;
+    callev_t *ev = orig ? &m->u.o.ev : &m->u.a.ev;
+    const v34dx_t *d = orig ? &m->u.o.e.v34.dx : &m->u.a.v34.dx;
+    size_t i;
+    if (n == 0 || !v34_steady(m)) return 0;
+    for (i = 0; i < n && on; i++) {
+        int16_t tx, rx = rx16 ? rx16[i] : (int16_t)v90_octet_linear(alaw, rx8[i]);
+        COPY_STEP(m, rx16 ? COPY_LIN(rx) : rx8[i]);
+        on = orig ? orig_v34_run(&m->u.o, rx, &tx) : ans_v34_run(&m->u.a, rx, &tx);
+        if (tx16) tx16[i] = tx;
+        else if (on) tx8[i] = pcm_encode_as(alaw, tx, d->tx_oct);
+        else tx8[i] = orig ? orig_g711(&m->u.o, alaw, tx) : answer_octet(&m->u.a, tx);
+        if (on) {
+            ev->now++;
+            if ((uint8_t)(++m->meas_tick & 127) == 0) keep_measures(m, orig);
+        } else if (orig) {
+            after_orig(m);
+        } else {
+            after_answer(m);
+        }
+        if (m->dead) return i;
+    }
+    return i;
+}
+
+/* a block's samples, each through the engine that runs: CALL or ANSWER,
+ * after those that run_v34 has taken with FAST's buffers; the engine may
+ * change once within it (swap_engine). i is n at the end, or the sample
+ * whose callback destroyed the modem */
+#define RUN_ENGINE(m, i, n, FAST, RX, CALL, ANSWER) \
+    for (i = run_v34 FAST; i < (n) && !(m)->dead;) { \
         if (ENGINE_ORIG(m)) \
             for (; i < (n); i++) { \
                 if ((m)->line.gap_len) line_fill_tick(m); \
@@ -1277,13 +1333,6 @@ static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
         if (!(m)->dead && (m)->swap) { swap_engine(m); i++; } \
     }
 
-/* the codeword of the calling side's sample tx */
-static uint8_t orig_g711(const orig_t *o, int alaw, int16_t tx)
-{
-    if (o->phase == ORIG_V34) return pcm_encode_as(alaw, tx, o->e.v34.dx.tx_oct);
-    return pcm_encode(alaw, tx);
-}
-
 int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
@@ -1292,7 +1341,7 @@ int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    RUN_ENGINE(m, i, n, rx[i], tx[i] = orig_g711(&m->u.o, alaw, orig_tick_octet(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i]), rx[i])),
+    RUN_ENGINE(m, i, n, (m, NULL, rx, NULL, tx, n), rx[i], tx[i] = orig_g711(&m->u.o, alaw, orig_tick_octet(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i]), rx[i])),
                tx[i] = answer_tick_pcm(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, NULL, rx, NULL, tx);
     return block_end(m, i, n, tx, NULL);
@@ -1306,7 +1355,7 @@ int v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = orig_g711(&m->u.o, alaw, orig_tick(&m->u.o, rx[i])), tx[i] = answer_tick_lin(&m->u.a, rx[i]));
+    RUN_ENGINE(m, i, n, (m, rx, NULL, NULL, tx, n), COPY_LIN(rx[i]), tx[i] = orig_g711(&m->u.o, alaw, orig_tick(&m->u.o, rx[i])), tx[i] = answer_tick_lin(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, rx, NULL, NULL, tx);
     return block_end(m, i, n, tx, NULL);
 }
@@ -1318,7 +1367,7 @@ int v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = orig_tick(&m->u.o, rx[i]), tx[i] = answer_tick(&m->u.a, rx[i]));
+    RUN_ENGINE(m, i, n, (m, rx, NULL, tx, NULL, n), COPY_LIN(rx[i]), tx[i] = orig_tick(&m->u.o, rx[i]), tx[i] = answer_tick(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, rx, NULL, tx, NULL);
     return block_end(m, i, n, NULL, tx);
 }
