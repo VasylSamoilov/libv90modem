@@ -382,8 +382,9 @@ static void test_cfg(void)
         /* 176 of it are V.34's training error by blocks (modem/v34up.h, trn_mse, trn_e), 1816 the received
          * samples and bits kept to know a repeated packet (modem/linecopy.h), 312 the symbols
          * of the transmit pulse (modem/v34mod.h), 16 the retrains that follow each other (modem/v34loop.h),
-         * 48 (16 on 32-bit ARM) the way to linecopy.h for the engines that take their bits there by groups */
-        size_t expect = 110208, was = 119872;
+         * 48 (16 on 32-bit ARM) the way to linecopy.h for the engines that take their bits there by groups,
+         * 64 (24 on 32-bit ARM) V.34's data by groups of bits (v90m_set_bit_groups) */
+        size_t expect = 110272, was = 119936;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
@@ -396,7 +397,7 @@ static void test_cfg(void)
          * hit (modem/v34up.h); 16 more, 8 on 32-bit ARM, with the
          * sides of V.90 (v90m_set_v90_sides); 16 more with the retrains
          * that follow each other (modem/v34loop.h) */
-        size_t expect = 109872, was = 119536;
+        size_t expect = 109896, was = 119560;
 #else
         size_t expect = v90m_mem_size(), was = expect + 9664;
 #endif

@@ -1,0 +1,15 @@
+  no compression, no errors: connected, protocol 1, compression 0, 65920 octets
+  V.42bis, no errors: connected, protocol 1, compression 1, 106068 octets
+  V.44, no errors: connected, protocol 1, compression 2, 133370 octets
+  FCS-32, no errors: connected, protocol 1, compression 0, 64640 octets
+  MNP, no errors: connected, protocol 2, compression 0, 65216 octets
+  no detection, no errors: connected, protocol 1, compression 0, 67840 octets
+  start-stop, no errors: not connected, protocol 3, compression 0, 62662 octets
+  no compression, with errors: connected, protocol 1, compression 0, 40256 octets
+  V.42bis, with errors: connected, protocol 1, compression 1, 80759 octets
+  V.44, with errors: connected, protocol 1, compression 2, 88026 octets
+  FCS-32, with errors: connected, protocol 1, compression 0, 44288 octets
+  MNP, with errors: connected, protocol 2, compression 0, 48960 octets
+  no detection, with errors: connected, protocol 1, compression 0, 41752 octets
+  start-stop, with errors: not connected, protocol 3, compression 0, 62704 octets
+test_ec_groups: 2387027 checks, 0 failures

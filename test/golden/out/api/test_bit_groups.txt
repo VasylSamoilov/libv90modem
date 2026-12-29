@@ -1,0 +1,7 @@
+  start-up: 33600/33600 bit/s, octets 12023 11879; samples the same, data the same
+  renegotiation: 33600/33600 bit/s, octets 7138 7012; samples the same, data the same
+  repeated packets: 33600/33600 bit/s, octets 12592 12708; samples the same, data the same
+  retrain: 33600/33600 bit/s, octets 7056 6884; samples the same, data the same
+  one direction by groups: samples the same, data the same
+  level drops before data mode: samples the same, data the same
+test_bit_groups: 162826 checks, 0 failures

@@ -586,11 +586,11 @@ int main(void)
     test_busy_closing_flag();
     test_fcs();
     test_tx_bits();
-    test_groups();
     test_loopback();
     test_errors();
     test_resync();
     test_tail();
     test_noise();
+    test_groups();
     T_REPORT("test_hdlc");
 }

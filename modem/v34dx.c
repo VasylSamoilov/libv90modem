@@ -384,7 +384,7 @@ static void tx_symbol(v34dx_t *p, int32_t *re, int32_t *im)
     case DXS_E:
         nb = p->tx_pts == 16 ? 4 : 2;
         pt = v34_tmod_put(&p->tmod, (1u << nb) - 1); g = p->tx_g;
-        if (++p->txn * nb >= 20) { 
+        if (++p->txn * nb >= 20) {
             v34_tx_init(&p->vtx, &p->tpar, tx_getbit, p);
             if (p->cfg.groups) p->vtx.getn = tx_getbits;
             p->tx_starts++; tx_go(p, DXS_DATA);
