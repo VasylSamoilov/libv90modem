@@ -147,7 +147,8 @@ client):
   form, `48`/`49` are plain V.34 (not x2). **RE (courier-emu)**.
 - **A marker that is not x2 is still the end of Phase 2.** The caller sends no
   L1, L2 or INFO1c after it; it waits for the server's Phase 3. A
-  V.Everything on an HT802 (mu-law, 2026-12-28, two calls alike) sent `36`
+  V.Everything with Advanced Voice 2.4 build 209 on an HT802 (mu-law,
+  2026-12-28, two calls alike, `courier-x2.raw.xz`) sent `36`
   (low carrier, 3, 3: 3000 baud both ways, CRC `b664`) 200 ms after the start
   of our L1 and then nothing for 10 s, while we sent L2 and Tone A.
   **recorded**. The I-modem as the answering server drops x2 there, takes the

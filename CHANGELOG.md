@@ -122,8 +122,10 @@ V.34:
 
 - Fixed: with x2 offered, a caller whose marker chooses V.34 and not x2 got no
   training, and the call ended after 14 s. It now goes on in V.34 at the
-  symbol rate the marker names. Two calls of a USR Courier connected at 33600
-  bit/s, each after one retrain; without a retrain in simulation only.
+  symbol rate the marker names. Two calls of a USR Courier V.Everything
+  (Advanced Voice 2.4 build 209, third-party firmware, 2026-12-28) connected
+  at 33600 bit/s, each after one retrain; without a retrain in simulation
+  only. A recording of a call that failed is a fixture (`courier-x2`).
 - **Changed:** V.34's receive rate, calling and answering, comes some 2 dB nearer
   the line's limit: 6.7 dB and 3 dB a bit per symbol (it was 9 dB). 33600 bit/s
   has a limit of its own, 35.6 dB (it needed 38.4): our decoder alone loses 1 in
