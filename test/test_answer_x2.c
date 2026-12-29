@@ -92,6 +92,9 @@ static int slot;
 
 /* the x2 client's marker: from the start of our L1 the caller's Phase 2 is
  * silent, and mk_at ms later the marker frame goes out on 1200 Hz */
+/* mk_v34: 1 + the symbol rate index the marker chose for V.34, on carrier
+ * mk_hi: the caller then goes to its Phase 3 */
+static int mk_v34, mk_hi;
 static int mk_at; static long l1_at, mk_off; static dpsktx_t MK; static uint8_t mkbits[64]; static int nmk;
 
 static int16_t a_tick(void *u, int16_t rx)
@@ -112,6 +115,13 @@ static int16_t c_tick(void *u, int16_t rx)
         if (L.n == l1_at + 8L * mk_at) { dpsktx_send(&MK, mkbits, nmk); mk_off = -1; }
         if (mk_off < 0 && !dpsktx_busy(&MK)) mk_off = L.n + 60;
         if (L.n == mk_off) dpsktx_off(&MK);
+        if (mk_v34 && L.n == mk_off) {
+            memset(&C.p2.info1a, 0, sizeof C.p2.info1a);
+            C.p2.info1a.down_sr = C.p2.info1a.up_sr = (uint8_t)(mk_v34 - 1);
+            C.p2.info1a.hi_carrier = (uint8_t)mk_hi;
+            C.cfg.p2.hi_carrier_mask = mk_hi << (mk_v34 - 1);
+            C.p2.state = P2C_DONE;
+        }
         v = t + dpsktx_tick(&MK);
         t = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
@@ -1321,6 +1331,32 @@ int main(void)
         }
         printf("  x2 markers with bits 1-3 other than 6 (7 of them): %d taken for x2\n", bad);
         CHECK_EQ_I(bad, 0);
+    }
+
+    /* 4c. an x2 client whose marker chooses V.34 (one symbol rate for both
+     *     directions in bits 1-3 and 4-6, the carrier in bit 0): it waits
+     *     for our Phase 3 at once, and the call connects in V.34 there */
+    {
+        static const struct { uint8_t body; int idx, hi, sym; } v[] = { { 0x36, 3, 0, 3000 }, { 0x49, 4, 1, 3200 } };
+        int j, d;
+        for (j = 0; j < 2; j++) {
+            long t; int ok;
+            slot = 0; mk_at = 170; mk_v34 = 1 + v[j].idx; mk_hi = v[j].hi;
+            dpsktx_init(&MK, DPSK_FC_B, 3000, 0);
+            nmk = p2ans_x2_info_frame(v[j].body, mkbits);
+            start(base | ANS_MODE_X2, 1, 1);
+            ok = to_data(15000); t = L.n;
+            UA.n = UA.bad = UC.n = UC.bad = 0;
+            run(8000L * 3);
+            d = A.v34.dx.cfg.sym_rate;
+            printf("  marker %02x, V.34: %s at %.2f s, %d baud, %d / %d, bad bits %ld + %ld\n", (unsigned)v[j].body,
+                   ok ? "data" : "NO DATA", t / 8000.0, d, A.bitrate, A.rx_bitrate, UA.bad, UC.bad);
+            CHECK_EQ_I(ok, 1); CHECK_EQ_I(d, v[j].sym); CHECK_EQ_I(A.phase, ANS_V34);
+            CHECK_EQ_I(A.v34.retrains, 0); CHECK_EQ_I(UA.bad + UC.bad, 0);
+            CHECK(UA.n >= 2L * A.rx_bitrate); CHECK(UC.n >= 2L * A.bitrate);
+            CHECK_EQ_I(answer_end(&A) == ANS_END_X2_FAILED, 0);
+            mk_at = 0; mk_v34 = 0;
+        }
     }
 
     x2_tests();

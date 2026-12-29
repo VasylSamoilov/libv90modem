@@ -886,6 +886,9 @@ delivered).
   caller of an x2 port); no behaviour spec of its data mode exists. A
   digital caller choosing it sends a marker that is not taken for x2, and
   the call goes on as V.34.
+- **A V.34 choice in the x2 marker with two symbol rates is not served**: our
+  V.34 has one for both directions. Such a caller hears our probing go on and
+  the call ends.
 - **No downstream cap for x2.** `max_down_bps` does not lower what an x2
   client asks for: our record's word 1 is no cap for the emulated Courier,
   with our retrain answering or not (x2-facts "Our record's word 1"), so a

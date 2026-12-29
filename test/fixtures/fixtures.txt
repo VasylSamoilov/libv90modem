@@ -100,3 +100,11 @@ cx93001-z64.raw.xz -9 -S -S1 -J1 -s 0 -l -9 -u 48000 modulation 7, 52000 bit/s d
 # the symbols of B1u, 13 to 20 units where the points are some 52 apart. The
 # receiver has to follow it (alt_step): without that, B1u ends in V92D_ERR_B1.
 cx93001-alt.raw.xz -9 -J2 -s 0 -l -12 -P 17 -u 48000 modulation 7, 49333 bit/s down, 48000 up   Conexant CX93001 (USB), Grandstream HT802   2026-12-26
+# courier-x2 is a call that did not connect, kept for its x2 marker. With x2
+# offered (-x) the caller answers our L1 with the frame 36 at 3.4 s: V.34, 3000
+# baud, the low carrier. Without a marker for V.34 taken we went on with L2 and
+# Tone A, the caller stayed silent, and the call ended in Phase 2 at 13.96 s
+# (P2N_ERR_REV). Taken, Phase 3 begins at 3.509 s, and the transmit differs
+# from the recording from there on. The recording ends at 5.5 s, the caller
+# silent.
+courier-x2.raw.xz -x -9 -l -9 -s 0   modulation 0, 0 bit/s down, 0 up   U.S. Robotics Courier V.Everything, Advanced Voice 2.4 build 209 (third-party firmware), HT802   2026-12-28
