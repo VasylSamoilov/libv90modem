@@ -95,6 +95,11 @@ struct t30 {
     uint8_t  owed;              /* OWED_: the last page was not taken; what of it */
     uint8_t  told;              /* the last page is over, and page_end said good and was not stopped */
     uint8_t  missing;           /* a page is, or may be, for the rest of the call */
+    /* cfg.hold: HELD_: what waits for t30_answer; the first CFR may go; the
+     * verdict on a page that was given + 1, and when; the page's command and
+     * our own answer to it. Sending: hq is t30.c's NEXT_ */
+    uint8_t  held, cfr_free, let, hq, hresp;
+    uint32_t let_t;
     int16_t  ppc, opc;          /* PPS's page counter: of the page under way, of the last one begun; -1 none */
     int16_t  bc0;               /* the number that the call's first page began its blocks with, -1 none */
     uint32_t zrun, zmax;        /* TCF */

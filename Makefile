@@ -220,7 +220,7 @@ SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcal
 HST_PARTS := 1 2 3 4 5 6
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
-API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_callback_calls test_v32terbo test_v90_sides test_v32_slip test_v90_slip test_v90_start test_v90_octets test_v90_upslip test_v92_upslip test_v92_upstall test_v92_alaw test_up_swing test_v90_ceiling test_line_copy test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_burst test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_line test_vfc_api test_v92_norate test_v92_b1u test_ec_silence test_fax_answer $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
+API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_callback_calls test_v32terbo test_v90_sides test_v32_slip test_v90_slip test_v90_start test_v90_octets test_v90_upslip test_v92_upslip test_v92_upstall test_v92_alaw test_up_swing test_v90_ceiling test_line_copy test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_burst test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_line test_vfc_api test_v92_norate test_v92_b1u test_ec_silence test_fax_answer test_fax_call $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS))
 SUBS     := v34 v90 v92 v42 v32 vfc fax
 
 .PHONY: test-x2-courier test-k56-sm56 test-fixtures replay-extra test-examples all lib dev install uninstall clean check check-arm check-ubsan test test-arm test-all test-times test-api test-interop examples bench-v90 bench-v34 bench-v90a bench-v90c bench-v92c replay
@@ -612,8 +612,8 @@ check-diag-names: $(BUILD)/api_test_diag tools/check-diag-names.sh
 # run, so a test program is linked again when one of them changed.
 .PHONY: arm-api-libs
 arm-api-libs:
-	@$(MAKE) -s BUILD=$(BUILD)/arm CC=$(ARM_CC) $(BUILD)/arm/$(NAME).a $(BUILD)/arm/$(NAME)-dev.a check-symbols
-ARM_API_LIBS := $(BUILD)/arm/$(NAME).a $(BUILD)/arm/$(NAME)-dev.a
+	@$(MAKE) -s BUILD=$(BUILD)/arm CC=$(ARM_CC) $(BUILD)/arm/$(NAME).a $(BUILD)/arm/$(NAME)-dev.a $(BUILD)/arm/libv90mfax.a check-symbols
+ARM_API_LIBS := $(BUILD)/arm/$(NAME).a $(BUILD)/arm/$(NAME)-dev.a $(BUILD)/arm/libv90mfax.a
 $(ARM_API_LIBS): arm-api-libs ;
 $(addprefix $(BUILD)/arm/api_,$(API_DEV_TESTS)): $(BUILD)/arm/api_%: test/api/%.c $(LIB_HDR) $(HDRS) $(ARM_API_LIBS)
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -Iapi -static -o $@ $< $(BUILD)/arm/$(NAME)-dev.a $(LDLIBS)
@@ -621,6 +621,11 @@ $(BUILD)/arm/api_test_answer_hst_%: test/api/test_answer_hst.c $(LIB_HDR) $(HDRS
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHST_PART=$* $(API_INC) -Iapi -static -o $@ $< $(BUILD)/arm/$(NAME)-dev.a $(LDLIBS)
 $(addprefix $(BUILD)/arm/api_test_answer_hst_xid_,$(HSTX_PARTS)): $(BUILD)/arm/api_test_answer_hst_xid_%: test/api/test_answer_hst_xid.c $(LIB_HDR) $(HDRS) $(ARM_API_LIBS)
 	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -DHSTX_PART=$* $(API_INC) -Iapi -static -o $@ $< $(BUILD)/arm/$(NAME)-dev.a $(LDLIBS)
+# a fax call through both libraries, as programs link them
+$(BUILD)/api_test_fax_call: test/api/test_fax_call.c $(STATIC) $(FAX_STATIC) $(LIB_HDR) $(FAX_HDR) $(HDRS)
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -o $@ $< $(STATIC) $(FAX_STATIC) $(LDLIBS)
+$(BUILD)/arm/api_test_fax_call: test/api/test_fax_call.c $(LIB_HDR) $(FAX_HDR) $(HDRS) $(ARM_API_LIBS)
+	$(ARM_CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -static -o $@ $< $(BUILD)/arm/$(NAME).a $(BUILD)/arm/libv90mfax.a $(LDLIBS)
 $(BUILD)/api_test_%: test/api/test_%.c $(STATIC) $(DEV) $(LIB_HDR) $(HDRS)
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L $(API_INC) -o $@ $< $(STATIC) $(DEV) $(LDLIBS)
 $(BUILD)/arm/api_test_%: test/api/test_%.c $(LIB_HDR) $(HDRS) $(ARM_API_LIBS)

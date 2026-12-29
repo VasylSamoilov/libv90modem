@@ -96,10 +96,48 @@ time of each is in ms since the call began. `v90mfax_read_caps` reads a DIS
 - The caller's CNG is not listened for and not told.
 
 `v90mfax_get_status` has the rows of a page without error correction while it
-comes (`V90MFAX_ST_ROWS`, `V90MFAX_ST_BAD_ROWS`).
+comes (`V90MFAX_ST_ROWS`, `V90MFAX_ST_BAD_ROWS`), and also in `page_end` the
+most bad ones in a row (`V90MFAX_ST_BAD_RUN`).
 
 `v90mfax_cfg.reserved[V90MFAX_CFG_MAX_RATE]` limits the rates offered, for a
 line that is better off without the fast ones, or a test.
+
+### One number for modems and faxes
+
+A program that answers with the modem library finds a fax machine by its V.8
+or by its CNG. With V.8 the modem library completes the exchange
+(`v90m_set_fax_answer`, [api.md](api.md#a-caller-that-sends-a-fax)) and ends
+the call in `V90M_END_FAX`. The fax engine then begins with DIS, without a
+second answer tone: `v90mfax_cfg.reserved[V90MFAX_CFG_AFTER_V8]` is how many
+samples of silence come before it. T.30 wants 75 ms, 600 samples, between the
+JM's end and DIS; `v90m_fax_since` says how many have gone. After CNG begin
+with CED as in any call: leave the value 0.
+
+### The program answers for itself
+
+A program that hands the pages on, such as a modem with fax commands, may
+need the far end to wait, or want to judge the pages itself. With
+`reserved[V90MFAX_CFG_HOLD]` 1, called and without `ecm`, the confirmation of
+the first good training and the answer to each page go out only after
+`v90mfax_answer(f, verdict)`. `V90MFAX_OWN` is the engine's own answer; for a
+page also `V90MFAX_MCF`, `V90MFAX_RTN` and `V90MFAX_RTP`. Until then the far
+end repeats its command, as a rule three times at intervals of about 3 s, and
+hangs up if nothing comes: answer within 9 s. Bad trainings and later ones
+are answered at once. `v90mfax_status.pages` counts a page once its answer
+has been given.
+
+A sender waits the same way with `V90MFAX_CFG_HOLD` and `calling`. After the
+far end's DIS, and after its answer to each page, nothing goes out until
+`v90mfax_answer(f, V90MFAX_OWN)`; `next_page` is asked then, so the program can
+choose the page by the DIS (`v90mfax_on_event`, `v90mfax_read_caps`) and by what
+became of the last one (the frames MCF, RTP, RTN). A page that was refused is
+not repeated by the engine: `next_page` gives it again, or another. The engine
+goes one rate down after each refusal, and `reserved[V90MFAX_PAGE_MAX_RATE]` of
+a page can ask for less. MR is sent as MR, without the engine's preference for
+MH. `peek_page` says at the page's end what follows; a page whose coding is -1
+stands for another document (EOM). The far end waits about 6 s between pages,
+and after a DIS it repeats it for some 35 s. The engine sets the program no
+limit of its own: `v90mfax_stop` ends a call that the program has given up.
 
 ## Set your own limits
 

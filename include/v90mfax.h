@@ -59,7 +59,7 @@ typedef struct {
     int coding;                 /* v90mfax_coding */
     int length_mm;              /* the paper: 297 (A4), 364 (B4), 0: no limit */
     int reserved[4];            /* [V90MFAX_PAGE_KIND]: V90MFAX_K_*, from JBIG on; [V90MFAX_PAGE_AGAIN]:
-                                   receiving, which page this is; the others 0 */
+                                   receiving, which page this is; [V90MFAX_PAGE_MAX_RATE]; the others 0 */
 } v90mfax_page;
 /* A JPEG, T.43 or T.44 page has a square resolution: 8031 by 7700 or 7874 by 7874 (200 dots
  * an inch), 11811 by 11811, 16063 by 15400 or 15748 by 15748, or 3937 by 3937
@@ -70,6 +70,8 @@ typedef struct {
 #define V90MFAX_SAME_PAGE   1   /* the last one once more, from its beginning: it takes the other's place */
 #define V90MFAX_MAYBE_SAME  2   /* the last one was refused, and this is that page again or the one after it:
                                    without ecm the far end does not say. Keep both */
+#define V90MFAX_PAGE_MAX_RATE 2 /* the same, next_page with V90MFAX_CFG_HOLD: this page and those after it go
+                                   at so many bit/s at most, or at 2400; 0: no limit */
 #define V90MFAX_K_COLOUR 0x01   /* JPEG: L*a*b*; without it grey, L* alone. T.43 too; T.44 always has it */
 #define V90MFAX_K_12BIT  0x02   /* JPEG: 12 bits a component, not 8 */
 #define V90MFAX_K_FULL   0x04   /* JPEG in colour: a* and b* for every pixel, not one for 2 by 2 */
@@ -180,6 +182,15 @@ typedef struct {
  * offered from 14400 up, V.29 from 9600 and V.27ter's 4800 from 4800.
  * V90MFAX_EINVAL with V90MFAX_V34 */
 #define V90MFAX_CFG_MAX_RATE 0
+/* ... called: the program has answered the caller's V.8 already (libv90modem:
+ * v90m_set_fax_answer). There is no CED, and DIS begins after so many samples
+ * of silence, 1 .. 8000; 0: the call begins with CED. T.30 wants 75 ms, 600
+ * samples, from the JM's end. V90MFAX_EINVAL when calling and with
+ * V90MFAX_V34 */
+#define V90MFAX_CFG_AFTER_V8 1
+/* ... without ecm: 1: the far end waits for v90mfax_answer, 0: it does not.
+ * V90MFAX_EINVAL with ecm */
+#define V90MFAX_CFG_HOLD 2
 
 #define V90MFAX_TAKES(kinds) ((unsigned)(kinds) << 8)   /* in v90mfax_cfg.codings */
 
@@ -200,6 +211,28 @@ int  v90mfax_run(v90mfax_t *f, const int16_t *rx, int16_t *tx, int n);
 /* end the call politely: the far end is told, then `ended` */
 void v90mfax_stop(v90mfax_t *f);
 v90mfax_end v90mfax_ended(const v90mfax_t *f);
+/* With V90MFAX_CFG_HOLD, not from inside a callback. The program is asked for
+ * two kinds of answers, and the far end repeats its command meanwhile, three
+ * times 3 s apart as a rule:
+ *   the confirmation of the call's first good training (CFR): V90MFAX_OWN
+ *     lets it go out, also in advance. Later trainings are answered at once,
+ *     and a bad one always is
+ *   each page, once page_end has told what the library makes of it:
+ *     V90MFAX_OWN is the answer that belongs to that, the others go out
+ *     whatever it was. V90MFAX_MCF: good; _RTN: not good, page_begin tells
+ *     what comes next; _RTP: good, and a new training before the next page
+ * Calling, V90MFAX_OWN goes on: to the first page once the far end's DIS has
+ * come, and after the far end's answer to each page but a last one that it
+ * took. Only then next_page is asked. rewind is not used: after a page that was
+ * refused next_page gives it again or another one. The far end waits some 6 s.
+ * Returns V90MFAX_OK; V90MFAX_EINVAL without V90MFAX_CFG_HOLD, for another verdict,
+ * and when nothing waits for one (the far end may have gone on or hung up) */
+#define V90MFAX_HAS_ANSWER 1
+#define V90MFAX_OWN 0
+#define V90MFAX_MCF 1
+#define V90MFAX_RTN 2
+#define V90MFAX_RTP 3
+int  v90mfax_answer(v90mfax_t *f, int verdict);
 
 typedef struct {
     size_t size;                /* set it to sizeof(v90mfax_status) first */
@@ -219,6 +252,8 @@ int  v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st);
 #define V90MFAX_ST_BAD_FRAMES 2 /* and wrong. Those sent again count again */
 #define V90MFAX_ST_ROWS       3 /* without ecm: rows of the page under way so far, */
 #define V90MFAX_ST_BAD_ROWS   4 /* and those of them that did not decode */
+#define V90MFAX_ST_BAD_RUN    5 /* without ecm: the most of those in a row, in the page under way or, until the
+                                   next one begins, in the last one: page_end may ask for it */
 #define V90MFAX_PH_SETUP      1 /* the tones and what each side can do */
 #define V90MFAX_PH_TRAIN      2 /* the line is tried at a rate, and our answer to it */
 #define V90MFAX_PH_PAGE       3 /* a page's signal is there */
