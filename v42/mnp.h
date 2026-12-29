@@ -76,7 +76,7 @@
  *    transmitted (queued; the patent's "untransmitted data", not the
  *    unacknowledged ones: an LA lost at a switch would count them until
  *    T401 and ask for a needless reversal), is over what the back channel
- *    drains in MNP_HST_DRAIN_MS (at least MNP_HST_BACKLOG octets), the far end has held the forward channel MNP_HST_FAR_MS and no attention is outstanding (D14);
+ *    drains in MNP_HST_DRAIN_MS (at least MNP_HST_BACKLOG octets), the far end has held the forward channel in data MNP_HST_FAR_MS and no attention is outstanding (D14);
  *  - a repeated N(R) sends us back once per N(R) value: the LAs a single
  *    loss draws on the slow channel come one after another, each of them
  *    a go-back under A.7.3.5 a's literal reading; a loss of the frame
@@ -285,7 +285,8 @@ typedef struct {
     int rate_order;              /* 0x2R/0x3R for the mailbox, 0 none (holding back: the holder's
                                     own, or the LNA to ours) */
     int cap_due;                 /* our 0x2R at the cap: 1 at the next epoch, 2 now */
-    int far_ms;                  /* holding back: ms the far end has held forward */
+    int far_ms;                  /* holding back: ms the far end has held forward, in data */
+    int far_wait;                /* ... from a reversal to its epoch: the far end's training, not counted */
     uint8_t rec_ack;             /* holding forward: N(R) as it stood ... */
     int noack_ms;                /* ... and ms since, LTs out, the line not stopped (recover) */
 
