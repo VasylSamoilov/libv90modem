@@ -207,6 +207,9 @@ void v32c_rx_control(v32_t *m)
         } else if (r->mode == V32_RX_DD4 && r->rate_seen >= 2 && !m->r3_word) {
             unsigned rates = v32_word_rates_far(r->rate_word) & v32_word_rates(m->r2_word);
             int k;
+            /* V.32 5.4.2: R3 names the coding to be used too; a V.32 answerer
+             * may take nonredundant 9600 after a trellis R2 */
+            if (m->v32_only && !(r->rate_word & V32_RW_B8) && (rates & V32_R9600)) m->rx.uncoded = m->tx.uncoded = 1;
             if (m->tx.uncoded != !(r->rate_word & V32_RW_B8)) rates &= ~V32_R9600;
             m->r3_word = r->rate_word;
             m->rate = -1;

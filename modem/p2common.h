@@ -12,6 +12,14 @@
 
 #define MS(x) ((x) * 8)
 #define TONE_SEEN 160           /* 20 ms of steady carrier = tone detected */
+/* How long the far tone has been steady before the side that sends Tone A
+ * reverses it first, in a retrain: 50 ms more than in the first Phase 2.
+ * "At least 50 ms" of Tone A is all that V.34 11.2.1.2.3 and V.90 9.2.2.1.3
+ * ask. A far end may take a reversal only from 100 ms and the round trip of
+ * the first Phase 2 after its retrain began, some 60 ms into its Tone B on a
+ * link of 130 ms; one that comes before that is lost, and the next follows
+ * 2 s later. */
+#define TONE_SEEN_RT (TONE_SEEN + MS(50))
 #define TURN 320                /* the 40 ms turn-round */
 #define TAIL 80                 /* 10 ms of tone after a reversal */
 /* A reversal we owe is due: at act_at, or at once when act_at had passed

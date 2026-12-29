@@ -1,45 +1,45 @@
-  V.34 caller, x2 offered: 28800 / 28800 bit/s at 3200 baud, 0 bad (without x2: 28800 / 28800 at 3200, 0 bad)
-  strict V.34 caller, x2 offered: V.8 result 1, V.34 28800 / 28800 bit/s, 0 bad
-  A-law V.34 caller, x2 offered: 87752 samples sent, all as without x2
+  V.34 caller, x2 offered: 31200 / 31200 bit/s at 3200 baud, 0 bad (without x2: 31200 / 31200 at 3200, 0 bad)
+  strict V.34 caller, x2 offered: V.8 result 1, V.34 31200 / 31200 bit/s, 0 bad
+  A-law V.34 caller, x2 offered: 87840 samples sent, all as without x2
   V.90 caller, x2 offered: 64000 samples sent, all as without x2
   x2 marker: ANS_X2 244 ms after our L1 began; the call ended (x2_failed 1)
   x2 markers with bits 1-3 other than 6 (7 of them): 0 taken for x2
-  x2 no pad: data 32000 / 24000 bit/s; down 118512 bits 0 bad, up 100020 bits 0 bad
-     pad mode 0 in the MP and the mapper; echo delay 295; upstream SNR 36.4 dB
+  x2 no pad: data 32000 / 24000 bit/s; down 118584 bits 0 bad, up 100020 bits 0 bad
+     pad mode 0 in the MP and the mapper; echo delay 295; upstream SNR 37.0 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4938 (0 lost)
-  x2 3 dB pad: data 32000 / 24000 bit/s; down 118512 bits 0 bad, up 100020 bits 0 bad
-     pad mode 1 in the MP and the mapper; echo delay 0; upstream SNR 35.1 dB
+     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4941 (0 lost)
+  x2 3 dB pad: data 32000 / 24000 bit/s; down 118584 bits 0 bad, up 100020 bits 0 bad
+     pad mode 1 in the MP and the mapper; echo delay 0; upstream SNR 34.9 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4938 (0 lost)
-  x2 6 dB pad: data 32000 / 24000 bit/s; down 118512 bits 0 bad, up 100020 bits 0 bad
-     pad mode 2 in the MP and the mapper; echo delay 0; upstream SNR 34.0 dB
+     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4941 (0 lost)
+  x2 6 dB pad: data 32000 / 24000 bit/s; down 118584 bits 0 bad, up 100020 bits 0 bad
+     pad mode 2 in the MP and the mapper; echo delay 0; upstream SNR 33.8 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4938 (0 lost)
-  x2 MP asks for index 0: ended 6.47 s after the marker, error 5, x2_failed 1, 4 MPs sent
-  x2 MP reports pad mode 3: ended 6.47 s after the marker, error 6, x2_failed 1, 4 MPs sent
-  x2 MP has MD 6: ended 6.47 s after the marker, error 5, x2_failed 1, 4 MPs sent
+     sync 1667 frames (0 bad), records 14 (0 bad), start 680 (0 bad), data frames 4941 (0 lost)
+  x2 MP asks for index 0: ended 6.47 s after the marker, error 5, x2_failed 1, 5 MPs sent
+  x2 MP reports pad mode 3: ended 6.47 s after the marker, error 6, x2_failed 1, 5 MPs sent
+  x2 MP has MD 6: ended 6.47 s after the marker, error 5, x2_failed 1, 5 MPs sent
   x2 client silent after its marker: the call ended 5.93 s later, error 2, x2_failed 1
   x2 client silent after its J: the call ended 3.02 s later, error 3, x2_failed 1
   x2 client silent after its MP: the call ended 6.61 s later, error 8, x2_failed 1
   x2 client silent in data mode: the call ended 2.53 s later, error 10, x2_failed 0
-  x2 rate changes to 8 and 14, no pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.020 s after it began, data again 0.92 s after it
-     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36150 (0 lost)
-     down 1084273 bits 0 bad (76442 after the last change); up 748056 bits 0 bad (50040 after), the client's S: 264 bits lost, 0 extra; upstream SNR 36.1 dB
-  x2 rate changes to 8 and 14, 3 dB pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.020 s after it began, data again 0.92 s after it
-     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36150 (0 lost)
-     down 1084273 bits 0 bad (76442 after the last change); up 748056 bits 0 bad (50040 after), the client's S: 264 bits lost, 0 extra; upstream SNR 34.5 dB
-  x2 rate changes to 8 and 14, 6 dB pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.020 s after it began, data again 0.92 s after it
-     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36150 (0 lost)
-     down 1084273 bits 0 bad (76442 after the last change); up 748056 bits 0 bad (50040 after), the client's S: 264 bits lost, 0 extra; upstream SNR 33.8 dB
-  x2 rate change to 8, the client's S after its mapping frame, counter words up: 6820 words, lost 5, again 0; breaks 1 (60 bits missing, the mapping frame 60)
-  x2 rate change to 8, the client's S where it falls, counter words up: 6821 words, lost 8, again 0; breaks 1 (120 bits missing, the mapping frame 60)
+  x2 rate changes to 8 and 14, no pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.023 s after it began, data again 0.92 s after it
+     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36172 (0 lost)
+     down 1085106 bits 0 bad (77203 after the last change); up 747612 bits 0 bad (50040 after), the client's S: 132 bits lost, 0 extra; upstream SNR 36.4 dB
+  x2 rate changes to 8 and 14, 3 dB pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.023 s after it began, data again 0.92 s after it
+     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36172 (0 lost)
+     down 1085106 bits 0 bad (77203 after the last change); up 747612 bits 0 bad (50040 after), the client's S: 132 bits lost, 0 extra; upstream SNR 35.6 dB
+  x2 rate changes to 8 and 14, 6 dB pad: data 46666 then 54666 / 28800 bit/s; x2d saw the client's last S 0.023 s after it began, data again 0.92 s after it
+     client saw: markers 16 + 1 (0 bad, 0 before its MP), records 20 without the acknowledge then 66 with (0 bad), ones 2 + 1362 (0 bad), data frames 36172 (0 lost)
+     down 1085106 bits 0 bad (77203 after the last change); up 747612 bits 0 bad (50040 after), the client's S: 132 bits lost, 0 extra; upstream SNR 34.1 dB
+  x2 rate change to 8, the client's S after its mapping frame, counter words up: 6816 words, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 60)
+  x2 rate change to 8, the client's S where it falls, counter words up: 6815 words, lost 5, again 0; breaks 1 (60 bits missing, the mapping frame 60)
   x2 rate change, the client's S 40 ms into its upstream data, counter words up: 3127 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
-  x2 rate change, the client's S 50 ms into its upstream data, counter words up: 3125 words, lost 4, again 0; breaks 1 (60 bits missing), 0 bits before the first; our marker 1, data again in segment 9
-  x2 rate change, the client's S 60 ms into its upstream data, counter words up: 3126 words, lost 4, again 0; breaks 1 (60 bits missing), 0 bits before the first; our marker 1, data again in segment 9
-  x2 rate change, the client's S 70 ms into its upstream data, counter words up: 3128 words, lost 4, again 0; breaks 1 (60 bits missing), 0 bits before the first; our marker 1, data again in segment 9
-  x2 rate change, the client's S 150 ms into its upstream data, counter words up: 3243 words, lost 4, again 0; breaks 1 (60 bits missing), 0 bits before the first; our marker 1, data again in segment 9
-  x2 rate change, the client's S 450 ms into its upstream data, counter words up: 3693 words, lost 4, again 0; breaks 1 (60 bits missing), 0 bits before the first; our marker 1, data again in segment 9
+  x2 rate change, the client's S 50 ms into its upstream data, counter words up: 3129 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
+  x2 rate change, the client's S 60 ms into its upstream data, counter words up: 3126 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
+  x2 rate change, the client's S 70 ms into its upstream data, counter words up: 3127 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
+  x2 rate change, the client's S 150 ms into its upstream data, counter words up: 3238 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
+  x2 rate change, the client's S 450 ms into its upstream data, counter words up: 3688 words, lost 0, again 0; breaks 0 (0 bits missing), 0 bits before the first; our marker 1, data again in segment 9
   x2 rate change asks for index 0: ended 0.27 s after the client's S, error 5, x2_failed 1, cleared 0, marker frames 0 + 0
   x2 rate change has MD 6: ended 0.27 s after the client's S, error 5, x2_failed 1, cleared 0, marker frames 0 + 0
   x2 rate change and our cleardown in it: ended 0.02 s after the client's S, error 12, x2_failed 0, cleared 2, marker frames 0 + 0
@@ -50,127 +50,127 @@
   x2 client's Tone A in data mode, guard 1 dB above: ended 2.150 s after the tone began, error 13, x2_failed 2
   x2 retrain_far (its Tone A twice): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 16.74 s: data again 8.34 s later
-     retrain 2 at 31.08 s: data again 8.33 s later
-     words down 45162 (lost 594, breaks 2), up 36036 (lost 16, breaks 2); down 32000 / up 24000 bit/s
+     retrain 2 at 31.09 s: data again 8.34 s later
+     words down 45140 (lost 599, breaks 2), up 36006 (lost 24, breaks 2); down 32000 / up 24000 bit/s
   x2 retrain_third: NO DATA, end 6 (error 14); retrains 3 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 16.74 s: data again 8.34 s later
-     retrain 2 at 31.08 s: data again 8.33 s later
-     retrain 3 at 45.42 s: data again -1.00 s later
-     words down 36000 (lost 594, breaks 2), up 29204 (lost 16, breaks 2); down 32000 / up 24000 bit/s
+     retrain 2 at 31.09 s: data again 8.34 s later
+     retrain 3 at 45.43 s: data again -1.00 s later
+     words down 35999 (lost 599, breaks 2), up 29192 (lost 24, breaks 2); down 32000 / up 24000 bit/s
   x2 retrain_reneg (its Tone A in its rate change): data, end 0 (error 0); retrains 1 (client 1, ours 0; counted 1, far 1), last cause 1
-     retrain 1 at 12.94 s: data again 8.33 s later
-     words down 21848 (lost 290, breaks 1), up 17508 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 12.95 s: data again 8.33 s later
+     words down 21836 (lost 292, breaks 1), up 17500 (lost 5, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_rt250 (250 ms round trip): data, end 0 (error 0); retrains 1 (client 1, ours 0; counted 1, far 1), last cause 1
-     retrain 1 at 18.05 s: data again 9.42 s later
-     words down 36810 (lost 780, breaks 1), up 29575 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 18.06 s: data again 9.42 s later
+     words down 36787 (lost 780, breaks 1), up 29560 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_4d (its marker 0x4d): NO DATA, end 6 (error 13); retrains 1 (client 1, ours 0; counted 1, far 1), last cause 1
      retrain 1 at 16.74 s: data again -1.00 s later
-     words down 12000 (lost 0, breaks 0), up 9735 (lost 0, breaks 0); down 32000 / up 24000 bit/s
+     words down 12000 (lost 0, breaks 0), up 9731 (lost 0, breaks 0); down 32000 / up 24000 bit/s
   x2 reneg_b1_flags (its rate change's B1 as flags): data, end 0 (error 0); retrains 1 (client 0, ours 1; counted 1, far 0), last cause 3
-     retrain 1 at 13.25 s: data again 8.11 s later
-     words down 21805 (lost 0, breaks 0), up 17373 (lost 314, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 13.28 s: data again 8.12 s later
+     words down 21760 (lost 0, breaks 0), up 17331 (lost 320, breaks 1); down 32000 / up 24000 bit/s
      its B1: 0 of 960 bits wrong
   x2 reneg_b1_flags, every rate change: NO DATA, end 6 (error 14); retrains 2 (client 0, ours 2; counted 2, far 0), last cause 3
-     retrain 1 at 13.25 s: data again 8.11 s later
-     retrain 2 at 23.89 s: data again 8.11 s later
-     words down 13644 (lost 0, breaks 0), up 11204 (lost 628, breaks 2); down 32000 / up 24000 bit/s
+     retrain 1 at 13.28 s: data again 8.12 s later
+     retrain 2 at 23.93 s: data again 8.12 s later
+     words down 13662 (lost 0, breaks 0), up 11214 (lost 639, breaks 2); down 32000 / up 24000 bit/s
   x2 server_rt_off (its upstream muted): NO DATA, end 2 (error 10); retrains 0 (client 0, ours 0; counted 0, far 0), last cause 0
-     words down 11052 (lost 0, breaks 0), up 5235 (lost 0, breaks 0); down 32000 / up 24000 bit/s
+     words down 11052 (lost 0, breaks 0), up 5231 (lost 0, breaks 0); down 32000 / up 24000 bit/s
   x2 server_rt_on (its upstream muted, the option): data, end 0 (error 0); retrains 1 (client 0, ours 1; counted 1, far 0), last cause 4
-     retrain 1 at 16.41 s: data again 8.11 s later
-     words down 22007 (lost 2, breaks 1), up 14140 (lost 4013, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 16.41 s: data again 8.12 s later
+     words down 21997 (lost 2, breaks 1), up 14121 (lost 4017, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its Phase 3): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 13.82 s: data again 8.33 s later
-     words down 39687 (lost 300, breaks 1), up 31195 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     words down 39676 (lost 300, breaks 1), up 31180 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its Phase 3, late): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 14.22 s: data again 8.33 s later
-     words down 38887 (lost 300, breaks 1), up 30595 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     words down 38877 (lost 300, breaks 1), up 30580 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in quiet, our TRN): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 15.94 s: data again 8.72 s later
-     words down 34668 (lost 300, breaks 1), up 27430 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     words down 34656 (lost 300, breaks 1), up 27415 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in quiet, our TRN, late): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 16.74 s: data again 8.33 s later
-     words down 33847 (lost 300, breaks 1), up 26815 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     words down 33837 (lost 300, breaks 1), up 26800 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its Phase 4): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
-     retrain 2 at 18.33 s: data again 8.34 s later
-     words down 30648 (lost 300, breaks 1), up 24415 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 2 at 18.34 s: data again 8.34 s later
+     words down 30636 (lost 300, breaks 1), up 24400 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its MP): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
      retrain 2 at 19.90 s: data again 8.33 s later
-     words down 27528 (lost 300, breaks 1), up 22075 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     words down 27516 (lost 300, breaks 1), up 22060 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its E): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again -1.00 s later
-     retrain 2 at 20.64 s: data again 8.33 s later
-     words down 26040 (lost 300, breaks 1), up 21036 (lost 20, breaks 2); down 32000 / up 24000 bit/s
+     retrain 2 at 20.65 s: data again 8.33 s later
+     words down 26019 (lost 300, breaks 1), up 21009 (lost 28, breaks 2); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in quiet, our TRN, A-law): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.97 s: data again -1.00 s later
-     retrain 2 at 16.57 s: data again 8.33 s later
-     words down 34182 (lost 300, breaks 1), up 27067 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 2 at 16.58 s: data again 8.33 s later
+     words down 34170 (lost 300, breaks 1), up 27048 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its Phase 3, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
-     retrain 1 at 14.05 s: data again -1.00 s later
-     retrain 2 at 15.85 s: data again 9.41 s later
-     words down 33217 (lost 780, breaks 1), up 26883 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 14.06 s: data again -1.00 s later
+     retrain 2 at 15.86 s: data again 9.42 s later
+     words down 33195 (lost 780, breaks 1), up 26864 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in quiet, our TRN, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
-     retrain 1 at 14.05 s: data again -1.00 s later
-     retrain 2 at 18.61 s: data again 9.41 s later
-     words down 27697 (lost 780, breaks 1), up 22743 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 14.06 s: data again -1.00 s later
+     retrain 2 at 18.62 s: data again 9.41 s later
+     words down 27675 (lost 780, breaks 1), up 22724 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training (Tone A again in its MP, 250 ms round trip): data, end 0 (error 0); retrains 2 (client 2, ours 0; counted 2, far 2), last cause 1
-     retrain 1 at 14.05 s: data again -1.00 s later
-     retrain 2 at 22.17 s: data again 9.41 s later
-     words down 20578 (lost 780, breaks 1), up 17403 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 1 at 14.06 s: data again -1.00 s later
+     retrain 2 at 22.18 s: data again 9.42 s later
+     words down 20554 (lost 780, breaks 1), up 17384 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 retrain_training, a third: NO DATA, end 6 (error 14); retrains 3 (client 2, ours 0; counted 2, far 2), last cause 1
      retrain 1 at 12.74 s: data again 8.34 s later
-     retrain 2 at 23.08 s: data again -1.00 s later
-     retrain 3 at 26.28 s: data again -1.00 s later
-     words down 7998 (lost 300, breaks 1), up 7469 (lost 8, breaks 1); down 32000 / up 24000 bit/s
+     retrain 2 at 23.09 s: data again -1.00 s later
+     retrain 3 at 26.29 s: data again -1.00 s later
+     words down 7998 (lost 300, breaks 1), up 7461 (lost 12, breaks 1); down 32000 / up 24000 bit/s
   x2 Tone A in the start-up's training: NO DATA, end 7 (error 3); retrains 1 (client 0, ours 0; counted 0, far 0), last cause 0
      retrain 1 at 5.60 s: data again -1.00 s later
      words down 0 (lost 0, breaks 0), up 0 (lost 0, breaks 0); down 0 / up 0 bit/s
-  x2 up31200 (the option): data 46666 / 31200 bit/s, record word 0 F37C, the client's N 13; up 527472 bits 0 bad after
-  x2 up_cap (max_up 28800): data 46666 / 28800 bit/s, record word 0 F33C, the client's N 12; up 486948 bits 0 bad after
-  x2 cap_ignored (max_down 44000, it asks 14): data 54666 / 28800 bit/s, cap_ignored 1, record word 1 7FFF; down 965994 bits 0 bad
-  x2 start_segment_up: upstream bits during our start segment 10980 (first at octet 433 of 4086), after the rate change 14760 (first at octet 2); words 32326, lost 5, again 0, breaks 1, lead 0
-  x2 A-law (the option): data 54666 / 28800 bit/s; INFO0a max_sr_diff 5 cme 1; TRN 20004 octets, 20004 9b/1b; down 953284 bits 0 bad, up 539280 bits 0 bad
+  x2 up31200 (the option): data 46666 / 31200 bit/s, record word 0 F37C, the client's N 13; up 526890 bits 0 bad after
+  x2 up_cap (max_up 28800): data 46666 / 28800 bit/s, record word 0 F33C, the client's N 12; up 486420 bits 0 bad after
+  x2 cap_ignored (max_down 44000, it asks 14): data 54666 / 28800 bit/s, cap_ignored 1, record word 1 7FFF; down 965803 bits 0 bad
+  x2 start_segment_up: upstream bits during our start segment 10920 (first at octet 453 of 4086), after the rate change 14688 (first at octet 14); words 32295, lost 0, again 0, breaks 0, lead 0
+  x2 A-law (the option): data 54666 / 28800 bit/s; INFO0a max_sr_diff 5 cme 1; TRN 20004 octets, 20004 9b/1b; down 953052 bits 0 bad, up 538764 bits 0 bad
   x2 A-law without the option: x2 offered 0, the client saw an x2 server 0
-  x2 A-law through a transcoder: data, end 0 (error 0) -1.00 s after the marker; 0 of 293277 octets changed on the way; the client saw TRN 0 bad, records 14 good 0 bad, data frames 0 lost of 38704; down 928896 bits 0 bad
-  x2 click at 15.000 s: up 713400 bits 74 bad, 552000 bits 0 bad from 2 s after it; end 0
-  x2 deaf_rms92, noise rms 92: NO DATA 32000 / 24000 bit/s, upstream SNR -0.1 dB, up 392940 bits 138747 bad; end 6 (x2d error 14)
-     data mode 15.0 s, the error over the rate's limit (128) 15.0 s of it, 5.00 s the longest run; watchdog retrains 2, the first 5.00 s into data mode; retrains ours 2
-  x2 not_deaf, noise rms 68: data 32000 / 24000 bit/s, upstream SNR 26.9 dB, up 1481400 bits 0 bad; end 0 (x2d error 0)
-     data mode 61.3 s, the error over the rate's limit (128) 45.3 s of it, 0.26 s the longest run; watchdog retrains 0, the first -1.00 s into data mode; retrains ours 0
+  x2 A-law through a transcoder: data, end 0 (error 0) -1.00 s after the marker; 0 of 293277 octets changed on the way; the client saw TRN 0 bad, records 14 good 0 bad, data frames 0 lost of 38700; down 928800 bits 0 bad
+  x2 click at 15.000 s: up 713220 bits 64 bad, 552000 bits 0 bad from 2 s after it; end 0
+  x2 deaf_rms92, noise rms 92: NO DATA 32000 / 24000 bit/s, upstream SNR -0.1 dB, up 130920 bits 35909 bad; end 6 (x2d error 9)
+     data mode 5.0 s, the error over the rate's limit (128) 5.0 s of it, 5.00 s the longest run; watchdog retrains 1, the first 5.00 s into data mode; retrains ours 1
+  x2 not_deaf, noise rms 68: data 32000 / 24000 bit/s, upstream SNR 26.9 dB, up 1481280 bits 0 bad; end 0 (x2d error 0)
+     data mode 61.3 s, the error over the rate's limit (128) 41.0 s of it, 0.24 s the longest run; watchdog retrains 0, the first -1.00 s into data mode; retrains ours 0
   x2, far echo 300 ms, 20 dB down:  x2 : data 32000 / 24000 bit/s; down 113928 bits 0 bad, up 100020 bits 0 bad
-     pad mode 0 in the MP and the mapper; echo delay 2395; upstream SNR 37.3 dB
+     pad mode 0 in the MP and the mapper; echo delay 2395; upstream SNR 37.7 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 110 (0 bad), start 680 (0 bad), data frames 4747 (0 lost)
+     sync 1667 frames (0 bad), records 111 (0 bad), start 680 (0 bad), data frames 4747 (0 lost)
      echo at 2402 samples, round trip of Phase 2 2401
   x2, far echo 400 ms, 20 dB down:  x2 : data 32000 / 24000 bit/s; down 112248 bits 0 bad, up 100020 bits 0 bad
-     pad mode 0 in the MP and the mapper; echo delay 3195; upstream SNR 36.6 dB
+     pad mode 0 in the MP and the mapper; echo delay 3195; upstream SNR 37.0 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 144 (0 bad), start 680 (0 bad), data frames 4677 (0 lost)
+     sync 1667 frames (0 bad), records 145 (0 bad), start 680 (0 bad), data frames 4677 (0 lost)
      echo at 3202 samples, round trip of Phase 2 3201
   x2, far echo 100 ms, 20 dB down:  x2 : data 32000 / 24000 bit/s; down 117048 bits 0 bad, up 100020 bits 0 bad
-     pad mode 0 in the MP and the mapper; echo delay 795; upstream SNR 37.0 dB
+     pad mode 0 in the MP and the mapper; echo delay 795; upstream SNR 37.3 dB
      client saw: preamble 0 bad, TRN 0 bad, J words 99 + 1, ones 0 bad, alignment 0 bad,
-     sync 1667 frames (0 bad), records 44 (0 bad), start 680 (0 bad), data frames 4877 (0 lost)
+     sync 1667 frames (0 bad), records 45 (0 bad), start 680 (0 bad), data frames 4877 (0 lost)
      echo at 802 samples, round trip of Phase 2 801
   x2_frames_late 160 samples, noise 0: retrains ours 1 (last cause 6), the client's 0; data again 10.5 s after the late packet; state 5; up words 3000 in the last 2 s, locked 1, again 0
-  x2_frames_late 80 samples, noise 0: retrains ours 1 (last cause 6), the client's 0; data again 10.4 s after the late packet; state 5; up words 3000 in the last 2 s, locked 1, again 0
+  x2_frames_late 80 samples, noise 0: retrains ours 1 (last cause 6), the client's 0; data again 11.7 s after the late packet; state 5; up words 3000 in the last 2 s, locked 1, again 0
   x2_frames_late 40 samples, noise 0: retrains ours 1 (last cause 6), the client's 0; data again 10.4 s after the late packet; state 5; up words 3000 in the last 2 s, locked 1, again 0
   x2_frames_late 160 samples, noise 20: retrains ours 1 (last cause 6), the client's 0; data again 10.5 s after the late packet; state 5; up words 3000 in the last 2 s, locked 1, again 0
-  x2_frames_clean, clean, noise 0: data, retrains ours 0, up 473400 bits 0 bad
-  x2_frames_clean, clean, noise 1: data, retrains ours 0, up 473400 bits 0 bad
-  x2_frames_clean, clean, noise 2: data, retrains ours 0, up 473400 bits 0 bad
-  x2_frames_clean, 27 dB, noise 0: data, retrains ours 0, up 473400 bits 0 bad
-  x2_frames_clean, 27 dB, noise 1: data, retrains ours 0, up 473400 bits 0 bad
-  x2_frames_clean, 27 dB, noise 2: data, retrains ours 0, up 473400 bits 0 bad
-  x2 Phase 4 slip of 15 samples in the client's MP (at 9.589 s): data, end 0 (x2d error 0), up 473400 bits 0 bad
-  x2 Phase 4 slip of 15 samples in its MP' and E (at 10.201 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
-  x2 Phase 4 slip of 40 samples in the client's MP (at 9.589 s): data, end 0 (x2d error 0), up 473520 bits 0 bad
-  x2 Phase 4 slip of 40 samples in its MP' and E (at 10.201 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
+  x2_frames_clean, clean, noise 0: data, retrains ours 0, up 473220 bits 0 bad
+  x2_frames_clean, clean, noise 1: data, retrains ours 0, up 473220 bits 0 bad
+  x2_frames_clean, clean, noise 2: data, retrains ours 0, up 473220 bits 0 bad
+  x2_frames_clean, 27 dB, noise 0: data, retrains ours 0, up 473220 bits 0 bad
+  x2_frames_clean, 27 dB, noise 1: data, retrains ours 0, up 473220 bits 168 bad
+  x2_frames_clean, 27 dB, noise 2: data, retrains ours 0, up 473220 bits 0 bad
+  x2 Phase 4 slip of 15 samples in the client's MP (at 9.594 s): data, end 0 (x2d error 0), up 473280 bits 0 bad
+  x2 Phase 4 slip of 15 samples in its MP' and E (at 10.204 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
+  x2 Phase 4 slip of 40 samples in the client's MP (at 9.594 s): data, end 0 (x2d error 0), up 473340 bits 0 bad
+  x2 Phase 4 slip of 40 samples in its MP' and E (at 10.204 s): NO DATA, end 7 (x2d error 8), up 0 bits 0 bad
   the deaf watchdog's retrains in the other calls: 0
-answer_x2: 1082 checks, 0 failures
+answer_x2: 1080 checks, 0 failures

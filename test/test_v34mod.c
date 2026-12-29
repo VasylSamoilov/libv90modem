@@ -1,16 +1,17 @@
 /* modem/v34mod: transmit power, power reduction, the pre-emphasis templates
  * of V.34 5.4 (Figures 1 and 2, Tables 3 and 4: +-1 dB over the carrier
- * +-0.45 S), symbol timing, and demodulation by the receiver core at 2400,
- * 3000 and 3200 symbols/s. */
+ * +-0.45 S), the pulse's energy that folds back at 8 kHz, symbol timing, and
+ * demodulation by the receiver core at 2400, 3000, 3200 and 3429 symbols/s. */
 #include <string.h>
 #include "test.h"
 #include "../modem/v34mod.h"
+#include "../modem/v34sr.h"
 #include "../modem/qamrx.h"
 #include "../modem/v34train.h"
 #include "../modem/p2ans.h"
 
 #define PI 3.14159265358979323846
-static const int RATE[3] = { 2400, 3000, 3200 }, IDX[3] = { 0, 3, 4 };
+static const int RATE[4] = { 2400, 3000, 3200, 3429 }, IDX[4] = { 0, 3, 4, 5 };
 
 static double tmpl_db(int idx, double x)
 {
@@ -43,7 +44,7 @@ int main(void)
     int r, c, pre, n;
 
     /* ---- power, power reduction ---- */
-    for (r = 0; r < 3; r++) for (c = 0; c < 2; c++) {
+    for (r = 0; r < 4; r++) for (c = 0; c < 2; c++) {
         int num, den; double worst = 0;
         v34_carrier(IDX[r], c, &num, &den);
         for (pre = 0; pre <= 10; pre++) {
@@ -62,7 +63,7 @@ int main(void)
     /* ---- spectrum: one symbol, the transform of what comes out ---- */
     {
         double worst_all = 0;
-        for (r = 0; r < 3; r++) for (c = 0; c < 2; c++) for (pre = 0; pre <= 10; pre++) {
+        for (r = 0; r < 4; r++) for (c = 0; c < 2; c++) for (pre = 0; pre <= 10; pre++) {
             static double y[1024];
             v34mod_t m; int num, den, k; double dev[19], mean = 0, worst = 0;
             v34_carrier(IDX[r], c, &num, &den);
@@ -72,7 +73,7 @@ int main(void)
                 y[n] = v34mod_tick(&m);
             }
             for (k = 0; k < 19; k++) {
-                double x = (double)num / den - 0.45 + 0.05 * k, f = x * RATE[r], re = 0, im = 0;
+                double x = (double)num / den - 0.45 + 0.05 * k, f = x * v34sr_num(RATE[r]) / v34sr_den(RATE[r]), re = 0, im = 0;
                 for (n = 0; n < 1024; n++) { re += y[n] * cos(2 * PI * f * n / 8000); im += y[n] * sin(2 * PI * f * n / 8000); }
                 dev[k] = 10 * log10(re * re + im * im) - tmpl_db(pre, x);
                 mean += dev[k] / 19;
@@ -81,7 +82,29 @@ int main(void)
             CHECK(worst < 0.5);         /* the Recommendation allows 1 dB */
             if (worst > worst_all) worst_all = worst;
         }
-        printf("  pre-emphasis templates: worst deviation %.2f dB over 3 symbol rates x 2 carriers x 11 filters\n", worst_all);
+        printf("  pre-emphasis templates: worst deviation %.2f dB over 4 symbol rates x 2 carriers x 11 filters\n", worst_all);
+    }
+    /* ---- the pulse on its carrier, outside 0..4000 Hz: that folds back into
+     * the band at 8 kHz. 30 dB under G.711's rounding error, itself 38 dB or
+     * more under the signal ---- */
+    for (r = 0; r < 4; r++) for (c = 0; c < 2; c++) {
+        v34mod_t m; int num, den, k; double all = 0, in = 0, fs, fc, db;
+        v34_carrier(IDX[r], c, &num, &den);
+        (void)v34mod_init(&m, RATE[r], num, den, 0, 4000, 0);
+        fc = (double)v34sr_num(RATE[r]) / v34sr_den(RATE[r]) * num / den;
+        fs = (double)v34sr_num(RATE[r]) / v34sr_den(RATE[r]) * m.b;      /* the table's own rate */
+        for (k = 0; k < 16384; k++) {
+            double f = (k + 0.5) / 16384 * fs - fs / 2, re = 0, im = 0;
+            for (n = 0; n < V34MOD_NT * m.b; n++) {
+                double h = m.rrc[(n % m.b) * V34MOD_NT + n / m.b];
+                re += h * cos(2 * PI * f * n / fs); im += h * sin(2 * PI * f * n / fs);
+            }
+            all += re * re + im * im;
+            if (f + fc >= 0 && f + fc <= 4000) in += re * re + im * im;
+        }
+        db = 10 * log10((all - in) / all);
+        printf("  %d symbols/s, carrier %d/%d: %.1f dB of the pulse folds back\n", RATE[r], num, den, db);
+        CHECK(db <= -68.0);
     }
     {   /* the templates themselves at their defining points (Tables 3 and 4) */
         CHECK_NEAR(tmpl_db(5, 1.0), 10.0, 1e-9); CHECK_NEAR(tmpl_db(1, 1.0), 2.0, 1e-9);
@@ -89,18 +112,22 @@ int main(void)
     }
 
     /* ---- symbol clock: 128 symbols take 128 * 8000 / S samples, exactly ---- */
-    for (r = 0; r < 3; r++) {
+    for (r = 0; r < 4; r++) {
         v34mod_t m; int num, den, cnt = 0;
         v34_carrier(IDX[r], 0, &num, &den);
         (void)v34mod_init(&m, RATE[r], num, den, 0, 4000, 0);
-        for (n = 0; n < 128 * 8000 / RATE[r] * 3; n++) { if (v34mod_due(&m)) { v34mod_put(&m, 0, 0); cnt++; } (void)v34mod_tick(&m); }
+        for (n = 0; n < 128 * 3 * 8000 * v34sr_den(RATE[r]) / v34sr_num(RATE[r]); n++) { if (v34mod_due(&m)) { v34mod_put(&m, 0, 0); cnt++; } (void)v34mod_tick(&m); }
         CHECK_EQ_I(cnt, 128 * 3);
     }
+    /* the signal begins half a symbol before its first centre */
+    CHECK_EQ_I(v34mod_lead(3200, 0), V34MOD_SPAN * 5 / 2 - 1);
+    CHECK_EQ_I(v34mod_lead(3200, 7), V34MOD_SPAN * 5 / 2 + V34MOD_NPRE / 2 - 1);
+    CHECK_EQ_I(v34mod_lead(3429, 0), V34MOD_SPAN * 7 / 3 - 1);
     CHECK_EQ_I(v34mod_init(&(v34mod_t){0}, 2743, 3, 5, 0, 4000, 0), -1);
     CHECK_EQ_I(v34mod_init(&(v34mod_t){0}, 3200, 3, 5, 11, 4000, 0), -1);
 
     /* ---- through the receiver core: PP, then the 4-point TRN ---- */
-    for (r = 0; r < 3; r++) for (c = 0; c < 2; c++) for (pre = 0; pre <= 10; pre += 5) {
+    for (r = 0; r < 4; r++) for (c = 0; c < 2; c++) for (pre = 0; pre <= 10; pre += 5) {
         v34mod_t m; qamrx_t rx; v34trn_t tt, tr;
         int num, den, started = 0; int32_t first = -1;
         v34_carrier(IDX[r], c, &num, &den);

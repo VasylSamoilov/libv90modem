@@ -41,9 +41,33 @@ static double kaiser(double u, double beta)
 
 /* the sets at a common scale: 4800, 7200 and 9600 are printed at half
  * 12000's and 14400's (v32spec.h) */
-static void load_sets(double pts[5][128][2])
+static void load_sets(double pts[6][256][2])
 {
+    /* HST's own set at 16800 (hst-facts `16800`): the label at each point, a
+     * row of 16 for each y from 7.5 down, x from -7.5 up, both a unit apart */
+    static const uint8_t lab16800[16][16] = {
+        {  35, 129, 115, 243,  43, 141, 111, 239,  46, 157, 127, 255,  39, 145,  99, 227 },
+        { 163,   1, 197,  69, 171,  13, 204,  76, 174,  29, 201,  73, 167,  17, 193,  65 },
+        { 113, 241,  59, 153, 119, 247,  42, 156, 126, 254,  38, 149, 123, 251,  37, 147 },
+        { 199,  71, 187,  25, 196,  68, 170,  28, 200,  72, 166,  21, 217,  89, 165,  19 },
+        {  63, 137, 117, 245,  58, 152, 118, 246,  34, 148, 122, 250,  36, 151, 107, 235 },
+        { 191,   9, 198,  70, 186,  24, 192,  64, 162,  20, 216,  88, 164,  23, 205,  77 },
+        { 125, 253,  62, 136, 116, 244,  50, 144, 114, 242,  32, 150, 106, 234,  44, 143 },
+        { 206,  78, 190,   8, 194,  66, 178,  16, 208,  80, 160,  22, 220,  92, 172,  15 },
+        {  47, 140, 124, 252,  54, 128, 112, 240,  48, 146,  98, 226,  40, 158, 110, 238 },
+        { 175,  12, 202,  74, 182,   0, 210,  82, 176,  18, 212,  84, 168,  30, 221,  93 },
+        { 109, 237,  55, 132, 120, 248,  52, 130,  96, 224,  56, 154, 102, 230,  41, 159 },
+        { 203,  75, 183,   4, 218,  90, 180,   2, 214,  86, 184,  26, 213,  85, 169,  31 },
+        {  51, 133, 121, 249,  53, 134, 104, 232,  60, 138, 100, 228,  57, 155, 103, 231 },
+        { 179,   5, 219,  91, 181,   6, 222,  94, 188,  10, 215,  87, 185,  27, 209,  81 },
+        {  97, 225,  49, 135, 105, 233,  61, 142, 108, 236,  45, 139, 101, 229,  33, 131 },
+        { 195,  67, 177,   7, 223,  95, 189,  14, 207,  79, 173,  11, 211,  83, 161,   3 },
+    };
     int r;
+    for (r = 0; r < 256; r++) {
+        pts[5][lab16800[r / 16][r % 16]][0] = r % 16 - 7.5;
+        pts[5][lab16800[r / 16][r % 16]][1] = 7.5 - r / 16;
+    }
     for (r = 0; r < 5; r++) {
         const v32spec_row *row = r == 0 ? v32spec_4800 : r == 1 ? v32spec_7200 : r == 2 ? v32spec_9600
                                : r == 3 ? v32spec_12000 : v32spec_14400;
@@ -141,6 +165,7 @@ void hc_btx_init(hc_btx *t, int bps, double level, hc_getbit_fn getbit, void *us
     }
     t->lane = bps == 300;
     t->pre = HC_BPRE;
+    t->level = level;
     t->getbit = getbit; t->user = user;
 }
 
@@ -154,7 +179,16 @@ void hc_btx_start(hc_btx *t)
 }
 
 void hc_btx_speed(hc_btx *t, int bps) { t->lane = bps == 300; }
-void hc_btx_stop(hc_btx *t) { t->on = 0; }
+void hc_btx_stop(hc_btx *t) { t->on = 0; t->tone_n = 0; }
+
+void hc_btx_tone(hc_btx *t, int below)
+{
+    double f = bfc(t->lane) + (below ? -1.5 : 1.5) * FS / bt3(t->lane);
+    t->on = 0;
+    t->tone_at = t->next3 / 3;
+    t->tone_n = FS / 10;
+    t->tone_w = 2 * PI * f / FS;
+}
 
 static void btx_symbol(hc_btx *t)
 {
@@ -186,6 +220,10 @@ double hc_btx_tick(hc_btx *t)
     long t3 = 3 * t->n;
     double out = 0, c[2], s[2];
     int k, lane;
+    if (t->tone_n > 0 && t->n >= t->tone_at) {
+        out = t->level * sqrt(2.0) * sin(t->tone_w * (double)(t->n - t->tone_at));
+        if (--t->tone_n == HC_BSPAN * bt3(t->lane) / 3) { t->pre = 17; hc_btx_start(t); }
+    }
     while (t->on && t->next3 - HC_BSPAN * bt3(t->lane) <= t3) btx_symbol(t);
     for (lane = 0; lane < 2; lane++) {
         double w = 2 * PI * bfc(lane) / FS * (double)(t->n % 320);   /* 375 and 350 Hz repeat in 320 samples */
@@ -409,9 +447,9 @@ static void ftx_seg(hc_ftx *t, int seg)
 void hc_ftx_train(hc_ftx *t, int code, int long_form, int v17)
 {
     t->v17 = v17;
-    t->code = t->next_code = code < 2 ? 2 : code > 6 ? 6 : code;
+    t->code = t->next_code = code < 2 ? 2 : code > 7 ? 7 : code;
     if (v17) { t->lens[0] = 256; t->lens[1] = 2976; t->lens[2] = 64; t->lens[3] = 48; }
-    else if (t->courier) { t->lens[0] = HC_CR_AB; t->lens[1] = HC_CR_CD; t->lens[2] = HC_CR_TRN; t->lens[3] = 0; }
+    else if (t->courier) { t->lens[0] = HC_CR_AB; t->lens[1] = HC_CR_CD; t->lens[2] = HC_CR_TRN(t->code); t->lens[3] = 0; }
     else { t->lens[0] = 180; t->lens[1] = 72; t->lens[2] = long_form ? 3096 : 200; t->lens[3] = 0; }
     t->bridge = 0;
     t->on = 1;
@@ -420,7 +458,7 @@ void hc_ftx_train(hc_ftx *t, int code, int long_form, int v17)
 
 void hc_ftx_marks(hc_ftx *t, int new_code)
 {
-    t->next_code = new_code < 2 ? 2 : new_code > 6 ? 6 : new_code;
+    t->next_code = new_code < 2 ? 2 : new_code > 7 ? 7 : new_code;
     ftx_seg(t, HC_FS_MARK_OLD);
 }
 
@@ -430,7 +468,7 @@ int  hc_ftx_in_data(const hc_ftx *t) { return t->seg == HC_FS_DATA; }
 /* one symbol of data or ones at t->code: the point */
 static void ftx_data(hc_ftx *t, int ones, double *x, double *y)
 {
-    int q[6], i, n = t->code, y12 = t->y1 << 1 | t->y2, lab;
+    int q[7], i, n = t->code, y12 = t->y1 << 1 | t->y2, lab;
     for (i = 0; i < n; i++) q[i] = gpc_scr(&t->scr, ones ? 1 : (t->getbit(t->user) & 1));
     if (n == 2) {
         y12 = diff_enc(v32spec_table2, q[0] << 1 | q[1], y12);
@@ -566,18 +604,18 @@ void hc_frx_init(hc_frx *r, int code)
     r->thr_off = rms_of(-48) * rms_of(-48);
     r->pkfall = pow(10.0, -0.3 / FS);         /* 3 dB a second */
     r->state = HC_FRX_IDLE;
-    r->next_code = code < 2 ? 2 : code > 6 ? 6 : code;
+    r->next_code = code < 2 ? 2 : code > 7 ? 7 : code;
     r->ab_n = 320;
     dec_reset(&r->d, r->next_code);
 }
 
 void hc_frx_ab_ms(hc_frx *r, int ms) { r->ab_n = ms * 8; }
 
-void hc_frx_set_code(hc_frx *r, int code) { r->next_code = code < 2 ? 2 : code > 6 ? 6 : code; }
+void hc_frx_set_code(hc_frx *r, int code) { r->next_code = code < 2 ? 2 : code > 7 ? 7 : code; }
 
 void hc_frx_arm(hc_frx *r, int code)
 {
-    r->next_code = code < 2 ? 2 : code > 6 ? 6 : code;
+    r->next_code = code < 2 ? 2 : code > 7 ? 7 : code;
     if (r->state != HC_FRX_DATA) return;
     dec_reset(&r->d2, r->next_code);
     r->armed = 1; r->armed_n = 0;
@@ -884,7 +922,8 @@ int hc_frx_tick(hc_frx *r, double x)
             r->half = 0;
             memset(r->xr, 0, sizeof r->xr); memset(r->xi, 0, sizeof r->xi);
             r->theta = 0;
-            r->sh = 0; r->offw = 0; r->seen_alt = 0; r->low = 0; r->nsym = 0;
+            r->sh = 0; r->offw = 0; r->low = 0; r->nsym = 0;
+            r->seen_alt = r->ab_n < 320;        /* a short AB is over before the points show it: its lines count */
             r->mse = 0; r->sig = 0; r->mse0 = 40; { int j; for (j = 0; j < 16; j++) r->msh[j] = 40; }
             dec_reset(&r->d, r->next_code);
             if (r->stored) {
@@ -955,7 +994,7 @@ void hstcall_defaults(hstcall_cfg *c)
     c->back_bps = 450;
     c->start_bps = 450;
     c->rates = 0x7C;
-    c->flags = 0x01;
+    c->flags = 0x07;
     c->level_dbm0 = -12;
 }
 
@@ -1011,8 +1050,8 @@ void hstcall_init(hstcall_t *c, const hstcall_cfg *cfg)
     if (c->cfg.start_bps != 300) c->cfg.start_bps = 450;
     if (c->cfg.level_dbm0 == 0) c->cfg.level_dbm0 = -12;
     if (c->cfg.hst96) { c->cfg.rates = 0x10; c->cfg.flags = 0x09; c->cfg.back_bps = 300; }
-    if (c->cfg.back_bps == 300 && (c->cfg.flags || c->cfg.rates)) c->cfg.flags |= 0x08;
-    if (c->cfg.xid_start && (c->cfg.flags & 0x08)) c->cfg.back_bps = c->cfg.start_bps = 300;   /* the XID agreed it */
+    if (c->cfg.back_bps == 300 && (c->cfg.flags || c->cfg.rates)) c->cfg.flags &= (uint8_t)~0x04;
+    if (c->cfg.xid_start && !(c->cfg.flags & 0x04)) c->cfg.back_bps = c->cfg.start_bps = 300;   /* the XID agreed it */
     c->level = rms_of(c->cfg.level_dbm0);
     c->phase = HC_TONE;
     c->role = HC_ROLE_BACK;
@@ -1025,7 +1064,8 @@ void hstcall_init(hstcall_t *c, const hstcall_cfg *cfg)
     if (c->cfg.bm_training) hc_ftx_bm(&c->ftx);
     if (c->cfg.courier_train) hc_ftx_courier(&c->ftx);
     hc_frx_init(&c->frx, c->fwd_code);
-    if (c->cfg.xid_start) { hc_frx_ab_ms(&c->frx, 20); c->phase = HC_XWAIT; }
+    if (c->cfg.xid_start || c->cfg.short_ab) hc_frx_ab_ms(&c->frx, 20);
+    if (c->cfg.xid_start) c->phase = HC_XWAIT;
     hc_brx_init(&c->brx, c->cfg.back_bps);
     memset(&m, 0, sizeof m);
     m.originator = 1; m.framing = 3;
@@ -1103,7 +1143,7 @@ static void start_back(hstcall_t *c, int code)
 static int best_code(int rates)
 {
     int k;
-    for (k = 6; k >= 2; k--) if (rates & (1 << k)) return k;
+    for (k = 7; k >= 2; k--) if (rates & (1 << k)) return k;
     return 0;
 }
 
@@ -1130,7 +1170,7 @@ static void ln_done(hstcall_t *c, int code)
         c->phase = HC_GAP;
         c->t_wait = c->ms + (c->cfg.rev_gap_ms > 0 ? c->cfg.rev_gap_ms : 200);
         c->wait_code = r;
-        if (c->cfg.stale_3r >= 2 && c->cfg.stale_3r <= 6) {
+        if (c->cfg.stale_3r >= 2 && c->cfg.stale_3r <= 7) {
             /* its fallback, still holding back, asks a rate of the forward
              * channel it is about to hold; the LN goes after the switch */
             c->ln_pend = 0x30 | c->cfg.stale_3r;
@@ -1156,14 +1196,14 @@ static void ln_done(hstcall_t *c, int code)
 static void ln_take(hstcall_t *c, int code)
 {
     int r = code & 0x0F, kind = code & 0xF0;
-    if (c->role == HC_ROLE_BACK && kind == 0x20 && r >= 2 && r <= 6 && !c->cfg.ignore_2r) {
+    if (c->role == HC_ROLE_BACK && kind == 0x20 && r >= 2 && r <= 7 && !c->cfg.ignore_2r) {
         /* (#51) the holder's own 0x2R: its training at R follows (our
          * LNA goes; nothing waits for it) */
         hc_frx_set_code(&c->frx, r);
         c->fwd_code = r;
         return;
     }
-    if (c->role != HC_ROLE_FWD || r < 2 || r > 6) return;
+    if (c->role != HC_ROLE_FWD || r < 2 || r > 7) return;
     if (c->lns_ignored < c->cfg.ignore_ln) { c->lns_ignored++; return; }
     if (kind == 0x20 && c->cfg.ignore_2r) return;
     if (kind == 0x10) {
@@ -1222,8 +1262,8 @@ static void every_ms(hstcall_t *c)
     }
     if (!c->linked && mnppeer_state(m) == MNPP_CONNECTED) {
         c->linked = 1;
-        if (m->hst && !c->cfg.xid_start && best_code(m->hst_rates & 0x7C)) {
-            c->fwd_code = best_code(m->hst_rates & 0x7C);
+        if (m->hst && !c->cfg.xid_start && best_code(m->hst_rates & 0xFC)) {
+            c->fwd_code = best_code(m->hst_rates & 0xFC);
             hc_frx_set_code(&c->frx, c->fwd_code);      /* the answerer's next training */
         }
     }
@@ -1276,6 +1316,7 @@ static void every_ms(hstcall_t *c)
             ln_done(c, was);
         }
     }
+    if (c->cfg.tone_at_ms > 0 && c->ms == c->cfg.tone_at_ms && c->role == HC_ROLE_BACK) hc_btx_tone(&c->btx, c->cfg.tone_below);
     if (c->bstop_at >= 0 && c->ms >= c->bstop_at) { hc_btx_stop(&c->btx); c->bstop_at = -1; }
     if (c->phase == HC_GAP && c->ms >= c->t_wait) {
         hc_ftx_train(&c->ftx, c->wait_code, !c->trained, c->cfg.bm_training);

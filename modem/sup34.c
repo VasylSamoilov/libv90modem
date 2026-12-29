@@ -40,6 +40,12 @@ static int grace_run(const v34dx_t *p)
     uint32_t units = rate_age(p);
     return units * 1024u >= 1000u * p->up_grace;
 }
+/* an up-step of ours that did not hold (a drop within SUP_UP_HELD, or
+ * turned down by our own measure): the next one waits longer */
+static void raise_failed(v34dx_t *p) { p->up_grace = SUP_NEXT_GRACE(p->up_grace); }
+/* ... and the room for it has to be there all that time */
+static int raise_slow(const v34dx_t *p) { return sup_up_slow(p->up_grace); }
+static int room_held(v34dx_t *p, int room) { return sup_up_room(&p->up_good, p->up_grace, p->now, room); }
 static int may_raise(const v34dx_t *p) { return (p->up_flags & DX_UP_LAST) || grace_run(p); }
 
 /* Does the echo search leave a renegotiation's measure out (#26)? While it
@@ -83,15 +89,18 @@ void sup34_reneg_limits(v34dx_t *p)
      * leaves it out (search_unmeasured) */
     if (p->rxmode == RX_SEQ && !(p->up_flags & DX_RN_FRAMES) && !(p->up_flags2 & RESYNC_ON)
         && !search_unmeasured(p)) {
-        int n = v34up_rate_n(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);
+        int n = DX_RATE_DATA(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);
+        if (p->cfg.sym_rate == 3429 && p->line_n >= 14) {
+            if (v34dx_33600_stays(&p->up, p->rx_rate == 33600)) n = 14;
+            else if (n > 13) n = 13;
+        }
         if (n < p->line_n) {
             /* an up-step of ours that our own measure turns down: the line
              * was not as good as data mode said. A flap, as an up-step a drop
              * follows, when it gains nothing (a partial one is progress): the
-             * grace doubles (to 60 s) and the next up-step waits
-             * it out (line E review I2: it was asked again every few seconds) */
+             * next up-step waits longer (raise_failed) */
             if ((p->up_flags & DX_UP_LAST) && n <= p->rx_rate / 2400) {
-                p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
+                raise_failed(p);
                 p->up_flags = (uint8_t)(p->up_flags & ~DX_UP_LAST);
                 supnote(&p->note, SUPR_UP_REFUSED, SUPA_NONE, CEV_RATE_UP, 0);
             }
@@ -101,6 +110,15 @@ void sup34_reneg_limits(v34dx_t *p)
     set_mp_limits(p, 0);
 }
 
+/* a drop from a rate better_watch has raised us to (v34dx.h, better) */
+static void better_drop(v34dx_t *p)
+{
+    int n = p->better & 3;
+    if (n < V34DX_BETTER_TRIES) { p->better++; n++; }
+    p->up_grace = (uint8_t)(60 << (n - 1));
+    if (n >= V34DX_BETTER_TRIES) p->up_flags = (uint8_t)((p->better & 0xF0u) | (p->up_flags & 0x0Fu));
+}
+
 /* the receiver's error has been above what the rate needs for a second */
 /* one_step: when the measure leaves nothing, a step down, not a retrain (the B1 of a renegotiation
  * undecodable: the receiver's error may be a slip's, not the line's) */
@@ -108,21 +126,32 @@ static void rate_down(v34dx_t *p, int one_step, int rule)
 {
     int cause = rule == SUPR_DROP ? CEV_OF(WHY_RX_ERRORS) : CEV_B1;
     /* (the error's mean, v34up_mse_mean: 0.8.0 F20) */
-    int n = v34up_rate_n(v34up_snr_db10(v34up_mse_mean(&p->up)) - Q_MARGIN_DB10, p->cfg.sym_rate), cur = p->rx_rate / 2400;
+    int n = DX_RATE_TRN(v34up_snr_db10(v34up_mse_mean(&p->up)) - Q_MARGIN_DB10, p->cfg.sym_rate), cur = p->rx_rate / 2400;
     if (n >= cur) n = cur - 1;
     /* (one_step: the measure says nothing is left, the error a slip's, it
      * may be: a step under the B1 that failed, not a retrain) */
     if (one_step && n < (p->cfg.sym_rate == 2400 ? 1 : 2)) n = (cur < p->line_n ? cur : p->line_n) - 1;
     if (n < (p->cfg.sym_rate == 2400 ? 1 : 2)) { supnote(&p->note, rule, SUPA_RETRAIN, cause, 0); retrain(p, WHY_RX_ERRORS); return; }
     supnote(&p->note, rule, SUPA_RATE_DOWN, cause, n * 2400);
-    /* an up-step of ours that a drop followed within the grace: the line
-     * sits on the edge; wait twice as long before the next one (60 s at
-     * most). t_rate is the up-step's or restore's */
-    if ((p->up_flags & DX_UP_LAST) && !grace_run(p))
-        p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
+    /* a drop after an up-step of ours: soon after, the line does not carry
+     * the higher rate for long, and the next one waits longer; after ten
+     * minutes the up-step has held, and the first wait counts again. t_rate
+     * is the up-step's or restore's */
+    if (p->up_flags & DX_UP_LAST) {
+        if (rate_age(p) < SUP_UP_HELD) raise_failed(p);
+        else p->up_grace = V34DX_UP_GRACE_MS / 1000;
+    }
     /* the rate this drop came from: up-steps go no higher (bits 4:7) */
     if (!(p->up_flags & DX_UP_DROPPED) || cur > (p->up_flags >> 4)) p->up_flags = (uint8_t)((cur > 15 ? 15 : cur) << 4);
     p->up_flags = (uint8_t)((p->up_flags & 0xF0u) | DX_UP_DROPPED);
+    if (p->better >> 4) {
+        /* from a rate better_watch has raised us to: no lower than the one
+         * before, which the line has carried; a drop from there is the line's */
+        if (cur > p->better >> 4) {
+            if (rate_age(p) < SUP_UP_HELD) better_drop(p);
+            if (n < p->better >> 4) n = p->better >> 4;
+        }
+    }
     p->up_good = 0;
     p->line_n = n;
     set_mp_limits(p, 0);
@@ -131,13 +160,45 @@ static void rate_down(v34dx_t *p, int one_step, int rule)
     start_reneg_tx(p);
 }
 
+/* the rate data mode's mean allows an up-step to, units of 2400 bit/s; 33600
+ * at 3429 by the exact mean */
+static int up_rate(const v34dx_t *p, int32_t snr)
+{
+    int n = v34dx_rate(snr, p->cfg.sym_rate, V34DX_SNR0_DB10 - V34DX_RAISE_DB10);
+    if (p->cfg.sym_rate == 3429 && n >= 14 && v34up_data_mean_db10(&p->up) < V34DX_33600_DB10) n = 13;
+    return n;
+}
+
+/* Once a window, the receive rate where no drop of ours holds it: has the
+ * line been better for long enough than what that rate was measured on, and
+ * was it our measure that set it (not the far end's MP or a cap)? Then
+ * up_watch may go to the rate the line now gives */
+static int better_watch(v34dx_t *p, int32_t snr)
+{
+    int cur = p->rx_rate / 2400, n = up_rate(p, snr);
+    int last = p->cfg.sym_rate == 3429 && cur == 13 && n >= 14;
+    if (!room_held(p, (p->better & 3) < V34DX_BETTER_TRIES && p->up.rx_ready && cur >= p->line_n
+                      && (last || snr >= p->snr_db10 + V34DX_BETTER_DB10)
+                      && (raise_slow(p) || may_raise(p))) || n <= cur) return 0;
+    p->snr_db10 = snr;
+    if (!(p->better >> 4)) p->better |= (uint8_t)(cur << 4);
+    p->up_flags = (uint8_t)(((n > 15 ? 15 : n) << 4) | (p->up_flags & 0x0Fu) | DX_UP_DROPPED);
+    return 1;
+}
+
 /* In data mode, a symbol with no event: is the line good again for a
- * higher receive rate than a drop of ours left (v34dx.h, V34DX_UP_SYMS)? */
+ * higher receive rate than a drop of ours left (v34dx.h, V34DX_UP_GRACE_MS)? */
 static void up_watch(v34dx_t *p)
 {
-    int cur = p->rx_rate / 2400, from = p->up_flags >> 4, n;
+    int cur = p->rx_rate / 2400, from = p->up_flags >> 4, n, better = 0;
     int top = p->cfg.peer_1664 ? 14 : 12;
-    if (!(p->up_flags & DX_UP_DROPPED) || p->clearing || p->far_clear) return;
+    int32_t snr;
+    if (p->clearing || p->far_clear || !sup34_window(p)) return;
+    snr = v34up_snr_db10(v34up_mse_mean(&p->up));
+    if (cur >= from) {
+        if (!better_watch(p, snr)) return;
+        better = 1; from = p->up_flags >> 4;
+    }
     /* an up-step the far end did not take (its MP, or the renegotiation's
      * own measure): nothing more to ask for */
     if ((p->up_flags & DX_UP_LAST) && cur < p->line_n) {
@@ -145,14 +206,11 @@ static void up_watch(v34dx_t *p)
     }
     if (p->cfg.max_rx_rate && from > p->cfg.max_rx_rate / 2400) from = p->cfg.max_rx_rate / 2400;
     if (from > top) from = top;
-    /* the grace runs from our last drop (t_rate); an up-step since leaves the next to
-     * the 5 s of good error alone */
-    if (cur >= from || !may_raise(p)) {
-        p->up_good = 0; return;
-    }
-    n = v34up_rate_n(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);   /* Phase 4's own rule */
-    if (n <= cur) { p->up_good = 0; return; }
-    if (++p->up_good < V34DX_UP_SYMS(p->cfg.sym_rate)) return;
+    if (cur >= from) { p->up_good = 0; return; }
+    n = up_rate(p, snr);
+    /* the grace runs from our last drop (t_rate); an up-step since leaves the
+     * next to the 5 s of room alone, unless one has not held */
+    if (!better && !room_held(p, n > cur && (raise_slow(p) || may_raise(p)))) return;
     p->up_good = 0;
     p->rx_cap = (uint8_t)cur;
     p->line_n = n > from ? from : n;
@@ -287,11 +345,10 @@ int v34dx_slip(v34dx_t *p, int32_t rel)
  * B1 is not read again). A retrain, as before, was the far more fragile
  * answer on a slipping bearer (0.8.0 line E with PR #22); rate_down retrains
  * when there is no lower rate.
- * A retrain's B1 (the call has had data): a retrain again, at the rate
- * before the up-step that failed, else a step lower, as often as the owner's limit allows (V34A_MAX_RETRAINS); the far end is in
- * data mode and answers our tone. One bad B1 there ended the call, with a
- * clean signal and none of those retrains used. A call's first start-up
- * still ends it */
+ * A start-up's B1, the call's first or a retrain's: a retrain, at the rate
+ * before the up-step that failed, else a step lower, as often as the
+ * owner's limit allows (V34A_MAX_RETRAINS, V34O_MAX_RETRAINS). The far end
+ * is in data mode and answers our tone */
 static void b1_rule(v34dx_t *p)
 {
     uint32_t wrong = (uint32_t)p->up.vrx.b1_errors, bits = (uint32_t)p->up.vrx.b1_bits;    /* (v34up_hold clears them) */
@@ -318,13 +375,12 @@ static void b1_rule(v34dx_t *p)
     else if (p->in_reneg) {     /* peer, failed retry or our up-step */
         supnote(&p->note, SUPR_B1_FAR_RETRAIN, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
     }
-    else if (p->was_data) {
+    else {
         int low = p->cfg.sym_rate == 2400 ? 1 : 2, n = p->rx_rate / 2400 - 1;
         if (p->up_fail == DX_UPF_ONCE) p->up_fail = DX_UPF_TWICE;
         else p->rx_cap = (uint8_t)(n > low ? n : low);
         supnote(&p->note, SUPR_B1_FAIL, SUPA_RETRAIN, CEV_B1, 0); retrain(p, WHY_RX_ERRORS);
     }
-    else { supnote(&p->note, SUPR_B1_FAIL, SUPA_GIVE_UP, CEV_B1, 0); fail(p, DX_ERR_B1); }
     supnote_b1(&p->note, wrong, bits);
 }
 

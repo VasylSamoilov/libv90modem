@@ -43,9 +43,9 @@ int16_t vfc_ans_trace_tx(int16_t y);    /* tools/trace.c: what the box really se
                                    where vfc_p8, p9 and p10 sent it (6.1 gives 24.3): decided on
                                    symbol k, S leaves about 26 symbols (7.7 ms) after
                                    k's centre (receiver and modulator delays) */
-#define E_AFTER_SW      3700    /* its zeros until our sequence 2 reaches it, its
-                                   sequence 2 (1991 symbols) and E by then: a Courier's
-                                   2700, and 1000 for a caller slower to start */
+#define E_USUAL         2700    /* its zeros until our sequence 2 reaches it, its
+                                   sequence 2 (1991 symbols) and E, as measured in calls */
+#define E_AFTER_SW      (E_USUAL + 1000)    /* ... for a caller slower to start */
 /* Two WebTV calls sent 8 ones and 01010101 after record six, then
  * 1600 symbols of ones before R. A stalled one sent only ones for
  * 13030 symbols. Allow more than that normal pause before intervening. */
@@ -155,7 +155,7 @@ static int tone_tick(vfc_tone_t *t, int16_t x)
  * answer tone ends REV_ANS_END after r (or at once, were that past).
  * Then placed with h = REV_HP (rev_at), the best within REV_LOOK of
  * rev_fast, in our silence: the marker's first sample at rev_at +
- * REV_MARKER. No reversal (a plain tone, as our own caller sends): the
+ * REV_MARKER. No reversal (a plain tone): the
  * block watch and ANS_TAIL as ever. */
 #define REV_ANS_END 24
 #define REV_MARKER  799
@@ -682,6 +682,7 @@ static int rn_push(vfc_ans_t *v)
         if (v->rn_e_at >= 0 && i >= (uint32_t)v->rn_e_at + 8u * RN_E_REPS) {
             /* data from the symbol after our E, at j^m, m = qE - 2 (7.6) */
             vfc_enc_init(&v->enc, &v->shell, v->rate, V34_GPA, v->get, v->user);
+            vfc_mod_precode(&v->mod, 1);
             v->sym = 0;
             enter(v, VFCA_DATA);
             return 1;
@@ -692,6 +693,9 @@ static int rn_push(vfc_ans_t *v)
         return 1;
     }
     w = v->far_cd ? VFC_RATE_NONE : v->rn_e_at >= 0 ? vfc_e_of(v->rate) : v->r_ours;
+    /* its words are precoded, the pattern before them is not */
+    if (i < VFC_CD_PRE + VFC_CD_REV) vfc_mod_precode(&v->mod, 0);
+    else if (!v->mod.pre) vfc_mod_precode(&v->mod, 1);
     vfc_mod_push_q(&v->mod, vfc_rn_q(&v->trn, i, 1, w));
     v->rn_sym++;
     return 0;
@@ -724,7 +728,7 @@ static void rx_symbol(vfc_ans_t *v)
             unsigned bit = (b >> i) & 1u;
             v->win = (v->win >> 1) | ((uint64_t)bit << 63);
             if (v->rx_sw >= 0) {
-                if (v->webtv_t1 && !vfc_msgrx_done(&v->msg)) vfc_msgrx_bit(&v->msg, bit);
+                if (!vfc_msgrx_done(&v->msg)) vfc_msgrx_bit(&v->msg, bit);
                 else if (v->webtv_on && v->msg.n == VFC_MSG_BLOCKS && !(v->post_ones & 0x8000u)) {
                     if (!bit) v->post_ones |= 0x8000u;
                     else if (v->post_ones < 2 * R_WAIT_ONES) v->post_ones++;
@@ -1135,9 +1139,14 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
         break;
     case VFCA_SEQ2:
         while (vfc_mod_want(&v->mod)) {
-            uint32_t i = 2u * (v->sym >= vfc_trn_pre(VFC_S2_LEN) ? v->sym - vfc_trn_pre(VFC_S2_LEN) : 0u);
+            uint32_t i = 2u * (v->sym >= vfc_trn_pre(VFC_S2_LEN) ? v->sym - vfc_trn_pre(VFC_S2_LEN) : 0u), rs;
             int b1, b2;
             i -= 2u * v->r_repeat;
+            /* our ones on until its message has been read: our R is precoded
+             * as it asks */
+            if (i == (uint32_t)v->seq2.ones1 + VFC_MSG_BITS + v->seq2.ones2 && !vfc_msgrx_done(&v->msg)
+                && v->rx.q.nsym - 1 < v->rx_sw + E_USUAL)
+                v->seq2.ones2 += 2;
             /* our R on, a block at a time, until the caller's E is heard
              * (its rate then ours: rx_symbol); E_AFTER_SW bounds it */
             if (!v->e_far && v->seq2.r_reps < UINT16_MAX
@@ -1156,11 +1165,15 @@ static int16_t tick_state(vfc_ans_t *v, int16_t rx)
                     v->seq2.r_reps = R_REPS;
                 } else v->seq2.r_reps++;
             }
+            rs = (uint32_t)v->seq2.ones1 + VFC_MSG_BITS + v->seq2.ones2 + 8u;
+            if (i < rs) vfc_mod_precode(&v->mod, 0);
+            else if (i == rs) { vfc_mod_coef(&v->mod, v->msg.rec); vfc_mod_precode(&v->mod, 1); }
             b1 = vfc_seq2_bit(&v->seq2, i); b2 = vfc_seq2_bit(&v->seq2, i + 1);
             if (b1 < 0 || b2 < 0) {
                 /* data from the symbol after our E (14400: our symbol
                  * 2267), at j^m, m = qE - 2 (7.6) */
                 vfc_enc_init(&v->enc, &v->shell, v->rate, V34_GPA, v->get, v->user);
+                vfc_mod_precode(&v->mod, 1);
                 v->sym = 0;
                 v->rn_left = 0;
                 enter(v, VFCA_DATA);

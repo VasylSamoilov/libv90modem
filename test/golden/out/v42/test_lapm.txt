@@ -1,4 +1,6 @@
 xid alternate: 3 then 4 to a peer that ignores 3; one 3-octet XID when answered; 8 unanswered by turns
 v44_history_8192
   offered 8192 / 8192: taken 8192 / 8192; offered 16384 / 9000: taken 8192 / 8192
-test_lapm: 15520 checks, 0 failures
+  strict peer: 820 I frames sent, 12 of them again, 6 REJ
+  held sender: goes on after 1000 ms, 1 poll(s)
+test_lapm: 15539 checks, 0 failures

@@ -1,0 +1,25 @@
+  mu-law, call   6: data mode at 10.2 s, 52000 down / 33600 up, retrains 0
+  mu-law, call  13: data mode at 10.2 s, 48000 down / 33600 up, retrains 0
+  mu-law, call  20: data mode at 10.1 s, 48000 down / 33600 up, retrains 0
+  mu-law, call  35: data mode at 10.1 s, 52000 down / 33600 up, retrains 0
+  mu-law, call  42: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  mu-law, call  57: data mode at 10.0 s, 49333 down / 33600 up, retrains 0
+  mu-law, call  64: data mode at 10.0 s, 48000 down / 33600 up, retrains 0
+  mu-law, call  79: data mode at 10.0 s, 49333 down / 33600 up, retrains 0
+  mu-law, call  86: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  mu-law, call  93: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  mu-law, call 108: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  mu-law, call 115: data mode at 10.0 s, 50666 down / 33600 up, retrains 0
+  A-law, call   6: data mode at 10.2 s, 50666 down / 33600 up, retrains 0
+  A-law, call  13: data mode at 10.2 s, 52000 down / 33600 up, retrains 0
+  A-law, call  20: data mode at 10.1 s, 48000 down / 33600 up, retrains 0
+  A-law, call  35: data mode at 10.1 s, 52000 down / 33600 up, retrains 0
+  A-law, call  42: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call  57: data mode at 10.0 s, 50666 down / 33600 up, retrains 0
+  A-law, call  64: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call  79: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call  86: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call  93: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call 108: data mode at 10.0 s, 52000 down / 33600 up, retrains 0
+  A-law, call 115: data mode at 10.0 s, 48000 down / 33600 up, retrains 0
+v90_start: 72 checks, 0 failures

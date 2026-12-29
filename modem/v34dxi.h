@@ -6,7 +6,10 @@
 
 #define MS(ms) ((int32_t)(ms) * 8)
 /* is the line still good enough for the rate? (as p34d; v34up.h) */
-#define Q_MARGIN_DB10  30
+#define Q_MARGIN_DB10  53       /* wrong decisions hide noise: allow for it in the new rate */
+/* the rate after a drop, from the error less Q_MARGIN; the most a renegotiation's TRN allows */
+#define DX_RATE_TRN(snr, sr)  v34up_rate_from((snr), (sr), V34DX_SNR0_DB10)
+#define DX_RATE_DATA(snr, sr) v34up_rate_from((snr), (sr), V34DX_SNR0_DB10 - V34DX_RAISE_DB10)
 /* v34dx_t.rxmode */
 enum { RX_OFF, RX_WAIT_S, RX_KNOWN, RX_SEQ, RX_HOLD, RX_SRES, RX_DATA };
 

@@ -9,6 +9,7 @@
  * user's, in the data phase (`MNP frames`) */
 #define LD_NO_LR    1
 #define LD_CONST1   2
+#define LD_PARAMS   3
 #define LD_RETRY    4
 #define LD_USER   255
 
@@ -93,13 +94,21 @@ static int hst_t401_extra(const mnp_t *m)
     return (int)((bits * 1000u + rx - 1u) / rx) + lat;
 }
 
+/* T402, half of T401 (A.7.5.2) */
+static int t402_ms(const mnp_t *m)
+{
+    return (m->t401_ms - (m->hst ? 0 : MNP_T401_MORE_MS)) / 2;
+}
+
 /* T401 and T404 for the parameters and rates in force. T404 from the rate
  * we receive LTs at: 3 s at 2400 bit/s and above, 7 s below (`Timers`) */
 static void timers_again(mnp_t *m)
 {
     m->t401_ms = mnp_t401_ms(m->framing, m->layout, m->k, m->n401, m->tx_bps, m->rx_bps, m->cfg.t401_min_ms);
-    if (m->hst) m->t401_ms = imin(m->t401_ms + hst_t401_extra(m), 3600000);
-    m->t404_ms = m->rx_bps >= 2400 ? 3000 : 7000;
+    m->t401_ms = imin(m->t401_ms + (m->hst ? hst_t401_extra(m) : MNP_T401_MORE_MS), 3600000);
+    /* Table A.10; it gives nothing below 1200 bit/s, where 7 s are shorter
+     * than an LT of 256 octets: there 7 s in proportion to the rate [OURS] */
+    m->t404_ms = m->rx_bps >= 2400 ? 3000 : m->rx_bps >= 1200 ? 7000 : 8400000 / m->rx_bps;
 }
 
 void mnp_init(mnp_t *m, const mnp_cfg_t *c)
@@ -150,13 +159,40 @@ static void finish(mnp_t *m, int ld_reason, int reason)
     }
     m->state = MNP_S_DISCONNECTED;
     m->reason = reason;
-    m->t401 = m->t402 = m->t404 = m->ln_t = m->est_t = 0;
+    m->t401 = m->t402 = m->old_t = m->t404 = m->ln_t = m->est_t = 0;
 }
 
 /* credit we give: none while the user is busy, else the window */
 static int credit_now(const mnp_t *m)
 {
     return m->busy ? 0 : m->k;
+}
+
+/* the parameters of our configuration, for the LR or its negotiation */
+static void own_lr(const mnp_t *m, mnp_lr_t *lr, int allow_mnp5)
+{
+    memset(lr, 0, sizeof *lr);
+    lr->const1 = 2;
+    lr->mnp5 = (uint8_t)(allow_mnp5 != 0);
+    lr->framing = m->cfg.framing;
+    lr->k = m->cfg.k;
+    lr->n401 = m->cfg.n401;
+    lr->have_opt = 1;
+    lr->opt = m->cfg.opt;
+}
+
+/* the agreed parameters, m->lr, into the link */
+static void take_lr(mnp_t *m)
+{
+    m->framing = m->lr.framing;
+    m->k = imin(m->lr.k, MNP_MAX_K);
+    m->n401 = m->lr.n401;
+    m->opt = m->lr.have_opt ? m->lr.opt : 0;
+    /* parameter 8 bit 0 (value 1) agreed: N401 256 both ways (A.6.4.1.8) */
+    if (m->opt & 1) m->n401 = MNP_MAX_N401;
+    m->rx_n401 = m->n401;
+    m->layout = (m->opt & 2) ? MNP_LAYOUT_OPT : MNP_LAYOUT_STD;
+    m->rx_layout = m->layout;
 }
 
 int mnp_accept_lr(mnp_t *m, const uint8_t *f, int len, int framing_in)
@@ -178,16 +214,9 @@ int mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int al
         finish(m, LD_CONST1, MNP_R_NEGOTIATION);
         return MNP_R_NEGOTIATION;
     }
-    memset(&ours, 0, sizeof ours);
-    ours.const1 = 2;
-    ours.mnp5 = (uint8_t)(allow_mnp5 != 0);
-    ours.framing = m->cfg.framing;
-    ours.k = m->cfg.k;
-    ours.n401 = m->cfg.n401;
-    ours.have_opt = 1;
-    ours.opt = m->cfg.opt;
+    own_lr(m, &ours, allow_mnp5);
     ours.have_c0 = m->hst_offer;
-    ours.c0_flags = MNP_C0_HST;
+    ours.c0_flags = MNP_C0_FLAGS;
     ours.c0_rates = m->hst_offer_rates;
     /* an LR we cannot take: code 3 is the initiator's only (Table A.5
      * Note), the responder says it had no LR it could use */
@@ -195,21 +224,13 @@ int mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int al
         finish(m, LD_NO_LR, MNP_R_NEGOTIATION);
         return MNP_R_NEGOTIATION;
     }
-    m->framing = m->lr.framing;
-    m->k = imin(m->lr.k, MNP_MAX_K);
-    m->n401 = m->lr.n401;
-    m->opt = m->lr.have_opt ? m->lr.opt : 0;
-    /* parameter 8 bit 0 (value 1) agreed: N401 256 both ways (A.6.4.1.8) */
-    if (m->opt & 1) m->n401 = MNP_MAX_N401;
-    m->rx_n401 = m->n401;
-    m->layout = (m->opt & 2) ? MNP_LAYOUT_OPT : MNP_LAYOUT_STD;
-    m->rx_layout = m->layout;
+    take_lr(m);
     if (m->lr.have_c0) {
         /* the HST profile: bit 0 from both, a rate in common; the
          * streamlined layouts when both LRs carry a non-zero parameter 8
          * (`MNP frames`, [BM]) */
         m->hst_rates = m->lr.c0_rates;
-        m->back300 = (m->lr.c0_flags & MNP_C0_BACK300) != 0;
+        m->back300 = (m->lr.c0_flags & MNP_C0_BACK450) == 0;
         m->hst = (m->lr.c0_flags & MNP_C0_HST) && m->hst_rates != 0;
     }
     if (m->hst) {
@@ -232,6 +253,11 @@ int mnp_accept_lr_ex(mnp_t *m, const uint8_t *f, int len, int framing_in, int al
 static void lr_failure(mnp_t *m)
 {
     if (m->lr_due) return;
+    if (m->initiator) {
+        if (m->lr_tries >= MNP_LR_TRIES) finish(m, 0, MNP_R_N400);
+        else m->lr_due = 1;
+        return;
+    }
     if (m->est_fail >= 1) { finish(m, LD_NO_LR, MNP_R_N400); return; }
     m->est_fail++;
     m->lr_due = 1;
@@ -256,14 +282,19 @@ static void seq_init(mnp_t *m, int credit)
     m->last_nr = -1;
     m->retries = 0;
     m->stall = 0;
+    memset(m->again_n, 0, sizeof m->again_n);
+    m->again_to = 0;
+    m->again_past = m->rounds = m->idle_ms = m->rtt_ms = m->rtt_t = 0;
+    m->rtt_ns = -1;
     m->gb_nr = -1;
     m->vr = 1;
     m->dup_seen = 0;
     m->rx_unacked = 0;
     m->la_due = 0;
+    m->rx_longest = 0;
     m->adv_credit = m->k;          /* R(k) at the start: the LRs' k (A.6.3.10) */
     m->hold_len = m->hold_pos = 0;
-    m->t401 = m->t402 = 0;
+    m->t401 = m->t402 = m->old_t = 0;
     m->t404 = m->t404_ms;
 }
 
@@ -273,6 +304,42 @@ static void link_up(mnp_t *m, int credit)
     seq_init(m, credit);
     m->lr_due = 0;
     m->est_t = 0;
+}
+
+void mnp_start_lr(mnp_t *m, int allow_mnp5)
+{
+    if (m->state != MNP_S_IDLE) return;
+    m->initiator = 1;
+    m->est_framing = 2;
+    own_lr(m, &m->lr, allow_mnp5);
+    m->state = MNP_S_CONFIRMING;
+    m->lr_due = 1;
+    m->lr_tries = 0;
+    timers_again(m);
+}
+
+/* Initiator, before the data phase (A.7.1.2): the reply LR is negotiated
+ * and answered with an LA; an LD refuses us; nothing else counts. */
+static void initiator_frame(mnp_t *m, const uint8_t *f, int len)
+{
+    mnp_lr_t ours = m->lr, theirs;
+    int r;
+    if (len >= 2 && f[1] == MNP_LD) {
+        mnp_hdr_t h;
+        if (mnp_hdr_parse(f, len, MNP_LAYOUT_STD, 1, &h) < 0) { mnp_rx_bad(m); return; }
+        m->peer_ld_reason = h.reason;
+        finish(m, 0, MNP_R_PEER_DISC);
+        return;
+    }
+    r = mnp_lr_parse(f, len, &theirs);
+    if (r == -1) return;
+    if (r == MNP_LR_BAD_CONST1) { finish(m, LD_CONST1, MNP_R_NEGOTIATION); return; }
+    if (mnp_lr_merge(&ours, &theirs, 0, &m->lr) < 0) { finish(m, LD_PARAMS, MNP_R_NEGOTIATION); return; }
+    take_lr(m);
+    timers_again(m);
+    m->answered = 1;
+    link_up(m, m->k);
+    m->confirm_due = m->confirming = 1;
 }
 
 /* a destructive break took effect: the link starts its sequences again */
@@ -286,6 +353,50 @@ static void brk_reset(mnp_t *m)
 static int stored(const mnp_t *m) { return (uint8_t)(m->vs - 1 - m->ack); }
 static int sent(const mnp_t *m)   { return (uint8_t)(m->vh - 1 - m->ack); }
 
+#define MNP_AGAIN_HOLD 3      /* rounds of retransmission in a row before new LTs wait */
+
+/* Do new LTs wait for the far end to catch up? It answers each LT it already
+ * has with an LA of unchanged N(R) (A.7.3.2.2), and that LA asks for another
+ * retransmission (A.7.3.5 a), so on a line with delay the repeats can feed
+ * themselves for as long as new LTs follow them. */
+static int new_held(const mnp_t *m)
+{
+    return !m->hst && m->rounds >= MNP_AGAIN_HOLD;
+}
+
+/* can an LT go now, new or again? Within the credit (A.7.3.1, A.7.3.4) */
+static int lt_ready(const mnp_t *m)
+{
+    int pos = (uint8_t)(m->nxt - m->ack);
+    if (m->nxt == m->vh && new_held(m)) return 0;
+    return !m->brk_wait && !m->attn_hold && m->nxt != m->vs && pos <= m->credit;
+}
+
+/* retransmission from the first unacknowledged LT (A.7.3.5), or the end of
+ * the link when that LT has been sent again N400 times (A.7.3.6). HST, which
+ * Annex A does not cover, counts the retransmissions since N(R) last moved:
+ * a line that loses a third of the LTs keeps its link */
+static void go_back(mnp_t *m)
+{
+    int n = m->hst ? m->retries : m->again_n[(uint8_t)(m->ack + 1) % MNP_MAX_K];
+    if (n >= m->cfg.n400) {
+        finish(m, LD_RETRY, MNP_R_N400);
+        return;
+    }
+    m->retries++;
+    m->rounds++;
+    m->nxt = (uint8_t)(m->ack + 1);
+    m->again_to = (uint8_t)(m->vh - 1);
+    m->again_past = 0;
+    m->rtt_ns = -1;               /* its LA could answer either copy */
+}
+
+/* are LTs of the latest retransmission still going out? */
+static int again_running(const mnp_t *m)
+{
+    return (uint8_t)(m->nxt - m->ack) <= (uint8_t)(m->again_to - m->ack) && lt_ready(m);
+}
+
 static void on_la(mnp_t *m, int nr, int nk)
 {
     int advanced, dup, off = (uint8_t)(nr - m->ack);
@@ -297,7 +408,16 @@ static void on_la(mnp_t *m, int nr, int nk)
     m->stall = 0;                                         /* the far end answers */
     m->credit = imin(nk, m->k);                           /* A.6.6.2.2 */
     if (advanced) {
-        int pos;
+        int pos, rest = (uint8_t)(m->again_to - m->ack);
+        if (off > rest) {
+            m->again_to = (uint8_t)nr;
+            m->again_past = imin(m->again_past + off - rest, 2 * MNP_MAX_K);
+            if (m->again_past > m->k) m->rounds = 0;      /* a window got through */
+        }
+        if (m->rtt_ns >= 0 && off >= (uint8_t)(m->rtt_ns - m->ack)) {
+            m->rtt_ms = m->rtt_t > m->rtt_ms ? m->rtt_t : (7 * m->rtt_ms + m->rtt_t) / 8;
+            m->rtt_ns = -1;
+        }
         m->ack = (uint8_t)nr;
         m->retries = 0;
         m->gb_nr = -1;
@@ -310,32 +430,62 @@ static void on_la(mnp_t *m, int nr, int nk)
         if (m->hst) {                                     /* HST: once per N(R) (mnp.h) */
             if (m->gb_nr == nr) return;
             m->gb_nr = nr;
+        } else if (again_running(m)) {
+            return;                                       /* it is already under way */
         }
-        if (m->retries >= m->cfg.n400) { finish(m, LD_RETRY, MNP_R_N400); return; }
-        m->retries++;
-        m->nxt = (uint8_t)(m->ack + 1);
+        go_back(m);
     }
 }
 
-static void on_lt(mnp_t *m, int ns, const uint8_t *d, int n)
+/* HST, our transmitter the slow channel: the far end's forward faster */
+static int hst_slow(const mnp_t *m)
+{
+    return m->hst && m->tx_bps > 0 && m->tx_bps < m->rx_bps;
+}
+
+/* the longest LT the far end has sent, on the line (ms, rounded up): 8 octets
+ * of flag, header and FCS, a zero after each five ones */
+static int lt_ms(const mnp_t *m)
+{
+    return m->rx_bps > 0 ? (8 * (m->rx_longest + 8) * 6 / 5 * 1000) / m->rx_bps + 1 : t402_ms(m);
+}
+
+/* an LT of N(S) ns with n octets; 1: taken, 0: not */
+static int on_lt(mnp_t *m, int ns, const uint8_t *d, int n)
 {
     m->rx_lt++;
-    if (n < 1 || n > m->rx_n401) { m->rx_bad++; m->la_due = 1; return; }
+    if (n < 1 || n > m->rx_n401) { m->rx_bad++; m->la_due = 1; return 0; }
+    if (n > m->rx_longest) m->rx_longest = n;
     if (ns == m->vr) {
         /* no room: discarded, an LA (A.7.3.2.3) */
-        if (credit_now(m) == 0 || m->hold_pos < m->hold_len) { m->rx_dropped++; m->la_due = 1; return; }
+        if (credit_now(m) == 0 || m->hold_pos < m->hold_len) { m->rx_dropped++; m->la_due = 1; return 0; }
         memcpy(m->hold, d, (size_t)n);
         m->hold_len = n;
         m->hold_pos = 0;
         m->vr++;
         m->rx_unacked++;
         m->dup_seen = 0;
-        if (m->t402 == 0) m->t402 = m->t401_ms / 2;      /* T402 = T401 / 2 (A.7.5.2) */
+        if (m->t402 == 0) m->t402 = t402_ms(m);
         if (m->k == 1) m->la_due = 1;
+        return 1;
     } else if (ns == (uint8_t)(m->vr - 1) && !m->dup_seen) {
         m->dup_seen = 1;                                  /* the first one: no LA */
+        if (m->old_t > 0) m->old_t = lt_ms(m);
+    } else if (hst_slow(m) && (uint8_t)(m->vr - 1 - ns) < MNP_MAX_K) {
+        m->old_t = lt_ms(m);                              /* taken before: the LA waits (mnp.h) */
     } else {
         m->la_due = 1;                                    /* out of sequence */
+    }
+    return 0;
+}
+
+/* HST: an LT with its data in the frame; short data is kept for the frames
+ * that repeat it */
+static void on_lt_hst(mnp_t *m, int ns, const uint8_t *d, int n)
+{
+    if (on_lt(m, ns, d, n) && n <= (int)sizeof m->short_d) {
+        memcpy(m->short_d, d, (size_t)n);
+        m->short_n = (uint8_t)n;
     }
 }
 
@@ -501,22 +651,35 @@ static int parse_learn(mnp_t *m, const uint8_t *f, int len, mnp_hdr_t *h)
 
 /* HST, connected, the caller's layout streamlined: the short frames a
  * Courier V.Everything sent on the bench (hst-facts "MNP frames", [REC]),
- * which no streamlined type collides with: an LT of n octets, `N(S)<<4 |
- * (8 + n), octets`, its N(S) the one nearest V(R) with those 4 high bits
- * (seen: n 1 `19 0D`, 2 `FA 7E 2F`, 3 `FB 2B 2B 2B`, [REC] 2026-12-04 to
- * 12-09; 4 to 7 by the same rule, [OURS]; before #66 only n 1 was taken,
- * and a Courier resent each other one and the LTs behind it); an
+ * which no streamlined type collides with: an LT of n octets, 1 to 3,
+ * `N(S)<<4 | (8 + n), octets`, its N(S) the one nearest V(R) with those 4
+ * high bits (seen: `19 0D`, `FA 7E 2F`, `FB 2B 2B 2B`, [REC] 2026-12-04 to
+ * 12-09); one octet `N(S)<<4 | 0xC`, an LT with the data of the last LT of
+ * fewer than 5 octets again, and `N(S)<<4 | 0xD`, with that data twice
+ * ([IM]): such a repeat does not itself become the data to repeat; an
  * LA with an LT, `08 N(S) N(R) N(k) octets`; and `03 N(R) N(k)`, which it
  * sends straight after its LA when an LT of ours is lost (N(R) the last it
  * took): an LA, and the go-back it asks at once (the LA before it makes it
  * a repeat), not a T401 or its next LA ~2 s on. 1 when f was one (acted on) */
 static int usr_short(mnp_t *m, const uint8_t *f, int len)
 {
-    if (len >= 2 && (f[0] & 0x0F) >= 0x09 && len == 1 + (f[0] & 0x0F) - 8) {
-        int d = ((f[0] >> 4) - m->vr) & 15;
-        if (d >= 8) d -= 16;
+    int id = f[0] & 0x0F, d = ((f[0] >> 4) - m->vr) & 15;
+    uint8_t ns;
+    if (d >= 8) d -= 16;
+    ns = (uint8_t)(m->vr + d);
+    if (id >= 0x09 && id <= 0x0B && len == 1 + id - 8) {
         m->heard = 1;
-        on_lt(m, (uint8_t)(m->vr + d), f + 1, len - 1);
+        on_lt_hst(m, ns, f + 1, len - 1);
+        return 1;
+    }
+    if (len == 1 && (id == 0x0C || id == 0x0D)) {
+        uint8_t rep[2 * sizeof m->short_d];
+        int n = m->short_n;
+        m->heard = 1;
+        if (n == 0) { m->rx_bad++; m->la_due = 1; return 1; }   /* nothing to repeat: an LA asks for it */
+        memcpy(rep, m->short_d, (size_t)n);
+        memcpy(rep + n, m->short_d, (size_t)n);
+        (void)on_lt(m, ns, rep, id == 0x0D ? 2 * n : n);
         return 1;
     }
     if (len == 3 && f[0] == 0x03) {
@@ -524,17 +687,15 @@ static int usr_short(mnp_t *m, const uint8_t *f, int len)
         m->rx_rej++;
         on_la(m, f[1], f[2]);
         if (m->state == MNP_S_CONNECTED && sent(m) > 0 && m->credit > 0 && m->gb_nr != f[1] && f[1] == m->ack) {
-            if (m->retries >= m->cfg.n400) { finish(m, LD_RETRY, MNP_R_N400); return 1; }
-            m->retries++;
             m->gb_nr = f[1];
-            m->nxt = (uint8_t)(m->ack + 1);
+            go_back(m);
         }
         return 1;
     }
     if (len >= 5 && f[0] == 0x08) {
         m->heard = 1;
         on_la(m, f[2], f[3]);
-        if (m->state == MNP_S_CONNECTED) on_lt(m, f[1], f + 4, len - 4);   /* unless the LA ended it */
+        if (m->state == MNP_S_CONNECTED) on_lt_hst(m, f[1], f + 4, len - 4);   /* unless the LA ended it */
         return 1;
     }
     return 0;
@@ -545,6 +706,7 @@ void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len)
     mnp_hdr_t h;
     int r;
     if (m->state != MNP_S_CONFIRMING && m->state != MNP_S_CONNECTED) return;
+    if (m->initiator && m->state == MNP_S_CONFIRMING) { initiator_frame(m, f, len); return; }
     if (m->hst && m->state == MNP_S_CONNECTED && m->rx_layout == MNP_LAYOUT_STREAM && usr_short(m, f, len)) return;
     /* plain MNP: Annex A's layouts only; HST: every layout (mnp.h) */
     if (m->hst && m->rx_layout == MNP_LAYOUT_ANY) r = parse_learn(m, f, len, &h);
@@ -558,6 +720,7 @@ void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len)
     }
     if (r < 0) { mnp_rx_bad(m); return; }
     m->heard = 1;                                         /* the far end is there (mnp_start_xid) */
+    if (h.type != MNP_LR) m->confirming = 0;
     /* our destructive LN is out: data from the far end is discarded, and
      * its LAs speak of the sequences about to start again (Table 4) */
     if (m->brk_wait && (h.type == MNP_LT || h.type == MNP_LA)) {
@@ -567,6 +730,8 @@ void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len)
     switch (h.type) {
     case MNP_LR:
         if (m->state == MNP_S_CONFIRMING) lr_repeated(m);   /* A.7.1.3 c */
+        else if (m->confirming) m->confirm_due = 1;         /* our LA to its LR was lost */
+        else if (m->initiator) m->la_due = 1;
         return;
     case MNP_LD:
         m->peer_ld_reason = h.reason;
@@ -589,7 +754,8 @@ void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len)
             m->la_due = 1;
             return;
         }
-        on_lt(m, h.ns, h.data, h.dlen);
+        if (m->hst) on_lt_hst(m, h.ns, h.data, h.dlen);
+        else (void)on_lt(m, h.ns, h.data, h.dlen);
         return;
     case MNP_LN:
         if (m->state == MNP_S_CONNECTED) on_ln(m, h.ns, h.code);
@@ -600,13 +766,6 @@ void mnp_rx_frame(mnp_t *m, const uint8_t *f, int len)
     default:
         return;
     }
-}
-
-/* can an LT go now, new or again? Within the credit (A.7.3.1, A.7.3.4) */
-static int lt_ready(const mnp_t *m)
-{
-    int pos = (uint8_t)(m->nxt - m->ack);
-    return !m->brk_wait && !m->attn_hold && m->nxt != m->vs && pos <= m->credit;
 }
 
 static int build(uint8_t *f, int layout, const mnp_hdr_t *h)
@@ -637,7 +796,7 @@ static int send_la(mnp_t *m, uint8_t *f)
     m->adv_credit = h.nk;
     m->rx_unacked = 0;
     m->la_due = 0;
-    m->t402 = 0;
+    m->t402 = m->old_t = 0;
     return build(f, m->layout, &h);
 }
 
@@ -649,8 +808,11 @@ static int send_lt(mnp_t *m, uint8_t *f)
     if (ns == m->vh) {
         m->vh++;
         m->tx_lt++;
+        m->again_n[slot] = 0;
+        if (m->rtt_ns < 0) { m->rtt_ns = ns; m->rtt_t = 0; }
     } else {
         m->tx_retx++;
+        m->again_n[slot]++;
         if (ns == (uint8_t)(m->ack + 1)) m->t401 = 0;     /* restarted below */
     }
     memset(&h, 0, sizeof h);
@@ -659,14 +821,9 @@ static int send_lt(mnp_t *m, uint8_t *f)
     h.data = m->slot[slot];
     h.dlen = m->slot_len[slot];
     m->nxt++;
+    m->idle_ms = 0;
     if (m->t401 == 0) m->t401 = m->t401_ms;
     return build(f, m->layout, &h);
-}
-
-/* HST, our transmitter the slow channel: the far end's forward faster */
-static int hst_slow(const mnp_t *m)
-{
-    return m->hst && m->tx_bps > 0 && m->tx_bps < m->rx_bps;
 }
 
 int mnp_tx_frame(mnp_t *m, uint8_t *f)
@@ -686,9 +843,18 @@ int mnp_tx_frame(mnp_t *m, uint8_t *f)
         m->lr_due = 0;
         m->lr_tries++;
         m->est_t = MNP_T401_EST_MS;
+        /* an LR each way at the line's rates: about 40 characters of 10 bits */
+        if (m->initiator) m->est_t += 400000 / m->tx_bps + 400000 / m->rx_bps;
         return mnp_lr_build(f, MNP_MAX_BODY, &m->lr);
     }
     if (m->state != MNP_S_CONNECTED) return 0;
+    if (m->confirm_due) {
+        /* the establishment's third message, in the framing of the first
+         * two (A.6.4); the agreed framing starts after it */
+        m->confirm_due = 0;
+        m->tx_framing = m->est_framing;
+        return send_la(m, f);
+    }
     /* expedited LNs at once, "immediately following the transmission in
      * progress", ahead of an LNA too: when both ends break at once each
      * LN then meets the other end's break still waiting, one reset each;
@@ -729,7 +895,7 @@ int mnp_tx_frame(mnp_t *m, uint8_t *f)
         if (!m->brk_wait && (m->la_due || (m->rx_unacked > 0 && (!ready || hst_slow(m) || m->rx_unacked >= half))
                              || (m->adv_credit == 0 && credit_now(m) > 0)))
             return send_la(m, f);
-        if (ready) return send_lt(m, f);
+        if (ready && m->old_t == 0) return send_lt(m, f);   /* an LA is owed: no long LT before it */
     }
     return 0;
 }
@@ -824,6 +990,10 @@ void mnp_tick(mnp_t *m, unsigned ms)
         return;
     }
     if (m->state != MNP_S_CONNECTED) return;
+    m->idle_ms = imin(m->idle_ms + t, 60000);
+    m->rtt_t = imin(m->rtt_t + t, 60000);
+    /* all acknowledged, and the LAs to the last repeats have had time to come */
+    if (sent(m) == 0 && m->idle_ms > (m->rtt_ms ? m->rtt_ms : t402_ms(m))) m->rounds = 0;
     if (timer_run(&m->t401, t)) {                         /* A.7.3.5 b */
         m->t401_expiries++;
         m->gb_nr = -1;                                    /* a repeated N(R) may go back again */
@@ -834,9 +1004,9 @@ void mnp_tick(mnp_t *m, unsigned ms)
                 if (m->credit > 0) m->nxt = (uint8_t)(m->ack + 1);
             } else if (m->credit > 0) {
                 /* again from the first unacknowledged LT; N400 of them (A.7.3.6) */
-                if (m->retries >= m->cfg.n400) { finish(m, LD_RETRY, MNP_R_N400); return; }
-                m->retries++;
-                m->nxt = (uint8_t)(m->ack + 1);
+                m->rounds = 0;
+                go_back(m);
+                if (m->state != MNP_S_CONNECTED) return;
             } else {
                 /* no credit: nothing to send again; N400 T401s with no LA
                  * at all is a dead far end */
@@ -847,6 +1017,7 @@ void mnp_tick(mnp_t *m, unsigned ms)
         }
     }
     if (timer_run(&m->t402, t) && m->rx_unacked > 0) m->la_due = 1;   /* A.7.3.3 g */
+    if (timer_run(&m->old_t, t)) m->la_due = 1;                       /* no LT after an old one */
     if (timer_run(&m->t404, t)) m->la_due = 1;                        /* A.7.3.3 d */
     if (timer_run(&m->ln_t, t) && m->ln_code >= 0) {                  /* A.7.4.7, A.7.4.8 */
         /* N400 retransmissions, as for an LT */
@@ -1028,7 +1199,10 @@ void mnp_hst_poll(mnp_t *m, hst_link_t *L, unsigned ms, size_t queued)
          * done is not that code's: a reversal (any role change), a rate
          * other than its R (a retrain or a rate change of another's) */
         if (m->attn_cmp && ((m->attn_rx >> 4) == 1 || (m->attn_rx & 15) != L->fwd_code)) m->attn_cmp = 0;
-        m->la_due = 1;          /* the LAs in flight at the switch are lost: acknowledge anew [OURS] */
+        /* the LAs in flight at a channel's stop are lost: acknowledge anew
+         * [OURS]. Not where no channel stopped: an LA that repeats the last
+         * N(R) asks for a retransmission (A.7.3.5 a) */
+        if (!L->kept) m->la_due = 1;
         if (m->own_rc == 2) {
             /* (#51) our own 0x2R as holder carried out: done with, as the
              * holder's own are (ln_carried_out); V(SA) moves on only for a

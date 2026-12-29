@@ -480,7 +480,7 @@ static void merge(void)
 }
 
 /* USR's 0xC0 (`LR and 0xC0`): HST needs bit 0 from both ends, the back
- * channel is 300 if either asks, rates = ours AND theirs AND 0x7C, the
+ * channel is 450 only if both have bit 2, rates = ours AND theirs AND 0x7C, the
  * best is the highest bit; a C0 of another length is ignored */
 static void c0(void)
 {
@@ -488,21 +488,21 @@ static void c0(void)
     uint8_t f[48];
     int n, best, c0_none, r80;
 
-    ours.have_c0 = 1; ours.c0_flags = 0x01; ours.c0_rates = 0x7C;
-    theirs.have_c0 = 1; theirs.c0_flags = 0x09; theirs.c0_rates = 0xFC;
+    ours.have_c0 = 1; ours.c0_flags = 0x07; ours.c0_rates = 0x7C;
+    theirs.have_c0 = 1; theirs.c0_flags = 0x0B; theirs.c0_rates = 0xFC;
     CHECK_EQ_I(mnp_lr_merge(&ours, &theirs, 1, &reply), 0);
     CHECK_EQ_I(reply.have_c0, 1);
     CHECK_EQ_I(reply.c0_flags & MNP_C0_HST, MNP_C0_HST);
-    CHECK_EQ_I(reply.c0_flags & MNP_C0_BACK300, MNP_C0_BACK300);
-    CHECK_EQ_I(reply.c0_flags, 0x09);
+    CHECK_EQ_I(reply.c0_flags & MNP_C0_BACK450, 0);
+    CHECK_EQ_I(reply.c0_flags, 0x03);
     CHECK_EQ_I(reply.c0_rates, 0x7C);
     best = mnp_c0_best(reply.c0_rates);
     CHECK_EQ_I(best, 6);
-    /* the reply LR ends with C0 02 09 7C */
+    /* the reply LR ends with C0 02 03 7C */
     n = mnp_lr_build(f, (int)sizeof f, &reply);
-    CHECK(n > 4 && f[n - 4] == 0xC0 && f[n - 3] == 0x02 && f[n - 2] == 0x09 && f[n - 1] == 0x7C);
-    printf("c0: ours 01/7C, theirs 09/FC: HST %d, back300 %d, rates %02X, best code %d\n",
-           reply.c0_flags & MNP_C0_HST, (reply.c0_flags & MNP_C0_BACK300) != 0, reply.c0_rates, best);
+    CHECK(n > 4 && f[n - 4] == 0xC0 && f[n - 3] == 0x02 && f[n - 2] == 0x03 && f[n - 1] == 0x7C);
+    printf("c0: ours 07/7C, theirs 0B/FC: HST %d, back450 %d, rates %02X, best code %d\n",
+           reply.c0_flags & MNP_C0_HST, (reply.c0_flags & MNP_C0_BACK450) != 0, reply.c0_rates, best);
     /* the profile off: no 0xC0 in the reply */
     CHECK_EQ_I(mnp_lr_merge(&ours, &theirs, 0, &reply), 0);
     CHECK_EQ_I(reply.have_c0, 0);
@@ -517,11 +517,13 @@ static void c0(void)
     CHECK_EQ_I(reply.c0_rates, 0);
     CHECK_EQ_I(mnp_c0_best(reply.c0_rates), 0);
     r80 = reply.c0_rates;
-    /* we leave 300 out, they ask it: 300 */
-    theirs.c0_flags = 0x01; theirs.c0_rates = 0x10;
-    ours.c0_flags = 0x09;
+    /* 450 from both; then ours without it */
+    theirs.c0_flags = 0x07; theirs.c0_rates = 0x10;
     CHECK_EQ_I(mnp_lr_merge(&ours, &theirs, 1, &reply), 0);
-    CHECK(reply.c0_flags == 0x09 && reply.c0_rates == 0x10);
+    CHECK_EQ_I(reply.c0_flags, 0x07);
+    ours.c0_flags = 0x01;
+    CHECK_EQ_I(mnp_lr_merge(&ours, &theirs, 1, &reply), 0);
+    CHECK(reply.c0_flags == 0x01 && reply.c0_rates == 0x10);
     CHECK_EQ_I(mnp_c0_best(0x10), 4);
     CHECK_EQ_I(mnp_c0_best(0x0C), 3);
     printf("c0: theirs 00/FC: 0xC0 in reply %d; theirs 01/80: rates %02X (plain MNP)\n", c0_none, r80);

@@ -1,10 +1,10 @@
 echo_union: the echo search's storage, both ends, whole calls
-  V.34, both searches on: 659 / 659 frames received, 0 / 0 bad
+  V.34, both searches on: 709 / 709 frames received, 0 / 0 bad
   after the answerer's retrain: the search's snapshots 0 (were 8)
-  after the answerer's retrain: 439 / 440 frames received, 0 / 0 bad
-  after the caller's retrain: 439 / 439 frames received, 0 / 0 bad
-  after a renegotiation of each end's: 439 / 439 frames received, 0 / 0 bad
+  after the answerer's retrain: 472 / 473 frames received, 0 / 0 bad
+  after the caller's retrain: 472 / 473 frames received, 0 / 0 bad
+  after a renegotiation of each end's: 473 / 472 frames received, 0 / 0 bad
   answerer: phases after V.34 0x108, re-entries 0, engine's search elsewhere 0, V.34 ran after 0; caller: re-entries 0, search elsewhere 0
-  x2 after V.34's Phase 2, both searches on: 572 / 905 frames received, 1 / 0 bad
+  x2 after V.34's Phase 2, both searches on: 571 / 904 frames received, 0 / 0 bad
   answerer: phases after V.34 0x2100, re-entries 0, V.34 engine's samples 0, ran after 0
 echo_union: 51 checks, 0 failures

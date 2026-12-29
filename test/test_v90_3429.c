@@ -7,9 +7,8 @@
  * INFO1d projects the rate for it, INFO1a chooses it.
  *
  *   1, 2  every upstream rate 4800 ... 33600 at 3429 through G.711 mu-law
- *         and A-law (the answerer's ceiling at the rate; 33600, past TRN2d's
- *         rule through the codec, with our MP set to it), every bit right
- *         both ways
+ *         and A-law (the answerer's ceiling at the rate; 33600 by TRN2d's
+ *         rule alone), every bit right both ways
  *   3     V.92 at both ends with the V.34 upstream (the answerer's PCM
  *         upstream off), mu-law and A-law
  *   4     lines: the clock 100 ppm either way for 20 s of data, a long
@@ -17,13 +16,10 @@
  *   5     a renegotiation of either side and a retrain of either side at
  *         3429, which a retrain's Phase 2 keeps (p2d_retrain_3429)
  *   6     the opt-out (ANS_MODE_V34_NO_3429, ORIG_OPT_V34_NO_3429:
- *         V90M_OPT_V34_NO_3429) against the hashes of calls made before
- *         0.9.0 (origin/main 9a2e56b, the same lines and seeds): with both
- *         ends opted out, every sample the caller sends the same, and what
- *         it hears but for INFO0d's bit 25 and INFO1d's projection (same());
- *         with one end, every sample after the INFO0 exchange (INFO0a's bits
- *         14 and 19, or INFO0d's bits 40, 14 and 19, are the difference),
- *         and 3200
+ *         V90M_OPT_V34_NO_3429) of either end and of both: 3200, and after
+ *         the INFO0 exchange the same call sample by sample, sent and
+ *         heard. The exchange itself differs by INFO0a's bits 14 and 19 and
+ *         INFO0d's bits 40, 14 and 19
  *   7     INFO1d's projection (p2d_project) on a flat line and on lines 6
  *         and 10.8 dB down at 3750 Hz: 3000, 3200 and 3429 each from the
  *         band model (p2common's band), 33600 only with 1664 points, and
@@ -64,7 +60,7 @@ static void hh(hh_t *h, int16_t s)
 /* what a call came to */
 typedef struct { int ok, sr_a, sr_o, up, down; int64_t bu, bd, fu, fd; } res_t;
 
-/* 33600 past the rule: our MP's ceiling set to it (as v34dx's tests set
+/* our MP's ceiling set whatever the rule says (as v34dx's tests set
  * theirs, test_v34_3429 force_n), between TRN2d's measure and the MP's
  * second sequence; 0: the rule's */
 static int force_n;
@@ -154,10 +150,8 @@ static void rates(int alaw)
         base(&c, (uint32_t)(40 + n));
         c.alaw = alaw;
         c.max_up = n < 14 ? n * 2400 : 0;
-        force_n = n == 14 ? 14 : 0;
         call(&c, 0, 3000, &o, NULL, NULL);
-        force_n = 0;
-        snprintf(name, sizeof name, "%d%s", n * 2400, n == 14 ? " (our MP past the rule)" : "");
+        snprintf(name, sizeof name, "%d%s", n * 2400, n == 14 ? " (no ceiling)" : "");
         print_res(name, &o);
         good_3429(&o, 3000);
         CHECK_EQ_I(o.up, n * 2400);
@@ -301,46 +295,39 @@ static void renegs(void)
 }
 
 /* ---- 6: the opt-out ---- */
-/* origin/main 9a2e56b's calls (before 0.9.0) on these lines and seeds:
- * the caller's transmit and what it heard, every sample and after the
- * INFO0 exchange; mu-law, A-law. What it heard is no longer 9a2e56b's:
- * INFO1d's projection is p2common's band model (0.9.0), where 9a2e56b's
- * was the tones' mean SNR (3000 11 where it was 12, so the INFO1d bits
- * differ); nothing else of the digital modem's reads INFO1d. And INFO0d
- * has bit 25 (1664 points) and bits 21:23 0 whatever the opt-out (0.9.0),
- * so all that was heard differs from the INFO0 exchange on. The heard
- * hashes are this build's; the caller's transmit, which shows that it
- * decided all as before, is still 9a2e56b's */
-static const uint32_t OLD[2][4] = {
-    { 0x572d34afu, 0xc86bfa6fu, 0xfa5d62afu, 0x6a0e6c3eu },
-    { 0xb888c764u, 0x3f3b428fu, 0xe1e5fd64u, 0x8d2353acu },
-};
-
+/* Either end's opt-out alone makes the call that both make: the caller's
+ * transmit and what it heard, hashed, are compared with each other. The
+ * default is another call (3429), which shows that the hashes tell calls
+ * apart */
 static void same(void)
 {
     static const char *const who[4] = { "default (3429)", "the answerer opted out", "the caller opted out", "both opted out" };
     int alaw, w;
-    printf("the opt-out against 9a2e56b's calls (hashes: caller tx, heard; all, after INFO0)\n");
+    printf("the opt-out: either end's, and both (hashes: caller tx, heard; all, after INFO0)\n");
     for (alaw = 0; alaw <= 1; alaw++) {
+        hh_t to[4], th[4];     /* what the caller sent, what it heard */
         for (w = 0; w < 4; w++) {
             vl_cfg c;
             res_t o;
-            hh_t ho, hr;
             base(&c, 91 + (uint32_t)alaw);
             c.alaw = alaw; c.no3429 = w;
-            call(&c, 0, 3000, &o, &ho, &hr);
+            call(&c, 0, 3000, &o, &to[w], &th[w]);
             printf("  %-6s %-24s %4d %6d %6d  %08" PRIx32 " %08" PRIx32 " %08" PRIx32 " %08" PRIx32 "  INFO1d %d %d %d\n",
-                   alaw ? "A-law" : "mu-law", who[w], o.sr_a, o.up, o.down, ho.all, hr.all, ho.after, hr.after,
+                   alaw ? "A-law" : "mu-law", who[w], o.sr_a, o.up, o.down, to[w].all, th[w].all, to[w].after, th[w].after,
                    L.ans.p2.info1d.sr[3].max_rate, L.ans.p2.info1d.sr[4].max_rate, L.ans.p2.info1d.sr[5].max_rate);
             CHECK(o.ok); CHECK_EQ_I(o.fu, 0); CHECK_EQ_I(o.fd, 0);
             CHECK_EQ_I(o.sr_a, w ? 3200 : 3429);
             CHECK_EQ_I(o.sr_o, o.sr_a);
-            if (w == 0) continue;
-            if (w == 3) { CHECK_EQ_I(ho.all, OLD[alaw][0]); CHECK_EQ_I(hr.all, OLD[alaw][1]); }
-            else { CHECK(ho.all != OLD[alaw][0] || hr.all != OLD[alaw][1]); }
-            CHECK_EQ_I(ho.after, OLD[alaw][2]);
-            CHECK_EQ_I(hr.after, OLD[alaw][3]);
         }
+        for (w = 1; w < 3; w++) {
+            CHECK_EQ_I(to[w].after, to[3].after);
+            CHECK_EQ_I(th[w].after, th[3].after);
+        }
+        CHECK_EQ_I(to[2].all, to[3].all);       /* the same INFO0a */
+        CHECK(to[1].all != to[3].all);          /* INFO0a with bits 14 and 19 */
+        CHECK(th[2].all != th[3].all);          /* INFO0d with 3429 */
+        CHECK(to[0].after != to[3].after);
+        CHECK(th[0].after != th[3].after);
     }
 }
 

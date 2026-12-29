@@ -39,4 +39,4 @@ level: worse after it, back; better, on the same way; clean, kept
 level: at a bound, the other way
 level: no better each time, the window doubles to 320 s; clean, 20 s again
 level: under 20 LTs the window goes on; a change begins it again
-suphst: 132 checks, 0 failures
+suphst: 134 checks, 0 failures

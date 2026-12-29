@@ -1,5 +1,10 @@
-  V.90 answerer: connection V.90, 46666 down / 31200 up; k56 offered 0 exchanged 0 chosen 0 agreed 0; x2 marker -1 index 0
-  V.34 answerer: connection V.34, 28800 down / 31200 up; k56 offered 0 exchanged 0 chosen 0 agreed 0; x2 marker -1 index 0
+  V.90 answerer: connection V.90, 56000 down / 33600 up; k56 offered 0 exchanged 0 chosen 0 agreed 0; x2 marker -1 index 0
+  V.34 answerer: connection V.34, 33600 down / 33600 up; k56 offered 0 exchanged 0 chosen 0 agreed 0; x2 marker -1 index 0
   K56flex answerer: connection K56flex, 56000 down / 31200 up; k56 offered 2 exchanged 1 chosen 2 agreed 1; x2 marker -1 index 0
   x2 answerer: connection x2, 32000 down / 28800 up; k56 offered 0 exchanged 0 chosen 0 agreed 0; x2 marker 77 index 1
-call_pcm: 43 checks, 0 failures
+  V.92, +30 ppm, seed 2: connection V.92, 46666 down / 37333 up, 0 retrains
+  V.92, +30 ppm, seed 9: connection V.92, 48000 down / 34666 up, 0 retrains
+  V.92, +30 ppm, seed 27: connection V.92, 48000 down / 34666 up, 0 retrains
+  V.92, +30 ppm, seed 23: connection V.92, 48000 down / 34666 up, 0 retrains
+  V.92, +30 ppm, seed 51: connection V.92, 48000 down / 36000 up, 0 retrains
+call_pcm: 58 checks, 0 failures

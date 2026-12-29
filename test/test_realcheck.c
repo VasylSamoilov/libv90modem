@@ -325,7 +325,7 @@ static void our_cm(void)
     c.level = 3000;
     c.modes = V8_MOD_V34 | V8_MOD_V32 | V8_MOD_V22 | V8_MOD_V21 | ORIG_MODE_V90 | ORIG_MODE_V92;
     orig_init(&o, &c);
-    n = v8_encode(&o.v8.cfg.local, oct, V8_MAX_OCTETS);
+    n = v8_encode_cm(&o.v8.cfg.local, oct, V8_MAX_OCTETS);
     CHECK_EQ_I(v8_decode(oct, n, &m), 0);
     printf("  ours      CM");
     for (k = 0; k < n; k++) printf(" %02x", oct[k]);

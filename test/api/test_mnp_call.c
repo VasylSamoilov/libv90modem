@@ -525,6 +525,20 @@ int main(void)
         c.comp_policy = V90M_COMP_AUTO; c.originator = 1;
         CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
         CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_EINVAL);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(NULL, 1), V90M_EINVAL);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, 3), V90M_EINVAL);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, V90M_MNP_CALL_AFTER), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, V90M_MNP_CALL_OFF), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp5(e, 1), V90M_EINVAL);
+        (void)v90m_ec_tx_bit(e);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, V90M_MNP_CALL_AFTER), V90M_ESTATE);
+        c.detect = 0;
+        CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, V90M_MNP_CALL_DIRECT), V90M_ESTATE);
+        c.detect = 1; c.originator = 0;
+        CHECK_EQ_I(v90m_ec_reset(e, &c), V90M_OK);
+        CHECK_EQ_I(v90m_ec_set_mnp_call(e, V90M_MNP_CALL_DIRECT), V90M_EINVAL);
         v90m_ec_destroy(e);
     }
     m5_call(2, 1, 1, 0);

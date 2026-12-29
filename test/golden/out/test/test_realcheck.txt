@@ -4,7 +4,7 @@ V.8 CM (V.8 6, 7.3)
   usr7      CM c1 65 13 10 27 0d: modes 0x001a, pcm 1, protocol -1, access 0; ours from it c1 65 13 10 27 0d
   x2r2      CM c1 65 13 10 27 0d: modes 0x001a, pcm 1, protocol -1, access 0; ours from it c1 65 13 10 27 0d
   v34a      CM c1 45 13 94 2a: modes 0x141a, pcm -1, protocol 1, access -1; ours from it c1 45 13 94 2a
-  ours      CM c1 65 13 90 2a 27 0d
+  ours      CM c1 65 13 90 2a 0d 27
 Phase 2: INFO0a / INFO0c (Table 14/V.34, 16/V.92), INFO1a (10/V.90, 18/V.92), INFO1c (15/V.34)
   cxa       INFO0a: rates all 1, V.92 1; ours from it the same bits
   usr7      INFO0a: rates all 1, V.92 1; ours from it the same bits

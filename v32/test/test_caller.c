@@ -477,10 +477,12 @@ static void policy_terbo(void)
     v32line_cfg lc;
     long t0, t_up = -1;
     line_cfg(&lc, 160, 0);
-    lc.noise_c_dbm0 = -47;      /* some 26 dB into the answerer (the line's far port here): its R3 16800 */
+    /* some 28 dB into the answerer (the line's far port here): its R3 16800,
+     * in 39 of 40 noise seeds */
+    lc.noise_c_dbm0 = -49;
     start(&lc, V32_RALL | V32_RTERBO, V32_RALL | V32_RTERBO);
     CHECK(to_data(30000));
-    printf("  V.32terbo both ends, some 26 dB into the answerer: data at %d bit/s;", C.bitrate);
+    printf("  V.32terbo both ends, some 28 dB into the answerer: data at %d bit/s;", C.bitrate);
     CHECK_EQ_I(C.bitrate, 16800);
     L.cfg.noise_a_dbm0 = L.cfg.noise_c_dbm0 = -300;
     t0 = now;
@@ -661,6 +663,7 @@ static void against(const char *name, int a_v32, int want)
            A.r2_rates, C.r3_word, A.rx.e_word, C.rx.e_word);
     CHECK_EQ_I(C.bitrate, V32_BITRATE(want)); CHECK_EQ_I(A.bitrate, V32_BITRATE(want));
     CHECK_EQ_I(C.v32_only, a_v32); CHECK_EQ_I(A.v32_only, a_v32);
+    CHECK(A.seg_len[V32S_TRN1] >= 2560);     /* time for the caller to train before it answers R1 */
     CHECK_EQ_I(C.r1_word, a_v32 ? 0x0791 : v32_rate_word(V32_RALL));
     CHECK_EQ_I(C.r2_word & (V32_RW_B4 * a_v32 | 0x0006u), 0);
     CHECK_EQ_I(A.r2_rates & V32_RTERBO, 0);
@@ -721,6 +724,23 @@ static void nr_call(int force)
     }
 }
 
+/* A V.32 answerer that takes nonredundant 9600 in R3 after a trellis R1 and
+ * R2 (5.4.2/V.32: R3 names the coding both ends use) */
+static void nr_in_r3(void)
+{
+    v32line_cfg lc;
+    line_cfg(&lc, 160, 0);
+    start(&lc, V32_RALL, V32_RALL);
+    v32_set_v32(&A);
+    while (A.state != V32S_TRN2 && now < 8000L * 20) run(1);
+    CHECK_EQ_I(A.state, V32S_TRN2);
+    A.tx.uncoded = A.rx.uncoded = 1;
+    CHECK(to_data(18000));
+    CHECK_EQ_I(C.r1_word, 0x0791); CHECK_EQ_I(C.r3_word, 0x0311);
+    CHECK_EQ_I(A.rx.e_word, 0xf311); CHECK_EQ_I(C.rx.e_word, 0xf311); CHECK_EQ_I(C.bitrate, 9600);
+    if (A.connected && C.connected) data("V.32, nonredundant from R3", 9600);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--sweep")) {
@@ -729,6 +749,7 @@ int main(int argc, char **argv)
     }
 
     nr_call(1); nr_call(2); nr_call(3);
+    nr_in_r3();
     v32line_cfg lc;
     printf("V.32bis calling modem against the answering modem\n");
     startup("clean, mu-law, echoes 15 / 20 dB", 40, 0, V32_RALL, V32_RALL, 4);

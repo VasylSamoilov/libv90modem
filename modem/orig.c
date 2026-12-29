@@ -76,10 +76,10 @@ static void start_v22(orig_t *o)
     o->phase = ORIG_V22; o->t = 0;
 }
 
-/* HST offered (orig.h): 2250 Hz ORIG_USB1_MS past tonedet's own 60 ms, in
- * its 10 ms blocks (longer than belltone's 200 ms at most: a Bell
- * answerer's 2225 Hz, which the watch also takes, is told by belltone
- * first) */
+/* A V.22 answerer without an answer tone (orig.h): 2250 Hz for ORIG_USB1_MS
+ * past the 60 ms of tonedet, in its 10 ms blocks. Longer than belltone's
+ * 200 ms at most: a Bell answerer's 2225 Hz, which the watch also takes, is
+ * told by belltone first */
 static int usb1_heard(orig_t *o, int16_t rx)
 {
     (void)tonedet_tick(&o->t2100, rx);
@@ -105,15 +105,14 @@ static void start_v32(orig_t *o)
     if (o->cfg.opts & ORIG_OPT_V32_SLIP) v32_set_slip_repair(&o->e.leg.v32, 1);
 }
 
-/* V.34 (11.2.1.1.1): INFO0c now, the 75 ms of silence after CJ being over */
-static void start_v34(orig_t *o)
+static void v34_cfg(orig_t *o, v34orig_cfg *q)
 {
     v34orig_cfg c;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.law = o->cfg.law;
     c.io_delay = o->cfg.echo_delay;
-    c.max_tx_rate = o->cfg.max_tx_bps; c.max_rx_rate = o->cfg.max_rx_bps;
+    c.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx); c.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
     c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
     /* K56flex agreed: INFO1c carries the client's flag (k56-facts.md "Phase 2") */
     if (o->k56_res == V8R_RES_AGREED) c.k56_off = k56c_info1c_off(o->cfg.law == 2);
@@ -122,8 +121,16 @@ static void start_v34(orig_t *o)
     c.sr_mask = (o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_2400 | P2N_SR_3000 | P2N_SR_3200 : 0;
     c.srch = (o->cfg.opts & ORIG_OPT_ECHO_SEARCH) ? &o->srch : NULL;
     c.noisy_rt = (o->cfg.opts & ORIG_OPT_RETRAIN_CLEAN) != 0;     /* (0.9.0, #30) */
+    *q = c;
+}
+
+/* V.34's Phase 2: p2call_listen in the 75 ms of silence after CJ, then
+ * INFO0c (11.2.1.1.1) from the phase's first tick */
+static void init_v34(orig_t *o)
+{
+    v34orig_cfg c;
+    v34_cfg(o, &c);
     v34orig_init(&o->e.v34, &c);
-    o->phase = ORIG_V34; o->t = 0;
 }
 
 /* K56flex (modem/k56c.h): V.34's Phase 2 has ended with the server's flagged
@@ -134,7 +141,7 @@ static void start_k56(orig_t *o)
     k56c_cfg c;
     const p2call_t *p = &o->e.v34.p2;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.alaw = k56c_info1a_alaw(p->info1a.freq_off);
     c.opts = o->cfg.opts;
     c.version = o->k56_ver;
@@ -149,12 +156,11 @@ static void start_k56(orig_t *o)
     o->phase = ORIG_K56; o->t = 0;
 }
 
-/* V.90 (9.2.2.1.1): INFO0a now, the 75 ms of silence after CJ being over */
-static void start_v90(orig_t *o)
+static void v90_cfg(orig_t *o, v90a_cfg *q)
 {
     v90a_cfg c;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.law = o->cfg.law;
     c.echo_delay = o->cfg.echo_delay;  /* (-1: measured in Phase 3) */
     c.max_tx_bps = o->cfg.max_tx_bps; c.max_rx_bps = o->cfg.max_rx_bps;
@@ -164,8 +170,96 @@ static void start_v90(orig_t *o)
     c.sr_mask = (o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_3000 | P2N_SR_3200 : 0;
     c.slip_watch = (o->cfg.opts & ORIG_OPT_V90_SLIP) != 0;
     c.click_reneg = (o->cfg.opts & ORIG_OPT_CLICK_RENEG) != 0;
-    c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user;
+    if (o->cfg.copy) { c.getbit = o->cfg.host_getbit; c.putbit = o->cfg.host_putbit; c.user = o->cfg.host_user; }
+    else { c.getbit = o->cfg.getbit; c.putbit = o->cfg.putbit; c.user = o->cfg.user; }
+    c.copy = o->cfg.copy;
+    c.v34 = (o->cfg.modes & V8_MOD_V34) != 0;
+    *q = c;
+}
+
+/* V.90's Phase 2: p2call_listen in the 75 ms of silence after CJ, then
+ * INFO0a (9.2.2.1.1) from the phase's first tick */
+static void init_v90(orig_t *o)
+{
+    v90a_cfg c;
+    v90_cfg(o, &c);
     v90a_init(&o->e.v90, &c);
+}
+
+/* Phase 2 of V.90 without a listening time before it */
+void orig_start_v90(orig_t *o)
+{
+    init_v90(o);
+    o->phase = ORIG_V90; o->t = 0;
+}
+
+/* V.8 has chosen V.90 with us as the analogue modem */
+static int v90_analog(const orig_t *o)
+{
+    return v8_pcm_side(o->v8.cfg.local.pcm, o->v8.jm.pcm, 1) == V8_PCM_ANALOG;
+}
+
+/* V.8 has selected V.34 or V.90, and its last 75 ms, silent, have begun: the
+ * receiver is Phase 2's from here on (V.34 11.2.1.1.1, V.90 9.2.2.1.1). The
+ * answerer's INFO0 may begin before they are over on a short line. As V.90's
+ * digital modem the answering engine takes over instead, after them. */
+static void phase2_listen(orig_t *o, v8o_state st, int16_t rx)
+{
+    int v90 = o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90);
+    if (o->v8.result != V8O_RES_OK || (!v90 && !(o->v8.selected == V8_SEL_V34 && (o->cfg.modes & V8_MOD_V34)))) return;
+    if (v90 && !v90_analog(o)) return;
+    if (st == V8O_POST && o->v8.t == 0) {
+        if (v90) init_v90(o); else init_v34(o);
+        return;
+    }
+    if (v90) p2call_listen(&o->e.v90.p2, rx); else p2call_listen(&o->e.v34.p2, rx);
+}
+
+/* V.90's Phase 2 chose V.34 */
+static void start_v34_v90(orig_t *o)
+{
+    v34orig_cfg c;
+    v90a_carry_t k;
+    v90a_carry(&o->e.v90, &k);
+    v34_cfg(o, &c);
+    v34orig_init_v90(&o->e.v34, &c, &o->e.v90.p2);
+    o->e.v34.retrains = k.retrains; o->e.v34.retrains_ours = k.retrains_ours;
+    memset(&o->e.v34v.slip, 0, sizeof o->e.v34v.slip);
+    o->e.v34v.v90 = k; o->e.v34v.data_n = 0;
+    if (o->modulation) o->modulation = ORIG_MOD_V34;    /* it names the engine that the union holds */
+    o->phase = ORIG_V34; o->t = 0;
+}
+
+/* its retrain: Phase 2 of V.90 (9.2.2.1.9). After V34_BACK_MS of data (more
+ * when V.34 was the way out before) V.90 is tried again, unless the digital
+ * modem sent no Sd in an earlier try. Data in V.34 counts the retrains in a
+ * row afresh, as in a call that began in V.34 */
+#define V34_BACK_MS   10000
+#define V34_GOOD_MS   5000      /* the SNR well over the training's for so long */
+#define V34_TRIES     3         /* returns in a row, none with a minute of V.90 data after it: no more */
+#define V34_BLIND     6         /* without that sign the wait is so many times as long */
+#define V34_LOW_BPS   28800     /* ... and V.34 below this rate, on a line that has carried V.90 */
+static int32_t v34_v90_wait(const orig_t *o)
+{
+    int n = o->e.v34v.v90.v34_n;
+    return MS(V34_BACK_MS) << (n < 1 ? 0 : n > 5 ? 4 : n - 1);
+}
+static int v34_v90_left(const orig_t *o) { return o->e.v34v.v90.v34_n <= V34_TRIES; }
+static void back_to_v90(orig_t *o)
+{
+    v90a_cfg c;
+    v90a_carry_t k = o->e.v34v.v90;
+    int again = o->e.v34v.data_n >= v34_v90_wait(o) && v34_v90_left(o);
+    k.retrains = o->e.v34.retrains; k.retrains_ours = o->e.v34.retrains_ours;
+    k.rt_recent = o->e.v34v.data_n > 0 ? 1 : k.rt_recent + 1;
+    if (again) {
+        if (k.v34_only) k.v34_n++;
+        else { k.v34 = 0; k.back = 1; }
+    }
+    if (o->e.v34.connects) k.had_data = 1;
+    v90_cfg(o, &c);
+    v90a_resume(&o->e.v90, &c, &k);
+    if (o->modulation) o->modulation = ORIG_MOD_V90;    /* it names the engine that the union holds */
     o->phase = ORIG_V90; o->t = 0;
 }
 
@@ -179,7 +273,7 @@ static void start_x2(orig_t *o)
     x2c_cfg c;
     const p2call_t *p = &o->e.v34.p2;
     memset(&c, 0, sizeof c);
-    c.level = o->cfg.level;
+    c.level = v34_nominal_level(o->cfg.level);
     c.alaw = o->cfg.law == 2;
     c.opts = o->cfg.opts;
     c.rtd = p->rtd;
@@ -357,7 +451,10 @@ static void bell_on_tone(orig_t *o)
 /* something V.8 can offer (CM): a V.8 modulation mode, or PCM */
 static int v8_offer(const orig_t *o) { return (o->cfg.modes & (0xFFFFu | ORIG_MODE_V90)) != 0; }
 
-/* only Bell offered, and a 2100 Hz answer tone heard: wait for a Bell answerer */
+/* Bell 103 offered and nothing that V.8 or HST could start */
+static int bell_no_v8(const orig_t *o) { return (o->cfg.modes & ORIG_MODE_BELL103) && !(o->cfg.modes & ORIG_MODE_HST) && !v8_offer(o); }
+
+/* only Bell offered, and an answer tone or a carrier heard: wait for a Bell answerer */
 static void start_bell_wait(orig_t *o)
 {
     bell_rx_init(o);
@@ -382,13 +479,14 @@ static void v8_setup(orig_t *o, int k56)
     vc.local.has_prot = 1; vc.local.prot = V8_PROT_LAPM;
     if (k56) vc.local.modes = (uint16_t)(vc.local.modes | V8_MOD_V34);
     if ((cfg->modes & ORIG_MODE_V90) && !k56) {
-        /* V.90 9.1.1: the analogue modem, PCM in CM; V.34 is its upstream */
-        vc.local.has_pcm = 1; vc.local.pcm = V8_PCM_ANALOG;
+        /* V.90 9.1.1: PCM in CM, by default as the analogue modem; V.34 is
+         * its upstream */
+        vc.local.has_pcm = 1; vc.local.pcm = cfg->v90_sides ? cfg->v90_sides : V8_PCM_ANALOG;
         vc.local.modes = (uint16_t)(vc.local.modes | V8_MOD_V34);
         /* V.8 6.3 and 7.3: with the PCM category the PSTN access category
          * "shall also be present": an analogue connection, not cellular
          * (0x0d, as the real V.90 / V.92 callers send it) */
-        vc.local.has_access = 1; vc.local.access = 0;
+        vc.local.has_access = 1; vc.local.access = vc.local.pcm & V8_PCM_DIGITAL ? V8_ACC_DIGITAL : 0;
     }
     /* an x2 client's CM (spec X6): the carrier inverted after each */
     vc.x2_cm = (cfg->modes & ORIG_MODE_X2) != 0 && !k56;
@@ -396,6 +494,14 @@ static void v8_setup(orig_t *o, int k56)
      * K56flex offered (its V.8bis comes first: [OURS]) */
     vc.send_ci = cfg->send_ci && (cfg->modes & (0xFFFFu | ORIG_MODE_V90)) && !o->k56_on;
     v8orig_init(&o->v8, &vc);
+}
+
+int orig_v90_sides(orig_t *o, int sides)
+{
+    if (o->ev.now || !(o->cfg.modes & ORIG_MODE_V90)) return -1;
+    o->cfg.v90_sides = (uint8_t)sides;
+    v8_setup(o, 0);
+    return 0;
 }
 
 void orig_init(orig_t *o, const orig_cfg *cfg)
@@ -411,8 +517,8 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
         v8bisr_init(&o->e.k56r, (int16_t)(cfg->level * 181 / 128), vers, cfg->law == 2);
     }
     if (cfg->modes & BELL_MODES) belltone_init(&o->btone, 0);
-    /* HST offered: a V.22 answerer's unscrambled binary 1 (usb1_heard) */
-    if (cfg->modes & ORIG_MODE_HST) tonedet_init(&o->t2100, ORIG_USB1_DPH);
+    /* a V.22 answerer's unscrambled binary 1 (usb1_heard) */
+    if ((cfg->modes & (ORIG_MODE_HST | V8_MOD_V22)) || bell_no_v8(o)) tonedet_init(&o->t2100, ORIG_USB1_DPH);
     o->phase = ORIG_V8;
     if (cfg->opts & ORIG_OPT_VFC) {
         /* the levels under the configured one as the answerer's (vfc/vfc.h
@@ -429,6 +535,15 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
     }
 }
 
+/* V.8 listens for its answer tone and sends nothing: this goes on while
+ * V.FC's watch decides. An answerer's ANSam may last only 3.3 s, and CM
+ * 1.44 s late would miss it. V.FC alone has nothing for V.8 to find. */
+static int v8_listens(const orig_t *o)
+{
+    if (o->vfc_under != ORIG_V8 || !o->vfc.v8_too || o->v8.state != V8O_LISTEN || o->v8.ci_on) return 0;
+    return !o->k56_on || o->k56_res || o->e.k56r.state == V8R_LISTEN || o->e.k56r.state == V8R_SEG2;
+}
+
 /* V.FC's watch beside the rest (orig.h), under ORIG_VFC_WATCH: beside
  * ORIG_V8, ORIG_LEGACY and ORIG_BELL only (the phases before any
  * modulation starts; the others, data mode among them, pay nothing for
@@ -439,6 +554,9 @@ void orig_init(orig_t *o, const orig_cfg *cfg)
 static int vfc_watch(orig_t *o, int16_t rx, int16_t *tx)
 {
     int16_t y = vfc_call_tick(&o->vfc, rx);
+    /* ANSam heard and V.8 to offer: V.FC is not taken (vfc_call.c), so CM need not wait */
+    if (o->vfc.state == VFCC_WATCH && o->vfc.v8_too && o->vfc_under == ORIG_V8 && o->v8.state == V8O_TE)
+        o->vfc.state = VFCC_NONE;
     if (o->vfc.state == VFCC_800) {
         o->phase = ORIG_VFC; o->t = 0;
         vfc_call_ecd(&o->vfc, &o->e.vfc_ecd);      /* the union is V.FC's from here */
@@ -453,7 +571,7 @@ static int vfc_watch(orig_t *o, int16_t rx, int16_t *tx)
         *tx = 0;
         return 1;
     }
-    if (o->vfc.onset < 0) return 0;     /* no tone yet */
+    if (o->vfc.onset < 0 || v8_listens(o)) return 0;    /* no tone yet, or V.8 still listens */
     *tx = 0;                            /* deciding: the rest waits */
     o->t--;     /* this sample's tick undone: these phases end within 30 s, far from o->t's saturation */
     return 1;
@@ -620,9 +738,59 @@ static int16_t tick_legacy(orig_t *o, int16_t rx)
     return tx;
 }
 
+/* V.32's AC (5.2.2): 600 and 3000 Hz of the same strength and nothing else,
+ * in AC_BLOCKS blocks of 10 ms in a row. V.32bis A.2.1 has the caller answer
+ * it without an answer tone before it */
+#define AC_BLOCKS 15
+static int ac_heard(orig_t *o, int16_t rx)
+{
+    int32_t n = o->ac_n, i;
+    for (i = 0; i < 2; i++) {
+        uint32_t ph = (uint32_t)n * (i ? 0x60000000u : 0x13333333u);     /* 3000 and 600 / 8000 of a turn */
+        o->ac_s[2 * i] += (rx * sintab[((ph >> 22) + SIN_N / 4) & SIN_MASK]) >> 15;
+        o->ac_s[2 * i + 1] += (rx * sintab[(ph >> 22) & SIN_MASK]) >> 15;
+    }
+    o->ac_pw += (int32_t)rx * rx;
+    if (++o->ac_n < TONEDET_BLOCK) return 0;
+    {
+        /* a tone's share of the block's power is 2 |sum|^2 / (N power): each over 15 %, both over 80 % */
+        int64_t l = (int64_t)o->ac_s[0] * o->ac_s[0] + (int64_t)o->ac_s[1] * o->ac_s[1];
+        int64_t h = (int64_t)o->ac_s[2] * o->ac_s[2] + (int64_t)o->ac_s[3] * o->ac_s[3];
+        int64_t np = o->ac_pw * TONEDET_BLOCK;
+        int on = o->ac_pw > (int64_t)TONEDET_BLOCK * 400 && l * 40 > np * 3 && h * 40 > np * 3 && (l + h) * 5 > np * 2;
+        o->ac_run = on ? o->ac_run + 1 : 0;
+    }
+    o->ac_n = 0; o->ac_pw = 0;
+    memset(o->ac_s, 0, sizeof o->ac_s);
+    return o->ac_run >= AC_BLOCKS;
+}
+
+/* a pre-V.8 answerer: listen for which modulation it starts */
+static void start_legacy(orig_t *o)
+{
+    if (o->cfg.modes & V8_MOD_V22) init_v22(o);
+    v21_rx_init(o);
+    if (o->cfg.modes & ORIG_V23_MODES) {
+        /* V.23: the answerer's mark (ours to answer), or ANS for its end */
+        tonedet_init(&o->t2100, (o->cfg.v23_opts & ORIG_V23_OPT_HALF) ? BELL_2100
+                                : (o->cfg.v23_opts & ORIG_V23_OPT_REV) ? V23_390 : V23_1300);
+        o->bell_run = 0;
+    }
+    o->mark_run = 0;
+    if (o->cfg.modes & V8_MOD_V32) {
+        /* Annex A: the V.32bis caller listens for AC from now on;
+         * what it sends goes out once AA is due */
+        start_v32(o);
+        o->aa = 0; o->t_aa = -1; o->ans_rest = -1; o->t_quiet = -1; o->tc = -1;
+        o->at_on = o->at_off = 0;
+    }
+    o->phase = ORIG_LEGACY; o->t = 0;
+}
+
 static int16_t tick_v8(orig_t *o, int16_t rx)
 {
     int16_t tx = 0;
+    v8o_state st8;
     /* K56flex offered: V.8bis as the responding station while V.8 listens
      * for its answer tone (whichever comes first) */
     if (o->k56_on && !o->k56_res) {
@@ -652,37 +820,41 @@ static int16_t tick_v8(orig_t *o, int16_t rx)
             return tx;
         }
     }
-    if (v8orig_tick(&o->v8, rx, &tx) != V8O_DONE) {
+    /* only Bell offered: 2250 Hz without an answer tone is a carrier in the
+     * Bell 103 answer channel (orig.h, 3.) */
+    if (bell_no_v8(o) && o->v8.state == V8O_LISTEN && usb1_heard(o, rx)) {
+        if ((o->cfg.modes & ORIG_MODE_BELL212A) && !o->b212_failed) start_bell_wait(o);
+        else start_b103(o);
+        return tx;
+    }
+    /* V.32bis A.2.1: AC or the unscrambled binary 1 of an answerer that sends
+     * no answer tone */
+    if (!o->k56_on && o->v8.state == V8O_LISTEN
+        && (((o->cfg.modes & V8_MOD_V32) && ac_heard(o, rx))
+            || ((o->cfg.modes & V8_MOD_V22) && !(o->cfg.modes & ORIG_MODE_HST) && usb1_heard(o, rx)))) {
+        start_legacy(o);
+        return tx;
+    }
+    st8 = v8orig_tick(&o->v8, rx, &tx);
+    if (st8 == V8O_POST || st8 == V8O_DONE) phase2_listen(o, st8, rx);
+    if (st8 != V8O_DONE) {
         /* ANSam, but nothing to offer in CM: no V.8 (orig.h, 3.) */
         if (o->v8.state == V8O_TE && !v8_offer(o)) { start_bell_wait(o); tx = 0; }
+        else if (o->v8.state == V8O_TE && (o->cfg.opts & ORIG_OPT_NO_CM)) { start_legacy(o); tx = 0; }
         return tx;
     }
     switch (o->v8.result) {
     case V8O_RES_ANS:
         if (!v8_offer(o)) { start_bell_wait(o); break; }
-        /* a pre-V.8 answerer: listen for which modulation it starts */
-        if (o->cfg.modes & V8_MOD_V22) init_v22(o);
-        v21_rx_init(o);
-        if (o->cfg.modes & ORIG_V23_MODES) {
-            /* V.23: the answerer's mark (ours to answer), or ANS for its end */
-            tonedet_init(&o->t2100, (o->cfg.v23_opts & ORIG_V23_OPT_HALF) ? BELL_2100
-                                    : (o->cfg.v23_opts & ORIG_V23_OPT_REV) ? V23_390 : V23_1300);
-            o->bell_run = 0;
-        }
-        o->mark_run = 0;
-        if (o->cfg.modes & V8_MOD_V32) {
-            /* Annex A: the V.32bis caller listens for AC from now on;
-             * what it sends goes out once AA is due */
-            start_v32(o);
-            o->aa = 0; o->t_aa = -1; o->ans_rest = -1; o->t_quiet = -1; o->tc = -1;
-            o->at_on = o->at_off = 0;
-        }
-        o->phase = ORIG_LEGACY; o->t = 0;
+        start_legacy(o);
         break;
     case V8O_RES_OK:
         o->used_v8 = 1;
-        if (o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90)) start_v90(o);
-        else if (o->v8.selected == 1 && (o->cfg.modes & V8_MOD_V34)) start_v34(o);
+        if (o->v8.selected == V8_SEL_V90 && (o->cfg.modes & ORIG_MODE_V90)) {
+            if (v90_analog(o)) { o->phase = ORIG_V90; o->t = 0; }
+            else o->as_digital = 1;
+        }
+        else if (o->v8.selected == V8_SEL_V34 && (o->cfg.modes & V8_MOD_V34)) { o->phase = ORIG_V34; o->t = 0; }
         else if (o->v8.selected == 3 && (o->cfg.modes & V8_MOD_V32)) {
             start_v32(o);
             o->aa = 1;
@@ -743,6 +915,24 @@ static int16_t tick_v32(orig_t *o, int16_t rx)
     return tx;
 }
 
+/* V.34 for want of a PCM rate, trained while the line was bad: its receiver
+ * has learned the noise, and does not reach the line's rate when the noise is
+ * gone. Once the SNR is 3 dB (a bit per symbol) over what the training ended
+ * with, for V34_GOOD_MS and after v34_v90_wait, our retrain trains anew.
+ * What was learned can also hide the better line for good: then after
+ * V34_BLIND times that wait, when V.34 is slow for a line that carried V.90 */
+static void v34_v90_watch(orig_t *o)
+{
+    int32_t n = ++o->e.v34v.data_n;
+    if (n == 1) { o->e.v34v.snr0 = orig_mp_snr_db10(o); o->e.v34v.good_n = 0; }
+    else if (n % MS(100) == 0 && o->e.v34v.v90.v34 && v34_v90_left(o)) {
+        int32_t wait = v34_v90_wait(o);
+        if (orig_snr_db10(o) < o->e.v34v.snr0 + 30) o->e.v34v.good_n = 0; else o->e.v34v.good_n += MS(100);
+        if ((o->e.v34v.good_n >= MS(V34_GOOD_MS) && n >= wait)
+            || (o->e.v34v.v90.pcm_data && v34orig_rx_rate(&o->e.v34) < V34_LOW_BPS && n >= wait * V34_BLIND)) (void)v34orig_retrain(&o->e.v34);
+    }
+}
+
 static int16_t tick_v34(orig_t *o, int16_t rx)
 {
     int16_t tx = v34orig_tick_slip(&o->e.v34, rx, (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL);
@@ -761,12 +951,28 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
         start_x2(o);
         return tx;
     }
-    if (o->e.v34.retrains != o->rt_seen)
+    if (o->e.v34.retrains != o->rt_seen) {
         /* ours: v34dx's in data mode or Phases 3 and 4 (its why), else
          * Phase 2's own or a first S that never came */
         ev_retrains(o, o->e.v34.retrains, o->e.v34.retrains_ours,
                     o->e.v34.state != V34O_TRAINING && o->e.v34.dx.state == DX_RETRAIN ? o->e.v34.dx.retrain_ours : WHY_OURS);
+        if (o->e.v34.state == V34O_RETRAIN) {       /* it begins (modem/v34loop.h) */
+            if (v34loop_retrain(&o->loop, o->ev.now, &o->e.v34.dx)) { fail(o, o->connected ? ORIG_END_RETRAIN : ORIG_END_NO_CARRIER); return 0; }
+            o->e.v34.cfg.max_tx_rate = v34loop_cap(o->e.v34.cfg.max_tx_rate, o->loop.tx);
+            o->e.v34.cfg.max_rx_rate = v34loop_cap(o->e.v34.cfg.max_rx_rate, o->loop.rx);
+        }
+    }
+    /* data has moved for a minute since the ceilings went down: one rate more */
+    if ((o->loop.rx | o->loop.tx) && v34loop_up(&o->loop, o->ev.now, o->e.v34.state == V34O_DATA)) {
+        o->e.v34.cfg.max_tx_rate = v34loop_cap(o->cfg.max_tx_bps, o->loop.tx);
+        o->e.v34.cfg.max_rx_rate = v34loop_cap(o->cfg.max_rx_bps, o->loop.rx);
+        v34dx_set_ceilings(&o->e.v34.dx, o->e.v34.cfg.max_rx_rate, o->e.v34.cfg.max_tx_rate);
+    }
     if (o->e.v34.state == V34O_ENDED) { fail(o, v34_end(o)); tx = 0; return tx; }   /* carrier loss included */
+    if (o->e.v34.from_v90) {
+        if (o->e.v34.state == V34O_DATA) v34_v90_watch(o);
+        else if (o->e.v34.state == V34O_RETRAIN) { back_to_v90(o); return 0; }
+    }
     if (o->e.v34.state == V34O_DATA) {
         /* also after a rate renegotiation or a retrain */
         o->connected = 1; o->modulation = ORIG_MOD_V34;
@@ -777,9 +983,12 @@ static int16_t tick_v34(orig_t *o, int16_t rx)
 
 static int16_t tick_v90(orig_t *o, int16_t rx)
 {
-    int16_t tx = v90a_tick(&o->e.v90, rx);
+    int16_t tx;
+    if (o->oct) { v90a_octet(&o->e.v90, (uint8_t)(o->oct - 1)); o->oct = 0; }
+    tx = v90a_tick(&o->e.v90, rx);
     if (o->e.v90.retrains != o->rt_seen) ev_retrains(o, o->e.v90.retrains, o->e.v90.retrains_ours, o->e.v90.rt_why);
     if (o->e.v90.state == V90A_ENDED) { fail(o, v90_end(o)); tx = 0; return tx; }
+    if (o->e.v90.state == V90A_V34) { start_v34_v90(o); return tx; }
     if (o->e.v90.state == V90A_DATA) {
         /* bitrate: what we send (V.34 or PCM upstream), rx_bitrate: the PCM downstream */
         o->connected = 1; o->modulation = o->e.v90.pcm ? ORIG_MOD_V92 : ORIG_MOD_V90;

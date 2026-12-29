@@ -30,7 +30,6 @@ void v34ans_init(v34ans_t *a, const v34ans_cfg *cfg)
 
 void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
 {
-    int32_t delay;
     memset(dx, 0, sizeof *dx);
     dx->answer = 1;
     dx->sym_rate = p2->sym_rate;
@@ -45,12 +44,10 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
     dx->rtd_has_io = cfg->io_delay < 0;
     dx->md_len = p2->md_len;
     /* 11.3.1.2.1: S begins 70 ms after INFO1a ended. p2ans stops 80 samples
-     * after that end; the first symbol is on the line one pulse delay after
-     * the tick that takes it, and begins half a symbol before its centre. */
-    delay = v34sr_samples(p2->sym_rate, V34MOD_SPAN) + (p2->tx_preemph ? V34MOD_NPRE / 2 : 0);
-    dx->lead = 560 - 80 - delay + v34sr_samples(p2->sym_rate, 1) / 2 + 32;     /* (+ 4 ms: the carrier of INFO1a
-                                                                                  and the first S pulse both ramp) */
-    dx->peer_1664 = p2->info0c.c1664;
+     * after that end. (+ 4 ms: the carrier of INFO1a and the first S pulse
+     * both ramp) */
+    dx->lead = 560 - 80 - v34mod_lead(p2->sym_rate, p2->tx_preemph) + 32;
+    dx->peer_1664 = p2->info0c.c1664; dx->far_cme = p2->info0c.cme;
     dx->max_rx_rate = cfg->max_rx_rate;
     dx->precode = cfg->precode;
     /* with tx_cap, no more than the caller's own INFO1c projects for this

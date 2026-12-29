@@ -13,6 +13,9 @@ fwd_from_ours, code 5, +0 Hz +0 ppm: data mode reached; 0 errors
 fwd_from_ours, code 6, +0 Hz +0 ppm: data mode reached; 0 errors
   hstcall's receiver reaches data: pass
   no bit in error: pass
+fwd_from_ours, code 7, +0 Hz +0 ppm: data mode reached; 0 errors
+  hstcall's receiver reaches data: pass
+  no bit in error: pass
 fwd_from_ours, code 6, +7 Hz +100 ppm: data mode reached; 0 errors
   hstcall's receiver reaches data: pass
   no bit in error: pass
@@ -34,4 +37,4 @@ fwd_to_ours, V.17, BinModem's shape, code 5: data mode reached; 0 errors
 fwd_to_ours, V.17, BinModem's shape, code 6: data mode reached; 0 errors
   our hst_frx reaches data: pass
   no bit in error: pass
-test_hstcall: 24 checks, 0 failures
+test_hstcall: 26 checks, 0 failures

@@ -170,4 +170,12 @@ lasting_drop 300: 15 dB down from 2 s on, 24 lines
   the lock held, at most 40 wrong bits: pass
 lasting_drop 300: 20 dB down from 2 s on, 24 lines
   the lock held, at most 40 wrong bits: pass
-test_hst_back: 131 checks, 0 failures
+train_tone 450: 12 tones of 100 ms, 12 of 40 ms
+  100 ms found once, within it: pass
+  40 ms not found: pass
+  never in random data: pass
+train_tone 300: 12 tones of 100 ms, 12 of 40 ms
+  100 ms found once, within it: pass
+  40 ms not found: pass
+  never in random data: pass
+test_hst_back: 137 checks, 0 failures

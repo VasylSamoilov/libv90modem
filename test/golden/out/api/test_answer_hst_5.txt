@@ -47,7 +47,7 @@ rev_back300: the same, the back channel at 300
 rev_many: both ends behind, 20 reversals
   20 reversals (the caller's 20) within 120 s; the caller's trainings 13, the long one first 1, short after 1
   the caller's trainings: long the first time, short after: pass
-  then: reversals 25 (the caller's 25); data 10339 octets to the caller, 15296 to us, 0 wrong
+  then: reversals 26 (the caller's 26); data 7695 octets to the caller, 19264 to us, 0 wrong
   then the data delivered, intact; both ends count the same: pass
   data never stopped after the post-agreement retrain: pass
 rev_lost: the caller never trains after our LNA
@@ -81,7 +81,7 @@ rev_ours_pending: our 0x1R out, then v90m_retrain before its LNA
   the reversals counted alike at both ends: pass
   the data both ways, intact; the call up: pass
 rev_ping: a 70-octet ping every 2500 ms for 120 s, our reply when it is in
-  answered 48 of 48; round trip mean 2362 ms, max 6260 ms (2460 ms from 20 s on); reversals 3; 0 wrong
+  answered 48 of 48; round trip mean 2432 ms, max 7940 ms (2440 ms from 20 s on); reversals 3; 0 wrong
   every ping answered, none wrong: pass
   round trip under 3 s on the mean; from 20 s on, under 3 s each: pass
   fewer than 15 reversals in 2 min: pass
@@ -93,7 +93,7 @@ up: our switch by marks to 9600 as holder; then holding back, 10 s good: our 0x3
   our 0x35 10 s after the receiver came into data, our first LN: pass
   our 0x36 10 s after the switch to 12000 was in: pass
   the receiver switched by marks to 12000, then 14400, untrained; RATES rx 12000, rx 14400: pass
-  retrains 1, reversals 1; LNs ours 2, last 0x36, the caller's last 0x14, violations 0; data 2048 to the caller, 23360 to us, 0 wrong
+  retrains 1, reversals 1; LNs ours 2, last 0x36, the caller's last 0x14, violations 0; data 2048 to the caller, 26944 to us, 0 wrong
   data never stopped after the post-agreement retrain: pass
   no more LNs (14400 is the top); the data both ways intact, ours all in: pass
   restarts: retrains ours 1 (host 0), far 0; renegotiations 0; the last ours
@@ -106,17 +106,17 @@ down: holding back at 14400, 15 frame errors in 10 s: our 0x25
   our next LN 0x36, no sooner than 10 s after the downshift; back at 14400 by marks: pass
   restarts: retrains ours 2 (host 0), far 0; renegotiations 0; the last rx_errors
   restarts: our 0x25 ours for the receiver's errors, the last; none the far end's: pass
-  retrains 2, reversals 1; LNs ours 2, last 0x36, the caller's last 0x16, violations 0; data 2048 to the caller, 36800 to us, 0 wrong
+  retrains 2, reversals 1; LNs ours 2, last 0x36, the caller's last 0x16, violations 0; data 2048 to the caller, 37504 to us, 0 wrong
   the data both ways intact: pass
 retrain_by_2R: holding forward, the caller's 0x25: our short training at 12000
-  our trainings after 12 s: 1, code 5, S3 200; retrains 2
-  one short training at 12000: pass
+  our trainings after 12 s: 1, code 5, S3 3096; retrains 2
+  one training at 12000: pass
   a retrain: DATA_STOPPED, then DATA_MOVING at tx 12000; retrains 2: pass
   MNP's T401 held through both retrains (running at this one's start): pass
   the caller's receiver in data at 12000: pass
   restarts: retrains ours 1 (host 0), far 1; renegotiations 0; the last far
   restarts: the caller's 0x25 the far end's, the last; ours 1 (after MNP's agreement): pass
-  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x25, violations 0; data 8512 to the caller, 512 to us, 0 wrong
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x25, violations 0; data 8384 to the caller, 512 to us, 0 wrong
   the data both ways intact: pass
 max_up: max_up_bps 9600; the caller's 0x16, then its 0x36
   the caller's 0x16 granted: we hold back at 14400 (RATES rx 14400): pass
@@ -124,20 +124,20 @@ max_up: max_up_bps 9600; the caller's 0x16, then its 0x36
   its training at 9600: our receiver in data there, RATES rx 9600: pass
   the caller's last LN 0x36; violations 1; our LNs 2
   its 0x36: an LNA, a count, our 0x24 again; never above 9600: pass
-  retrains 3, reversals 1; LNs ours 2, last 0x24, the caller's last 0x36, violations 1; data 2048 to the caller, 27008 to us, 0 wrong
+  retrains 3, reversals 1; LNs ours 2, last 0x24, the caller's last 0x36, violations 1; data 2048 to the caller, 26560 to us, 0 wrong
   the data both ways intact: pass
 recovery: the caller expects a training where we switch by marks; 2 x T401: our short training
-  our switch by marks: 6 to 5; then our trainings 1, code 5, S3 200
+  our switch by marks: 6 to 5; then our trainings 1, code 5, S3 3096
   the caller's 0x35: our switch by marks to 12000, no retrain there: pass
   2 x T401 on (within 1 s more), our short training at 12000: pass
   a retrain: DATA_STOPPED, DATA_MOVING; retrains 2; the caller's receiver at 12000: pass
-  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x35, violations 0; data 5632 to the caller, 768 to us, 0 wrong
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x35, violations 0; data 4608 to the caller, 832 to us, 0 wrong
   the data both ways intact, and moving again: pass
 fallback: holding back at 12000, the line at 15 dB SNR: down to 7200, and staying there
-  our LNs 3: 0x25 0x24 0x23; retrains 9
+  our LNs 3: 0x25 0x24 0x23; retrains 8
   in data at 7200, holding back: pass
   no loop: at most HST_RC_FAILS retrains a rate (a Courier carries out each), none and no LN in the last 15 s: pass
-  retrains 10, reversals 1; LNs ours 3, last 0x23, the caller's last 0x15, violations 0; data 2048 to the caller, 11648 to us, 0 wrong
+  retrains 9, reversals 1; LNs ours 3, last 0x23, the caller's last 0x15, violations 0; data 2048 to the caller, 22784 to us, 0 wrong
   the data intact: pass
 courier_lift: as courier_cap with V90M_OPT_HST_ADAPT, no reversal; its 0x36 again at 52 s
   our switches by marks 2: 6 to 4, 4 to 6; the lift's decision 30000..31000 ms after our switch to 9600 (of 1); our highest code in data after the first 6
@@ -154,11 +154,43 @@ courier_level: V90M_OPT_HST_ADAPT at 9600 at most; the caller loses every 10th o
   each carried by our short training (retrains ours, the far end's none): pass
   the data both ways intact: pass
 courier_fall: V90M_OPT_HST_ADAPT; the caller loses every 5th of our LTs above 9600
-  falls 1; a lift after the hold; our LNs 1, the first 0x24; our training at 9600 after it made; retrains ours 3, the far end's 0; LTs lost 7
+  falls 1; a lift after the hold; our LNs 1, the first 0x24; our training at 9600 after it made; retrains ours 3, the far end's 0; LTs lost 6
   retrains 3, reversals 0; LNs ours 1, last 0x24, the caller's last 0x00, violations 0; data 30000 to the caller, 2048 to us, 0 wrong
   20 % sent again at 14400: the ceiling back at 9600, one fall (hst_cap, rate_down, tx_again, 9600), no lift in the hold: pass
   our own 0x24, then our short training at 9600 (RATES tx 9600), counted ours: pass
   the caller's receiver in data at 9600 (where none is lost): pass
   the data both ways intact: pass
-v90m_get_status against the getters: 824 moments, 0 off
-test_answer_hst: 308 checks, 0 failures
+tone_retrain: holding forward, the back channel at 450, the caller's tone above its carrier
+  restarts: retrains ours 1 (host 0), far 1; renegotiations 0; the last far
+  our trainings from the tone on: 1, code 6, TRN 3096; our back lane 450
+  one training at 14400, begun within 100 ms of the tone's 100 ms: pass
+  a retrain, the far end's: DATA_STOPPED, then DATA_MOVING: pass
+  the caller's receiver in data at 14400: pass
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 10432 to the caller, 512 to us, 0 wrong
+  the data both ways intact: pass
+tone_retrain: holding forward, the back channel at 300, the caller's tone above its carrier
+  restarts: retrains ours 1 (host 0), far 1; renegotiations 0; the last far
+  our trainings from the tone on: 1, code 6, TRN 3096; our back lane 300
+  one training at 14400, begun within 100 ms of the tone's 100 ms: pass
+  a retrain, the far end's: DATA_STOPPED, then DATA_MOVING: pass
+  the caller's receiver in data at 14400: pass
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 3904 to the caller, 512 to us, 0 wrong
+  the data both ways intact: pass
+tone_retrain: holding forward, the back channel at 450, the caller's tone below its carrier
+  restarts: retrains ours 1 (host 0), far 1; renegotiations 0; the last far
+  our trainings from the tone on: 1, code 6, TRN 3096; our back lane 450
+  one training at 14400, begun within 100 ms of the tone's 100 ms: pass
+  a retrain, the far end's: DATA_STOPPED, then DATA_MOVING: pass
+  the caller's receiver in data at 14400: pass
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 10368 to the caller, 512 to us, 0 wrong
+  the data both ways intact: pass
+tone_retrain: holding forward, the back channel at 300, the caller's tone below its carrier
+  restarts: retrains ours 1 (host 0), far 1; renegotiations 0; the last far
+  our trainings from the tone on: 1, code 6, TRN 3096; our back lane 300
+  one training at 14400, begun within 100 ms of the tone's 100 ms: pass
+  a retrain, the far end's: DATA_STOPPED, then DATA_MOVING: pass
+  the caller's receiver in data at 14400: pass
+  retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 3968 to the caller, 512 to us, 0 wrong
+  the data both ways intact: pass
+v90m_get_status against the getters: 953 moments, 0 off
+test_answer_hst: 382 checks, 0 failures

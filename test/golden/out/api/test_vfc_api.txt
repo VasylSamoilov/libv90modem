@@ -22,12 +22,12 @@ a V.FC caller's retrains
   retrain 3: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
 a V.FC caller's retrains starting with a full WebTV restart
-  retrain 1: retraining from 0.047 s after its request, moving again at 10.071 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
+  retrain 1: retraining from 0.047 s after its request, moving again at 10.073 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
   retrain 2: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
   retrain 3: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
 a V.FC caller's retrains with overlapping WebTV training at 3200 baud
-  retrain 1: retraining from 0.047 s after its request, moving again at 7.952 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
+  retrain 1: retraining from 0.047 s after its request, moving again at 7.951 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
   retrain 2: retraining from 0.051 s after its request, moving again at 0.151 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
   retrain 3: retraining from 0.051 s after its request, moving again at 0.148 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
@@ -47,7 +47,7 @@ a V.FC caller's retrains with a different C3 at 3200 baud
   retrain 3: retraining from 0.051 s after its request, moving again at 0.151 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
 a V.FC caller's retrains with a different C2 at the original baud rate
-  retrain 1: retraining from 0.047 s after its request, moving again at 10.071 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
+  retrain 1: retraining from 0.047 s after its request, moving again at 10.073 s; V.FC 14400 / 14400, retrains 1, stopped 1 moving 2, the end 0 (none)
   retrain 2: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 2, stopped 2 moving 3, the end 0 (none)
   retrain 3: retraining from 0.047 s after its request, moving again at 0.138 s; V.FC 14400 / 14400, retrains 3, stopped 3 moving 4, the end 0 (none)
   retrain 4: retraining from -0.000 s after its request, moving again at -0.000 s; V.FC 14400 / 14400, retrains 3, stopped 4 moving 4, the end 8 (ANS_ERR_RETRAINS)
@@ -68,8 +68,8 @@ the start-up's diagnosis (v90m_get_vfc_start)
   a late WebTV: data at 14.46 s; switch heard 7936, R 88C5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
     its S at 2539 ms (-24.2 dBm0, our residue -99.8 dBm0), its E 20497 symbols after its switch
     its clock +0 ppm, a Rockwell's 0
-  a stalled WebTV: data at 10.44 s; switch heard 7936, R 88C5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
-    its S at 2539 ms (-24.2 dBm0, our residue -99.8 dBm0), its E 6621 symbols after its switch
+  a stalled WebTV: data at 10.65 s; switch heard 7936, R 88C5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
+    its S at 2539 ms (-24.2 dBm0, our residue -99.8 dBm0), its E 7327 symbols after its switch
     its clock +0 ppm, a Rockwell's 0
   a WebTV: data at 9.15 s; switch heard 7936, R 88C5, ours FFC5 (line 48.1 dB), misses 0, our switch 7936, the mark 1 (C0 the WebTV's 1), last 64 bits 004A004A004A004A
     its S at 2484 ms (-18.2 dBm0, our residue -99.8 dBm0), its E 2497 symbols after its switch
@@ -95,15 +95,15 @@ WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
-WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1108
-WebTV short request at 14400 bit/s, stopped at sample 489, resumed at 1127
+WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
+WebTV short request at 14400 bit/s, stopped at sample 488, resumed at 1126
 WebTV short request at 16800 bit/s, stopped at sample 490, resumed at 1128
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
-WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1108
-WebTV short request at 14400 bit/s, stopped at sample 489, resumed at 1127
+WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
+WebTV short request at 14400 bit/s, stopped at sample 488, resumed at 1126
 WebTV short request at 16800 bit/s, stopped at sample 490, resumed at 1128
 WebTV short request at 16800 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 16800 bit/s, stopped at sample 489, resumed at 1127
@@ -119,20 +119,25 @@ WebTV short request at 16800 bit/s, stopped at sample 490, resumed at 1128
 WebTV short request at 19200 bit/s, stopped at sample 489, resumed at 1127
 WebTV short request at 14400 bit/s, stopped at sample 489, resumed at 1127
 our caller and our answerer, both with V.FC, the answerer forced to it
-  moving at 9.27 s: caller V.FC 28800/28800, answerer V.FC 28800/28800; caller's diag V.FC, data
-  caller's log: valid 1, alternation at 861 ms, other 0; C x 6 4 4 4 11
+  moving at 9.13 s: caller V.FC 28800/28800, answerer V.FC 28800/28800; caller's diag V.FC, data
+  caller's log: valid 1, alternation at 723 ms, other 0; C x 6 4 4 4 11
+  the answerer read 34 octets, the caller 34
+  the answerer gone: the caller ended after 1.00 s, VFCC_ERR_LOST, V.FC, data reached 1
+our caller and our answerer, both with V.FC, the answerer forced to it, nothing else
+  moving at 9.13 s: caller V.FC 28800/28800, answerer V.FC 28800/28800; caller's diag V.FC, data
+  caller's log: valid 1, alternation at 723 ms, other 0; C x 6 4 4 4 11
   the answerer read 34 octets, the caller 34
   the answerer gone: the caller ended after 1.00 s, VFCC_ERR_LOST, V.FC, data reached 1
 an answerer with V.8 and V.FC (ANSam and the ID)
-  our caller with V.8 to offer: moving at 9.77 s, V.34 31200/31200 (V.8 1), the answerer V.34; caller's diag V.34
-  our caller with V.FC alone: moving at 9.27 s, V.FC 28800/28800 (V.8 0), the answerer V.FC
+  our caller with V.8 to offer: moving at 8.40 s, V.34 33600/33600 (V.8 1), the answerer V.34; caller's diag V.34
+  our caller with V.FC alone: moving at 9.13 s, V.FC 28800/28800 (V.8 0), the answerer V.FC
 rate ceilings, our caller to our answerer
-  caller 0 / 19200, answerer 24000 / 0: moving at 9.27 s, V.FC 19200/19200 and 19200/19200
-  caller 26400 / 0, answerer 0 / 21600: moving at 9.27 s, V.FC 21600/21600 and 21600/21600
-  caller 16800 / 16800, answerer 0 / 0: moving at 9.27 s, V.FC 16800/16800 and 16800/16800
-  caller 0 / 0, answerer 1 / 0: moving at 9.27 s, V.FC 14400/14400 and 14400/14400
+  caller 0 / 19200, answerer 24000 / 0: moving at 9.13 s, V.FC 19200/19200 and 19200/19200
+  caller 26400 / 0, answerer 0 / 21600: moving at 9.13 s, V.FC 21600/21600 and 21600/21600
+  caller 16800 / 16800, answerer 0 / 0: moving at 9.13 s, V.FC 16800/16800 and 16800/16800
+  caller 0 / 0, answerer 1 / 0: moving at 9.13 s, V.FC 14400/14400 and 14400/14400
 our caller with V.FC, an answerer without
-  without V.FC: V.34 at 8.39 s; with: V.34 at 9.77 s (+1.38 s), V.8 1
+  without V.FC: V.34 at 8.40 s; with: V.34 at 8.40 s (+0.00 s), V.8 1
   V.FC alone: end 7 (V90M_END_NO_COMMON 7)
 the levels at tx_level 3961
   the answer tone -0.4 dB re tx_level, the ID 11.1 dB under it
@@ -159,4 +164,4 @@ the link supervisor (14400: VFC_SUP_SIGMA is set for its limit)
     shadow: sup_step, give_up (cause 3); SNR 15.2 mean 16.4 margin -0.7, evidence 001
     shadow: sup_dead, give_up (cause 4); SNR -8.5 mean -6.3 margin -23.4, evidence 039
     vfc_lost, give_up (cause 4); SNR -8.5 mean -8.5 margin -25.6, evidence 039
-test_vfc_api: 2144 checks, 0 failures
+test_vfc_api: 2196 checks, 0 failures

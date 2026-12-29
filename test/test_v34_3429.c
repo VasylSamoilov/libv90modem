@@ -28,7 +28,7 @@
 #include "../modem/answer.h"
 #include "../sim/v34peer.h"
 
-#define NCASES 14
+#define NCASES 15
 #define CASE_UNITS     1
 #define CASE_ANS_MU    2
 #define CASE_ANS_A     3
@@ -43,6 +43,7 @@
 #define CASE_HOLES     12
 #define CASE_X2_ORIG   13
 #define CASE_X2_PEER   14
+#define CASE_START     15
 
 /* FNV-1a over 16-bit samples; `after` from the first sample `from` says so */
 typedef struct { uint32_t all, after; int on; } hh_t;
@@ -262,6 +263,27 @@ static void line_real(line34_cfg *lc)
     lc->noise = 15.0; lc->ppm = -100; lc->foff_ca = 1.0; lc->foff_ac = -1.0;
 }
 
+/* ---------------- case 15: the first rate, call after call ---------------- */
+/* a line some 0.6 dB better than 33600 asks for at the caller: the rate is
+ * the same in every call, whatever the noise */
+static void first_rate(void)
+{
+    int s, low = 0;
+    printf("the first rate over 100 calls, mu-law and noise\n");
+    for (s = 0; s < 100; s++) {
+        line34_cfg lc;
+        line_base(&lc, 1);
+        lc.gain = 1; lc.echo_a = lc.echo_c = 0; lc.noise = 14;
+        lc.d_ca = 100 + s % 97; lc.d_ac = 80 + s * 31 % 89;
+        orig_start(&lc, 1, 1, 0, 0, 0);
+        rng_seed(&L.rng, (uint32_t)s * 7919 + 1);
+        CHECK_EQ_I(orig_to_data(20000), 1);
+        if (O.rx_bitrate < 33600 || O.bitrate < 33600) low++;
+    }
+    printf("  under 33600: %d\n", low);
+    CHECK_EQ_I(low, 0);
+}
+
 /* ---------------- case 1: the signal path at 3429 ---------------- */
 static void units(void)
 {
@@ -285,8 +307,8 @@ static void units(void)
     CHECK(fabs((double)m.dph * 49.0 - 12.0 * 4294967296.0) < 49.0);
     /* a 4-point signal leaves at the level */
     CHECK_NEAR(10 * log10(pw / 48000.0 / (3000.0 * 3000.0)), 0.0, 0.3);
-    /* the pulse's delay: 10 symbols, 23.33 samples */
-    CHECK_EQ_I(v34mod_delay_q8(&m), (int32_t)(10LL * 8000 * 256 * 7 / 24000));
+    /* the pulse's delay: V34MOD_SPAN symbols of 7 / 3 samples */
+    CHECK_EQ_I(v34mod_delay_q8(&m), (int32_t)((int64_t)V34MOD_SPAN * 8000 * 256 * 7 / 24000));
     /* the receiver core: 7 / 9 of a sample a T/3 output */
     qamrx_init(&r, 3429, 4, 7);
     CHECK_EQ_I(r.step, (int32_t)(((int64_t)7 << 24) / 9));
@@ -311,8 +333,8 @@ static void units(void)
             y = v34mod_tick(&m);
             if (sdet_tick(&d, y) && ev_at < 0) ev_at = n;
         }
-        /* on the line one pulse delay (23.3 samples) after the tick that took it */
-        k = ev_at - (sbar_at + 23) - SDET_DELAY(&d);
+        /* on the line one pulse delay after the tick that took it */
+        k = ev_at - (sbar_at + V34MOD_SPAN * 7 / 3) - SDET_DELAY(&d);
         printf("  S / S-bar at 3429: found %d samples from where it is on the line\n", k);
         CHECK(ev_at > 0); CHECK(k > -8 && k < 8);
     }
@@ -374,20 +396,20 @@ static void orig_rates(int law)
 }
 
 /* ---------------- case 6: the same calls as before 3429 ---------------- */
-/* 25f6144 (before F19), 14 s of each call: the answerer's (A) and the
+/* 14 s of each call, recorded with V34DX_SNR0_DB10 67: the answerer's (A) and the
  * caller's (C, O) transmit hashes, "after" from the end of the sender's
  * INFO0 state, and the data bits each received */
-#define S1_A_ALL   0x6d15a4e5u
-#define S1_A_AFTER 0x47457d5fu
-#define S1_C_ALL   0x26b62509u
-#define S1_RX_A    175608L
-#define S1_RX_C    176040L
-#define S2_A_ALL   0x66184d4fu
-#define S2_A_AFTER 0xbdb5462fu
-#define S2_O_ALL   0x2b837570u
-#define S2_O_AFTER 0xd957e323u
-#define S2_RX_A    132720L
-#define S2_RX_O    147048L
+#define S1_A_ALL   0xcfbeddafu
+#define S1_A_AFTER 0x97e7ab09u
+#define S1_C_ALL   0xfec0c1eau
+#define S1_RX_A    189930L
+#define S1_RX_C    190554L
+#define S2_A_ALL   0x7d986383u
+#define S2_A_AFTER 0xf916d075u
+#define S2_O_ALL   0x19459756u
+#define S2_O_AFTER 0x836b4f24u
+#define S2_RX_A    144804L
+#define S2_RX_O    159264L
 
 static void s1(int opt_out)
 {
@@ -742,20 +764,20 @@ static void holes(void)
  * client (the client's CM offers V.34 and no PCM, as any V.34 caller's
  * does; x2-facts.md "Phase 1"). From 0.8.2 that INFO0a says 3429 too, and
  * a caller that goes on as V.34 (INFO1c, no marker) gets it by the
- * probing, as without x2. b7b0541 (before), 14 s of line_real's call: the
+ * probing, as without x2. 14 s of line_real's call, recorded with V34DX_SNR0_DB10 67: the
  * answerer's and the caller's transmit hashes, "after" from the end of
  * the sender's INFO0 state, and the data bits each received. S3: our
  * caller against the opt-out with x2 offered; S4: our caller without
  * 3429 against x2 offered */
-#define S3_A_ALL   0x75cee170u
-#define S3_O_ALL   0x3e909ba2u
-#define S3_RX_A    132720L
-#define S3_RX_O    147048L
-#define S4_A_ALL   0x75cee170u
-#define S4_A_AFTER 0xbdb5462fu
-#define S4_O_ALL   0x2b837570u
-#define S4_RX_A    132720L
-#define S4_RX_O    147048L
+#define S3_A_ALL   0xae89479eu
+#define S3_O_ALL   0xe6f96a0cu
+#define S3_RX_A    144804L
+#define S3_RX_O    159264L
+#define S4_A_ALL   0xae89479eu
+#define S4_A_AFTER 0xf916d075u
+#define S4_O_ALL   0x19459756u
+#define S4_RX_A    144804L
+#define S4_RX_O    159264L
 
 static void x2_orig(void)
 {
@@ -859,5 +881,6 @@ int main(int argc, char **argv)
     if (T_CASE(only, CASE_HOLES)) holes();
     if (T_CASE(only, CASE_X2_ORIG)) x2_orig();
     if (T_CASE(only, CASE_X2_PEER)) x2_peer();
+    if (T_CASE(only, CASE_START)) first_rate();
     T_REPORT("test_v34_3429");
 }

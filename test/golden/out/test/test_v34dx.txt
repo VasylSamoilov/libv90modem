@@ -1,20 +1,20 @@
-  data after 3.42 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
+  data after 3.44 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
   clean, answer on the low carrier   3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
-  data after 3.42 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
+  data after 3.44 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
   clean, answer on the high carrier  3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
-  data after 3.48 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
+  data after 3.51 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
   clean, answer on the low carrier   3000 sym/s  A->C 28800 bit/s  115200 bits 0 errors   C->A 28800 bit/s  115200 bits 0 errors
-  data after 3.48 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
+  data after 3.51 s (Phase 3 + 4), SNR at MP: answer 48.1 dB, call 48.1 dB; echo down 57 / 57 dB
   clean, answer on the high carrier  3000 sym/s  A->C 28800 bit/s  115200 bits 0 errors   C->A 28800 bit/s  115200 bits 0 errors
-  data after 3.70 s (Phase 3 + 4), SNR at MP: answer 37.3 dB, call 43.3 dB; echo down 30 / 45 dB
+  data after 3.73 s (Phase 3 + 4), SNR at MP: answer 37.3 dB, call 43.3 dB; echo down 31 / 47 dB
   clean, answer on the low carrier   2400 sym/s  A->C 21600 bit/s   86400 bits 0 errors   C->A 21600 bit/s   86400 bits 0 errors
-  data after 3.70 s (Phase 3 + 4), SNR at MP: answer 39.7 dB, call 45.1 dB; echo down 30 / 45 dB
+  data after 3.75 s (Phase 3 + 4), SNR at MP: answer 39.7 dB, call 43.3 dB; echo down 31 / 47 dB
   clean, answer on the high carrier  2400 sym/s  A->C 21600 bit/s   86400 bits 0 errors   C->A 21600 bit/s   86400 bits 0 errors
-  noise 38 dB below the signal:                                     3200 sym/s  A->C 28800 bit/s  230400 bits 0 errors   C->A 28800 bit/s  230400 bits 0 errors
-  noise 32 dB below the signal:                                     3200 sym/s  A->C 24000 bit/s  192000 bits 0 errors   C->A 24000 bit/s  192000 bits 0 errors
-  noise 26 dB below the signal:                                     3200 sym/s  A->C 16800 bit/s  134400 bits 0 errors   C->A 16800 bit/s  134400 bits 0 errors
-  noise 20 dB below the signal:                                     3200 sym/s  A->C  9600 bit/s   76800 bits 0 errors   C->A  9600 bit/s   76800 bits 0 errors
-  noise 14 dB below the signal:                                     3200 sym/s  A->C  4800 bit/s   38400 bits 0 errors   C->A  4800 bit/s   38400 bits 0 errors
+  noise 38 dB below the signal:                                     3200 sym/s  A->C 31200 bit/s  249600 bits 0 errors   C->A 31200 bit/s  249600 bits 0 errors
+  noise 32 dB below the signal:                                     3200 sym/s  A->C 24000 bit/s  192000 bits 0 errors   C->A 26400 bit/s  211200 bits 0 errors
+  noise 26 dB below the signal:                                     3200 sym/s  A->C 19200 bit/s  153600 bits 0 errors   C->A 19200 bit/s  153600 bits 0 errors
+  noise 20 dB below the signal:                                     3200 sym/s  A->C 12000 bit/s   96000 bits 0 errors   C->A 14400 bit/s  115200 bits 0 errors
+  noise 14 dB below the signal:                                     3200 sym/s  A->C  7200 bit/s   57600 bits 0 errors   C->A  7200 bit/s   57600 bits 0 errors
   16-point TRN / MP / E              3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   32-state trellis                   3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   64-state trellis                   3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
@@ -28,66 +28,71 @@
   E14: low carrier, filter 1, min. constellation, non-linear, 16-pt 3000 sym/s  A->C 28800 bit/s  115200 bits 0 errors   C->A 28800 bit/s  115200 bits 0 errors
   E14: low carrier, filter 1, min. constellation, non-linear, 16-pt 3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   echo delay found: 154 samples (true 160);                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
-  far echo 80 ms late, 16 dB down: echo down 59 dB;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
+  far echo 80 ms late, 16 dB down: echo down 58 dB;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   far echo 300 ms, 20 dB down, nothing near: canceller from 2387 (the echo at 2402), echo down 50 dB, upstream error -138.2 dB;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   far echo 400 ms, 20 dB down, nothing near: canceller from 3187 (the echo at 3202), echo down 50 dB, upstream error -138.2 dB;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   far echo 100 ms, 20 dB down, nothing near: canceller from 795 (the echo at 802), echo down 50 dB, upstream error -138.2 dB;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 31200 bit/s  124800 bits 0 errors
   asymmetric: ceilings 19200 / 26400 3200 sym/s  A->C 19200 bit/s   38400 bits 0 errors   C->A 26400 bit/s   52800 bits 0 errors
-  renegotiation took 372 ms;  begun by the answer modem          3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-  renegotiation took 327 ms;  begun by both at once              3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-  renegotiation took 372 ms;  answer modem, new ceiling 14400    3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 14400 bit/s   43200 bits 0 errors
+  renegotiation took 380 ms;  begun by the answer modem          3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
+  renegotiation took 331 ms;  begun by both at once              3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
+  renegotiation took 380 ms;  answer modem, new ceiling 14400    3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 14400 bit/s   43200 bits 0 errors
   renegotiation begun by the answer modem, counter words:
-    A->C words before 1979, after 3986, lost 6, again 0; breaks 1 (78 bits missing, the mapping frame 78)
-    C->A words before 1950, after 4064, lost 6, again 0; breaks 1 (78 bits missing, the mapping frame 78)
+    A->C words before 1989, after 4002, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 78)
+    C->A words before 1950, after 4085, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 78)
   renegotiation begun by the call modem, counter words:
-    A->C words before 1979, after 4069, lost 6, again 0; breaks 1 (78 bits missing, the mapping frame 78)
-    C->A words before 1950, after 3986, lost 6, again 0; breaks 1 (78 bits missing, the mapping frame 78)
+    A->C words before 1989, after 4085, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 78)
+    C->A words before 1950, after 4002, lost 0, again 0; breaks 0 (0 bits missing, the mapping frame 78)
+  mu-law, renegotiation begun by the answer modem after 500 mapping frames in turn: data missing in 0, wrong in 0
+  mu-law, renegotiation begun by the call modem after 500 mapping frames in turn: data missing in 0, wrong in 0
+  A-law, renegotiation begun by the answer modem after 500 mapping frames in turn: data missing in 0, wrong in 0
+  A-law, renegotiation begun by the call modem after 500 mapping frames in turn: data missing in 0, wrong in 0
   renegotiation with a Type 0 MP: precoder kept 3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
   noise rises to -27 dB in data mode: 1 renegotiation(s) of our own;                                     3200 sym/s  A->C 31200 bit/s  124800 bits 0 errors   C->A 19200 bit/s   76800 bits 0 errors
-  up_after_drop, the answerer hearing: 26400 bit/s, at 26 dB 14400 (drops 1), back at 26400 bit/s 13.4 s after the line recovered; renegotiations 3
-  up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 16800 (drops 1), back at 28800 bit/s 16.7 s after the line recovered; renegotiations 3
-  edge_no_flap: the up-step to 31200 at 38.25 dB; 300 s at 38.75 +- 1 dB: 1 up-step(s), 1 drops, grace 10 s, 31200 bit/s
-  burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 6 drops, 6 up-steps, grace 60 s (most 60), our renegotiations 12 (all 12), state 8
-  caller's renegotiation, line at 28 dB 3200 sym/s  A->C 26400 bit/s   79200 bits 0 errors   C->A 19200 bit/s   57600 bits 0 errors
+  up_after_drop, the answerer hearing: 31200 bit/s, at 26 dB 19200 (drops 1), back at 31200 bit/s 11.6 s after the line recovered; renegotiations 2
+  up_after_drop, the caller hearing: 28800 bit/s, at 26 dB 16800 (drops 1), back at 28800 bit/s 11.6 s after the line recovered; renegotiations 3
+  edge_no_flap: the up-step to 31200 at 34.55 dB; 300 s at 35.05 +- 1 dB: 1 up-step(s), 1 drops, grace 10 s, 31200 bit/s
+  burst_flap: 300 s, a 3 s burst at 20 dB every 12 s (25): 2 drops, 1 up-steps, grace 20 s (most 20), our renegotiations 3 (all 3), state 8
+  swing: 600 s at 30 +- 6 dB, once a minute: 6 drops, 5 up-steps, our renegotiations 17, 14400 bit/s, state 8
+  caller's renegotiation, line at 28 dB 3200 sym/s  A->C 26400 bit/s   79200 bits 0 errors   C->A 24000 bit/s   72000 bits 0 errors
   the line at 20 dB once the renegotiation's MPs are agreed: state 10, error 0, retrain_ours 2
-  retrain, no drop before it: start-up 0 at 28.0 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, no drop before it: start-up 1 at 31.1 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, no drop before it: start-up 2 at 30.7 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, no drop before it: start-up 3 at 30.6 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, after a drop: start-up 0 at 31.0 dB, 21600 bit/s, then 14400; renegotiations 3
-  retrain, after a drop: start-up 1 at 31.1 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, after a drop: start-up 2 at 30.7 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, after a drop: start-up 3 at 30.6 dB, 19200 bit/s, then 19200; renegotiations 0
-  retrain, a clean line: start-up 0 at 31.0 dB, 21600 bit/s, then 21600; renegotiations 0
-  retrain, a clean line: start-up 1 at 31.1 dB, 21600 bit/s, then 21600; renegotiations 0
-  retrain, a clean line: start-up 2 at 30.7 dB, 21600 bit/s, then 21600; renegotiations 0
-  retrain, a clean line: start-up 3 at 30.6 dB, 21600 bit/s, then 21600; renegotiations 0
-  retrain, the line better: start-up 0 at 31.0 dB, 21600 bit/s, then 9600; renegotiations 1
+  retrain, no drop before it: start-up 0 at 28.2 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 1 at 30.8 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 2 at 30.6 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, no drop before it: start-up 3 at 30.4 dB, 21600 bit/s, then 21600; renegotiations 0
+  retrain, after a drop: start-up 0 at 31.2 dB, 24000 bit/s, then 19200; renegotiations 3
+  retrain, after a drop: start-up 1 at 30.8 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, after a drop: start-up 2 at 30.6 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, after a drop: start-up 3 at 30.4 dB, 19200 bit/s, then 19200; renegotiations 0
+  retrain, a clean line: start-up 0 at 31.2 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 1 at 30.8 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 2 at 30.6 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, a clean line: start-up 3 at 30.4 dB, 24000 bit/s, then 24000; renegotiations 0
+  retrain, the line better: start-up 0 at 31.2 dB, 24000 bit/s, then 14400; renegotiations 2
   retrain, the line better: start-up 1 at 40.3 dB, 16800 bit/s, then 31200; renegotiations 2
   retrain, the line better: start-up 2 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
   retrain, the line better: start-up 3 at 39.7 dB, 31200 bit/s, then 31200; renegotiations 0
-  answerer's cleardown, the far tone during it: state 11, error 7 after 228 ms
+  answerer's cleardown, the far tone during it: state 11, error 7 after 229 ms
   caller's cleardown, the far tone during it: state 11, error 7 after 230 ms
   B1 level -6.25%                    3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
   B1 level unchanged                 3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
   B1 level +6.25%                    3429 sym/s  A->C 33600 bit/s   67189 bits 0 errors   C->A 33600 bit/s   67188 bits 0 errors
-  peer B1 level -6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
-  peer B1 level unchanged            3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
-  peer B1 level +6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67268 bits 0 errors
+  peer B1 level -6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67267 bits 0 errors
+  peer B1 level unchanged            3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67267 bits 0 errors
+  peer B1 level +6.25%               3429 sym/s  A->C 28800 bit/s   57590 bits 0 errors   C->A 33600 bit/s   67267 bits 0 errors
   call modem's B1 8 frames of ones         B1 307 of 1248 bits wrong, passed at 10 of 16 frames;  data                               3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
   answer modem's B1 8 frames of ones       B1 321 of 1248 bits wrong, passed at 10 of 16 frames;  data                               3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-  call modem's B1 2 frames of ones         B1 533 of 1248 bits wrong: DX_ERR_B1
-  answer modem's B1 2 frames of ones       B1 541 of 1248 bits wrong: DX_ERR_B1
+  call modem's B1 2 frames of ones         B1 533 of 1248 bits wrong: retrain
+  answer modem's B1 2 frames of ones       B1 541 of 1248 bits wrong: retrain
   call modem's renegotiation B1 8 of ones  B1 307 of 1248 bits wrong, passed at 10 of 16 frames;  data                               3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
-  peer B1 retry                      3429 sym/s  A->C 28800 bit/s   86419 bits 0 errors   C->A 33600 bit/s  100744 bits 0 errors
-  up-step failed                     3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 19200 bit/s   57613 bits 0 errors
-  ... and its retrain                3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 16800 bit/s   50411 bits 0 errors
-  ... and the next                   3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 16800 bit/s   50412 bits 0 errors
+  peer B1 retry                      3429 sym/s  A->C 28800 bit/s   86419 bits 0 errors   C->A 33600 bit/s  100822 bits 0 errors
+  up-step failed                     3429 sym/s  A->C 28800 bit/s   86419 bits 0 errors   C->A 19200 bit/s   57613 bits 0 errors
+  ... and its retrain                3429 sym/s  A->C 28800 bit/s   86419 bits 0 errors   C->A 16800 bit/s   50411 bits 0 errors
+  ... and the next                   3429 sym/s  A->C 28800 bit/s   86352 bits 0 errors   C->A 16800 bit/s   50411 bits 0 errors
   precoding on: our transmitter precodes 1, first coefficient 3000
   precoding off: our transmitter precodes 0, first coefficient 0
-  Tone B in data mode: retrain after 61 ms
-  Tone A 1 dB under its guard tone in data mode: retrain after 70 ms
+  Tone B in data mode: retrain after 64 ms
+  Tone A 1 dB under its guard tone in data mode: retrain after 66 ms
   caller's signal lost in data mode: carrier lost after 2522 ms
   the call modem, Tone A in place of the first S: state 10 after 60 ms
-  as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 28800 bit/s   86400 bits 0 errors
-v34dx: 1434 checks, 0 failures
+  as call modem after V.90 Phase 2   3200 sym/s  A->C 31200 bit/s   93600 bits 0 errors   C->A 31200 bit/s   93600 bits 0 errors
+v34dx: 5566 checks, 0 failures

@@ -357,8 +357,10 @@ static void terbo(double rx_dbm0)
     }
     printf(" V.32terbo, the same with every rate offered\n");
     {
-        static const struct { double snr; int rate; } any[] = {
-            { 44, 19200 }, { 36, 19200 }, { 32, 19200 }, { 28, 16800 }, { 25, 14400 },
+        /* maxerr at 25 dB, near the end of 14400: 1 in 1000 bits. A burst
+         * there is 15 to 60 bits; of 80 noise seeds 16 had one or two */
+        static const struct { double snr; int rate; long maxerr; } any[] = {
+            { 44, 19200, 20 }, { 36, 19200, 20 }, { 32, 19200, 20 }, { 28, 16800, 20 }, { 25, 14400, 115 },
         };
         unsigned i;
         for (i = 0; i < sizeof any / sizeof any[0]; i++) {
@@ -373,7 +375,7 @@ static void terbo(double rx_dbm0)
             x = call(name, &lc, V32_RALL | V32_RTERBO, V32_RALL | V32_RTERBO, SECS);
             CHECK(x.ok);
             CHECK_EQ_I(x.rate, any[i].rate);
-            CHECK(x.ae <= 20); CHECK(x.ce <= 20);
+            CHECK(x.ae <= any[i].maxerr); CHECK(x.ce <= any[i].maxerr);
         }
     }
 }

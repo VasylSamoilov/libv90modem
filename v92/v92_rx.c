@@ -69,6 +69,11 @@ void v92_trn_init(v92_trn_t *t)
 
 void v92_trn_levels(v92_trn_t *t, int levels) { t->levels = (uint8_t)(levels == 4 ? 4 : 2); }
 void v92_trn_hold(v92_trn_t *t, int on) { t->est_off = (uint8_t)(on != 0); }
+void v92_trn_follow(v92_trn_t *t)
+{
+    t->est_off = 0;
+    if (t->nest > 800) t->nest = 800;
+}
 
 int32_t v92_trn_peak(const v92_trn_t *t)
 {

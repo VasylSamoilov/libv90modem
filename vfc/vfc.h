@@ -199,6 +199,7 @@ vfc_pt_t vfc_enc_symbol(vfc_enc_t *e);
 #define VFC_U_RE 385
 #define VFC_U_IM 192
 #define VFC_ONE  2048       /* a training symbol's magnitude, Q11 */
+#define VFC_NCOEF    3      /* complex precoder coefficients */
 #define VFC_MOD_HIST 32     /* symbols kept (>= VFC_PB_TAPS, a power of 2) */
 #define VFC_MOD_LEAD 20     /* samples from the first output to symbol 0's centre */
 
@@ -212,6 +213,10 @@ typedef struct {
     uint8_t  b3200;         /* 3200 baud on 1920 Hz */
     uint8_t  rw;            /* 1: a Rockwell V.FC modem's clock (vfc_mod_rockwell) */
     int16_t  gain;          /* Q12 */
+    uint8_t  coef;          /* 1: h holds coefficients that are not all zero */
+    uint8_t  pre;           /* 1: the symbols are precoded */
+    int16_t  h[VFC_NCOEF][2];   /* the far end's coefficients, Q15: of the symbol three, two and one back */
+    int16_t  x[VFC_NCOEF][2];   /* the symbols sent, in the same order (vfc_mod_push_pt) */
 } vfc_mod_t;
 
 /* the modulator from sample 0, symbol 0's centre at sample VFC_MOD_LEAD;
@@ -230,6 +235,12 @@ void    vfc_mod_3200(vfc_mod_t *m);
 static inline int vfc_mod_want(const vfc_mod_t *m) { return m->khi >= m->nsym; }
 void    vfc_mod_push(vfc_mod_t *m, int re_q11, int im_q11);
 void    vfc_mod_push_q(vfc_mod_t *m, unsigned q);            /* j^q */
+/* The precoder's coefficients: rec, the six records of the far end's message
+ * (vfc_msg_coef); none when they are zero or unreadable. */
+void    vfc_mod_coef(vfc_mod_t *m, const uint32_t *rec);
+/* on 1: the symbols from here on, training or data, are precoded, those
+ * before taken as zero; nothing changes without coefficients. 0: no more. */
+void    vfc_mod_precode(vfc_mod_t *m, int on);
 /* (x + j y) u j^rot, u the rate's unit (VFC_U at 14400) */
 void    vfc_mod_push_pt(vfc_mod_t *m, const vfc_rate_t *rate, vfc_pt_t p, unsigned rot);
 int16_t vfc_mod_out(vfc_mod_t *m);
@@ -350,12 +361,16 @@ int      vfc_rate_e_bps(unsigned e);
  * ones and the header, then each record (the 4-bit tag and the 20-bit
  * value, rec[i] = tag << 20 | value as sent, the first bit high) and the
  * header again, six times. n: records read; bad: a header missing between
- * two (the rest not read). Records zero (12.7): six read, every value 0 */
+ * two (the rest not read). vfc_msgrx_zero: six read, every value 0 */
 typedef struct { uint32_t hsr, acc, rec[VFC_MSG_BLOCKS]; uint8_t state, n, bits, bad; } vfc_msgrx_t;
 void     vfc_msgrx_init(vfc_msgrx_t *m);
 void     vfc_msgrx_bit(vfc_msgrx_t *m, unsigned bit);
 int      vfc_msgrx_done(const vfc_msgrx_t *m);          /* 1: six read, or a header missing */
 int      vfc_msgrx_zero(const vfc_msgrx_t *m);
+/* The precoder coefficients in the six records: h[k] the real and imaginary
+ * part for the symbol 3 - k back, Q15 (vfc/README.md, "The message's
+ * records"). 1: all six are there and in range. */
+int      vfc_msg_coef(const uint32_t *rec, int16_t h[VFC_NCOEF][2]);
 
 /* The differential segment received: q in, the two descrambled data bits
  * out (the first in bit 0). The descrambler runs on the line's own bits, so

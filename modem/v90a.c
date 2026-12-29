@@ -12,11 +12,16 @@ void v90a__end(v90a_t *a, int err)
      * first or a retrain's, and a renegotiation without Ed (9.6.2) are a
      * retrain of ours (v90a_tick). A start-up with its retrains used up ends
      * here, with what failed last; after data the retrain refused ends the
-     * call (V90A_ERR_RETRAINS). No rate that fits: one retrain, then the end */
+     * call (V90A_ERR_RETRAINS). No rate that fits: rate_again says whether a
+     * retrain follows or the end */
     a->rt_check = (a->state == V90A_P3 || a->state == V90A_P4 || a->state == V90A_RENEG)
-                  && err != V90A_ERR_CLEARDOWN && err != V90A_ERR_HANGUP && (err != V90A_ERR_RATE || rate_again(a))
+                  && err != V90A_ERR_CLEARDOWN && err != V90A_ERR_HANGUP && (err != V90A_ERR_RATE || rate_again(a) || v34_next(a))
                   && err != V90A_ERR_RETRAINS && !a->clearing
                   && (a->t_data != CLK_NONE || a->rt_recent < V90A_MAX_RETRAINS);
+    if (a->rt_check && ((err == V90A_ERR_RATE && !rate_again(a)) || a->back)) {
+        a->v34 = 1; a->v34_n++;
+        if (a->back && err == V90A_ERR_SD) a->v34_only = 1;
+    }
     a->state = V90A_ENDED; a->error = err; a->t = 0;
     a->tx_ready = a->rx_ready = 0;
     a->us = U_OFF; a->md_on = 0;
@@ -32,6 +37,7 @@ static void p2_cfg(const v90a_t *a, p2call_cfg *pc)
     pc->max_rate = a->cfg.max_rx_bps;
     pc->v92 = a->cfg.v92;
     pc->sr_mask = a->cfg.sr_mask;
+    pc->v34 = a->cfg.v34 ? 1 + a->v34 : 0;
 }
 
 void v90a_init(v90a_t *a, const v90a_cfg *cfg)
@@ -178,17 +184,47 @@ static void on_decs(v90a_t *a, int nd)
     if (c && a->state != V90A_ENDED) v90a__slip_found(a, m0, n);
 }
 
+/* the host's slip, late samples ago: the receiver moves its symbols, and
+ * decides them from here on */
+static int slip(v90a_t *a, int delta, int32_t late)
+{
+    int r = v90arx_slip(&a->rx, delta, late);
+    if (r == 0 && a->clr == 2) a->clr = -1;
+    return r;
+}
+
+/* UINFO's power is not above the maximum the digital modem announces in
+ * INFO0d, and UINFO is greater than 66 (V.90 Table 10): the configured one, or
+ * the largest even Ucode under the limit (a robbed bit leaves it alone),
+ * 67 when there is none */
+static void uinfo_fit(v90a_t *a)
+{
+    const info0_t *d = &a->p2.info0d;
+    int32_t lim = v90dil_limit(d->max_tx_power);
+    int u = a->cfg.uinfo;
+    if (v90_ucode_linear(d->alaw, (unsigned)u) <= lim) return;
+    for (u &= ~1; u > 67 && v90_ucode_linear(d->alaw, (unsigned)u) > lim; u -= 2) ;
+    if (u < 67) u = 67;
+    a->cfg.uinfo = a->p2.cfg.uinfo = u;
+}
+
 static int16_t tick(v90a_t *a, int16_t rx)
 {
     int32_t y;
     int16_t ref;
     int i, nd;
     a->now++; a->t++;
-    if (a->state == V90A_ENDED) return 0;
+    if (a->state == V90A_ENDED || a->state == V90A_V34) return 0;
     if (a->state == V90A_P2) {
-        int16_t o = p2call_tick(&a->p2, rx);
-        if (a->p2.state == P2L_DONE) { a->info0d = a->p2.info0d; v90a__start_p3(a); }
-        else if (a->p2.state == P2L_FAILED) v90a__end(a, a->t_data != CLK_NONE ? V90A_ERR_RETRAINS : V90A_ERR_PHASE2);
+        int16_t o;
+        if (a->p2.got0d) uinfo_fit(a);
+        o = p2call_tick(&a->p2, rx);
+        if (a->p2.state == P2L_DONE) {
+            a->info0d = a->p2.info0d;
+            if (a->p2.info1a_v90.v90) v90a__start_p3(a);
+            else { a->state = V90A_V34; a->t = 0; }
+        }
+        else if (a->p2.state == P2L_FAILED) v90a__end(a, a->t_data == CLK_NONE ? V90A_ERR_PHASE2 : a->gone && a->p2.error == P2L_ERR_REV ? V90A_ERR_CARRIER : V90A_ERR_RETRAINS);
         /* a retrain's Phase 2 (after data mode: orig's start-up limit is
          * over) has V90A_RT_P2_MS, whatever p2call's own limits do (D5) */
         else if (a->t_data != CLK_NONE && a->t > MS(V90A_RT_P2_MS)) v90a__end(a, V90A_ERR_RETRAINS);
@@ -243,7 +279,7 @@ static int16_t tick(v90a_t *a, int16_t rx)
     /* the host's slip (v90a_slip, 0.9.0): at its sample, in data mode */
     if (a->slip_due && a->now == a->slip_at) {
         a->slip_due = 0;
-        if (a->state == V90A_DATA && a->ds == D_DATA) (void)v90arx_slip(&a->rx, a->slip_d, 0);
+        if (a->state == V90A_DATA && a->ds == D_DATA) slip(a, a->slip_d, 0);
     }
     /* a packet bearer's fill held as a hole of zeros: in data mode only (0.8.0) */
     v90arx_fill_watch(&a->rx, a->state == V90A_DATA && a->ds == D_DATA);
@@ -315,7 +351,7 @@ int16_t v90a_tick(v90a_t *a, int16_t rx)
     if (a->rt_due || (a->state == V90A_ENDED && a->rt_check)) {
         /* the digital modem's Tone B, our receiver's watch, or a Phase 3,
          * 4 or renegotiation of ours that failed */
-        v90a__begin_retrain(a, a->rt_due == 2 ? 0 : a->rt_due ? WHY_RX_ERRORS : WHY_OURS);
+        v90a__begin_retrain(a, a->rt_due == 2 ? 0 : a->rt_due == 3 ? WHY_RX_LOST : a->rt_due ? WHY_RX_ERRORS : WHY_OURS);
         return 0;
     }
     return y;
@@ -324,7 +360,7 @@ int16_t v90a_tick(v90a_t *a, int16_t rx)
 int v90a_slip(v90a_t *a, int delta, int32_t rel)
 {
     if (a->state != V90A_DATA || a->ds != D_DATA || delta == 0) return -1;
-    if (rel <= 0) return v90arx_slip(&a->rx, delta, -rel);
+    if (rel <= 0) return slip(a, delta, -rel);
     if (a->slip_due) return -1;
     /* this tick's now is a->now + 1 (v90a_tick counts first) */
     a->slip_at = a->now + 1 + (uint32_t)rel; a->slip_d = delta; a->slip_due = 1;
@@ -371,6 +407,26 @@ int v90a_retrain(v90a_t *a)
     if ((a->state != V90A_DATA && a->state != V90A_RENEG) || a->clearing || a->rt_recent >= V90A_MAX_RETRAINS) return -1;
     v90a__begin_retrain(a, 1);
     return 0;
+}
+
+void v90a_carry(const v90a_t *a, v90a_carry_t *c)
+{
+    c->info0d = a->info0d;
+    c->retrains = a->retrains; c->retrains_ours = a->retrains_ours; c->renegs = a->renegs;
+    c->rt_recent = a->rt_recent; c->had_data = a->t_data != CLK_NONE; c->v34 = a->v34; c->v34_n = a->v34_n;
+    c->back = 0; c->v34_only = a->v34_only; c->pcm_data = a->pcm_data;
+}
+
+void v90a_resume(v90a_t *a, const v90a_cfg *cfg, const v90a_carry_t *c)
+{
+    v90a_init(a, cfg);
+    a->info0d = c->info0d;
+    a->retrains = c->retrains; a->retrains_ours = c->retrains_ours; a->renegs = c->renegs;
+    a->rt_recent = c->rt_recent; a->v34 = c->v34; a->v34_n = c->v34_n;
+    a->back = (int8_t)c->back; a->v34_only = (int8_t)c->v34_only; a->pcm_data = (int8_t)c->pcm_data;
+    if (c->had_data) a->t_data = 0;
+    a->state = V90A_RETRAIN;
+    if (a->rt_recent > V90A_MAX_RETRAINS + (a->v34 != 0)) { a->state = V90A_P2; v90a__end(a, V90A_ERR_RETRAINS); }
 }
 
 int v90a_renegotiate(v90a_t *a, int max_rx_bps)

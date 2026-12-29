@@ -69,6 +69,7 @@
 #define V90ARX_EST0  1700       /* estimator steps when the equaliser is first computed */
 #define V90ARX_SDLAG 16         /* periods of Sd between the two ends of a phase step */
 #define V90ARX_RECALC 2048      /* symbols between computations of the equaliser */
+#define V90ARX_CMP    128       /* symbols over which new taps are compared with the ones in use */
 #define V90ARX_YF    4          /* fraction bits of the equaliser output (Table 1 units) */
 #define V90ARX_NTRAIN 2000      /* default: TRN1d symbols taken as known (TRN1d is >= 2040) */
 
@@ -128,12 +129,14 @@ typedef struct {
 /* The equaliser's design under way (v90arx.c, dsn_start): one step a symbol */
 typedef struct {
     int      step;              /* 0: none under way */
-    int      a, hs, rs, col;    /* cursor in the window, scales, next Cholesky column */
-    int32_t  hh[V90ARX_NCH];    /* the estimate it is designed from, >> hs */
+    int      a, hs, rs, col;    /* cursor in the window, scales, next Cholesky column; then symbols compared */
+    int      cmp;               /* 1: its taps go in only if they do better than the ones in use */
+    int32_t  hh[V90ARX_NCH];    /* the estimate it is designed from, >> hs; then the feedback taps */
     int32_t  G[V90ARX_NT];      /* R, then its Cholesky factor in place */
     int32_t  z[V90ARX_NF], fs[V90ARX_NF], fn[V90ARX_NF];   /* solutions; fn: the forward taps */
     uint64_t rc[V90ARX_NF];     /* reciprocals of G's diagonal */
-    int64_t  c0[V90ARX_NF], ev[V90ARX_NF];  /* R's first column; what is added along each diagonal */
+    int64_t  c0[V90ARX_NF], ev[V90ARX_NF];  /* R's first column; what is added along each diagonal;
+                                   then c0[0], ev[0]: squared errors of the taps in use, of the new */
     int64_t  bias; uint64_t rb; /* the solution's gain on the symbol, its reciprocal */
 } v90arx_dsn_t;
 
@@ -179,12 +182,15 @@ typedef struct {
     uint64_t ll_rcp;            /* ... / L^2: the estimate's step while the symbols are known */
     int16_t ls[6];              /* UINFO's level by interval on TRN1d (L, or what ls_set found) */
     int64_t ls_num[6], ls_den[6];
+    int64_t ls_ee;              /* the squared error over the same symbols (ls_set) */
     int16_t sb[256];            /* symbol levels (Table 1 units) by m & 255: reference or decided */
     int16_t qb[256];            /* equaliser input by k & 255 (k = n - n0) */
     int32_t h[V90ARX_NCH];      /* channel estimate, Q16, input units per symbol of level L */
     int32_t href[V90ARX_NCH];   /* ... when the equaliser was first computed: the timing reference */
     int32_t nest;               /* estimator steps (saturates) */
-    int64_t res;                /* smoothed squared residual of the estimate, input units^2 */
+    int64_t res;                /* smoothed squared residual of the estimate, input units^2; while Sd is
+                                   awaited, the sum of the squared differences of the line SDLAG
+                                   periods apart (sd_yr's products) */
     int16_t cpk;                /* cursor: the estimate's largest tap */
     /* the host's slip (v90arx_slip; 0.9.0): what is still to do of it */
     int16_t slip_skip;          /* our samples still to leave out (an insertion) */
@@ -214,20 +220,23 @@ typedef struct {
     int32_t kf, kb;             /* normalised steps, recomputed every 64 symbols */
     int     shf, shb;
     int     hold;               /* 1: no adaptation */
+    int32_t refed;              /* what v90arx_refeed adds to the symbol being formed */
     struct v90arx_hunt_s *hs;   /* (#29) the hunt's storage (v90arx_hunt), the owner's */
     uint64_t mse;               /* smoothed e^2, Table 1 units^2 Q8 */
     uint64_t mse_slot[6];       /* ... by data frame interval */
     int64_t gmse;               /* ... of the symbols adapted on (the gate) */
+    int64_t gate_least;         /* its lower limit (v90arx.c) */
     /* timing */
     int32_t tblk;               /* symbols into the timing block */
     int32_t delta;              /* last measured shift, Q16 samples */
     /* constellations: active, and one waiting for its first symbol */
     v90arx_cons_t cons, next; int32_t next_m; int have_next;
     int deaf;                   /* 1: Sd is not looked for (v90arx_deaf) */
-    int clk_set;                /* 1: the clock was given (v90arx_clock) */
+    int clk_set;                /* 1: the clock given by v90arx_clock() is in use, 0: none given, or Sd's replaced it */
     int edge;                   /* 1: the band edge's image in the design (v90arx_edge) */
     int thold;                  /* 1: the timing loop stands (v90arx_timing_hold) */
     int redo;                   /* 1: compute the equaliser at the next symbol adapted on */
+    uint32_t cmp_e;             /* mean squared error of the better taps in the last comparison (as mse); 0: none */
     v90arx_dsn_t dsn;           /* the equaliser's design under way */
     int dsn_ran;                /* 1: a step of it ran in the last v90arx_tick() */
     /* the decisions of the last tick */
@@ -363,7 +372,8 @@ static inline int v90arx_fill_take(v90arx_t *r) { int s = r->fill_seen; r->fill_
  * last V90ARX_SLIP_CHECK of them (the seam out of both lines by then),
  * those not held as fill, the decisions far off their point (over 4
  * sigma of the error adapted on before) are counted: more than one in
- * V90ARX_SLIP_BAD of at least half the window, and the shift was wrong (a report
+ * V90ARX_SLIP_LOOK of at least half the window, and fewer than three
+ * quarters as many when they are made again without the shift, and it was wrong (a report
  * of a slip that did not happen, or not of that size): it is undone by
  * the numbers, the decisions of the hold made again, held as long, not
  * checked again. A shift of a multiple of 6 moves no interval: it cannot
@@ -380,7 +390,8 @@ static inline int v90arx_fill_take(v90arx_t *r) { int s = r->fill_seen; r->fill_
  * not yet confirmed would pass V90ARX_SLIP_MAX samples. */
 #define V90ARX_SLIP_MAX    960      /* samples: two of the host's largest (V90M_LINE_SLIP_MAX) */
 #define V90ARX_SLIP_CHECK  192      /* decisions of the confirmation (32 data frames) */
-#define V90ARX_SLIP_BAD    8        /* ... wrong when more than 1 / this of them are far off */
+#define V90ARX_SLIP_LOOK   32       /* ... compared with those without the shift when more than 1 / this of them are far off */
+#define V90ARX_SLIP_BAD    8        /* ... the slip watch's repair wrong when more than 1 / this of them are */
 #define V90ARX_SLIP_SPAN   (V90ARX_SLIP_LATE + V90ARX_NF + V90ARX_NB + V90ARX_SLIP_CHECK)  /* decisions held: the
                                        seam to the decision point, out of both lines, then the check */
 #define V90ARX_SLIP_LATE   64       /* samples from a slip to the first decision out of step (the
@@ -449,7 +460,7 @@ int  v90arx_slip(v90arx_t *r, int delta, int32_t late);
  * The owner takes each repair (v90arx_slip_found) to put right what it
  * counted on the numbers (the DIL's levels) and to note the decision. */
 #define V90ARX_SW_LOOK     24       /* decisions from a run's first far one to its judgement */
-#define V90ARX_SW_MIN      6        /* ... far ones among them (the first too) for a search */
+#define V90ARX_SW_MIN      3        /* ... far ones among them (the first too) for a search */
 #define V90ARX_KL_DECIDED  INT32_MIN        /* kl[]: the symbol was decided, not known */
 #define V90ARX_KL_UNSEEN   (INT32_MIN + 1)  /* ... no symbol had that number */
 void v90arx_slip_watch(v90arx_t *r, int on);
@@ -496,9 +507,11 @@ void v90arx_rebase(v90arx_t *r);
 
 /* Before Sd: the clock offset as known from elsewhere (1/256 ppm, as
  * v90arx_ppm_q8). A V.92 analogue modem's transmitter runs on this clock
- * from its first symbol. Sd's own measurement (a few hundred symbols, off by
- * up to 1.6 ppm on the test lines) then replaces it only when the two
- * differ by more than 5 ppm; the timing loop goes on from there. */
+ * from its first symbol. Sd's own measurement takes a few hundred symbols and
+ * scatters by some ppm, the more the weaker Sd is against the noise. It
+ * replaces the known offset only when the two differ by more than 5 ppm and
+ * by more than five of its own standard errors; the timing loop goes on from
+ * there. */
 void v90arx_clock(v90arx_t *r, int32_t ppm_q8);
 
 /* While waiting for Sd: stop looking for it (1), or look again from scratch
@@ -530,6 +543,13 @@ void v90arx_hold(v90arx_t *r, int on);
  * when each of them then comes within tol of its known level (Table 1 units,
  * V90ARX_YF fraction bits); else nothing is changed and 0 returned. */
 int v90arx_invert(v90arx_t *r, int32_t m0, int32_t tol, int32_t *y, int max);
+
+/* Another symbol came than the one given as known (v90arx_known_lv_fn) and
+ * fed back: the symbol a symbols before the newest decided one (0: that
+ * one) is fed back at level lev (Table 1 units, V90ARX_YF fraction bits)
+ * from now on. Called from the known function, the symbol asked for is
+ * formed again as well, before it is decided. */
+void v90arx_refeed(v90arx_t *r, int a, int32_t lev);
 
 /* The hunt's storage (v90arx_hunt): the owner's, kept out of v90arx_t
  * (whose fields the equaliser reaches every symbol) */

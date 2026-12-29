@@ -124,7 +124,7 @@ the modem starts at sample 2400 of the recording (0.300 s); times are the record
       p34   9.20 s state  6  line    1918 rms -> after the canceller    1918 rms (-0.0 dB), delay 1205, mu -1, sres_in_s 1
           receiver: mode 2, mse -26.7 dB, gain 339, symbols 29033, timing 0/0, freq 166592, got_cpt 0, tx signal 7
  15.472 s    Phase 3/4 state 7 (error 0)
-      CPt: is_cp 0 drn 16 silence 0 Sr 1 ack 0 alaw 1 rates 0x07ff ld 3 rms_ratio 11622 a1 64 a2 0 b1 0 b2 0 idx 0 0 0 0 0 1 codec_differs 1; upstream SNR 37.7 dB
+      CPt: is_cp 0 drn 16 silence 0 Sr 1 ack 0 alaw 1 rates 0x07ff ld 3 rms_ratio 11622 a1 64 a2 0 b1 0 b2 0 idx 0 0 0 0 0 1 codec_differs 1; upstream SNR 37.0 dB
           constellation 0: 9 points: 21 48 59 67 73 79 82 85 88
           codec constellation 0: 15 39 51 59 66 70 74 78 81
           constellation 1: 9 points: 20 48 59 67 73 79 82 85 88

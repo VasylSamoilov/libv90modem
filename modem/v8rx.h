@@ -19,7 +19,7 @@
 
 typedef struct {
     arx_t   u;
-    uint8_t cur[V8_MAX_OCTETS]; int ncur, in_msg, overflow;
+    uint8_t cur[V8_MAX_OCTETS]; int ncur, in_msg; uint16_t more, more_msg;
     uint8_t msg[V8_MAX_OCTETS]; int nmsg;    /* last completed sequence */
     int     matches;                         /* consecutive identical count */
     int     zeros;

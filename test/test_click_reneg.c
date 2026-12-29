@@ -9,7 +9,7 @@
  * same rates and the receiver hunts the digital modem's Rd to fill its
  * feedback with it (v90arx_hunt):
  *
- *   1. V.90, a click of 100: back by the renegotiation, the rate as it was,
+ *   1. V.90, a click of 200: back by the renegotiation, the rate as it was,
  *      no retrain, the data right after; the same click with it off:
  *      the retrain, as before.
  *   2. V.92, a click of 50 (PCM upstream): the same.
@@ -130,14 +130,14 @@ int main(void)
     vl_t *l = &L;
     click_res r;
 
-    printf("1. V.90, a click of 100 units on one A/D sample in data mode\n");
+    printf("1. V.90, a click of 200 units on one A/D sample in data mode\n");
     CHECK(start(l, 0, 1, 1));
-    r = click(l, 100, MS(20000));
+    r = click(l, 200, MS(20000));
     print_res("on", l, &r);
     check_reneg(l, &r, MS(2000));
     CHECK_EQ_I(l->va.rx.hunt_got != 0, 1);
     CHECK(start(l, 0, 1, 0));
-    r = click(l, 100, MS(20000));
+    r = click(l, 200, MS(20000));
     print_res("off", l, &r);
     CHECK(r.back >= MS(5000));
     CHECK_EQ_I(l->va.retrains, 1);
@@ -158,9 +158,9 @@ int main(void)
      * (AUTO_GRACE) is not taken for another click */
     printf("3. V.90, a second click 2.5 s after the first one's renegotiation\n");
     CHECK(start(l, 0, 2, 1));
-    r = click(l, 100, MS(20000));
+    r = click(l, 200, MS(20000));
     check_reneg(l, &r, MS(2000));
-    r = click(l, 100, MS(20000));
+    r = click(l, 200, MS(20000));
     print_res("second", l, &r);
     CHECK(r.back >= 0);
     CHECK_EQ_I(l->va.state, V90A_DATA);
@@ -175,7 +175,7 @@ int main(void)
     CHECK(start(l, 0, 3, 1));
     {
         int64_t t0 = l->k + MS(10), at = -1, rt = -1;
-        l->cfg.imp_ms = (int)(t0 / 8); l->cfg.imp_amp = 100;
+        l->cfg.imp_ms = (int)(t0 / 8); l->cfg.imp_amp = 200;
         while (l->k < t0 + MS(3000) && l->va.state != V90A_ENDED && rt < 0) {
             tick(l);
             if (at < 0 && l->va.state == V90A_RENEG) { at = l->k; l->va.rx_hunt.f0 = (int16_t)((l->va.rx_hunt.f0 + 1) % 6); }
@@ -232,7 +232,7 @@ int main(void)
     CHECK(start(l, 0, 1, 1));
     {
         int64_t t0 = l->k + MS(10), lk = -1, c2 = -1, rt = -1;
-        l->cfg.imp_ms = (int)(t0 / 8); l->cfg.imp_amp = 100;
+        l->cfg.imp_ms = (int)(t0 / 8); l->cfg.imp_amp = 200;
         while (l->k < t0 + MS(3000) && l->va.state != V90A_ENDED && rt < 0) {
             tick(l);
             if (lk < 0 && l->va.rx.hunt_got) lk = l->k;

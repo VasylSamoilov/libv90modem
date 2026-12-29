@@ -262,8 +262,10 @@ modem to its echo starting back: the driver's buffering, both ways. It is
 
 - `tx_level`: transmit RMS outside the PCM modes, 16-bit units, `>= 0`;
   default 3000 (about -14.4 dBm0 on the scale above). `v90m-replay`'s
-  default is -12 dBm0. In the calling V.92 modem the PCM upstream is sent
-  at this level as well (`DESIGN.md`, 4.2d).
+  default is -12 dBm0. V.34, and the upstream of V.90, V.92, x2 and
+  K56flex, go at 7903 (-6 dBm0) at most, V.22 and V.22bis at 11000,
+  V.32, V.32bis and V.32terbo at 9000. In the calling V.92 modem the
+  PCM upstream is sent at this level as well (`DESIGN.md`, 4.2d).
 - `max_tx_code` (answering, V.90 / V.92): the most downstream power the
   caller may ask for, -0.5 dBm0 less 0.5 dB per step, 1..31; 0 = 23 (-12
   dBm0, the figure `modem/answer.c` gives for the public network rules).

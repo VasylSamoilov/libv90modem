@@ -1,37 +1,37 @@
 the library's caller (V.8, V.92 analogue) against the library's answerer, 10 s of data per line
   line                                    mod data ms   down     up SNR dB   rtd  bits down  fail    bits up  fail
-  2 km,    0 ppm, -75 dBm0               V.92   10901  52000  36000  53.6   184     520026     0     359964     0
-  0 km, +100 ppm, -75 dBm0               V.92   12398  46666  34666  52.9   184     466620     0     346632     0
-  6 km, -100 ppm, -75 dBm0               V.92   10986  46666  34666  51.3   183     466725     0     346684     0
-  4 km,  +50 ppm, -65 dBm0               V.92   10979  40000  34666  46.4   185     399990     0     346684     0
-  2 km,  +30 ppm, 3 dB pad               V.92   11655  48000  36000  51.7   184     479952     0     359964     0
-  2 km,  -30 ppm, 6 dB pad               V.92   10897  45333  36000  50.3   184     453356     0     359964     0
-  2 km,  +30 ppm, robbed bit             V.92   12406  45333  34666  53.4   184     453288     0     346632     0
-  2 km,  +30 ppm, 6 dB pad, robbed bit   V.92   10916  44000  36000  49.4   184     439989     0     359964     0
-  2 km,  -50 ppm, A-law                  V.92   10985  46666  37333  52.5   183     466690     0     373352     0
+  2 km,    0 ppm, -75 dBm0               V.92   12407  52000  34666  54.5   184     520026     0     346632     0
+  0 km, +100 ppm, -75 dBm0               V.92   12399  46666  34666  50.9   184     466620     0     346632     0
+  6 km, -100 ppm, -75 dBm0               V.92   11734  46666  33333  51.7   184     466725     0     333350     0
+  4 km,  +50 ppm, -65 dBm0               V.92   12505  40000  32000  45.2   185     399990     0     319968     0
+  2 km,  +30 ppm, 3 dB pad               V.92   11655  48000  34666  50.7   184     479952     0     346632     0
+  2 km,  -30 ppm, 6 dB pad               V.92   10899  45333  36000  49.0   184     453356     0     359964     0
+  2 km,  +30 ppm, robbed bit             V.92   10898  45333  36000  51.1   184     453322     0     359964     0
+  2 km,  +30 ppm, 6 dB pad, robbed bit   V.92   13160  45333  32000  49.2   184     453322     0     319968     0
+  2 km,  -50 ppm, A-law                  V.92   10987  46666  37333  50.6   183     466690     0     373352     0
 V.90 when V.92 is not on both sides
-  the answerer without V.92              V.90   10064  50666  28800  53.3   184     506692     0     288000     0
-  ours with V.92 off                     V.90   10064  52000  28800  54.0   184     519987     0     288000     0
+  the answerer without V.92              V.90   10068  52000  28800  55.2   184     519987     0     288000     0
+  ours with V.92 off                     V.90   10068  52000  28800  55.9   184     519987     0     288000     0
 reported only: the upstream through the downstream's loop and codec response
-  2 km,    0 ppm, dschan's response up   V.92   12448  52000  34666  54.1   195     520026     0     346632     0
+  2 km,    0 ppm, dschan's response up   V.92   11698  52000  34666  55.5   195     520026     0     346632     0
 ending a call
   ours: caller ended 4 after 1097 ms (end 7), answerer phase 3, cleared 1
   the answerer's: caller ended after 375 ms, end 6
 our echo's delay measured (echo_delay -1), 3 s of data
-  echo 302 ms, 19.5 dB down, nothing near         50666  34666  delay 2412, main tap at 2419 (the line's 2419)    151962   0    104000   0
+  echo 302 ms, 19.5 dB down, nothing near         48000  36000  delay 2412, main tap at 2419 (the line's 2419)    144000   0    108000   0
     ... given as 0                                    0      0  delay    0, main tap at    0 (the line's 2419)         0   0         0   0
-  echo 100 ms, 19.5 dB down, nothing near         49333  34666  delay  796, main tap at  803 (the line's  803)    148000   0    104000   0
+  echo 100 ms, 19.5 dB down, nothing near         50666  34666  delay  796, main tap at  803 (the line's  803)    152000   0    104000   0
     ... given as 0                                    0      0  delay    0, main tap at    0 (the line's  803)         0   0         0   0
-  echo near, round trip 300 ms longer             49333  34666  delay    0, main tap at    3 (the line's    3)    147963   0    104000   0
+  echo near, round trip 300 ms longer             48000  36000  delay    0, main tap at    3 (the line's    3)    144000   0    108000   0
+    ... given (0)                                 48000  36000  delay    0, main tap at    3 (the line's    3)    144000   0    108000   0
+    ... another seed                              49333  32000  delay    0, main tap at    3 (the line's    3)    147963   0     96000   0
     ... given (0)                                 49333  34666  delay    0, main tap at    3 (the line's    3)    148000   0    104000   0
-    ... another seed                              52000  33333  delay    0, main tap at    3 (the line's    3)    155961   0    100000   0
-    ... given (0)                                 52000  34666  delay    0, main tap at    3 (the line's    3)    155961   0    104000   0
-    ... another seed                              50666  34666  delay    0, main tap at    3 (the line's    3)    152000   0    104000   0
-    ... given (0)                                 49333  36000  delay    0, main tap at    3 (the line's    3)    148000   0    108000   0
-    ... another seed                              49333  36000  delay    0, main tap at    3 (the line's    3)    148000   0    108000   0
+    ... another seed                              49333  34666  delay    0, main tap at    3 (the line's    3)    148000   0    104000   0
     ... given (0)                                 49333  34666  delay    0, main tap at    3 (the line's    3)    148000   0    104000   0
-  no echo, round trip 300 ms longer               49333  34666  delay    0, main tap at   63 (the line's    1)    147963   0    104000   0
-    ... another seed                              52000  36000  delay    0, main tap at   62 (the line's    1)    156000   0    108000   0
-    ... another seed                              50666  34666  delay    0, main tap at   31 (the line's    1)    152000   0    104000   0
-    ... another seed                              50666  36000  delay    0, main tap at   47 (the line's    1)    152000   0    108000   0
+    ... another seed                              48000  36000  delay    0, main tap at    3 (the line's    3)    144000   0    108000   0
+    ... given (0)                                 49333  34666  delay    0, main tap at    3 (the line's    3)    147963   0    104000   0
+  no echo, round trip 300 ms longer               48000  36000  delay    0, main tap at   63 (the line's    1)    143964   0    108000   0
+    ... another seed                              48000  36000  delay    0, main tap at   62 (the line's    1)    144000   0    108000   0
+    ... another seed                              48000  36000  delay    0, main tap at   76 (the line's    1)    144000   0    108000   0
+    ... another seed                              48000  34666  delay    0, main tap at   47 (the line's    1)    143964   0    104000   0
 orig_v92: 181 checks, 0 failures

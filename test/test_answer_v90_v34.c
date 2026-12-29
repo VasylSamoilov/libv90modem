@@ -223,6 +223,27 @@ int main(void)
     CHECK_EQ_I(C.connects, 3);
     data_ok("after the caller's retrain");
 
+    /* the caller retrains after a tenth of a second of data each time: the rates go down to the
+     * lowest, then the call ends (modem/v34loop.h); 6 retrains, 5 s of data between, do not end it */
+    {
+        int i, k;
+        for (k = 0; k < 2; k++) {
+            start(ALL, 0, 0, 0, 0, 0, 0);
+            CHECK_EQ_I(to_data(25000), 1);
+            for (i = 0; i < (k ? 6 : 20); i++) {
+                run(k ? 40000 : 800);
+                CHECK_EQ_I(v34dx_retrain(&C.dx), 0);
+                run(8000);
+                if (!to_data(15000)) break;
+            }
+            printf("  a retrain after every %d ms of data: %d retrains, end %d\n", k ? 5000 : 100, A.retrains, answer_end(&A));
+            if (k) { CHECK_EQ_I(i, 6); CHECK_EQ_I(A.connected, 1); }
+            else { CHECK(A.retrains >= 3 && A.retrains <= 17); CHECK_EQ_I(answer_end(&A), ANS_END_RETRAIN_FAILED); }
+        }
+        start(ALL, 0, 0, 0, 0, 0, 0);
+        CHECK_EQ_I(to_data(25000), 1);
+    }
+
     /* our cleardown */
     CHECK_EQ_I(answer_cleardown(&A), 0);
     for (t = 0; t < 2000 && A.phase != ANS_FAILED; t += 10) run(80);

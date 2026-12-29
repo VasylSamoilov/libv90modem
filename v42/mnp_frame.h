@@ -171,20 +171,22 @@ int mnp_lr_build(uint8_t *out, int max, const mnp_lr_t *lr);
  * parameter 8 (3 to 8) are dropped. A single one-byte parameter 9
  * offers class 5 in bit 0. */
 int mnp_lr_parse(const uint8_t *f, int len, mnp_lr_t *lr);
-/* USR's 0xC0 (`LR and 0xC0`): flags bit 0 HST, bit 3 the 300 bit/s back
- * channel; rates bit n for 2400n bit/s, n = 2..7. We never agree 16800
- * (code 7): MNP_C0_RATES masks it out. */
+/* The HST parameter 0xC0 (`LR and 0xC0`): flags bit 0 HST, bit 1 rate
+ * changes during the call, bit 2 the back channel at 450 bit/s (clear: 300);
+ * rates bit n for 2400n bit/s, n = 2..7 (MNP_C0_RATES) */
 #define MNP_C0_HST     0x01
-#define MNP_C0_BACK300 0x08
-#define MNP_C0_RATES   0x7C
+#define MNP_C0_ONLINE  0x02
+#define MNP_C0_BACK450 0x04
+#define MNP_C0_FLAGS   (MNP_C0_HST | MNP_C0_ONLINE | MNP_C0_BACK450)
+#define MNP_C0_RATES   0xFC
 /* the best rate code of a mask: its highest bit, 7 down to 2; 0 none */
 int mnp_c0_best(unsigned rates);
 
 /* Our reply to their LR (A.7.1.5): the lower framing mode, the lower k,
  * the smaller N401; parameter 8 only if they sent it, as the AND of both
  * maps. 0xC0 only with hst_profile, when both LRs carry it and theirs has
- * bit 0 (spec "HST profile"): flags = the AND of bit 0 and the OR of bit
- * 3 (300 if either asks), rates = ours AND theirs AND MNP_C0_RATES (0:
+ * bit 0 (spec "HST profile"): flags = ours AND theirs in
+ * MNP_C0_FLAGS (450 bit/s back only if both have it), rates = ours AND theirs AND MNP_C0_RATES (0:
  * nothing in common, plain MNP). N401 is never above MNP_MAX_N401.
  * Returns 0, or -1 when the parameters cannot be agreed (framing mode
  * below 2, k or N401 of 0). */

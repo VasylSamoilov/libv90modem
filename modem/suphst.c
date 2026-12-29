@@ -38,9 +38,9 @@ int suphst_level(int level, int full)
     return full ? level : level / 2;
 }
 
-uint8_t suphst_fwd_cap(int full)
+uint8_t suphst_fwd_cap(int full, int r16800)
 {
-    return (uint8_t)(full ? 6 : HST_FWD_MAX_CODE);
+    return (uint8_t)(!full ? HST_FWD_MAX_CODE : r16800 ? 7 : 6);
 }
 
 /* the agreed rate next below r; 0 none (the next above: suphst_code_up) */

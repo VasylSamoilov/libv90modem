@@ -290,8 +290,9 @@ typedef enum {
  * Calling: an answer tone with V.FC's ID under it (heard by 1.44 s after
  * its onset) takes the call to V.FC, our 800 Hz exactly 11,540 samples
  * after the tone's onset; nothing else is sent from the onset until then
- * (CI, CM, AA and V.8bis wait: mixed-mode calls without ID
- * resume normal negotiation 1.44 s later). With V.FC alone and no ID,
+ * (CI, AA and V.8bis wait: a call answered with a plain tone without ID
+ * resumes normal negotiation up to 1.44 s later). ANSam with V.8 on offer
+ * ends the watch, and CM is not delayed. With V.FC alone and no ID,
  * plain 2100 Hz without phase reversals also starts the 800 Hz probe.
  * ANSam or phase reversals without ID give V90M_END_NO_COMMON.
  * Tried against this library's answerer and replayed
@@ -508,8 +509,9 @@ typedef enum {
  * V.23 by what the caller itself starts, after the same 5 s of tone. What
  * needs V.8 is not offered: V.34, V.90, V.92 (and Quick Connect), x2 and
  * K56flex. For a host whose caller sends CM but wants HST (a USR Courier),
- * or that wants no V.8 per port. Needs one of V90M_MOD_V21, V22, V32BIS,
- * BELL103, V23 or HST to be on offer (answering; else V90M_EINVAL: nothing
+ * or that wants no V.8 per port. V.FC's 800 Hz is listened for under the
+ * plain tone as well. Needs one of V90M_MOD_V21, V22, V32BIS, BELL103, V23,
+ * HST or VFC to be on offer (answering; else V90M_EINVAL: nothing
  * could be answered). Without it, from 0.9.0, a V.8 caller (a data call)
  * whose CM shares no mode with ours is listened to for HST's back channel
  * when V90M_MOD_HST is offered and an endpoint linked, and no back channel
@@ -518,7 +520,7 @@ typedef enum {
 #define V90M_OPT_NO_V8          0x8000u
 /* Not a modulation (EXPERIMENTAL, added in 0.9.0): an option bit, in
  * .options only. Answering HST: our forward channel (what we send when we
- * hold it) up to 14400 bit/s, as before 0.9.0. Without it, from 0.9.0, at
+ * hold it) up to 14400 bit/s. Without it, from 0.9.0, at
  * most 9600 from the first rate change on: one a far end asks above it
  * (0x3R by marks) is acknowledged and left at 9600 (from above, a switch by
  * marks to 9600), a retrain (0x2R) above it is at 9600, and our reversal
@@ -699,7 +701,7 @@ typedef enum {
  * end's next 0x3R takes us up. Above 9600, 10 s and 20 LTs sent at 10 %
  * or more: the ceiling back at 9600 (action V90M_ACT_RATE_DOWN, cause
  * V90M_CAUSE_TX_AGAIN), and our own 0x2R at 9600 as holder: our LN, then
- * our short training there (a retrain counted ours; simulation only,
+ * our training there (a retrain counted ours; simulation only,
  * untried on a real modem); not lifted again for 1 min, doubled at each
  * such fall up to 16 min, halved at each window above 9600 under 2 %.
  * Our level too, holding forward, unless V90M_OPT_HST_FULL_LEVEL: from 6
@@ -707,7 +709,7 @@ typedef enum {
  * 20 s and 20 LTs sent with 2 % or more of them resends tries a step (the
  * way the last went, back when that step left more resent, the other way
  * at a bound; a step that did not help doubles the next window, to 320
- * s), carried by our short training at the rate in force (rule
+ * s), carried by our training at the rate in force (rule
  * V90M_RULE_HST_QUIETER or _LOUDER, action V90M_ACT_REPAIR, cause
  * V90M_CAUSE_TX_AGAIN). Calling HST (#66): the same, once a reversal gives
  * us the forward channel. Off by default (docs/api.md "HST's forward
@@ -847,12 +849,11 @@ typedef struct {
                                        0 = the received samples went through G.711, also when
                                        they are handed over as linear values. Calling: unused */
     int            tx_level;        /* transmit RMS outside PCM modes, 16-bit units, 0 ..
-                                       V90M_TX_LEVEL_MAX (else V90M_EINVAL); default 3000. Near
-                                       the top the peaks of V.34-family signals clip: a calling
-                                       V.90 modem's V.34 upstream at 15360 or 16384 goes over
-                                       full scale some tens of samples a call, and whether its
-                                       B1 gets through depends on the upstream rate the answerer
-                                       picks (docs/api.md); 15360 is the level tested to connect */
+                                       V90M_TX_LEVEL_MAX (else V90M_EINVAL); default 3000. From
+                                       Phase 2 on V.34 and the upstream of V.90, V.92, x2 and
+                                       K56flex go at 7903 (-6 dBm0) at most, V.22 and V.22bis
+                                       at 11000, V.32, V.32bis and V.32terbo at 9000, whatever
+                                       is set above it: more would clip their peaks (docs/api.md) */
     int            max_tx_code;     /* answering, V.90 / V.92: the most downstream power the caller
                                        may ask for, -0.5 dBm0 less 0.5 dB per step, 1..31;
                                        0 = 23 (-12 dBm0). Calling: unused (0..31 accepted) */
@@ -936,8 +937,11 @@ v90m_t  *v90m_init(void *mem, size_t len, const v90m_cfg *cfg, int *err);
 int      v90m_reset(v90m_t *m, const v90m_cfg *cfg);
 
 /* Before the first sample, force V.22 or V.32 without bis negotiation.
- * Offer only V90M_MOD_V22 or V90M_MOD_V32BIS respectively. For a dedicated
- * Bell 212A answer tone offer V22 | BELL212A on the answering side.
+ * Offer only V90M_MOD_V22 or V90M_MOD_V32BIS respectively. With
+ * V90M_CONN_BELL212A offer V22 | BELL212A: the answerer sends the Bell answer
+ * tone at once, the caller takes Bell 212A or V.22, whichever tone it hears.
+ * With V90M_CONN_BELL103 offer BELL103: the answerer sends its mark, 2225 Hz,
+ * at once.
  * Returns V90M_OK, V90M_EINVAL for NULL or an incompatible offer,
  * or V90M_ESTATE after start-up. Reset restores normal negotiation. */
 #define V90M_HAS_SET_LEGACY 1
@@ -948,6 +952,30 @@ int      v90m_set_legacy(v90m_t *m, v90m_conn mode);
  * An automatic peer can also select this coding by R1 or R2. */
 #define V90M_HAS_V32_UNCODED 1
 int      v90m_set_v32_uncoded(v90m_t *m);
+
+/* Before the first sample, either role, with V90M_MOD_V90: the sides of V.90
+ * (and V.92) this modem can be, told to the far end in V.8: the analogue modem
+ * (PCM received, V.34 sent), the digital modem (PCM sent, V.34 received; only
+ * on a digital connection), or both. The default is the analogue modem when
+ * calling and the digital modem when answering. The far end must be able to be
+ * the other one; when both ends can be both, the calling modem is the analogue
+ * one (V.90 9.1.1); without a pair the call goes on as if V.90 had not been
+ * offered. As the digital modem, use v90m_process_g711 or
+ * v90m_process_lin_rx: the downstream is codewords.
+ * V90M_EINVAL without V90M_MOD_V90; else errors and reset as v90m_set_legacy. */
+#define V90M_HAS_V90_SIDES 1
+#define V90M_V90_ANALOG  1
+#define V90M_V90_DIGITAL 2
+int      v90m_set_v90_sides(v90m_t *m, int sides);
+
+/* HST's 16800 bit/s (EXPERIMENTAL): on 1 offers it, for either direction, 0
+ * (as created) does not. The far end sends at it on a line good enough; we
+ * send at it, holding the forward channel, only with V90M_OPT_HST_FWD_FULL
+ * as well. Its points were not yet tried with a real modem.
+ * V90M_EINVAL without V90M_MOD_HST; else errors and reset as
+ * v90m_set_legacy. */
+#define V90M_HAS_HST_16800 1
+int      v90m_set_hst_16800(v90m_t *m, int on);
 
 /* Answering, before the first sample: what V.34 does when the caller's MP
  * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).
@@ -988,7 +1016,7 @@ int      v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n
 int      v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n);
 
 /* Ask for a retrain. Answering: in data mode of V.92, V.90, V.34, V.32bis,
- * HST (holding the fast channel our short training; holding the back
+ * HST (holding the fast channel our training; holding the back
  * channel our MNP attention 0x2R at the rate in force, the far modem's
  * training answering it) (x2, K56flex: V90M_ESTATE); V.92, V.90 (and
  * V.34 after a V.90 Phase 2): V90M_ESTATE when three have run without a
@@ -1156,6 +1184,17 @@ void     v90m_get_stats(const v90m_t *m, v90m_stats *st);
  * after the end until v90m_reset. Cheap.
  * (v90m_stats keeps its size: a function of its own) */
 int      v90m_get_mp_snr(const v90m_t *m);
+
+/* Calling V.90 and V.92, on v90m_process_g711: 1 when the downstream is read
+ * from the octets themselves. The start-up compares the far end's learning
+ * sequence (the DIL) with the one asked for, octet by octet; equal
+ * throughout, the line between the two modems is digital and changes
+ * nothing, and the receiver's own decisions are not needed. 0: the receiver
+ * decides (an analogue line, a pad, robbed bits, linear samples), and
+ * outside V.90 and V.92, answering, or before the DIL has ended. Goes back
+ * to 0 when the line stops being so (a retrain follows) or on a slip the
+ * host reports (none does). */
+int      v90m_v90_transparent(const v90m_t *m);
 
 /* Start-up diagnostics (added in 0.6.1): how far the call got, what it
  * chose, and why it ended, in either role, in one place; for a log line
@@ -1347,7 +1386,8 @@ typedef enum {
                                only) the far end took too many of our frames badly: they
                                were sent again (HST's forward ceiling and level) */
     V90M_CAUSE_EC_SILENT    /* (appended, 0.9.7) ours: LAPM's polls went unanswered on
-                               a line that was up, and v90m_ec_tick_modem (or
+                               a line that was up, or frames got lost all the time
+                               (LAPM, MNP), and v90m_ec_tick_modem (or
                                v90m_ec_tick on a linked endpoint) asked for a retrain
                                in place of losing the link at N400. In retrain_ours,
                                not in retrain_host */
@@ -1516,9 +1556,8 @@ typedef enum {
                                    (stage V90M_STAGE_RENEG_MP: the caller gone, noise or a
                                    tone in its place) */
     V90M_STOP_B1,               /* the far end's B1 more than one bit in eight wrong, in a
-                                   V.34 start-up's Phase 4 (in a renegotiation that is a
-                                   retrain from 0.7.5 on, answering V.90's start-up from
-                                   0.9.0) */
+                                   V.34 start-up's Phase 4. V.34 and answering V.90 retrain
+                                   there and never report this */
     V90M_STOP_RATE,             /* no data signalling rate in common, or one that cannot be
                                    set up */
     V90M_STOP_CLEARDOWN_FAR,    /* the far modem cleared down */
@@ -1783,8 +1822,8 @@ typedef enum {
     /* V.34's receiver, either role, and V.90's V.34 upstream */
     V90M_RULE_B1_OURS_STEP,     /* our renegotiation's B1 undecodable: a step under it */
     V90M_RULE_B1_FAR_RETRAIN,   /* the far end's renegotiation's (or our up-step's) B1: retrain */
-    V90M_RULE_B1_FAIL,          /* a start-up's B1 undecodable: the call ends (V.34), or the start-up
-                                   is tried again (V.90 / V.92 answering, its V.34 upstream) */
+    V90M_RULE_B1_FAIL,          /* a start-up's B1 undecodable: a retrain, in V.34 one step lower
+                                   (V.90 / V.92 answering: of its V.34 upstream) */
     V90M_RULE_DEAD,             /* nothing received: retrain */
     V90M_RULE_SLOW_FRAMES,      /* the error watch, the frames suspect: the same rates */
     V90M_RULE_RESYNC,           /* the error watch: a renegotiation at the same rates first */
@@ -2107,9 +2146,8 @@ typedef struct {
                                    counts again from the next S) */
     int      drop_bad;          /* the last dropped lock's known_bad; 0 none */
     int      n_rec;             /* the records of its sequence 2's message read, 6 at most */
-    uint32_t rec[6];            /* each tag << 20 | value as sent (the first bit high): a
-                                   Courier's values 0, a WebTV's not (spec 12.7, unsupported
-                                   by us; logged only) */
+    uint32_t rec[6];            /* each tag << 20 | value as sent (the first bit high):
+                                   the precoder coefficients it asks of us, 0 for none */
     /* (0.8.16, appended) the caller's clock (vfc/README.md, "A Rockwell
      * caller's clock"): a Rockwell V.FC modem (D-Modem) runs at 3422.22
      * baud on 1955.56 Hz, 539/540 of a Courier's 3428.57 and 1959.18 */
@@ -2517,8 +2555,9 @@ typedef struct {
     /* MNP (V.42 Annex A), answering: a caller's LR, in start-stop or HDLC,
      * leads to MNP. After an ODP, a valid start-stop LR can still select
      * MNP during detection, before LAPM establishment begins.
-     * Calling (0.9.0): no LR of ours; enable lets v90m_ec_link_hst link the
-     * endpoint for HST through the XID (V90M_MOD_HST) */
+     * Calling: our own LR with v90m_ec_set_mnp_call; enable also lets
+     * v90m_ec_link_hst link the endpoint for HST through the XID
+     * (V90M_MOD_HST) */
     struct {
         int enable;        /* 0..1, default 0: MNP off, the endpoint is 0.6.0's */
         int k;             /* 1..8, default 8 */
@@ -2594,7 +2633,23 @@ size_t      v90m_ec_mem_size(void);
 v90m_ec_t  *v90m_ec_init(void *mem, size_t len, const v90m_ec_cfg *cfg, int *err);
 int         v90m_ec_reset(v90m_ec_t *e, const v90m_ec_cfg *cfg);
 
-/* Permit bidirectional MNP5 only on an ordinary answering MNP link.
+/* Calling: ask for MNP (V.42 Annex A) with a link request of our own.
+ * AFTER does it when the detection phase finds no V.42 in the far end;
+ * DIRECT does it at once and does not look for V.42 (not for an HST
+ * call, which needs the detection phase). With no reply the endpoint goes on
+ * without error control, or ends with V90M_EC_R_NO_EC, as cfg.fallback
+ * says. cfg.mnp's k, n401, opt and framing are what is offered.
+ * After each create/init/reset and before the first bits. EINVAL for NULL,
+ * a bad mode, an answering endpoint or cfg.mnp.enable 0; ESTATE once bits
+ * have gone or without the detection phase (cfg.detect 0). */
+#define V90M_HAS_MNP_CALL 1
+#define V90M_MNP_CALL_OFF    0
+#define V90M_MNP_CALL_AFTER  1
+#define V90M_MNP_CALL_DIRECT 2
+int         v90m_ec_set_mnp_call(v90m_ec_t *e, int mode);
+
+/* Permit bidirectional MNP5 only on an ordinary MNP link: answering, or
+ * calling after v90m_ec_set_mnp_call.
  * Opt in after each create/init/reset and before the first bits, before or
  * after v90m_ec_link_hst (which keeps it). Requires
  * cfg.mnp.enable and comp_policy other than NEVER. EINVAL for NULL,
@@ -2617,9 +2672,10 @@ typedef struct {
 int         v90m_ec_get_link_status(const v90m_ec_t *e, v90m_link_status *status);
 /* Like v90m_ec_tick, with the paired modem available for physical
  * adjustments: V.FC's gain trial, and (0.9.7) a retrain when the far
- * end leaves 3 LAPM polls in a row unanswered with data mode up
- * (V90M_CAUSE_EC_SILENT; at most 2 until a minute of answered data, then
- * lapm.n400 ends the link). Use one tick function per interval. No pointer retained.
+ * end leaves 3 LAPM polls in a row unanswered with data mode up (2 where
+ * it goes on sending good frames), or when more than three quarters of the
+ * time go into sending frames again (V90M_CAUSE_EC_SILENT; at most 2 until
+ * a minute of data without either, then N400 ends the link). Use one tick function per interval. No pointer retained.
  * An existing v90m_ec_link_hst pairing supplies this automatically. */
 int         v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms);
 void        v90m_ec_tick(v90m_ec_t *e, unsigned ms);    /* timers */
@@ -2662,8 +2718,9 @@ int         v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m);
  * set), the caller's 0xC0 flags and rates and 0xF1 (their_), ours (our_),
  * and on the XID path what committed the call: the caller's DM, or its
  * carrier lost (the DM lost). An absent value is -1; on the LR path the
- * 0xF1 values are -1 and trigger V90M_HST_BY_NONE. Flags: bit 0 HST, bit 3
- * the back channel at 300; rates: bit n is 2400n bit/s. */
+ * 0xF1 values are -1 and trigger V90M_HST_BY_NONE. Flags: bit 0 HST, bit 1
+ * rate changes during the call, bit 2 the back channel at 450 bit/s (clear:
+ * 300); rates: bit n is 2400n bit/s. */
 #define V90M_HST_VIA_NONE   0
 #define V90M_HST_VIA_LR     1
 #define V90M_HST_VIA_XID    2

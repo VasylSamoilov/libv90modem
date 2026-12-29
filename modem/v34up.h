@@ -30,6 +30,8 @@
                                    TRN promised (our own louder signal's echo through the
                                    codec): a rate that works must not be given up. */
 #define V34UP_BAD_SYMS   3200   /* for about a second, net of the symbols under the limit (q_slow) */
+#define V34UP_TRN_BLOCKS 16     /* v34up_trn_mean: blocks of 64 symbols in the mean */
+#define V34UP_TRN_READS  4      /* v34up_trn_mse: readings of 64 symbols in the mean, a power of two */
 #define V34UP_MEAN_SYMS  1024   /* the error's mean for rate_down (mse_m): a first-order average
                                    of this many symbols, about 0.6 s of them weighed (0.8.0 F20) */
 #define V34UP_DEAD_MSE   (65536 / 8)    /* -9 dB: nothing is being received */
@@ -54,10 +56,14 @@ static inline int32_t v34up_snr_db10(int32_t mse)
  * V34UP_SNR0_DB10 is the zero, and each 3 dB above it one more bit per
  * symbol. One rule for Phase 4, rate_down and the renegotiation ceilings
  * (ANS-R1); the integer order is the former copies' */
+static inline int v34up_rate_from(int32_t snr_db10, int sym_rate, int32_t zero_db10)
+{
+    int32_t b10 = (snr_db10 - zero_db10) * 10 / 30;     /* bits per symbol x 10 */
+    return (int)(((int64_t)sym_rate * b10) / 10) / 2400;
+}
 static inline int v34up_rate_n(int32_t snr_db10, int sym_rate)
 {
-    int32_t b10 = (snr_db10 - V34UP_SNR0_DB10) * 10 / 30;     /* bits per symbol x 10 */
-    return (int)(((int64_t)sym_rate * b10) / 10) / 2400;
+    return v34up_rate_from(snr_db10, sym_rate, V34UP_SNR0_DB10);
 }
 
 typedef struct {
@@ -71,6 +77,10 @@ typedef struct {
                                    fractional bits; 0: none yet. Kept from one data mode to the
                                    next of the same start-up: a renegotiation's B1 that fails
                                    is judged by the line before it */
+    int64_t      trn_sum;       /* trn_e's block under way, the sum */
+    int32_t      trn_mse[V34UP_TRN_READS];      /* v34up_trn_mse: rx.mse, 8 more fractional bits, each 64 symbols */
+    int32_t      trn_n;         /* symbols of it since the receiver's synchronisation */
+    int32_t      trn_e[V34UP_TRN_BLOCKS];       /* v34up_trn_mean: |e|^2 of 64 symbols, their mean */
     int32_t      q_slow;        /* watch_slow: symbols above mse_limit less those under it, not
                                    below 0 (0.8.0 F20: the watch once began again on any one
                                    symbol under the limit, and a line a dB short of the rate,
@@ -93,6 +103,8 @@ typedef struct {
     int32_t      hit_ns[2];     /* ... and their symbols (rx.nsym) */
     uint8_t      hit_kept;      /* keeps there are, 0 to 2 */
     uint8_t      hit_run;       /* symbols held in this hit; V34UP_HIT_SYMS: let go */
+    uint8_t      s_hold;        /* S heard, the frames from before it still in the decoder */
+    uint8_t      s_syms;        /* ... symbols since the decoder's newest input, up to 144 */
     v34_params_t par;
     int          rx_ready;      /* B1 passed: what is decoded is data */
     v34_rx_t     vrx;
@@ -141,6 +153,38 @@ static inline int32_t v34up_mse_mean(const v34up_t *u)
     return u->mse_m <= 0 ? u->rx.mse : (int32_t)(u->mse_m >> 8);
 }
 
+/* The error of the 4 or 16 point signal the first rate is chosen from: the
+ * mean over the last V34UP_TRN_READS * 64 symbols. One reading of rx.mse, a mean
+ * over 64 symbols, varies by about 0.5 dB from call to call. */
+static inline int32_t v34up_trn_mse(const v34up_t *u)
+{
+    int64_t s = 0;
+    int i, n = u->trn_n / 64 < V34UP_TRN_READS ? u->trn_n / 64 : V34UP_TRN_READS;
+    if (n == 0) return u->rx.mse;
+    for (i = 0; i < n; i++) s += u->trn_mse[i];
+    return (int32_t)(s / n >> 8);
+}
+
+/* The error of the 4 point signal that V.34's first rate is chosen from, as
+ * signal over error in 0.1 dB: the plain mean over the last 1024 symbols.
+ * The errors are independent from symbol to symbol, so the mean varies by
+ * 4.34 / sqrt(1024) = 0.14 dB (one standard deviation). Over 2048 symbols it
+ * would reach back into the equaliser's training */
+int      v34up_trn_mean_db10(const v34up_t *u);
+/* The same mean as error over signal, 2^24 = 1 (rx.mse with 8 more fraction bits) */
+int64_t  v34up_trn_mean_q24(const v34up_t *u);
+/* data mode's mean error as an SNR, 0.1 dB, from all fraction bits of mse_m
+ * (v34up_mse_mean drops them and reads up to 0.4 dB more near 36 dB). The 128
+ * is half of what rx.mse drops. 0: no mean yet */
+int      v34up_data_mean_db10(const v34up_t *u);
+/* the symbols in v34up_trn_mean_db10, whole blocks of 64; 0: none yet, no measure */
+static inline int v34up_trn_count(const v34up_t *u)
+{
+    return 64 * (u->trn_n / 64 < V34UP_TRN_BLOCKS ? u->trn_n / 64 : V34UP_TRN_BLOCKS);
+}
+/* A TRN begins: the measures above and v34up_trn_mse from here on */
+static inline void v34up_trn_begin(v34up_t *u) { u->trn_n = 0; u->trn_sum = 0; }
+
 /* B1 is complete in the decoder and not yet decided */
 static inline int v34up_b1_in(const v34up_t *u)
 {
@@ -168,10 +212,10 @@ static inline int v34up_b1_ok(const v34up_t *u)
  * (v34up_data_begin, then B1): rx_ready off, and the old B1's count gone
  * so that v34up_b1_in does not put it back on the next symbol (nor read
  * the old B1 as bad again). For a renegotiation that realigns a decoder
- * out of step (0.8.0 review I1); also no S flush (v34up_s_flush) */
+ * out of step (0.8.0 review I1); also no S flush (v34up_s_heard) */
 static inline void v34up_hold(v34up_t *u)
 {
-    u->rx_ready = 0;
+    u->rx_ready = 0; u->s_hold = 0;
     u->vrx.b1_bits = 0; u->vrx.b1_errors = 0; u->vrx.b1_ok = 0;
     u->rx.c_hold = -1; u->rx.glide = 0;     /* QRX_GLIDE: the centroid taken again after it */
 }
@@ -196,9 +240,13 @@ static inline void v34up_scale_out(const v34up_t *u, v34_pt_t pt, int32_t *dr, i
 /* S / S-bar heard (sdet_tick): PP(0) is centred 16.5 symbols after the
  * boundary, and the event came SDET_DELAY samples after it */
 void     v34up_sync_pp(v34up_t *u, const sdet_t *sd, int sym_rate);
+/* flags of v34up_known, and of v34up_dec4 with its QRX_*: the equaliser's step
+ * by the symbols seen since the synchronisation, for a V.34 start-up; without
+ * it 2^-10 to 2^-12, changed at fixed symbols */
+#define V34UP_START 256
 /* PP, then TRN from u->ref, as the known reference; 1 on the last of the
  * n_trn symbols of TRN taken so */
-int      v34up_known(v34up_t *u, int n_trn);
+int      v34up_known(v34up_t *u, int n_trn, unsigned flags);
 /* 4-point decision, the loops updated with upd_flags (QRX_*); returns the
  * two bits through u->tdem */
 unsigned v34up_dec4(v34up_t *u, unsigned upd_flags);
@@ -227,6 +275,9 @@ static inline int v34up_budget(uint32_t now, uint32_t *at, uint8_t *used, uint32
  * putbit given to v34_rx_init); mse_limit from c's rate. -1: c cannot be
  * done (v34_params_init) */
 int      v34up_data_begin(v34up_t *u, const v34_cfg_t *c, v34_putbit_fn put, void *user);
+/* the error above which data mode at the rate in force counts as bad: SNR =
+ * zero_db10 + 3 dB per bit per symbol */
+void     v34up_set_limit(v34up_t *u, const v34_cfg_t *c, int32_t zero_db10);
 /* One symbol of data mode. B1 is checked as it completes, rx_ready set
  * when it passes; once ready, watch_dead / watch_slow count V34UP_DEAD /
  * V34UP_SLOW. Returns V34UP_*: the first that happened */
@@ -252,11 +303,17 @@ void     v34up_b1_gain(v34up_t *u);
 /* One stored point (v34up_scale_in's) into the decoder, the loops not
  * updated: 1 when B1 is then complete and not yet decided (v34up_b1_in) */
 int      v34up_replay_sym(v34up_t *u, int16_t re, int16_t im);
-/* S in data mode (v34_rx_s_run): the frames the decoder holds from before
- * S are data and go on now, but for a frame of margin
- * (v34_rx_flush_before); rx_ready ends. 0: an S too new in the decoder is
- * waited for (SDET_RUN_WAIT samples): call again on the next sample */
-int      v34up_s_flush(v34up_t *u, const sdet_t *sd);
+/* S in data mode: rx_ready ends. The frames the decoder holds from before S
+ * are data and are kept until S-bar ends (v34up_s_sym). 0: an S too new in
+ * the decoder is waited for (SDET_RUN_WAIT samples): call again on the next
+ * sample */
+int      v34up_s_heard(v34up_t *u, const sdet_t *sd);
+/* Each symbol after v34up_s_heard, end != 0: it is the last of S-bar
+ * (sres_symbol). S is 128 symbols and S-bar 16, so the count gives the symbol
+ * S began on, and the frames before it are delivered (v34_rx_flush_s).
+ * Without that end within 144 symbols they are delivered by the start of S
+ * that the points show (v34_rx_flush_before) */
+void     v34up_s_sym(v34up_t *u, int end);
 /* The echo canceller's training on our own signal, the far end silent, n
  * samples into it. The first *from samples are left alone; when the echo
  * delay is not known (measure), the ECDLY_SAMPLES after them find it

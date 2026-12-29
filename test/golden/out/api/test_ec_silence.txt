@@ -1,14 +1,32 @@
 ec_silence: the far end answers no poll, its line good
-  V.92     until the retrain: retrain after 4057 ms, data back after 13729 ms, link kept; retrains 1; octets wrong 0
-  V.92     for good         : retrain after 4057 ms, data back after 13729 ms, link lost after 36407 ms; retrains 2; octets wrong 0
+  V.92     until the retrain: retrain after 3057 ms, data back after 12084 ms, link kept; retrains 1; octets wrong 0
+  V.92     partly           : retrain after 10354 ms, data back after 19374 ms, link kept; retrains 1; octets wrong 0
+  V.92     for good         : retrain after 3057 ms, data back after 12084 ms, link lost after 33108 ms; retrains 2; octets wrong 0
   V.92     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11056 ms; retrains 0; octets wrong 0
-  V.90     until the retrain: retrain after 4070 ms, data back after 10849 ms, link kept; retrains 1; octets wrong 0
-  V.90     for good         : retrain after 4070 ms, data back after 10849 ms, link lost after 30618 ms; retrains 2; octets wrong 0
-  V.90     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11069 ms; retrains 0; octets wrong 0
-  V.34     until the retrain: retrain after 4069 ms, data back after 9777 ms, link kept; retrains 1; octets wrong 0
-  V.34     for good         : retrain after 4069 ms, data back after 9777 ms, link lost after 28488 ms; retrains 2; octets wrong 0
-  V.34     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11068 ms; retrains 0; octets wrong 0
-  V.32bis  until the retrain: retrain after 4151 ms, data back after 9978 ms, link kept; retrains 1; octets wrong 0
-  V.32bis  for good         : retrain after 4151 ms, data back after 9978 ms, link lost after 28802 ms; retrains 2; octets wrong 0
+  V.90     until the retrain: retrain after 3065 ms, data back after 9191 ms, link kept; retrains 1; octets wrong 0
+  V.90     partly           : retrain after 10362 ms, data back after 16491 ms, link kept; retrains 1; octets wrong 0
+  V.90     for good         : retrain after 3065 ms, data back after 9191 ms, link lost after 27315 ms; retrains 2; octets wrong 0
+  V.90     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11064 ms; retrains 0; octets wrong 0
+  V.34     until the retrain: retrain after 3065 ms, data back after 8841 ms, link kept; retrains 1; octets wrong 0
+  V.34     partly           : retrain after 11890 ms, data back after 17661 ms, link kept; retrains 1; octets wrong 0
+  V.34     for good         : retrain after 3065 ms, data back after 8841 ms, link lost after 26616 ms; retrains 2; octets wrong 0
+  V.34     modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11064 ms; retrains 0; octets wrong 0
+  V.32bis  until the retrain: retrain after 3151 ms, data back after 6631 ms, link kept; retrains 1; octets wrong 0
+  V.32bis  partly           : retrain after 4198 ms, data back after 7677 ms, link kept; retrains 1; octets wrong 0
+  V.32bis  for good         : retrain after 3151 ms, data back after 6631 ms, link lost after 22113 ms; retrains 2; octets wrong 0
   V.32bis  modem not given  : retrain after -1 ms, data back after -1 ms, link lost after 11150 ms; retrains 0; octets wrong 0
-test_ec_silence: 241716 checks, 0 failures
+V.34, noise that stays, in what the answerer hears
+  36 dB: 33600 to 33600 bit/s, renegotiations 0, retrains 0, of them for error control 0, link kept, 310736 octets, 0 wrong
+  34 dB: 33600 to 33600 bit/s, renegotiations 0, retrains 0, of them for error control 0, link kept, 245090 octets, 0 wrong
+  32 dB: 33600 to 26400 bit/s, renegotiations 5, retrains 0, of them for error control 0, link kept, 247382 octets, 0 wrong
+  30 dB: 33600 to 26400 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 259232 octets, 0 wrong
+  28 dB: 33600 to 24000 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 248527 octets, 0 wrong
+  26 dB: 33600 to 21600 bit/s, renegotiations 2, retrains 0, of them for error control 0, link kept, 242276 octets, 0 wrong
+V.34, the caller hears some of the time, and its host asks for a retrain as well
+  -400 ms from ours: retrains 1, of them for error control 0, link kept, 223035 octets, 0 wrong
+  -100 ms from ours: retrains 1, of them for error control 1, link kept, 222270 octets, 0 wrong
+    +0 ms from ours: retrains 1, of them for error control 1, link kept, 222526 octets, 0 wrong
+   +40 ms from ours: retrains 1, of them for error control 1, link kept, 222142 octets, 0 wrong
+  +100 ms from ours: retrains 1, of them for error control 2, link kept, 221761 octets, 0 wrong
+  +400 ms from ours: retrains 1, of them for error control 2, link kept, 221761 octets, 0 wrong
+test_ec_silence: 346456 checks, 0 failures

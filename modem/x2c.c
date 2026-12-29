@@ -16,10 +16,12 @@
 #define MS(ms) ((int32_t)(ms) * 8)
 #define MARK_TAIL 60            /* after the frame's last bit has begun: it is out (DPSK_TX_DELAY
                                    and a bit at 600 bit/s, 13.3 samples, with room) */
-#define MARK_QUIET_MS 70        /* silence after the marker, then Phase 3 (V.34 11.2.1.1.7's) */
 #define SYM 3200                /* x2's upstream: 3200 baud on the high carrier, 1920 Hz */
 #define CAR_NUM 3
 #define CAR_DEN 5
+/* 70 ms of silence on the line after the marker, then Phase 3 (V.34
+ * 11.2.1.1.7's) */
+#define MARK_QUIET (MS(70) - v34mod_lead(SYM, 0))
 
 /* the server's script, octets from its preamble's first (x2-facts.md
  * "Phase 3 script") */
@@ -578,7 +580,7 @@ static int16_t rt_tick(x2c_t *c, int16_t rx)
     case X2CL_RT_MARK:
         if (c->mk_off < 0 && !dpsktx_busy(&c->mk)) c->mk_off = c->now + MARK_TAIL;
         if (c->mk_off >= 0 && c->now == c->mk_off) dpsktx_off(&c->mk);
-        if (c->mk_off >= 0 && c->now >= c->mk_off + MS(MARK_QUIET_MS)) { c->rt = X2CL_RT_END; p3_begin(c); return 0; }
+        if (c->mk_off >= 0 && c->now >= c->mk_off + MARK_QUIET) { c->rt = X2CL_RT_END; p3_begin(c); return 0; }
         break;
     default:
         break;
@@ -632,7 +634,7 @@ int16_t x2c_tick(x2c_t *c, int16_t rx)
         out = dpsktx_tick(&c->mk);
         if (c->mk_off < 0 && !dpsktx_busy(&c->mk)) c->mk_off = c->now + MARK_TAIL;
         if (c->mk_off >= 0 && c->now == c->mk_off) dpsktx_off(&c->mk);
-        if (c->mk_off >= 0 && c->now >= c->mk_off + MS(MARK_QUIET_MS)) p3_begin(c);
+        if (c->mk_off >= 0 && c->now >= c->mk_off + MARK_QUIET) p3_begin(c);
         return out;
     case X2CL_RT:
         return rt_tick(c, rx);

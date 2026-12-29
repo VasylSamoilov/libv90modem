@@ -6,8 +6,14 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "test.h"
 #include "../modem/v34up.h"
+#include "../modem/v34dx.h"
+#include "../modem/v34mod.h"
+#include "../modem/v34sr.h"
+#include "../modem/pcmenc.h"
+#include "../v90/v90_pcm.h"
 
 static uint64_t rs = 0x9e3779b97f4a7c15u;
 static uint64_t rnd64(void)
@@ -43,6 +49,44 @@ static int scale_differs(int32_t zr, int32_t zi, const v34_pt_t *tent)
     dr0 = (int32_t)(((int64_t)tent->re * up.gain) / 512); di0 = (int32_t)(((int64_t)tent->im * up.gain) / 512);
     v34up_scale_out(&up, v34_nl_encode(&up.par, *tent), &dr1, &di1);
     return dr0 != dr1 || di0 != di1;
+}
+
+/* PP and TRN of our transmitter, through G.711 alone: the receiver's error
+ * over 1024 symbols from the first block of 64 at 2800 or later, dB, with these flags of v34up_known; *mean:
+ * v34up_trn_mean_db10 then */
+static double start_db(int rate, int num, int den, int pre, int alaw, unsigned flags, double *mean)
+{
+    static v34up_t u;
+    v34mod_t m; v34trn_t tt;
+    double e = 0;
+    int n = 0, first = -1, started = 0, known = 1, from = 2800;
+    memset(&u, 0, sizeof u);
+    (void)v34mod_init(&m, rate, num, den, pre, 3961, 0);
+    qamrx_init(&u.rx, rate, num, den);
+    v34trn_init(&tt, V34T_GPC); v34trn_init(&u.ref, V34T_GPC); v34_tdem_init(&u.tdem, V34_GPC, 4);
+    for (;; n++) {
+        int16_t y;
+        if (v34mod_due(&m)) {
+            int32_t re, im; int i = m.nsym - 256;
+            if (i < 0) v34_s(m.nsym, 256, &re, &im);
+            else if (i < V34_PP_LEN) v34_pp(i, &re, &im);
+            else v34trn_next(&tt, &re, &im);
+            if (i == 0) first = n;
+            v34mod_put(&m, re, im);
+        }
+        y = (int16_t)v90_octet_linear(alaw, pcm_encode(alaw, v34mod_tick(&m)));
+        if (!qamrx_tick(&u.rx, y)) {
+            if (first < 0 || started || n != first) continue;
+        } else if (started) {
+            int i = u.rx.nsym - 1;
+            if (known) { known = !v34up_known(&u, 512, flags); if (!known) from = i + 1 + (2800 - i - 1 + 63) / 64 * 64; }
+            else (void)v34up_dec4(&u, QRX_EQ | QRX_CARRIER | QRX_TIMING | flags);
+            if (i >= from) e += ((double)u.rx.er * u.rx.er + (double)u.rx.ei * u.rx.ei) / (2.0 * QRX_REF * QRX_REF);
+            if (i == from + 1023) { *mean = v34up_trn_mean_db10(&u) / 10.0; return -10 * log10(e / 1024); }
+            continue;
+        } else qamrx_update(&u.rx, u.rx.zr, u.rx.zi, 0, 12);
+        if (n == first) { qamrx_sync(&u.rx, v34mod_delay_q8(&m) - 256); started = 1; }
+    }
 }
 
 int main(void)
@@ -125,6 +169,37 @@ int main(void)
             CHECK_EQ_I(v34up_b1_ok(&up), V[i].want);
         }
         printf("  B1 verdicts: %u cases\n", i);
+    }
+    /* a start-up with the step by the symbols seen (V34UP_START) leaves less
+     * error than the fixed changes, at every symbol rate, filter and law */
+    {
+        static const int R[4][3] = { { 2400, 3, 4 }, { 3000, 3, 5 }, { 3200, 4, 7 }, { 3429, 4, 7 } };
+        int r, pre, al;
+        for (r = 0; r < 4; r++) for (al = 0; al < 2; al++) for (pre = 0; pre <= 10; pre += 5) {
+            double mean, was = start_db(R[r][0], R[r][1], R[r][2], pre, al, 0, &mean), db = start_db(R[r][0], R[r][1], R[r][2], pre, al, V34UP_START, &mean);
+            printf("  start-up, %d symbols/s, %s, filter %2d: %.2f dB, with fixed changes %.2f\n", R[r][0], al ? "A-law" : "mu-law", pre, db, was);
+            CHECK(db > was);
+            CHECK(fabs(mean - db) < 0.11);      /* the same symbols, in steps of 0.1 dB */
+        }
+    }
+    /* the rate rule: 33600 from its own limit on, at the start and in data mode; every other rate by
+     * 3 dB per bit per symbol; never less for more SNR; Phase 2's projection says the same of 33600 */
+    {
+        static const int R[4] = { 2400, 3000, 3200, 3429 };
+        int r, z, snr;
+        for (r = 0; r < 4; r++) for (z = 0; z < 2; z++) {
+            int zero = z ? V34DX_SNR0_DB10 - V34DX_RAISE_DB10 : V34DX_SNR0_DB10, last = -1000, wrong = 0;
+            for (snr = 0; snr <= 600; snr++) {
+                int n = v34dx_rate(snr, R[r], zero), o = v34up_rate_from(snr, R[r], zero);
+                if (R[r] == 3429) {
+                    wrong += (n >= 14) != (snr >= V34DX_33600_DB10) || (n < 13 && n != o);
+                    wrong += (v34dx_rate16(snr, R[r], zero) >> 4 >= 14) != (n >= 14);
+                } else wrong += n != o;
+                wrong += n < last;
+                last = n;
+            }
+            CHECK_EQ_I(wrong, 0);
+        }
     }
     T_REPORT("test_v34up");
 }

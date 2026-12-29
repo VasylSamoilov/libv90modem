@@ -31,16 +31,16 @@ enum {
                    * scrambled, differentially encoded as V.32's 4800 */
     K_ONES,       /* V.17's segment 4: scrambled ones at the rate, the
                    * differential encoder from the bridge's first symbol */
-    K_CS,         /* the Courier's AB, A first; CD, C first; and A C C B:   */
-    K_CSBAR,      /* each symbol's Table 4 dibit shifted into the GPC       */
-    K_ACCB        /* scrambler's register as line bits [REC]               */
+    K_TRN0        /* as K_TRN, the scrambler from HST_CR_SCR0 */
 };
 
 /* the bridge as v32tx's rate sequence (B0 the most significant bit) */
 #define BRIDGE_WORD 0x0111u
 
-/* a code within 2 (4800 bit/s) to 6 (14400 bit/s) */
-static int clamp_code(int code) { return code < 2 ? 2 : code > 6 ? 6 : code; }
+/* a code within 2 (4800 bit/s) to 7 (16800 bit/s) */
+static int clamp_code(int code) { return code < 2 ? 2 : code > 7 ? 7 : code; }
+/* the V.32 coder's rate index of a code */
+static int rate_of(int code) { return code == 7 ? V32_RATE_HST16800 : code - 2; }
 
 void hst_ftx_init(hst_ftx_t *t, int level, v32_getbit_fn getbit, void *user)
 {
@@ -89,27 +89,20 @@ void hst_ftx_train(hst_ftx_t *t, int code, int long_form)
 
 void hst_ftx_train_courier(hst_ftx_t *t, int code)
 {
-    static const int8_t k_cr[4] = { K_CS, K_CSBAR, K_ACCB, K_TRN };
-    int i;
     t->code = clamp_code(code);
     t->marks = 0;
-    for (i = 0; i < 4; i++) t->kind[i] = k_cr[i];
-    t->len[0] = HST_CR_AB; t->len[1] = HST_CR_CD; t->len[2] = HST_CR_MARK; t->len[3] = HST_CR_TRN;
-    /* the scrambler carries on (not reset); through silence, as above */
+    t->kind[0] = K_S;    t->len[0] = HST_CR_AB;
+    t->kind[1] = K_SBAR; t->len[1] = 0;
+    t->kind[2] = K_TRN0; t->len[2] = HST_CR_TRN(t->code);
+    t->kind[3] = K_ONES; t->len[3] = 0;
+    /* through silence, as above */
     v32tx_set_mode(&t->tx, V32_TX_SILENCE);
     t->seg = HST_SEG_S1;
     t->left = t->len[0];
 }
 
 int hst_ftx_in_data(const hst_ftx_t *t) { return t->seg == HST_SEG_DATA; }
-int hst_ftx_seg(const hst_ftx_t *t)
-{
-    if (t->kind[2] == K_ACCB) {           /* the Courier's: S3 its marker, S4 its TRN */
-        if (t->seg == HST_SEG_S3) return HST_SEG_ACCB;
-        if (t->seg == HST_SEG_S4) return HST_SEG_S3;
-    }
-    return t->seg;
-}
+int hst_ftx_seg(const hst_ftx_t *t) { return t->seg; }
 
 void hst_ftx_stop(hst_ftx_t *t)
 {
@@ -152,11 +145,11 @@ static void next_symbol(hst_ftx_t *t)
              * v32tx_set_mode from data would start its count, and with it
              * the encoders, again (from ones back to data it does not) */
             if (t->marks-- == HST_MARKS_SYMS / 2) t->code = t->mcode;
-            t->tx.rate = t->code - 2;
+            t->tx.rate = rate_of(t->code);
             t->tx.mode = V32_TX_ONES;
             return;
         }
-        t->tx.rate = t->code - 2;
+        t->tx.rate = rate_of(t->code);
         v32tx_set_mode(&t->tx, V32_TX_DATA);
         return;
     }
@@ -166,11 +159,13 @@ static void next_symbol(hst_ftx_t *t)
     case K_S:    v32tx_set_mode(&t->tx, V32_TX_S); break;
     case K_SBAR: v32tx_set_mode(&t->tx, V32_TX_SBAR); break;
     case K_TRN:
+    case K_TRN0:
     case K_COND:
-        if (t->kind[i] == K_COND && pos == 0) t->tx.scr.reg = HST_BM_SCR0;
+        if (pos == 0 && t->kind[i] == K_COND) t->tx.scr.reg = HST_BM_SCR0;
+        if (pos == 0 && t->kind[i] == K_TRN0) t->tx.scr.reg = HST_CR_SCR0;
         q = scr1(t) << 1;
         q |= scr1(t);
-        t->tx.abcd = t->kind[i] == K_TRN ? v32_label_abcd[q] : v17_abcd[q];
+        t->tx.abcd = t->kind[i] == K_COND ? v17_abcd[q] : v32_label_abcd[q];
         v32tx_set_mode(&t->tx, V32_TX_STATE);
         break;
     case K_BRIDGE:
@@ -178,21 +173,9 @@ static void next_symbol(hst_ftx_t *t)
         t->tx.rword = BRIDGE_WORD;
         v32tx_set_mode(&t->tx, V32_TX_RATE);
         break;
-    case K_CS:
-    case K_CSBAR:
-    case K_ACCB: {
-        static const uint8_t accb[4] = { 0, 2, 2, 1 };          /* A C C B */
-        int st = t->kind[i] == K_CS ? (pos & 1) : t->kind[i] == K_CSBAR ? 2 + (pos & 1) : accb[pos & 3];
-        /* the Courier's: the state's dibit into the scrambler as line bits,
-         * the left digit first */
-        t->tx.scr.reg = (t->tx.scr.reg << 2) | v32_abcd_label[st];
-        t->tx.abcd = st;
-        v32tx_set_mode(&t->tx, V32_TX_STATE);
-        break;
-    }
     default:     /* K_ONES */
-        if (pos == 0) t->tx.abcd = ones_start(t->code - 2, t->d0);
-        t->tx.rate = t->code - 2;
+        if (pos == 0) t->tx.abcd = ones_start(rate_of(t->code), t->d0);
+        t->tx.rate = rate_of(t->code);
         v32tx_set_mode(&t->tx, V32_TX_ONES);
         break;
     }
@@ -296,11 +279,11 @@ int16_t hst_gf_tick(hst_gf_t *g, int16_t in)
  * lock_mse[code] for HST_FRX_LOCK_SYMS is UNLOCKED. Each is 1 dB under the
  * noise floor of the rate's hard decisions (noise alone, decided to the
  * nearest point, gives a uniform error over the set's cell: s^2 / 6 against
- * the set's power, -4.8, -11.8, -14.8, -18.0, -20.9 dB at codes 2..6), so
- * the thresholds are -5.8, -12.8, -15.8, -19.0, -21.9 dB (a flat -10 dB
+ * the set's power, -4.8, -11.8, -14.8, -18.0, -20.9, -24.1 dB at codes 2..7), so
+ * the thresholds are -5.8, -12.8, -15.8, -19.0, -21.9, -25.1 dB (a flat -10 dB
  * never fires at 14400). A receiver getting over a level step is well
  * under them; the error over 16 symbols, nearer, put some of them out */
-static const int32_t lock_mse[7] = { 0, 0, 17238, 3439, 1724, 825, 423 };
+static const int32_t lock_mse[8] = { 0, 0, 17238, 3439, 1724, 825, 423, 204 };
 /* decisions on the 4 points */
 #define MU_FAST    9               /* qamrx_update's steps: training (8 diverges; at 10
                                     * a short S3 leaves too much error for 14400) */
@@ -402,8 +385,9 @@ static const int32_t lock_mse[7] = { 0, 0, 17238, 3439, 1724, 825, 423 };
 #define G_MIN      2048            /* -18 dB */
 #define G_MAX      131072          /* +18 dB */
 
-/* the sets' mean power in units^2 (v32_constel), by code */
-static const uint8_t set_pw[7] = { 0, 0, 40, 40, 40, 42, 41 };
+/* twice the sets' mean power in units^2 (v32_constel, hst_c16800), by code */
+static const uint8_t set_pw2[8] = { 0, 0, 80, 80, 80, 84, 82, 85 };
+#define SET_PT(code) ((int64_t)set_pw2[code] * U * U / 2)
 
 /* hst_fmf_bm and hst_fmf are laid out as qamrx's taps */
 typedef char hst_fmf_bm_fits[(HST_FMF_N == QRX_NTAP && QRX_CENTER == 36) ? 1 : -1];
@@ -497,7 +481,7 @@ void hst_frx_set_code(hst_frx_t *r, int code)
 {
     code = clamp_code(code);
     frx_disarm(r);                    /* a switch armed is off */
-    if (r->state == HST_FRX_DATA && code != r->code && code > 2) v32_vit_init(&r->vit, code - 2);
+    if (r->state == HST_FRX_DATA && code != r->code && code > 2) v32_vit_init(&r->vit, rate_of(code));
     r->code = code;
 }
 
@@ -778,20 +762,31 @@ static int decode(hst_frx_t *r, int rate, int label)
     return q;
 }
 
-/* a label decided at code 3..6 */
+/* a label decided at code 3..7 */
 static void data_bits(hst_frx_t *r, int label)
 {
-    int n = r->code, q = decode(r, n - 2, label), i;
+    int n = r->code, q = decode(r, rate_of(n), label), i;
     for (i = n - 1; i >= 0; i--) put_bit(r, v32_descramble(&r->dscr, 0, (q >> i) & 1));
+}
+
+/* the point of a label decided at code 3..7, HST_FRX_U a unit */
+static void hard_point(int code, int label, int32_t *dr, int32_t *di)
+{
+    int x, y;
+    if (code == 7) {
+        *dr = hst_c16800[label][0] * (U / V32_PQ); *di = hst_c16800[label][1] * (U / V32_PQ);
+        return;
+    }
+    v32_point(code - 2, label, &x, &y);
+    *dr = x * U; *di = y * U;
 }
 
 /* the Viterbi decoder at the rate's set, on a point; its decision's point
  * to *dr, *di */
 static void vit_point(hst_frx_t *r, int32_t zr, int32_t zi, int32_t *dr, int32_t *di)
 {
-    int hard, x, y, out = v32_vit_step(&r->vit, zr / 2, zi / 2, &hard);
-    v32_point(r->code - 2, hard, &x, &y);
-    *dr = x * U; *di = y * U;
+    int hard, out = v32_vit_step(&r->vit, zr / 2, zi / 2, &hard);
+    hard_point(r->code, hard, dr, di);
     if (out >= 0) data_bits(r, out);
 }
 
@@ -801,11 +796,11 @@ static void enter_data(hst_frx_t *r)
     r->state = HST_FRX_DATA;
     r->pref = r->pw;               /* the signal's level is the data's, not AB's (which a far end
                                     * may send louder; the Task 16 review's Minor F, Task 23) */
-    r->mlock = r->mse0;            /* the error before the data (the first data points, against A..D, are far off) */
-    r->pz = r->pz8 = r->pzl = (int64_t)set_pw[r->code] * U * U;
+    r->mlock = r->mse0 * 256;      /* the error before the data (the first data points, against A..D, are far off) */
+    r->pz = r->pz8 = r->pzl = SET_PT(r->code);
     if (r->code == 2) return;
     /* the trellis decoder from the oldest of the last 8 points off the 4 */
-    v32_vit_init(&r->vit, r->code - 2);
+    v32_vit_init(&r->vit, rate_of(r->code));
     for (k = 7; k >= 0 && first < 0; k--) if ((r->offw >> k) & 1) first = k;
     for (k = first; k >= 0; k--) {
         int32_t dr, di;
@@ -830,7 +825,7 @@ static void power(hst_frx_t *r, int32_t dr, int32_t di)
 static void hold(hst_frx_t *r, int32_t dr, int32_t di)
 {
     int64_t er = r->q.zr - dr, ei = r->q.zi - di, d2 = (int64_t)dr * dr + (int64_t)di * di, e2;
-    if (r->state == HST_FRX_DATA && r->code > 2) d2 = (int64_t)set_pw[r->code] * U * U;
+    if (r->state == HST_FRX_DATA && r->code > 2) d2 = SET_PT(r->code);
     /* past 2^22 (4096 units) the quotient is over the cap below anyway;
      * held there, the square shifted stays in int64 */
     er = er > E_MAX ? E_MAX : er < -E_MAX ? -E_MAX : er;
@@ -842,25 +837,26 @@ static void hold(hst_frx_t *r, int32_t dr, int32_t di)
     else r->held = 0;
     if (r->held >= HST_FRX_HOLD) r->fast = 0;
     if (r->state == HST_FRX_DATA) {
-        r->mlock += (int32_t)((e2 - r->mlock) / 256);
-        if (r->mlock <= lock_mse[r->code]) r->bad = 0;
+        r->mlock += (int32_t)(((e2 << 8) - r->mlock) / 256);
+        if (r->mlock <= lock_mse[r->code] << 8) r->bad = 0;
         else r->bad++;                /* the gain loop's freezes too: one that does not end
                                        * (the power over 10 dB down) is a loss */
     }
 }
 
-/* x / (2 pt), pt = set_pw[code] U^2 = set_pw x 2^20, exactly as the 64-bit
+/* x / (2 pt), pt = SET_PT(code) = set_pw2 x 2^19, exactly as the 64-bit
  * division would give it (two truncating divisions by positive numbers
- * are one), with no 64-bit division by a variable: x / 2^21 (here |x| <
- * 2^47, the quotient under 2^26), then by the set's power as a constant */
+ * are one), with no 64-bit division by a variable: x / 2^20 (here |x| <
+ * 2^47, the quotient under 2^27), then by the set's power as a constant */
 typedef char u_is_2_10[(U == 1024) ? 1 : -1];
 static int32_t div_2pt(int64_t x, int code)
 {
-    int32_t y = (int32_t)(x / ((int64_t)1 << 21));
-    switch (set_pw[code]) {
-    case 42: return y / 42;
-    case 41: return y / 41;
-    default: return y / 40;
+    int32_t y = (int32_t)(x / ((int64_t)1 << 20));
+    switch (set_pw2[code]) {
+    case 85: return y / 85;
+    case 84: return y / 84;
+    case 82: return y / 82;
+    default: return y / 80;
     }
 }
 
@@ -877,7 +873,7 @@ static void gain_set(hst_frx_t *r, int64_t pt, int64_t pz)
 /* the data mode's gain loop, on a point */
 static void gain(hst_frx_t *r)
 {
-    int64_t pt = (int64_t)set_pw[r->code] * U * U, p, d, dl;
+    int64_t pt = SET_PT(r->code), p, d, dl;
     int32_t lo, hi;
     int step, small;
     p = (int64_t)r->q.zr * r->q.zr + (int64_t)r->q.zi * r->q.zi;
@@ -940,7 +936,7 @@ static void symbol(hst_frx_t *r)
          * carrier's phase moves on, and the clock's correction (a zero
          * error: its integrator alone); the level taken as it was */
         clock_only(r);
-        if (r->state == HST_FRX_DATA) r->pz = r->pz8 = r->pzl = (int64_t)set_pw[r->code] * U * U;
+        if (r->state == HST_FRX_DATA) r->pz = r->pz8 = r->pzl = SET_PT(r->code);
         r->gcnt = 0;
         return;
     }
@@ -1091,18 +1087,21 @@ void hst_ftx_marks_switch(hst_ftx_t *t, int new_code)
 {
     new_code = clamp_code(new_code);
     if (t->seg != HST_SEG_DATA) t->code = new_code;
-    else if (t->code == 2 || new_code == 2) hst_ftx_train(t, new_code, 0);
+    else if (t->code == 2 || new_code == 2) {
+        if (HST_LONG_V17) hst_ftx_train(t, new_code, 0);
+        else hst_ftx_train_courier(t, new_code);
+    }
     else {
         t->mcode = new_code;
         t->marks = HST_MARKS_SYMS;
     }
 }
 int hst_ftx_marking(const hst_ftx_t *t) { return t->marks; }
-/* make hst-thresh (docs/limits.md): BER 1e-5 at 13.5, 16.5, 21.0, 23.5 dB
- * of SNR at codes 3..6; the receiver's error 3 dB above, -17.76, -20.54,
- * -23.78, -24.13 dB (65536 = 0 dB) */
-const int32_t hst_good_mse[7] = { 0, 0, 0, 1098, 579, 274, 253 };
-int32_t hst_frx_mse(const hst_frx_t *r) { return r->state == HST_FRX_DATA ? r->mlock : 4 << 16; }
+/* make hst-thresh (docs/limits.md): BER 1e-5 at 13.5, 16.5, 21.0, 23.5,
+ * 26.5 dB of SNR at codes 3..7; the receiver's error 3 dB above, -17.95,
+ * -20.86, -25.28, -27.42, -29.97 dB (65536 = 0 dB) */
+const int32_t hst_good_mse[8] = { 0, 0, 0, 1051, 538, 194, 119, 66 };
+int32_t hst_frx_mse(const hst_frx_t *r) { return r->state == HST_FRX_DATA ? r->mlock >> 8 : 4 << 16; }
 /* Armed, S or S-bar (V.32's, ours, V.17's segment 1: A B or C D in turn,
  * B = jA, D = jC): HST_SW_ALT symbols in a row each the point two before
  * and a quarter turn, either way, from the one before, both within SW_TOL
@@ -1141,7 +1140,7 @@ static void sw_new(hst_frx_t *r, int label)
 {
     int n = r->sw_code, y = (int)r->sw_y, q, i, ones = 1;
     if (label < 0) return;
-    q = v32_decode_bits(n - 2, label, &y);
+    q = v32_decode_bits(rate_of(n), label, &y);
     r->sw_y = y;
     for (i = n - 1; i >= 0; i--) ones &= v32_descramble(&r->sw_dscr, 0, (q >> i) & 1);
     r->sw_run = ones ? r->sw_run + 1 : 0;
@@ -1158,7 +1157,7 @@ static void sw_start(hst_frx_t *r, const v32_scr_t *d0, int y0)
     int k, out = -1;
     r->sw_dscr = *d0;
     r->sw_y = y0;
-    v32_vit_init(&r->vit2, r->sw_code - 2);
+    v32_vit_init(&r->vit2, rate_of(r->sw_code));
     for (k = 0; k < 8; k++) r->vit2.pm[k] = 0;
     for (k = V32_VDEPTH - 1; k >= 0; k--) {
         int j = (r->sw_pos - 1 - k) & (HST_SW_RING - 1);
@@ -1191,7 +1190,7 @@ static void sw_watch(hst_frx_t *r, int label)
     r->sw_ones = 0;
 }
 
-/* A data symbol at code 3..6, armed; 1 when the decision (*dr, *di) is
+/* A data symbol at code 3..7, armed; 1 when the decision (*dr, *di) is
  * not to be adapted on: while both codes are decoded, at the switch, and
  * from HST_SW_HOLD symbols of ones decoded (the points coming in then are
  * HST_SW_HOLD + V32_VDEPTH - 1 into the ones, and the new code's come from
@@ -1201,12 +1200,11 @@ static void sw_watch(hst_frx_t *r, int label)
  * long are an idle line, not marks) */
 static int sw_symbol(hst_frx_t *r, int32_t zr, int32_t zi, int32_t *dr, int32_t *di)
 {
-    int hard, x, y, out, win = r->sw_win != 0;
+    int hard, out, win = r->sw_win != 0;
     r->sw_zr[r->sw_pos] = zr; r->sw_zi[r->sw_pos] = zi;
     r->sw_pos = (r->sw_pos + 1) & (HST_SW_RING - 1);
     out = v32_vit_step(&r->vit, zr / 2, zi / 2, &hard);
-    v32_point(r->code - 2, hard, &x, &y);
-    *dr = x * U; *di = y * U;
+    hard_point(r->code, hard, dr, di);
     if (out >= 0) sw_watch(r, out);
     if (!win) return r->sw_win != 0 || (r->sw_ones >= HST_SW_HOLD && r->sw_ones < HST_SW_IDLE);
     sw_new(r, v32_vit_step(&r->vit2, zr / 2, zi / 2, NULL));

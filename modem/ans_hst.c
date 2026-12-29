@@ -23,7 +23,7 @@
  *    ones, and a back receiver is locked: tx_bps the opening rate, rx_bps
  *    that receiver's;
  *  - the caller's confirming LA (link.la_rx, MNP up) with a rate agreed
- *    (agreed_rates): the short training at the best agreed code, a retrain
+ *    (agreed_rates): the training at the best agreed code, a retrain
  *    at the API (retraining, retrains; decision 21), tx_bps the new rate
  *    when it is over. Plain MNP (no 0xC0 agreed) keeps the opening rate.
  *    The back channel's bits go on through it (the endpoint holds its
@@ -46,12 +46,12 @@
  *    in data: epoch (the endpoint's LTs go again, and it acknowledges
  *    anew), getbit's bits on the back channel. Not heard within
  *    HST_REV_BOUND_MS (or not in data 2 s later): the forward channel
- *    taken back with a short training, as a retrain;
+ *    taken back with a training, as a retrain;
  *  - holding back, our 0x1R's LNA (rev_lna_rx; a rate change pending,
  *    ours or the holder's, withdrawn: the far end has switched): our back
  *    transmitter stops at once, the forward equaliser kept, 8 ones to
  *    putbit, both back receivers afresh; GAP, HST_REV_GAP_MS; then TRAIN,
- *    our short training at R (the far receiver kept its equaliser) and its
+ *    our training at R (the far receiver kept its equaliser) and its
  *    HST_ONES_N ones (getbit not called), then epoch.
  * At each switch tx and rx exchange (RATES) and data does not stop
  * (moving stays 1); `reversals` counts the agreed ones. The taking back is
@@ -61,10 +61,10 @@
  *  - holding forward, the far end's 0x2R/0x3R once our granting LNA has
  *    gone (rate_order): from the endpoint's first bit between frames, the
  *    switch by marks (hst_ftx_marks_switch; under HST_3R_TRAINS, or with
- *    4800 either side, a training instead), or 20 ms of ones and the short
+ *    4800 either side, a training instead), or 20 ms of ones and the
  *    training at R, a retrain; then epoch. Recovery: the endpoint's
  *    `recover` (nothing acknowledged for 2 x T401) with a back receiver
- *    locked: the short training at the rate in force, a retrain;
+ *    locked: the training at the rate in force, a retrain;
  *  - holding back, the supervisor's rules (suphst.c; hst.h HST_UP_MS ...)
  *    ask (ln_req): 0x3R up, 0x2R down or again; the holder's change (rate_order: the LNA to ours,
  *    or its own) is followed by the forward receiver, armed for the marks
@@ -77,7 +77,7 @@
  *    in force throughout) bumps epoch and is dropped, nothing failed.
  * Retrain, watchdogs, cleardown and end codes (spec "Retrain, watchdogs,
  * cleardown and end codes"; Task 23):
- *  - v90m_retrain: holding forward, the short training at the rate in
+ *  - v90m_retrain: holding forward, the training at the rate in
  *    force; holding back, our 0x2R at it (ask), data stopped once the
  *    holder's training is under way;
  *  - the watchdogs (hst.h HST_LOST_MS ...): holding forward, 5 s without a
@@ -134,6 +134,7 @@
 #define HP_MOD_HST               ANS_MOD_HST
 #define HP_FULL_LEVEL(a)         (((a)->cfg.v8_opts & ANS_OPT_HST_FULL_LEVEL) != 0)
 #define HP_FWD_FULL(a)           (((a)->cfg.v8_opts & ANS_OPT_HST_FWD_FULL) != 0)
+#define HP_16800(a)              (((a)->cfg.v8_opts & ANS_OPT_HST_16800) != 0)
 #define HP_ADAPT
 #include "hst_pump.h"
 
@@ -153,7 +154,7 @@ void ans_hst_xid_open(answer_t *a)
     int cap;
     /* a new call for the mailbox (hst_link.h): zeroed here, never again in it */
     memset(h, 0, sizeof *h);
-    h->link.offer_rates = rates_under(a->max_down);
+    h->link.offer_rates = offer_under(a, a->max_down);
     cap = best_code(rates_under(a->max_up));
     h->link.cap_up_code = (uint8_t)(cap ? cap : 2);
     h->link.cap_fwd_code = fwd_cap(a);
@@ -208,7 +209,7 @@ void ans_start_hst(answer_t *a, int det)
     h->lane = det == HST_DET_300 ? 1 : 0;
     h->ad = ad_rules(a);
     suphst_start(h);                      /* the rules' state (suphst.c) */
-    h->link.offer_rates = rates_under(a->max_down);       /* decision 20 */
+    h->link.offer_rates = offer_under(a, a->max_down);    /* decision 20 */
     cap = best_code(rates_under(a->max_up));
     h->link.cap_up_code = (uint8_t)(cap ? cap : 2);
     h->link.cap_fwd_code = fwd_cap(a);
@@ -217,7 +218,7 @@ void ans_start_hst(answer_t *a, int det)
     h->link.tx_bps = 2400 * h->code;
     h->link.rx_bps = lane_bps(h->lane);
     hst_ftx_init(&h->ftx, hst_level(a), fwd_getbit, a);
-    hst_ftx_train(&h->ftx, h->code, 1);
+    fwd_train(h, h->code);
     ans_enter(a, ANS_HST); a->t = 0;
     if (h->ad) a->s = &ans_hst_ad;        /* V90M_OPT_HST_ADAPT's rules: their own tick (tick_ad) */
 }
@@ -247,6 +248,7 @@ static int16_t tick_xid(answer_t *a, int16_t rx)
         /* the octet in hand (the endpoint's flags) finished, then off */
         if (h->cut || h->xt >= MS(HST_XID_CUT_MS)) {
             h->cut = 0;
+            rx_abort(a);                  /* V.22bis's bits end here, the back channel's follow */
             h->xs = HST_XS_GAP; h->xt = 0;
             /* committed by the carrier's loss (the DM lost): the gap counts
              * from where the DM would have ended, as after a DM: the

@@ -1,9 +1,10 @@
     V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
     after retrain: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
-    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28407 bits 0 errors
-    after retrain: caller -> answerer 28411 bits 0 errors, answerer -> caller 28411 bits 0 errors
-    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28407 bits 0 errors
-    after retrain: caller -> answerer 28411 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    after retrain: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    V.32 nonredundant: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    after retrain: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
+    V.32, nonredundant from R3: caller -> answerer 28415 bits 0 errors, answerer -> caller 28411 bits 0 errors
 V.32bis calling modem against the answering modem
   clean, mu-law, echoes 15 / 20 dB: one-way 64 samples; data at 3.55 s, 14400 bit/s
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 39.6 T: NT 102.9 T, MT 102.9 T (less the other's 64 T: 39.9, 39.6)
@@ -29,7 +30,7 @@ V.32bis calling modem against the answering modem
   caller 4800 only: one-way 215 samples; data at 3.79 s, 4800 bit/s
     segments: S(NT) 194, S 256, S-bar 16, TRN 2816, R2 1808, E 8 T; echo attenuation 17.0 dB; R2 0d91
     data: caller -> answerer 14155 bits 0 errors, answerer -> caller 14155 bits 0 errors
-  V.32terbo both ends: one-way 64 samples; data at 3.23 s, 19200 bit/s
+  V.32terbo both ends: one-way 64 samples; data at 3.55 s, 19200 bit/s
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 39.6 T: NT 102.9 T, MT 102.9 T (less the other's 64 T: 39.9, 39.6)
     segments: S(NT) 102, S 256, S-bar 16, TRN 2816, R2 1720, E 8 T; echo attenuation 32.0 dB; R2 0fff
     data: caller -> answerer 56999 bits 0 errors, answerer -> caller 56983 bits 0 errors
@@ -37,17 +38,17 @@ V.32bis calling modem against the answering modem
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 39.6 T: NT 102.9 T, MT 102.9 T (less the other's 64 T: 39.9, 39.6)
     segments: S(NT) 102, S 256, S-bar 16, TRN 2816, R2 1720, E 8 T; echo attenuation 32.0 dB; R2 0ff9
     data: caller -> answerer 42733 bits 0 errors, answerer -> caller 42721 bits 0 errors
-  V.32terbo the answerer only: one-way 184 samples; data at 3.32 s, 14400 bit/s
+  V.32terbo the answerer only: one-way 184 samples; data at 3.75 s, 14400 bit/s
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 111.6 T: NT 174.9 T, MT 174.9 T (less the other's 64 T: 111.9, 111.6)
     segments: S(NT) 174, S 256, S-bar 16, TRN 2816, R2 1792, E 8 T; echo attenuation 32.0 dB; R2 0ff9
     data: caller -> answerer 42517 bits 0 errors, answerer -> caller 42511 bits 0 errors
-  V.32terbo both, 16800 the top: one-way 424 samples; data at 3.74 s, 16800 bit/s
+  V.32terbo both, 16800 the top: one-way 424 samples; data at 4.17 s, 16800 bit/s
     turn-round: caller 63.30 T, answerer 63.00 T (64 +- 2); round trip 255.6 T: NT 318.9 T, MT 318.9 T (less the other's 64 T: 255.9, 255.6)
     segments: S(NT) 318, S 256, S-bar 16, TRN 2816, R2 1936, E 8 T; echo attenuation 32.0 dB; R2 0ffd
     data: caller -> answerer 49110 bits 0 errors, answerer -> caller 49103 bits 0 errors
-  V.32terbo both, the impaired line, -60 dBm0 noise: one-way 215 samples; data at 3.38 s, 12000 bit/s
+  V.32terbo both, the impaired line, -60 dBm0 noise: one-way 215 samples; data at 3.81 s, 12000 bit/s
     segments: S(NT) 194, S 256, S-bar 16, TRN 2816, R2 1808, E 8 T; echo attenuation 23.0 dB; R2 0fff
-    data: caller -> answerer 35375 bits 0 errors, answerer -> caller 35370 bits 0 errors
+    data: caller -> answerer 35370 bits 0 errors, answerer -> caller 35370 bits 0 errors
   V.32terbo caller, a V.32bis answerer: data at 14400 bit/s; R1 0ff9, our R2 0ff9 (it took 1f), R3 0999, E f999 / f999
     data: caller -> answerer 42517 bits 0 errors, answerer -> caller 42511 bits 0 errors
   V.32terbo caller, a V.32 answerer: data at 9600 bit/s; R1 0791, our R2 0791 (it took 05), R3 0391, E f391 / f391
@@ -230,16 +231,16 @@ group delay at the band's edges, both ways
   lines not flat: 12 of 36 directions out of step after a renegotiation
   V.32terbo both ends, clean line: data at 19200 bit/s
   the answerer's, down to 16800: R4 0ffd, R5 0fff; E for 16800 bit/s both ways; data again after 213 ms, 16800 / 16800 bit/s
-    across it: caller -> answerer 30351 bits 0 errors, answerer -> caller 28423 bits 0 errors; in flight -111 / -104 bits on before
+    across it: caller -> answerer 30351 bits 0 errors, answerer -> caller 28423 bits 0 errors; in flight -103 / -104 bits on before
     then: caller -> answerer 49614 bits 0 errors, answerer -> caller 49607 bits 0 errors
   the caller's, down to 14400: R4 0ff9, R5 0fff; E for 14400 bit/s both ways; data again after 213 ms, 14400 / 14400 bit/s
     across it: caller -> answerer 24712 bits 0 errors, answerer -> caller 26372 bits 0 errors; in flight -103 / -98 bits on before
     then: caller -> answerer 42517 bits 0 errors, answerer -> caller 42505 bits 0 errors
-  the answerer's, up to 19200: R4 0fff, R5 0fff; E for 19200 bit/s both ways; data again after 213 ms, 19200 / 19200 bit/s
-    across it: caller -> answerer 26223 bits 0 errors, answerer -> caller 24607 bits 0 errors; in flight +206 / +208 bits on before
+  the answerer's, up to 19200: R4 0fff, R5 0fff; E for 19200 bit/s both ways; data again after 214 ms, 19200 / 19200 bit/s
+    across it: caller -> answerer 26229 bits 0 errors, answerer -> caller 24607 bits 0 errors; in flight +206 / +202 bits on before
     then: caller -> answerer 56711 bits 0 errors, answerer -> caller 56703 bits 0 errors
   the caller's, down to 9600: R4 0fd1, R5 0fff; E for 9600 bit/s both ways; data again after 213 ms, 9600 / 9600 bit/s
-    across it: caller -> answerer 24823 bits 0 errors, answerer -> caller 26543 bits 0 errors; in flight -412 / -412 bits on before
+    across it: caller -> answerer 24831 bits 0 errors, answerer -> caller 26551 bits 0 errors; in flight -420 / -412 bits on before
     then: caller -> answerer 28323 bits 0 errors, answerer -> caller 28315 bits 0 errors
   the caller's, up to 16800: R4 0ffd, R5 0fff; E for 16800 bit/s both ways; data again after 213 ms, 16800 / 16800 bit/s
     across it: caller -> answerer 18383 bits 0 errors, answerer -> caller 19553 bits 0 errors; in flight +309 / +315 bits on before
@@ -259,10 +260,10 @@ group delay at the band's edges, both ways
     then: caller -> answerer 42517 bits 0 errors, answerer -> caller 42505 bits 0 errors
   V.32terbo the answerer only: data at 14400 bit/s
   the caller's, down to 12000: R4 0ff1, R5 0fff; E for 12000 bit/s both ways; data again after 213 ms, 12000 / 12000 bit/s
-    across it: caller -> answerer 21007 bits 0 errors, answerer -> caller 22421 bits 0 errors; in flight -109 / -99 bits on before
+    across it: caller -> answerer 21001 bits 0 errors, answerer -> caller 22415 bits 0 errors; in flight -103 / -99 bits on before
     then: caller -> answerer 35420 bits 0 errors, answerer -> caller 35410 bits 0 errors
   the answerer's for 19200: the caller's R5 holds it at 14400: R4 0fff, R5 0ff9; E for 14400 bit/s both ways; data again after 213 ms, 14400 / 14400 bit/s
-    across it: caller -> answerer 21004 bits 0 errors, answerer -> caller 19695 bits 0 errors; in flight +103 / +99 bits on before
+    across it: caller -> answerer 20999 bits 0 errors, answerer -> caller 19695 bits 0 errors; in flight +103 / +104 bits on before
     then: caller -> answerer 42517 bits 0 errors, answerer -> caller 42511 bits 0 errors
   the caller 14400 only: data at 14400 bit/s
   the answerer's for 9600, the caller's R2 14400 alone: refused (0), no cleardown
@@ -272,7 +273,7 @@ group delay at the band's edges, both ways
     on the noisy line: caller -> answerer 28323 bits 0 errors, answerer -> caller 28319 bits 0 errors
   quiet again: back at 14400 bit/s 70.1 s after the drop (ours: answerer 2, caller 1; retrains 0 / 0)
     back up: caller -> answerer 42517 bits 0 errors, answerer -> caller 42511 bits 0 errors
-  V.32terbo both ends, some 26 dB into the answerer: data at 16800 bit/s; quiet: at 19200 bit/s 70.1 s later (ours: answerer 1, caller 1; retrains 0 / 0; R4 0fff R5 0fff; mse now 74 / 26)
+  V.32terbo both ends, some 28 dB into the answerer: data at 16800 bit/s; quiet: at 19200 bit/s 70.1 s later (ours: answerer 1, caller 1; retrains 0 / 0; R4 0fff R5 0fff; mse now 39 / 19)
     raised: caller -> answerer 56711 bits 0 errors, answerer -> caller 56703 bits 0 errors
   our terbo answerer, a V.32bis caller, a quiet line: 14400 bit/s, 80 s on (past the hold-off): renegotiations ours: answerer 0, caller 0; retrains 0 / 0
     still: caller -> answerer 42517 bits 0 errors, answerer -> caller 42511 bits 0 errors
@@ -292,4 +293,4 @@ group delay at the band's edges, both ways
   nothing in common: R2 0991; caller state 18 error 3, answerer error 3
   R3 calling for a cleardown: caller state 18 error 3
   no answerer: caller state 18 error 1
-test_caller: 2718 checks, 0 failures
+test_caller: 2731 checks, 0 failures

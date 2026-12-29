@@ -1,14 +1,15 @@
-  p2ans clean, 3429 on (0.8.0 F19): 3429 symbols/s, SNR 36.7 dB, projected 31200, caller's 33600
-  p2ans clean: done at 2.03 s (peer 2.02 s), rtd 46 / 46, 3200 SNR 37.0 dB, projected 28800
+  p2ans clean, 3429 on (0.8.0 F19): 3429 symbols/s, SNR 36.7 dB, projected 33600, caller's 33600
+  p2ans clean: done at 2.03 s (peer 2.02 s), rtd 46 / 46, 3200 SNR 37.0 dB, projected 31200
   p2ans 2.9 kHz line: 2400 symbols/s, carrier low, SNR 39.4 dB, projected 21600
-  p2ans 3.2 kHz line: 3000 symbols/s, carrier low, SNR 35.3 dB, projected 24000
-  p2ans long line: rtd 842 / 843, SNR 33.2 dB, projected 24000
+  p2ans 3.2 kHz line: 3000 symbols/s, carrier low, SNR 35.3 dB, projected 26400
+  p2ans long line: rtd 842 / 843, SNR 33.2 dB, projected 26400
   p2ans INFO1c lost: done at 4.95 s after 1 retrain(s)
+  p2ans retrain's first reversal: 80.1 ms after Tone B began
   p2ans x2 marker: P2N_X2 243 ms after L1 began, marker 4d
   p2ans x2 marker refused (bad CRC): state 4, the same samples as without x2
   p2ans x2 marker refused (late): state 4, the same samples as without x2
   p2ans x2 marker refused (index 4): state 4, the same samples as without x2
-  p2ans x2 marker refused (index 0): state 3, the same samples as without x2
+  p2ans x2 marker refused (index 0): state 1, the same samples as without x2
   p2ans x2 marker refused (fill bit 0): state 4, the same samples as without x2
   p2ans x2 marker sent 945 ms after L1 began: state 14
   p2ans x2 marker sent 965 ms after L1 began: state 4
@@ -33,4 +34,4 @@
   K5 rev_echo -12 dB 60 ms: state 12, REPLY 1, our reversal at 1801 (heard one + 203)
   K5 rev_ratio: Tone B on at 1/4 of its power: REPLY not entered (0.0 ms after its reversal at our input); states 1 / 3 at 3.000 s
   K5 rev_ratio: Tone B on at 1/9 of its power: REPLY entered (35.9 ms after its reversal at our input); states 0 / 11 at 3.000 s
-p2ans: 467 checks, 0 failures
+p2ans: 468 checks, 0 failures

@@ -63,6 +63,87 @@ static void test_legacy(void)
     }
 }
 
+/* A caller held to 1200 bit/s that offers V.22 and Bell 212A: Bell 212A from
+ * an answerer with the Bell tone, V.22 from one that begins with 2100 Hz and
+ * would take V.22bis */
+static void test_legacy_bell_caller(void)
+{
+    int bell;
+    for (bell = 0; bell < 2; bell++) {
+        v90m_cfg c;
+        v90m_negotiation n;
+        v90m_t *a, *o;
+        v90m_state as, os;
+        int err, k;
+        uint8_t up[80], down[80];
+        memset(up, 0xff, sizeof up);
+        v90m_cfg_default(&c);
+        c.modulations = V90M_MOD_V22 | (bell ? V90M_MOD_BELL212A : 0);
+        a = v90m_create(&c, &err);
+        if (bell) CHECK_EQ_I(v90m_set_legacy(a, V90M_CONN_BELL212A), V90M_OK);
+        c.role = V90M_ROLE_ORIGINATE;
+        c.modulations = V90M_MOD_V22 | V90M_MOD_BELL212A;
+        o = v90m_create(&c, &err);
+        CHECK_EQ_I(v90m_set_legacy(o, V90M_CONN_BELL212A), V90M_OK);
+        for (k = 0; k < 3000; k++) {
+            v90m_process_g711(a, up, down, sizeof down);
+            v90m_process_g711(o, down, up, sizeof up);
+            v90m_get_state(a, &as);
+            v90m_get_state(o, &os);
+            if (as.connected && os.connected) break;
+        }
+        CHECK(as.connected && os.connected);
+        CHECK_EQ_I(v90m_get_conn(o), bell ? V90M_CONN_BELL212A : V90M_CONN_V22);
+        CHECK_EQ_I(os.tx_bps, 1200); CHECK_EQ_I(os.rx_bps, 1200);
+        v90m_get_negotiation(a, &n);
+        CHECK_EQ_I(n.far_menu, 0);      /* no CM: V.8 has no item for Bell 212A */
+        v90m_destroy(o);
+        v90m_destroy(a);
+    }
+}
+
+/* Bell 103 alone on offer: after the answer tone without V.8 (at 0), and with
+ * v90m_set_legacy at both ends (at 1), where the answerer sends 2225 Hz from
+ * its first sample and never 2100 Hz */
+static void test_bell103_alone(void)
+{
+    int legacy;
+    for (legacy = 0; legacy < 2; legacy++) {
+        v90m_cfg c;
+        v90m_t *a, *o;
+        v90m_state as, os;
+        int err, k;
+        uint8_t up[80], down[80];
+        memset(up, 0xff, sizeof up);
+        v90m_cfg_default(&c);
+        c.modulations = V90M_MOD_BELL103;
+        c.options |= V90M_OPT_NO_V8;
+        a = v90m_create(&c, &err);
+        c.role = V90M_ROLE_ORIGINATE;
+        c.options &= ~V90M_OPT_NO_V8;
+        o = v90m_create(&c, &err);
+        CHECK(a != NULL && o != NULL);
+        if (legacy) {
+            CHECK_EQ_I(v90m_set_legacy(a, V90M_CONN_BELL103), V90M_OK);
+            CHECK_EQ_I(v90m_set_legacy(o, V90M_CONN_BELL103), V90M_OK);
+        }
+        for (k = 0; k < 3000; k++) {
+            v90m_process_g711(a, up, down, sizeof down);
+            v90m_process_g711(o, down, up, sizeof up);
+            v90m_get_state(a, &as);
+            v90m_get_state(o, &os);
+            if ((as.connected && os.connected) || as.end != V90M_END_NONE) break;
+        }
+        printf("  Bell 103 alone%s: up after %d ms\n", legacy ? ", at once" : "", k * 10);
+        CHECK(as.connected && os.connected);
+        CHECK_EQ_I(v90m_get_conn(a), V90M_CONN_BELL103);
+        CHECK_EQ_I(v90m_get_conn(o), V90M_CONN_BELL103);
+        if (legacy) CHECK(k < 200);
+        v90m_destroy(o);
+        v90m_destroy(a);
+    }
+}
+
 static void test_cfg(void)
 {
     v90m_cfg c; v90m_t *m; int err = 99, terbo_role;
@@ -298,7 +379,11 @@ static void test_cfg(void)
          * by construction (no pin), so that every target prints the same
          * count of checks */
 #if defined(__x86_64__)
-        size_t expect = 107992, was = 119472;
+        /* 176 of it are V.34's training error by blocks (modem/v34up.h, trn_mse, trn_e), 1816 the received
+         * samples and bits kept to know a repeated packet (modem/linecopy.h), 312 the symbols
+         * of the transmit pulse (modem/v34mod.h), 16 the retrains that follow each other (modem/v34loop.h),
+         * 48 (16 on 32-bit ARM) the way to linecopy.h for the engines that take their bits there by groups */
+        size_t expect = 110208, was = 119872;
 #elif defined(__arm__)
         /* 0.8.0 (F15): ARMv5 uClibc and ARMv7 musl under qemu, CI's armv7hf;
          * 0.9.0: 8 more with qc_level_db10 (v90m_cfg 64 -> 68);
@@ -308,13 +393,15 @@ static void test_cfg(void)
          * (#95; x86-64 unchanged, by padding); 0.9.10: 48 more (56 on
          * x86-64) with the watch of the line itself (modem/linegone.h) and
          * the SNR's history; 48 more on both with the carrier kept for a
-         * hit (modem/v34up.h) */
-        size_t expect = 107672, was = 119152;
+         * hit (modem/v34up.h); 16 more, 8 on 32-bit ARM, with the
+         * sides of V.90 (v90m_set_v90_sides); 16 more with the retrains
+         * that follow each other (modem/v34loop.h) */
+        size_t expect = 109872, was = 119536;
 #else
-        size_t expect = v90m_mem_size(), was = expect + 11480;
+        size_t expect = v90m_mem_size(), was = expect + 9664;
 #endif
         CHECK_EQ_I((int)v90m_mem_size(), (int)expect);   /* (prints the size on a mismatch) */
-        CHECK(v90m_mem_size() <= was - 11480);
+        CHECK(v90m_mem_size() <= was - 9664);
     }
     /* the public structs whose size the header promises to keep (API-T1),
      * pinned by the widths of their types, not by the CPU: v90m_cfg holds
@@ -404,7 +491,9 @@ static void test_errors(void)
         bad = c; bad.options = V90M_OPT_NO_V8; bad.modulations = V90M_MOD_V34 | V90M_MOD_V90;
         if (role) { m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m); }
         else { CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL); }
-        bad.modulations |= V90M_MOD_HST | V90M_MOD_V22;
+        bad.modulations = V90M_MOD_VFC;       /* V.FC starts from 800 Hz, not from V.8 */
+        m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m);
+        bad.modulations = V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_HST | V90M_MOD_V22;
         if (!role) { m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m); }
         /* the V.34 transmit cap (opt-in): an option bit, not a modulation */
         bad = c; bad.modulations = V90M_OPT_V34_TX_CAP; CHECK(v90m_create(&bad, &err) == NULL); CHECK_EQ_I(err, V90M_EINVAL);
@@ -2221,7 +2310,7 @@ static void test_v34_precoding(void)
     precoded = p.dx.up.par.precode; moving = st.moving;
     printf("  a precoding caller at 3429 baud asking %d: %d bit/s to it, precoded %d, renegotiations ours %u far %u, ceilings %d\n",
            vc.ask_bps, st.tx_bps, precoded, r.reneg_ours, r.reneg_far, capped);
-    CHECK_EQ_I(moving, 1); CHECK_EQ_I(vc.ask_bps, 31200); CHECK_EQ_I(st.tx_bps, vc.ask_bps); CHECK_EQ_I(precoded, 1);
+    CHECK_EQ_I(moving, 1); CHECK_EQ_I(vc.ask_bps, 33600); CHECK_EQ_I(st.tx_bps, vc.ask_bps); CHECK_EQ_I(precoded, 1);
     CHECK_EQ_I(r.reneg_ours, 0); CHECK_EQ_I(r.reneg_far, 0); CHECK_EQ_I(capped, 0);
     CHECK_EQ_I(v90m_set_v34_precoding(m, V90M_V34_PRECODING_OFF), V90M_ESTATE);
     v90m_destroy(m);
@@ -2603,12 +2692,13 @@ static void test_null(void)
 }
 
 /* ---- configuration ranges (include/v90modem.h, next to each field) ---- */
-/* an API caller at c_level and an API answerer at the highest transmit
- * level, back to back: 1 when both reach data mode within secs */
-static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *sc, v90m_state *sa)
+/* an API caller and an API answerer, both at the highest transmit level,
+ * back to back: 1 when both reach data mode within secs. full gets the
+ * samples either end sent at full scale up to 1 s after that */
+static int lvl_pair(unsigned mods, int alaw, int secs, v90m_state *sc, v90m_state *sa, long *full)
 {
     static end_t e[2];
-    long k; int j, ok = 0;
+    long k, stop = 8000L * secs; int j, ok = 0;
     int16_t c_rx = 0, a_rx = 0;
     for (j = 0; j < 2; j++) {
         v90m_cfg c; int err;
@@ -2616,20 +2706,21 @@ static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *
         e[j].a = v90m_async_create(&err);
         v90m_cfg_default(&c);
         c.role = j ? V90M_ROLE_ANSWER : V90M_ROLE_ORIGINATE; c.modulations = mods; c.alaw = alaw;
-        c.tx_level = j ? V90M_TX_LEVEL_MAX : c_level;
+        c.tx_level = V90M_TX_LEVEL_MAX;
         c.getbit = end_get; c.putbit = end_put; c.on_event = end_event; c.user = &e[j];
         e[j].m = v90m_create(&c, &err);
         CHECK(e[j].m != NULL);
     }
-    memset(sc, 0, sizeof *sc); memset(sa, 0, sizeof *sa);
-    for (k = 0; e[0].m && e[1].m && k < 8000L * secs; k++) {
+    memset(sc, 0, sizeof *sc); memset(sa, 0, sizeof *sa); *full = 0;
+    for (k = 0; e[0].m && e[1].m && k < stop; k++) {
         int16_t c_tx, a_tx;
         v90m_process_linear(e[0].m, &c_rx, &c_tx, 1);
         v90m_process_linear(e[1].m, &a_rx, &a_tx, 1);
+        *full += (c_tx == INT16_MAX || c_tx == INT16_MIN) + (a_tx == INT16_MAX || a_tx == INT16_MIN);
         a_rx = c_tx; c_rx = a_tx;
-        if ((k & 255) == 0) {
+        if (!ok && (k & 255) == 0) {
             v90m_get_state(e[0].m, sc); v90m_get_state(e[1].m, sa);
-            if (sc->moving && sa->moving) { ok = 1; break; }
+            if (sc->moving && sa->moving) { ok = 1; stop = k + 8000; }
             if (sc->end || sa->end) break;
         }
     }
@@ -2640,18 +2731,14 @@ static int lvl_pair(unsigned mods, int alaw, int c_level, int secs, v90m_state *
 static void test_cfg_ranges(void)
 {
     static union { v90m_align a; uint8_t b[V90M_EC_MEM_SIZE]; } ecmem;
-    /* (a calling V.90 modem's V.34 upstream clips at the top: some tens of
-     * samples a call over full scale at 15360 and at 16384. At 16384 on a
-     * mu-law line its B1 failed when the answerer picked 26400 up, up to
-     * 0.5.0; since 0.6.0's start-up (Task 21b) it picks 24000 and connects:
-     * luck of the measurement, so 15360 stays the level checked) */
-    static const struct { unsigned mods; int alaw, c_level; const char *what; } lvl[] = {
-        { V90M_MOD_V21, 0, 16384, "V.21" }, { V90M_MOD_V22, 0, 16384, "V.22bis" },
-        { V90M_MOD_V32BIS, 0, 16384, "V.32bis" }, { V90M_MOD_V34, 0, 16384, "V.34" },
-        { V90M_MOD_V90 | V90M_MOD_V34, 0, 15360, "V.90" }, { V90M_MOD_V90 | V90M_MOD_V34, 1, 16384, "V.90 A-law" },
+    static const struct { unsigned mods; int alaw; const char *what; } lvl[] = {
+        { V90M_MOD_V21, 0, "V.21" }, { V90M_MOD_V22, 0, "V.22bis" },
+        { V90M_MOD_V32BIS, 0, "V.32bis" }, { V90M_MOD_V34, 0, "V.34" },
+        { V90M_MOD_V34, 1, "V.34 A-law" },
+        { V90M_MOD_V90 | V90M_MOD_V34, 0, "V.90" }, { V90M_MOD_V90 | V90M_MOD_V34, 1, "V.90 A-law" },
     };
     v90m_cfg c, bad; v90m_t *m; v90m_ec_cfg ec, eb; v90m_ec_t *e; v90m_state sc, sa;
-    int err, k, j;
+    int err, k, j; long full;
 
     /* tx_level: 0..V90M_TX_LEVEL_MAX */
     CHECK_EQ_I(V90M_TX_LEVEL_MAX, 16384);
@@ -2663,12 +2750,13 @@ static void test_cfg_ranges(void)
         bad = c; bad.tx_level = 16384;    m = v90m_create(&bad, &err); CHECK(m != NULL); CHECK_EQ_I(err, V90M_OK); v90m_destroy(m);
         bad = c; bad.tx_level = 0;        m = v90m_create(&bad, &err); CHECK(m != NULL); v90m_destroy(m);
     }
-    /* ... at which every modulation connects */
+    /* ... at which every modulation connects and no sample reaches full scale */
     for (k = 0; k < (int)(sizeof lvl / sizeof lvl[0]); k++) {
-        int ok = lvl_pair(lvl[k].mods, lvl[k].alaw, lvl[k].c_level, 40, &sc, &sa);
-        printf("  tx_level %d (the caller %d), %s back to back: %s (%d / %d bit/s)\n", V90M_TX_LEVEL_MAX, lvl[k].c_level,
-               lvl[k].what, ok ? "data mode" : "no data mode", sa.tx_bps, sa.rx_bps);
+        int ok = lvl_pair(lvl[k].mods, lvl[k].alaw, 40, &sc, &sa, &full);
+        printf("  tx_level %d both, %s back to back: %s (%d / %d bit/s), %ld samples at full scale\n", V90M_TX_LEVEL_MAX,
+               lvl[k].what, ok ? "data mode" : "no data mode", sa.tx_bps, sa.rx_bps, full);
         CHECK(ok);
+        CHECK_EQ_I(full, 0);
     }
     {
         /* V.22 at 1200 bit/s: the answerer at 16384, a V.22 caller (sim) */
@@ -2686,19 +2774,6 @@ static void test_cfg_ranges(void)
                sa.modulation == V90M_CONN_V22 ? "V.22" : "?", sa.tx_bps);
         CHECK_EQ_I(sa.connected, 1); CHECK_EQ_I(sa.modulation, V90M_CONN_V22); CHECK_EQ_I(sa.tx_bps, 1200);
         v90m_destroy(k.m); v90m_async_destroy(k.a);
-    }
-    {
-        /* the mu-law V.90 caller at 16384 too: clipped, not wrapped; the call
-         * connects (since Task 21b: the answerer picks 24000 up; it picked
-         * 26400 before and B1 failed) or ends with a defined end code. With
-         * the upstream at 3429 (0.9.0) its first B1 is wrong and it connects
-         * after one retrain of ours (it ended there, end 1, before a wrong B1 in
-         * the start-up was a retrain); the A-law pair above connects at
-         * 36000 / 24000 there (56000 / 28800 at 3200) */
-        int ok = lvl_pair(V90M_MOD_V90 | V90M_MOD_V34, 0, 16384, 40, &sc, &sa);
-        printf("  tx_level %d both, V.90 back to back: %s, answerer end %d\n", V90M_TX_LEVEL_MAX,
-               ok ? "data mode" : "no data mode", (int)sa.end);
-        CHECK(ok || sa.end != V90M_END_NONE || sc.end != V90M_END_NONE);
     }
     /* x2, K56flex: an upstream ceiling under 2400 leaves the client no rate */
     for (j = 0; j < 2; j++) {
@@ -2869,16 +2944,17 @@ static void test_ec_mnp_cfg(void)
     CHECK_EQ_I(v90m_ec_set_rates(e, 14400, 14400), V90M_OK);
     CHECK_EQ_I(v90m_ec_set_rates(e, 300, 1200), V90M_OK);
     CHECK_EQ_I(v90m_ec_set_rates(e, 0, 1200), V90M_EINVAL);
+    CHECK_EQ_I(v90m_set_hst_16800(NULL, 1), V90M_EINVAL);
     CHECK_EQ_I(v90m_ec_set_rates(e, 2400, -1), V90M_EINVAL);
     CHECK_EQ_I(v90m_ec_set_rates(NULL, 2400, 2400), V90M_EINVAL);
     {
         /* pinned as v90m_mem_size is (x86-64 and 32-bit ARM; elsewhere the
          * check holds by construction, so every target counts the same) */
 #if defined(__x86_64__)
-        size_t expect = 54896;
+        size_t expect = 54920;
 #elif defined(__arm__)
         /* ARMv5, ARMv7 and CI's armv7hf */
-        size_t expect = 54652;
+        size_t expect = 54680;
 #else
         size_t expect = v90m_ec_mem_size();
 #endif
@@ -2977,6 +3053,8 @@ int main(void)
 {
     test_cfg();
     test_legacy();
+    test_legacy_bell_caller();
+    test_bell103_alone();
     test_errors();
     test_g711();
     test_call();

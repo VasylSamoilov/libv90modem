@@ -407,6 +407,24 @@ static void annex_a(void)
     CHECK(t > 0); CHECK_EQ_I(O.modulation, ORIG_MOD_V32BIS);
     ans_ms = 3300;
 
+    /* no answer tone at all (A.2.1): AC, the unscrambled binary 1, and an
+     * automode answerer's 3 s of the one before the other */
+    ans_ms = 0;
+    {
+        static const int kind[3] = { P_LEGACY_V32, P_LEGACY_V22, P_LEGACY_AUTO };
+        static const int mod[3] = { ORIG_MOD_V32BIS, ORIG_MOD_V22BIS, ORIG_MOD_V32BIS };
+        int k;
+        for (k = 0; k < 6; k++) {
+            start(kind[k % 3], ANS_ALL, 0, k / 3, 0, V32_RALL);
+            t = to_data(20000);
+            printf("  no answer tone, %s: data at %.2f s, %d bit/s, modulation %d\n",
+                   k % 3 == 0 ? "V.32bis" : k % 3 == 1 ? "V.22bis" : "USB1 3 s, then V.32bis", t, O.bitrate, O.modulation);
+            CHECK(t > 0); CHECK_EQ_I(O.modulation, mod[k % 3]); CHECK_EQ_I(O.used_v8, 0);
+            if (kind[k % 3] != P_LEGACY_V22) data("data", O.bitrate);
+        }
+    }
+    ans_ms = 3300;
+
     /* V.21 answerer: no AC, no unscrambled ones; AA stops, the mark is heard */
     start(P_LEGACY_V21, ANS_ALL, 0, 1, 0, 0);
     t = to_data(20000);

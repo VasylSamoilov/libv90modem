@@ -215,9 +215,9 @@ the calls above and, for callers without V.8, `v32_aadet_init/tick`.
 * The first TRN trains both the local echo canceller and the caller's
   receiver. The answerer first checks echo after 1280 symbols plus the
   round trip and then every 256 symbols. It can finish when the echo is
-  40 dB down or a block gains less than 1 dB. For a V.32bis offer with
-  4800 and higher rates it also waits for at least 2560 symbols before R1.
-  Plain V.32, V.32terbo offers and single rates keep the original timing.
+  40 dB down or a block gains less than 1 dB. For a V.32bis or
+  V.32terbo offer with 4800 and higher rates it also waits for at least 2560
+  symbols before R1. Plain V.32 and single rates have no such minimum.
 * Receiver: a bank of 48 fractionally delayed complex band-pass filters
   produces T/2 samples at instants chosen by a band-edge (600 / 3000 Hz)
   timing loop with a second-order filter, so a sample clock offset is
@@ -728,7 +728,7 @@ a candidate for a mistake that the tests cannot see.
    transmit filter delay, counted from the detection, then train on S if it
    is still there or when it returns.
 9. **First TRN length.** The 2560-symbol minimum for multi-rate V.32bis
-   offers that include 4800 is an interoperability choice. It gates the
+   and V.32terbo offers that include 4800 is an interoperability choice. It gates the
    transition to R1 at an existing echo check, preserving the adaptation
    steps and their alignment with the round trip. No separate echo
    cancellation sequence (Note 3) is used.
@@ -892,12 +892,11 @@ detector fires 104 to 127 ms after AA at -20 to -40 dBm0 starts, and not at
 all on that echo alone, on 1650 Hz, on V.21 tones or on white noise at
 -15 dBm0.
 
-If no AA and no CM arrive during ANSam, answer.c today goes to the V.22bis
-answer sequence. A.2.2 adds one step for a V.32 caller that did not get its
-AA through during the tone: if neither S1 nor SB1 of V.22bis is detected
-within Ta = 3000 +- 50 ms of USB1, continue with AC (i.e. `v32_init`). That
-timer belongs in answer.c's ANS_V22 legacy branch, next to the existing
-fall-back to V.21, and is not implemented or tested here.
+If no AA and no CM arrive during ANSam, answer.c goes to the V.22bis answer
+sequence. A.2.2 for a V.32 caller that did not get its AA through during the
+tone: when the caller is still silent 3000 ms into the unscrambled ones, AC
+goes out (`v32_init`); unanswered for 900 ms, the ones again and what else is
+offered. test/test_answer_v32.c has both.
 
 ### Nonredundant V.32 at 9600
 

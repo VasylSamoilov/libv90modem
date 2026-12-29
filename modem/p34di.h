@@ -3,6 +3,7 @@
 #ifndef V90D_MODEM_P34DI_H
 #define V90D_MODEM_P34DI_H
 #include "p34d.h"
+#include "v34dx.h"
 
 #define MS(ms) ((int32_t)(ms) * 8)
 /* is the line still good enough for the upstream rate? (v34up.h: TRN2d's

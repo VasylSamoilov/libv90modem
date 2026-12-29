@@ -72,7 +72,7 @@ int fp34_pctx_start(fp34_pctx_t *t, const fp34_line *l, int level, int trn_syms,
         t->gain = (int32_t)v34_gain_q14(t->par.energy_tx_q8);
     } else if (l->trn16) t->gain = (int32_t)v34_gain_q14(V34_ENERGY_16PT_Q8);
     v34_tmod_init(&t->tmod, t->poly, trn_syms && l->trn16 ? 16 : 4);
-    t->sil = FP34_MS(70);
+    t->sil = FP34_MS(70) - v34mod_lead(s, l->preemph);          /* 70 ms on the line */
     t->sig = PCT_SIL;
     return 0;
 }
@@ -265,7 +265,7 @@ void fp34_pcrx_tick(fp34_pcrx_t *r, int16_t x)
         return;
 
     case PCR_TRAIN:
-        if (v34up_tick(u, x, 0) && v34up_known(u, r->trn_syms)) {
+        if (v34up_tick(u, x, 0) && v34up_known(u, r->trn_syms, 0)) {
             keep(r);
             r->mode = PCR_TRAINED;
         }

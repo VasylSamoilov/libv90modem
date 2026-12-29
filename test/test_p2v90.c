@@ -207,6 +207,35 @@ static void check_ok(const scen_t *s, const run_t *r)
     CHECK(r->d.info1d.sr[r->a.sym_idx].max_rate > 0);
 }
 
+/* The first Tone A reversal of a retrain (9.5.2, then 9.2.2.1.3): time from
+ * the start of the digital modem's Tone B to the reversal, both at the
+ * analogue modem's line, in samples. -1: none within a second. Tone A has
+ * run for 200 ms when Tone B begins, as when the retrain is ours. */
+static int retrain_reversal(int v92)
+{
+    p2call_cfg ac;
+    p2call_t a;
+    dpsktx_t tb;
+    dpskrx_t ra;
+    info0_t i0d;
+    int n, from = 8 * 200;
+    int16_t x;
+    memset(&ac, 0, sizeof ac);
+    ac.level = 4000; ac.uinfo = 90; ac.md_len = 15; ac.v92 = v92;
+    memset(&i0d, 0, sizeof i0d);
+    p2call_init_v90_retrain(&a, &ac, &i0d);
+    dpsktx_init(&tb, DPSK_FC_B, 4000, 0);
+    dpskrx_init(&ra, DPSK_FC_A);
+    for (n = 0; n < from + 8000; n++) {
+        int16_t y;
+        if (n == from) dpsktx_on(&tb);
+        x = dpsktx_tick(&tb);
+        y = p2call_tick(&a, x);
+        if (dpskrx_tick(&ra, y) & DPSK_EV_REVERSAL) return n - DPSK_RX_REV_DELAY - (from + DPSK_TX_DELAY);
+    }
+    return -1;
+}
+
 int main(void)
 {
     scen_t s;
@@ -508,6 +537,19 @@ int main(void)
     CHECK_EQ_I(r.a.state, P2L_FAILED);
     CHECK(r.a_done > 0 && r.a_done < 8 * 11000);
 
+    printf("a retrain's first reversal\n");
+    {
+        int v92;
+        for (v92 = 0; v92 < 2; v92++) {
+            int d = retrain_reversal(v92);
+            /* 9.2.2.1.3 gives no upper limit. A digital modem that begins to
+             * listen 100 ms and a round trip after its retrain began is
+             * ready 60 ms after its Tone B for the round trip of 130 ms that
+             * a packet network makes: 80 ms and more is in time for it */
+            printf("  %s: %.1f ms after Tone B began\n", v92 ? "V.92" : "V.90", d / 8.0);
+            CHECK(d >= 8 * 80 && d <= 8 * 130);
+        }
+    }
     printf("a retrain's Phase 2 bounded (spec D5)\n");
     {
         info0_t i0d;

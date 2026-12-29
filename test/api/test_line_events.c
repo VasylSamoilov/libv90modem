@@ -471,7 +471,8 @@ static void slips(void)
 {
     /* hook: the receiver hearing acts on a report (0.8.0 follow-up: V.34's
      * either way, V.90's V.34 upstream); elsewhere the report is counted
-     * and the call is the call without it, sample for sample */
+     * and the call is the call without it, sample for sample. 2: the data
+     * in HDLC */
     static const struct { const char *name; unsigned ma, mb; v90m_conn conn; int hear_b, hook; } M[] = {
         { "V.22bis, answerer hearing", V90M_MOD_V22, V90M_MOD_V22, V90M_CONN_V22BIS, 0, 0 },
         { "V.32bis, answerer hearing", V90M_MOD_V32BIS, V90M_MOD_V32BIS, V90M_CONN_V32BIS, 0, 0 },
@@ -483,7 +484,9 @@ static void slips(void)
           V90M_MOD_V34 | V90M_MOD_V22 | V90M_OPT_V34_NO_3429, V90M_CONN_V34, 1, 1 },
         { "V.90, answerer hearing", V90M_MOD_V90 | V90M_MOD_V34, V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, 0, 1 },
         { "V.92, answerer hearing", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34,
-          V90M_CONN_V92, 0, 1 },
+          V90M_CONN_V92, 0, 2 },
+        { "V.92, answerer hearing, random bits", V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34,
+          V90M_MOD_V92 | V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V92, 0, 1 },
         { "x2, answerer hearing", V90M_MOD_V34 | V90M_MOD_X2, V90M_MOD_V34 | V90M_MOD_X2, V90M_CONN_X2, 0, 0 },
         { "K56flex, answerer hearing", V90M_MOD_V34 | V90M_MOD_K56, V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_K56,
           V90M_CONN_K56FLEX, 0, 0 },
@@ -497,6 +500,8 @@ static void slips(void)
     printf("3. slips: +-1, +-40, +-160, +-240, +-480 samples 15 s apart, each reported; false reports before them\n");
     for (i = 0; i < sizeof M / sizeof M[0]; i++) {
         slip_res u, r;
+        int blind = M[i].conn == V90M_CONN_V92 && !M[i].hear_b && M[i].hook == 1;
+        cp_hdlc = M[i].hook == 2;
         if (slip_call(M[i].name, M[i].ma, M[i].mb, M[i].conn, M[i].hear_b, 0, &u)
             || slip_call(M[i].name, M[i].ma, M[i].mb, M[i].conn, M[i].hear_b, 1, &r)) { CHECK(0); continue; }
         printf("  %s (%d bit/s received):\n", M[i].name, u.rx_bps);
@@ -529,6 +534,11 @@ static void slips(void)
                 CHECK(r.up[k] >= u.up[k]);
             }
             printf("      false reports: restarts %u; bits wrong reported %ld, unreported %ld\n", r.false_rst, sr, su);
+            /* a slip can leave V.92's PCM upstream a part of a data frame
+             * out, points and moduli as valid as before: only the bits
+             * tell, by runs of ones HDLC never has. Random bits have none to
+             * miss, and the call goes on garbled, reported or not */
+            if (blind) { CHECK(su > r.bits[4]); CHECK(u.up[4]); CHECK_EQ_I(u.rst[4], 0); continue; }
             CHECK(sr * 5 <= su * 4);
             /* the PCM downstream (0.9.0, line E11): every slip, all ten,
              * in place: no restart, no stop, an insertion (reported before
@@ -567,6 +577,7 @@ static void slips(void)
         CHECK_EQ_I(r.le.gaps_host, 1);
         CHECK_EQ_I(u.le.slips_host, 0);
     }
+    cp_hdlc = 0;
     printf("  the rows that act on reports: bits wrong reported %ld, unreported %ld\n", tot_r, tot_u);
     CHECK(tot_r * 5 <= tot_u * 3);
 }
@@ -581,24 +592,34 @@ static void slips(void)
  * and the rate at the end within a step (2400 bit/s) of unreported's:
  * reports never make a resync the receiver's own runs do not call for,
  * and never hold up a drop the line calls for (0.8.0 follow-up review) */
-typedef struct { unsigned rst; int ended, rx_end; long n_rep, errs, bits; } spam_res;
+typedef struct { unsigned rst; int ended, rx_end; long n_rep, errs, bits, len; /* len: samples it lasted */ } spam_res;
 enum { SP_CLEAN, SP_SLIPS, SP_B250, SP_B100, NSP };
 static const char *const SP_NAME[] = { "clean line", "+-40 every 6 s", "250 ms bursts every 2.5 s",
                                          "100 ms bursts every 3 s" };
-static void spam_call(unsigned mods, v90m_conn conn, int hear_b, int what, int report, spam_res *o)
+/* draw 0: the clean bearer, a slip every 6 s, the first at 2 s. Above 0: line
+ * noise of RMS 4 both ways from a seed of its own, the first slip 0 to 5.5 s
+ * later and the time between slips 5.5 to 6.6 s */
+static void spam_call(unsigned mods, v90m_conn conn, int hear_b, int what, int report, int draw, spam_res *o)
 {
     lt_t t;
-    long t0, next_rep, next_slip;
+    long t0, next_rep, next_slip, period = 6 * SEC, first = 2 * SEC;
     int sign = 1;
     unsigned r0;
     cp_end_t *h;
     cp_ber_t b0, d;
     memset(o, 0, sizeof *o);
-    if (lt_init(&t, mods, mods, conn, hear_b) || lt_to_data(&t) || !lt_run(&t, t.p.t_data + 3 * SEC)) { o->ended = -1; return; }
+    if (lt_init(&t, mods, mods, conn, hear_b)) { o->ended = -1; return; }
+    if (draw) {
+        t.p.line.c.noise_a = t.p.line.c.noise_b = 4;
+        rng_seed(&t.p.line.rng, 1000u + (uint32_t)draw);
+        first += (draw * 5 % 12) * (SEC / 2);
+        period = 11 * SEC / 2 + (draw - 1) * (SEC / 10);
+    }
+    if (lt_to_data(&t) || !lt_run(&t, t.p.t_data + 3 * SEC)) { o->ended = -1; return; }
     h = hearer(&t);
     b0 = cp_ber(h);
     r0 = restarts_of(h->m);
-    t0 = t.p.k; next_rep = t0; next_slip = t0 + 2 * SEC;
+    t0 = t.p.k; next_rep = t0; next_slip = t0 + first;
     while (t.p.k < t0 + 60 * SEC) {
         long ph = t.p.k - t0 - 2 * SEC;
         if (report && t.p.k >= next_rep) {
@@ -609,13 +630,14 @@ static void spam_call(unsigned mods, v90m_conn conn, int hear_b, int what, int r
         }
         if (what == SP_SLIPS && t.p.k >= next_slip) {
             if (sign > 0) t.jb.ins_left = 40; else if (jb_drop(&t.jb, 40)) CHECK(0);
-            sign = -sign; next_slip += 6 * SEC;
+            sign = -sign; next_slip += period;
         }
         if (what == SP_B250) t.p.line.c.noise_a = ph >= 0 && ph % (SEC * 5 / 2) < SEC / 4 ? 250 : 0;
         if (what == SP_B100) t.p.line.c.noise_a = ph >= 0 && ph % (3 * SEC) < SEC / 10 ? 250 : 0;
         if (!lt_step(&t)) { o->ended = 1; break; }
     }
     o->rst = restarts_of(h->m) - r0;
+    o->len = t.p.k - t0;
     d = cp_ber_since(h, b0);
     o->errs = d.errs + d.unlocked; o->bits = d.bits;
     o->rx_end = h->s.rx_bps;
@@ -639,12 +661,13 @@ static void spam(void)
     for (i = 0; i < sizeof M / sizeof M[0]; i++)
         for (w = 0; w < (M[i].hear_b ? SP_B250 : NSP); w++) {
             spam_res s, u;
-            spam_call(M[i].mods, M[i].conn, M[i].hear_b, w, 1, &s);
-            spam_call(M[i].mods, M[i].conn, M[i].hear_b, w, 0, &u);
+            spam_call(M[i].mods, M[i].conn, M[i].hear_b, w, 1, 0, &s);
+            spam_call(M[i].mods, M[i].conn, M[i].hear_b, w, 0, 0, &u);
             printf("  %s %s: %ld reports taken, restarts %u (unreported %u), %s, %d bit/s at the end (unreported %d)",
                    M[i].name, SP_NAME[w], s.n_rep, s.rst, u.rst, s.ended ? "ENDED" : "up", s.rx_end, u.rx_end);
             if (M[i].hear_b) printf("; %ld of %ld bits wrong (unreported %ld of %ld)", s.errs, s.bits, u.errs, u.bits);
             printf("\n");
+            if (M[i].conn == V90M_CONN_V92 && w == SP_SLIPS) continue;     /* many calls, below */
             CHECK_EQ_I(s.ended, u.ended);
             if (w == SP_CLEAN) CHECK(s.rst <= 1);
             CHECK(s.rst <= u.rst + 1);
@@ -653,6 +676,33 @@ static void spam(void)
             /* the caller: no restart for the reports, and 2 % of the bits at most */
             if (M[i].hear_b) { CHECK(s.rst <= u.rst); if (w == SP_CLEAN) CHECK(s.errs * 50 <= s.bits); }
         }
+    /* The V.92 caller with a slip every 6 s: a retrain takes longer than
+     * that, so each one is hit, and which of them succeeds hangs on where in
+     * it the slip falls. Nearly every such call comes to its limit of
+     * retrains within the 60 s, reported or not. Twelve calls with noise and
+     * slips of their own, each with the reports and without: the reports may
+     * not shorten them on average by more than twice the standard error of
+     * that average (and 1 s, should all twelve pairs be alike). */
+    for (i = 0; i < sizeof M / sizeof M[0]; i++) if (M[i].conn == V90M_CONN_V92) {
+        enum { NC = 12 };
+        int k, r, ended[2] = { 0, 0 };
+        double sum[2] = { 0, 0 }, dd = 0, mean, var;
+        for (k = 0; k < NC; k++) {
+            double len[2];
+            for (r = 0; r < 2; r++) {
+                spam_res o;
+                spam_call(M[i].mods, M[i].conn, 1, SP_SLIPS, r, k + 1, &o);
+                len[r] = (double)o.len / SEC;
+                ended[r] += o.ended != 0; sum[r] += len[r];
+            }
+            dd += (len[1] - len[0]) * (len[1] - len[0]);
+        }
+        mean = (sum[1] - sum[0]) / NC;
+        var = (dd / NC - mean * mean) / (NC - 1);
+        printf("  %s with slips every 5.5 to 6.6 s, %d calls: %d ended (unreported %d), %.1f s on average (%.1f s), difference %.1f s, standard error %.1f s\n",
+               M[i].name, NC, ended[1], ended[0], sum[1] / NC, sum[0] / NC, mean, sqrt(var));
+        CHECK(mean >= -1 - 2 * sqrt(var));
+    }
 }
 
 /* ------------------------------------------------ 5. the PCM downstream's slips in place */

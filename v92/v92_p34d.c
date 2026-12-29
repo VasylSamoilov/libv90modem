@@ -23,6 +23,7 @@
 #define REFINE_SYMS    2400     /* TRN2u before the design starts */
 #define RENEG_TRN2D    48       /* data frames of TRN2d in a rate renegotiation */
 #define RENEG_REFINE   600
+#define RAISE_REFINE   REFINE_SYMS  /* ... for a raise: the estimate has to settle as in the start-up */
 #define RD_UNITS       64       /* Rd for 384 T */
 #define RU_FLOOR       24       /* linear RMS below which Ru / Su are not looked for */
 #define DOWN_RMS       5600     /* downstream data power assumed for the echo: -9 dBm0 */
@@ -149,25 +150,34 @@ static void put_data(void *user, int bit)
     }
 }
 
-/* v92_dec's frame(): a data frame's bits to put_data one by one and, if
- * put_data gives them to the host in data mode, to the bits watch 32 at a
- * time. (Whether it does is the same for every bit of a frame: B1u is
- * whole data frames and never data mode, and the rest does not change
- * inside one. Should the host's putbit leave data mode, the watch starts
- * again in the next.) */
+/* v92_dec's frame(): a data frame's bits, 32 at a time to the bits watch and
+ * to the watch for repeated packets when they are the host's, else to
+ * put_data one by one. (Whether they are is the same for every bit of a
+ * frame: B1u is whole data frames and never data mode, and the rest does not
+ * change inside one, but for a host whose putbit leaves data mode: rx_ready
+ * is 0 from there on, and the bits watch starts again in the next.) */
 static void put_frame(void *user, const uint8_t *bits, int nbits)
 {
     v92d_t *p = (v92d_t *)user;
-    int watch = p->state == V92D_DATA && p->b1_left <= 0 && p->rx_ready && p->cfg.putbit && !p->cd_quiet;
+    linecopy_t *copy = p->cfg.copy;
+    int old = copy && copy->lag;                /* known only between samples: the same for the frame */
+    int watch = p->state == V92D_DATA;
     int n, j;
+    if (p->b1_left > 0 || !p->rx_ready || !p->cfg.putbit || p->cd_quiet) {
+        for (j = 0; j < nbits; j++) put_data(p, bits[j]);
+        return;
+    }
     for (n = 0; n < nbits; n += 32) {
         int e = nbits - n < 32 ? nbits - n : 32;
-        uint32_t w = 0;                         /* bit 0 the first */
+        uint32_t w = 0, c = 0;                  /* w: bit 0 the first; c: the last */
         for (j = 0; j < e; j++) {
             int b = bits[n + j];
-            put_data(p, b);
             w = w >> 1 | (uint32_t)b << 31;
+            c = c << 1 | (uint32_t)b;
+            if (old) b = linecopy_bit(copy, b);
+            if (p->rx_ready) p->cfg.putbit(p->cfg.user, b);
         }
+        if (copy && !old) linecopy_word(copy, c, e);
         if (watch) hd_word(&p->sbits.dm.hd, w >> (32 - e), e);
     }
 }
@@ -215,9 +225,11 @@ static void echo_follow(v92d_t *p, int32_t e)
  * reads SLOPE_REACH samples past k. */
 enum { SLOPE_REACH = 8, SKEW_MAX = 10486 /* 0.01 of a sample */ };
 
+static const int16_t slope_q14[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };
+
 static int32_t slope(const v92_trn_t *trn, int32_t k)
 {
-    static const int16_t c[SLOPE_REACH] = { 15937, -7328, 4234, -2581, 1558, -896, 471, -211 };   /* Q14 */
+    const int16_t *c = slope_q14;
     int32_t s = 0;
     int n, at = k & 255;
     if (at >= SLOPE_REACH && at < 256 - SLOPE_REACH) {      /* no wrap: the same sum, faster */
@@ -228,6 +240,116 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
     for (n = 1; n <= SLOPE_REACH; n++)
         s += ((int32_t)v92_trn_sample(trn, k + n) - v92_trn_sample(trn, k - n)) / 2 * c[n - 1];
     return (s + 4096) >> 13;
+}
+
+/* ---- the response between the design and B1u ----
+ *
+ * The caller's encoder is designed for the channel as it was measured some
+ * 3 s before B1u. A caller whose clock is still settling then sends B1u up to
+ * 0.05 of a sample earlier or later, which leaves interference no correction
+ * by the slope can take away near 4 kHz. The estimator therefore goes on once
+ * the design is done, and a B1u that does not fit as it is received is tried
+ * through a filter that turns the response of now into the one designed for.
+ * A response still moving is a caller off the network's clock: no filter. */
+#define REFIT_EVERY  1600       /* samples between two readings of the movement */
+#define REFIT_STEADY 629        /* the movement allowed in that time: 0.0006 of a sample, 0.4 ppm */
+#define REFIT_SWEEPS 6          /* Gauss-Seidel passes; the captured calls need 4 */
+
+/* the movement in time from the design's response to the estimate now: least
+ * squares of their difference on the slope of the design's, 2^-20 of a sample */
+static int32_t refit_moved(const v92d_t *p)
+{
+    const int32_t *h0 = p->dsn.cfg.h;
+    int64_t ds = 0, ss = 0;
+    int j, n;
+    for (j = SLOPE_REACH; j < V92_CH_NTAP - SLOPE_REACH; j++) {
+        int64_t s = 0;
+        for (n = 1; n <= SLOPE_REACH; n++) s += (int64_t)(h0[j + n] - h0[j - n]) * slope_q14[n - 1];
+        s >>= 18;
+        ds += s * ((v92_trn_h(&p->trn, j) - h0[j]) >> 4); ss += s * s;
+    }
+    if (ss >> 20 == 0) return 0;
+    return (int32_t)(-ds / (ss >> 20));
+}
+
+/* the design is done: its estimate is kept and the estimator goes on */
+static void refit_begin(v92d_t *p)
+{
+    v92_refit_t *f = &p->dsn.u.refit;
+    memcpy(f->h, p->trn.h, sizeof f->h);
+    f->nest = p->trn.nest; f->res = p->trn.res; f->kept = 1;
+    v92_trn_follow(&p->trn);
+}
+
+/* B1u is measured. Without the filter the line is as it was designed for, and
+ * the design's estimate, made with smaller steps, serves the renegotiations. */
+static void refit_done(v92d_t *p)
+{
+    v92_refit_t *f = &p->dsn.u.refit;
+    if (f->kept && !f->on) { memcpy(p->trn.h, f->h, sizeof f->h); p->trn.nest = f->nest; p->trn.res = f->res; }
+    f->kept = 0;
+}
+
+static void refit_read(v92d_t *p)
+{
+    v92_refit_t *f = &p->dsn.u.refit;
+    f->was = f->moved; f->moved = refit_moved(p);
+    f->at = p->now;
+    if (f->readings < 2) f->readings++;
+}
+
+/* the training has ended: does the response still move? */
+static void refit_end(v92d_t *p)
+{
+    v92_refit_t *f = &p->dsn.u.refit;
+    int64_t d, t = (int64_t)(uint32_t)(p->now - f->at) + REFIT_EVERY;
+    d = (int64_t)refit_moved(p) - f->was;
+    f->on = 0;
+    f->steady = f->readings == 2 && (d < 0 ? -d : d) * REFIT_EVERY <= t * REFIT_STEADY;
+}
+
+/* The filter g: g convolved with the estimate now is the design's response,
+ * by least squares over g's taps. 1: g is set. */
+static int refit_solve(v92d_t *p)
+{
+    enum { N = 2 * V92_REFIT_REACH + 1 };
+    v92_refit_t *f = &p->dsn.u.refit;
+    const int32_t *h0 = p->dsn.cfg.h;
+    int64_t r[N], b[N];
+    int32_t x[N];
+    int i, j, n, sh = 0;
+    for (n = 0; n < N; n++) {
+        int at = n - V92_REFIT_REACH;
+        r[n] = b[n] = 0;
+        for (j = 0; j + n < V92_CH_NTAP; j++) r[n] += (int64_t)v92_trn_h(&p->trn, j) * v92_trn_h(&p->trn, j + n);
+        for (j = at > 0 ? at : 0; j < V92_CH_NTAP && j - at < V92_CH_NTAP; j++)
+            b[n] += (int64_t)(h0[j] - v92_trn_h(&p->trn, j)) * v92_trn_h(&p->trn, j - at);
+        x[n] = 0;
+    }
+    while (r[0] >> sh >= (int64_t)1 << 30) sh++;
+    for (n = 0; n < N; n++) { r[n] >>= sh; b[n] >>= sh; }
+    if (r[0] < 1 << 16) return 0;
+    for (i = 0; i < REFIT_SWEEPS; i++)
+        for (n = 0; n < N; n++) {               /* x: g less the unit pulse, Q20 */
+            int64_t e = b[n] * (1 << 20);
+            for (j = 0; j < N; j++) e -= r[j > n ? j - n : n - j] * x[j];
+            x[n] += (int32_t)(e / r[0]);
+            if (x[n] > 1 << 18 || x[n] < -(1 << 18)) return 0;
+        }
+    for (n = 0; n < N; n++) f->g[n] = (int16_t)((x[n] + 32) >> 6);
+    f->g[V92_REFIT_REACH] += 1 << 14;
+    return 1;
+}
+
+/* the received sample k, through the filter when it is on */
+static int32_t up_raw(const v92d_t *p, int32_t k)
+{
+    const v92_refit_t *f = &p->dsn.u.refit;
+    int32_t s = 1 << 13;
+    int n;
+    if (!f->on) return v92_trn_sample(&p->trn, k);
+    for (n = 0; n <= 2 * V92_REFIT_REACH; n++) s += (int32_t)f->g[n] * v92_trn_sample(&p->trn, k + V92_REFIT_REACH - n);
+    return s >> 14;
 }
 
 /* The time at which the caller's symbols are taken drifts too, by thousandths
@@ -255,6 +377,7 @@ static void skew_follow(v92d_t *p, int32_t e, int32_t s)
 static void upstream_start(v92d_t *p, int32_t m)
 {
     if (p->dsn_state != 2 || dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
+    refit_end(p);
     v92_dec_any_start(&p->dec);
     p->base_q4 = 0; p->fo.alt_q4 = 0; p->up_scale = 0;
     p->fo.lv_n = 0; p->fo.lv_sum = p->fo.lv_last = 0;
@@ -318,6 +441,10 @@ static void b1u_lead(v92d_t *p, int16_t y)
  *      of 26 recorded calls that reach B1u, 21 score under 126 (cxe 110,
  *      h4 122, both calls that work at 1) and go on to 2 and 3, some 175 k
  *      instructions in one tick.
+ *      A slowly moving offset can shift all symbols together by a few
+ *      steps of the codec, and the decoder follows it (base_q4). If 7/8
+ *      sit on a point once such an offset is taken out (up_fit_offset), the
+ *      scale is 1 as well and that count is the fit.
  *   2. The power of the symbols against what the design's trial of the
  *      encoder gave (dsn.usum) puts the gain within some 15 %. The search
  *      stays in the window 3/4 .. 4/3 of that start: G.711 is built in
@@ -336,8 +463,8 @@ static void b1u_lead(v92d_t *p, int16_t y)
  *
  * A scale of 1 changes nothing at all (up_in, base_step). Otherwise the
  * decoder starts again on B1u from its first symbol, which the training
- * receiver still holds. The fits slice the samples as received, without
- * the baseline (base_q4), which has had only the first symbols to move. */
+ * receiver still holds. The fits of 2 and 3 slice the samples as received,
+ * without the baseline (base_q4). */
 
 /* the decoder's input for received sample s */
 static int32_t up_in(const v92d_t *p, int32_t s)
@@ -371,7 +498,7 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
 static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
 
 /* (*sl: the slope at k where it is made, for skew_follow) */
-static int32_t up_sample(const v92d_t *p, int32_t k, int16_t raw, int32_t *sl)
+static inline int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t *sl)
 {
     if (!p->up_equalized) {
         if (!p->eq.up_skew) return up_in(p, raw);
@@ -501,6 +628,26 @@ static int up_fit(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, 
     return n;
 }
 
+/* up_fit at scale 1 with a slowly moving offset taken out: the offset starts
+ * at 0 and follows an eighth of each symbol's error, the error taken as half
+ * the spacing of the two innermost points at most */
+static int up_fit_offset(const v92_map_t *m, const v92_trn_t *t, int32_t k)
+{
+    int j, n = 0;
+    int32_t off_q4 = 0;
+    for (j = 0; j < V92D_UP_EST; j++) {
+        int i = j % V92_DFRAME, lc = v92_lc(m, i), eta;
+        int32_t r = (int32_t)v92_trn_sample(t, k + j) - (off_q4 >> 4), a, e, h, most = v92_point(m, i, 0);
+        eta = v92_slice(m, i, r);
+        a = v92_point(m, i, eta); e = r - a;
+        if ((e > 0 && eta < lc - 1) || eta == -lc) h = v92_point(m, i, eta + 1) - a;
+        else h = a - v92_point(m, i, eta - 1);
+        if (4 * (e < 0 ? -e : e) < h) n++;
+        off_q4 += (e > most ? most : e < -most ? -most : e) * 2;
+    }
+    return n;
+}
+
 /* best of the scales c, c + c * inc / 1024, ... (n of them) that lie in
  * lo .. hi, on every step-th sample; *fit = -1 if none does */
 static int32_t up_search(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, int n,
@@ -522,11 +669,13 @@ int32_t v92d_up_scale(const v92_map_t *m, const v92_trn_t *t, int32_t k0, uint32
 {
     uint64_t pw = 0, ex;
     int32_t c, lo, hi, j;
-    int f1, fc, ff, unused;
+    int f1, fc, ff, fo, unused;
 
     if (!fit) fit = &unused;
     *fit = f1 = up_fit(m, t, k0, UP_UNITY, 1);
     if (f1 >= V92D_UP_EST - V92D_UP_EST / 8) return UP_UNITY;
+    fo = up_fit_offset(m, t, k0);
+    if (fo >= V92D_UP_EST - V92D_UP_EST / 8) { *fit = fo; return UP_UNITY; }
     for (j = 0; j < V92D_UP_EST; j++) {
         int32_t s = v92_trn_sample(t, k0 + j);
         pw += (uint64_t)((int64_t)s * s);
@@ -596,17 +745,19 @@ static int32_t settle_level(const v92d_t *p, int32_t k0)
  * off the clock looks (1 ppm moves it 0.01 of a sample in 1.3 s), or a level
  * more than 1/64 off, which is v92d_up_scale's to find.
  * *settle: in, the level at k0 as settle_level read it, Q8; out, as fitted
- * with the two. */
-static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew, int32_t *settle)
+ * with the two. *alt: the component at 4000 Hz (alt_part) in the first data
+ * frame, Q4. */
+static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew, int32_t *settle, int32_t *alt)
 {
     const v92_map_t *m = &p->cpd.map;
     uint8_t ki[V92D_UP_EST];
     int32_t e[V92D_UP_EST], s[V92D_UP_EST], w[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0, a = *settle, f = 1 << 14, wm = 0;
     int64_t dy = 0, yy = 0;
     int j, pass, on = 0;
+    int32_t alternating = 0;
     if (!b1u_ki(m, ki)) return -1;
     for (j = 0; j < V92D_UP_EST; j++) {
-        int32_t x = v92_trn_sample(&p->trn, k0 + j);
+        int32_t x = up_raw(p, k0 + j);
         s[j] = slope(&p->trn, k0 + j);
         /* the error, the level's part as read taken off it */
         w[j] = f; wm += f; f = settle_next(f);
@@ -648,18 +799,29 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew,
     }
     for (j = 0; j < V92D_UP_EST; j++) {
         int i = j % V92_DFRAME;
-        int32_t y = v92_trn_sample(&p->trn, k0 + j) - (int32_t)(((int64_t)a * w[j]) >> 22) - off - skew_part(sk, s[j]);
+        int32_t y = up_raw(p, k0 + j) - (int32_t)(((int64_t)a * w[j]) >> 22) - off - skew_part(sk, s[j]);
         int32_t pt = y + eq_error(m, i, ki[j], y);
         on += pt == v92_point(m, i, v92_slice(m, i, y));
+        if (j < V92_DFRAME) alternating += (k0 + j) & 1 ? pt - y : y - pt;
         dy += (int64_t)(y - pt) * pt; yy += (int64_t)pt * pt;
     }
     if ((dy < 0 ? -dy : dy) > yy / 64) return -1;
-    *offset = off; *skew = sk; *settle = a;
+    *offset = off; *skew = sk; *settle = a; *alt = alternating * 16 / V92_DFRAME;
     return on;
 }
 
 /* symbols of B1u to have before up_measure: line_fit reads past the last */
-static int up_wait(const v92d_t *p) { return V92D_UP_EST + (p->cfg.rx_linear ? SLOPE_REACH : 0); }
+static int up_wait(const v92d_t *p)
+{
+    return V92D_UP_EST + (p->dsn.u.refit.on ? V92_REFIT_REACH : p->cfg.rx_linear ? SLOPE_REACH : 0);
+}
+
+/* the samples the decoder's input needs past its own */
+static int up_reach(const v92d_t *p)
+{
+    if (p->dsn.u.refit.on) return V92_REFIT_REACH;
+    return !p->up_equalized && p->eq.up_skew ? SLOPE_REACH : 0;
+}
 
 /* V92D_UP_EST symbols of B1u are in from sample k0 on: measure, and if the
  * caller is off the designed level start the decoder again from k0 */
@@ -688,8 +850,8 @@ static void up_measure(v92d_t *p, int32_t k0)
         return;
     }
     if (p->cfg.rx_linear) {
-        int32_t off = 0, skew = 0, settle = settle_level(p, k0);
-        int on = line_fit(p, k0, &off, &skew, &settle);
+        int32_t off = 0, skew = 0, alt = 0, settle = settle_level(p, k0);
+        int on = line_fit(p, k0, &off, &skew, &settle, &alt);
         if (on >= V92D_UP_EST - V92D_UP_EST / 8) {
             if (!p->in_reneg) p->b1u_fit = (int16_t)on;
             if (b1u_shut(p, on)) { fail(p, V92D_ERR_B1_FIT); return; }
@@ -698,10 +860,17 @@ static void up_measure(v92d_t *p, int32_t k0)
             p->eq.up_skew = (int16_t)(skew ? skew : 1);
             p->fo.sk_acc = p->eq.up_skew * 256; p->fo.sk_es = p->fo.sk_ss = 0; p->fo.sk_n = 0;
             p->data_k = k0;
-            p->base_q4 = off * 16 + settle / 16; p->settle = settle; p->fo.alt_q4 = 0;
+            p->base_q4 = off * 16 + settle / 16; p->settle = settle; p->fo.alt_q4 = p->in_reneg ? 0 : alt;
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0;
             return;
         }
+        /* once more through the filter, when its samples past the last are in */
+        if (!p->dsn.u.refit.on && p->dsn.u.refit.steady && refit_solve(p)) {
+            p->dsn.u.refit.on = 1;
+            p->up_scale = 0;
+            return;
+        }
+        p->dsn.u.refit.on = 0;
     }
     /* E[u^2] of the design's trial, linear^2 */
     c = v92d_up_scale(&p->cpd.map, &p->trn, k0,
@@ -1291,7 +1460,7 @@ static int slip_test(const v92d_t *p)
     uint32_t f[V92_DFRAME];
     for (j = 0; j < V92D_SL_TEST; j++) {
         int32_t k = k0 + j;
-        y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k), &sl) - p->trn.sb[k & 255];
+        y[j] = up_sample(p, k, up_raw(p, k), &sl) - p->trn.sb[k & 255];
     }
     for (d = V92D_SL_MIN; d <= V92D_SL_MAX; d++) {
         for (e = V92D_SL_MIN; e < d && !v92d_same_fit(p->dec.map, e, d); e++) continue;
@@ -1328,17 +1497,21 @@ static void slip_watch(v92d_t *p)
     if (++s->n < V92D_SL_WIN) return;
     m = s->sum / (V92D_SL_WIN / 16);            /* Q4 */
     s->sum = 0; s->n = 0;
-    if (!s->calm) { s->calm = m; return; }
+    if (!s->calm) { s->calm = m; s->nw = 1; return; }
     rise = m > s->calm + s->calm / 2 + (32 << 4);
     bad = p->dec.bad_frames != s->bad_seen;
     s->bad_seen = p->dec.bad_frames;
-    if (!rise) { s->calm = s->calm - (s->calm >> 3) + (m >> 3); s->tries = 0; }
+    if (!rise) {
+        if (s->nw < V92D_SL_CALM) s->nw++;
+        s->calm = (uint32_t)((int32_t)s->calm + ((int32_t)m - (int32_t)s->calm) / s->nw);
+        s->tries = 0;
+    }
     if (s->hold > 0 || (!rise && !bad)) return;
     f = slip_test(p);
     if (f == 0) {
         /* a rise that no numbering explains: after V92D_SL_TRIES windows
          * in a row it is the line's new level */
-        if (rise && ++s->tries >= V92D_SL_TRIES) { s->calm = m; s->tries = 0; }
+        if (rise && ++s->tries >= V92D_SL_TRIES) { s->calm = m; s->nw = 1; s->tries = 0; }
         return;
     }
     slip_move(p, f);
@@ -1536,7 +1709,7 @@ static void ru_heard(v92d_t *p)
          * heard, has moved the baseline since by up to some 125) */
         for (j = 0; j < sizeof y / sizeof y[0]; j++) {
             int32_t k = p->data_k - 1 - (int32_t)j;
-            y[j] = up_sample(p, k, v92_trn_sample(&p->trn, k), &sl) - p->trn.sb[k & 255];
+            y[j] = up_sample(p, k, up_raw(p, k), &sl) - p->trn.sb[k & 255];
         }
         if (n > 0) v92_dec_flush_before(&p->dec, n + V92_DFRAME, y);
     }
@@ -1879,7 +2052,7 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
 
         /* the design, on the estimate TRN2u has refined */
         if (p->dsn_state == 0 && p->trn_on == 1 && p->four &&
-            p->trn.dec_m - p->m_trn2u >= (p->in_reneg ? RENEG_REFINE : REFINE_SYMS)) design_start(p);
+            p->trn.dec_m - p->m_trn2u >= (!p->in_reneg ? REFINE_SYMS : p->reneg_ours == V92D_OURS_UP ? RAISE_REFINE : RENEG_REFINE)) design_start(p);
         if (p->dsn_state == 1 && (p->cfg.dsn_pace <= 1 || p->now % p->cfg.dsn_pace == 0)) {
             r = v92_dsn_step(&p->dsn);
             if (r < 0) {
@@ -1894,10 +2067,14 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
                 probe_cpd(&p->cpd);
 #endif
                 p->dsn_state = 2;
+                memset(&p->dsn.u.refit, 0, sizeof p->dsn.u.refit);
+                p->dsn.u.refit.at = p->now;
+                if (p->cfg.rx_linear && !p->in_reneg) refit_begin(p);
                 build_seqs(p);
                 if (p->state != V92D_PH4) break;
             }
         }
+        if (p->dsn_state == 2 && p->trn_on == 1 && p->dsn.u.refit.kept && p->now - p->dsn.u.refit.at >= REFIT_EVERY) refit_read(p);
         if (p->dsn_state != 2 && !p->in_reneg && sig == V90TX_TRN2D
             && v90tx_units(&p->tx) >= (uint32_t)TRN2D_FRAMES && p->t >= MS(SUVD_HOLD_MS)) {
             /* 9.6.1.1.1: TRN2d for at least 2040 T, then SUVd. The design may
@@ -2044,7 +2221,7 @@ static void tick_data(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
 uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 {
     uint8_t octet;
-    int16_t x;
+    int16_t x, ecx;
     v90tx_sig_t sig;
     int r;
 
@@ -2057,10 +2234,20 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 #endif
     /* the echo of the first 12 ms and its slow tail (reading 53), with a
      * linear codec's offset (../modem/ec.h) */
+    ecx = rxs;
+    /* A-law has no zero: a digital line's silence is a steady +8 or -8, which
+     * is no echo and counts as 0 while the canceller learns. The same small
+     * values with changing signs are a weak echo */
+    if (p->cfg.alaw && !p->cfg.rx_linear) {
+        if (rxs == LINE_IDLE) p->rest = p->rest < 0 ? 1 : p->rest < LINE_IDLE_RUN ? p->rest + 1 : p->rest;
+        else if (rxs == -LINE_IDLE) p->rest = p->rest > 0 ? -1 : p->rest > -LINE_IDLE_RUN ? p->rest - 1 : p->rest;
+        else p->rest = 0;
+        if (p->ec_mu >= 0 && (p->rest == LINE_IDLE_RUN || p->rest == -LINE_IDLE_RUN)) ecx = 0;
+    }
     x = p->cfg.rx_linear
-        ? ec_tail2_tick(&p->ec, &p->et, &p->et2, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs,
+        ? ec_tail2_tick(&p->ec, &p->et, &p->et2, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), ecx,
                         p->ec_mu, 1)
-        : ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), rxs, p->ec_mu, 0);
+        : ec_tail_tick(&p->ec, &p->et, ecdly_ref(&p->ecd, 0), (int16_t)ecdly_ref(&p->ecd, EC_NTAP), ecx, p->ec_mu, 0);
     ecdly_next(&p->ecd);
 #ifdef P34D_TRACE
     v92d_trace(p, rxs, x);      /* live/replay.c: what the canceller left */
@@ -2121,7 +2308,7 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
     if (p->rx_on) {
         int n = 0;
         if (p->b1_left > 0) { p->cd_acc += (int32_t)x * x; p->cd_n++; }
-        while (p->rx_on && p->data_k < p->trn.k - (!p->up_equalized && p->eq.up_skew ? SLOPE_REACH : 0)) {
+        while (p->rx_on && p->data_k < p->trn.k - up_reach(p)) {
             /* the decoder started over on B1u (up_measure): two samples a
              * tick until it is back, so no tick carries the lot. (Some
              * 150 ticks, inside B1u: no Ru can come then, so ru_heard
@@ -2147,7 +2334,7 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                  * (trn.sb is free in data mode: v92_trn_resume fills it
                  * again before the training receiver reads it) */
                 p->trn.sb[p->data_k & 255] = (int16_t)(p->base_q4 >> 4);
-                y = up_sample(p, p->data_k, v92_trn_sample(&p->trn, p->data_k), &sl) - (p->base_q4 >> 4);
+                y = up_sample(p, p->data_k, up_raw(p, p->data_k), &sl) - (p->base_q4 >> 4);
                 if (p->cfg.rx_linear) {
                     int32_t a = alt_part(p, p->data_k);
                     y -= a; p->trn.sb[p->data_k & 255] += (int16_t)a;
@@ -2172,8 +2359,10 @@ uint8_t v92d_tick(v92d_t *p, int16_t rxs)
                 if (p->base_q4 > BASE_MAX_Q4) p->base_q4 = BASE_MAX_Q4;
                 if (p->base_q4 < -BASE_MAX_Q4) p->base_q4 = -BASE_MAX_Q4;
                 if (p->b1_sym >= 0) b1u_lead(p, (int16_t)(y > 32767 ? 32767 : y < -32767 ? -32767 : y));
-                if (!p->up_scale && p->b1_left > 0 && p->data_k - (p->m_b1u + p->dsn.dly) == up_wait(p))
+                if (!p->up_scale && p->b1_left > 0 && p->data_k - (p->m_b1u + p->dsn.dly) == up_wait(p)) {
                     up_measure(p, p->m_b1u + p->dsn.dly);
+                    if (p->up_scale) refit_done(p);
+                }
             }
         }
         if (p->rx_on && p->trn_on == 2 && p->trn.k >= CLK_REBASE_AT) rebase(p);

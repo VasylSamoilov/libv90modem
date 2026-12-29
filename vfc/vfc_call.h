@@ -28,9 +28,8 @@
  *              the line carries (vfc_rates_for: the start-up's estimate,
  *              vfc_line_db10); our E names the fastest in its R and ours
  *              (one rate both ways, DG898). Its sequence 2 read meanwhile:
- *              the message, whose six records must be zero (spec 12.7:
- *              else the call is refused as unsupported), its R, its E (the
- *              rate of ours)
+ *              the message, whose six records are the coefficients of our
+ *              precoder (vfc_mod_coef), its R, its E (the rate of ours)
  *   VFCC_DATA  that rate both ways (row 10): ours from the symbol after
  *              our E, its from the symbol after its E
  *
@@ -61,7 +60,7 @@ enum { VFCC_OK = 0,
        VFCC_ERR_NO_S,                   /* no answerer training 1 2 s after our channel */
        VFCC_ERR_NO_SEQ2,                /* no answerer sequence 2 over our zeros (0.96 s) */
        VFCC_ERR_NO_SBAR,                /* its sequence 2's S heard but not its S-bar */
-       VFCC_ERR_RECORDS,                /* its message's records not zero: unsupported (spec 12.7) */
+       VFCC_ERR_RECORDS,                /* its message's records unreadable */
        VFCC_ERR_NO_R,                   /* no R in its sequence 2 */
        VFCC_ERR_RATE,                   /* its R offers none of our rates */
        VFCC_ERR_NO_E,                   /* its E not found */
@@ -130,6 +129,7 @@ typedef struct {
     int32_t  ch_at;                 /* our channel's first sample */
     int32_t  a0_at;                 /* the frame receiver's A0 (its end) */
     int32_t  a6_at;                 /* the second A6 */
+    uint32_t t1_switch;             /* our training 1's ones -> zeros, symbol */
     int32_t  quiet_at;              /* our channel's pulse tail has ended */
     int32_t  alt_z[2][2];           /* 2000 and 2800 Hz, one pole, Q8 */
     uint32_t alt_ph[2];

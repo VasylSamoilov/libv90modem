@@ -451,7 +451,7 @@ int main(void)
     printf("every call: %ld moments, %ld with a member off its getter\n", sc_points, sc_bad);
     CHECK(sc_points > 0); CHECK_EQ_I(sc_bad, 0);
     v34_symrates("v34 symbol rates", 0, 14, 3429, 33600);
-    v34_symrates("v34 symbol rates, V90M_OPT_V34_NO_3429", V90M_OPT_V34_NO_3429, 0, 3200, 28800);
+    v34_symrates("v34 symbol rates, V90M_OPT_V34_NO_3429", V90M_OPT_V34_NO_3429, 0, 3200, 31200);
     echo_call("echo, v34", V90M_MOD_V34, V90M_CONN_V34);
     echo_call("echo, v90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90);
     T_REPORT("getters_compat");

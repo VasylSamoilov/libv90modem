@@ -6,6 +6,8 @@
  *   - two pre-V.8 Bell answerers written here, which play 2225 Hz and
  *     nothing else until a caller answers it: a Bell 212A answering modem
  *     (that also takes Bell 103 callers) and a Bell 103 one;
+ *   - an answerer without an answer tone that plays 2250 Hz (V.22 6.3.1.1)
+ *     until it hears a Bell 103 caller, then 2225 Hz;
  * over a 2-wire line (sim/v32line) with loss, echoes, noise, a carrier
  * shift and a clock offset. Pseudo-random octets go both ways through V.14
  * start-stop framers for at least 10 s; every bit is compared. The last
@@ -28,7 +30,7 @@
 static const unsigned ANS_ALL = V8_MOD_V22 | V8_MOD_V21 | ANS_MODE_BELL103 | ANS_MODE_BELL212A;
 
 /* ---- the peers ---- */
-enum { P_ANSWER, P_B212A, P_B103A };
+enum { P_ANSWER, P_B212A, P_B103A, P_USB1 };
 
 /* a pre-V.8 Bell answering modem: 2225 Hz from the moment it answers; a
  * 212A one (b212 = 1) runs a V.22 answerer at 1200 bit/s underneath and
@@ -36,6 +38,7 @@ enum { P_ANSWER, P_B212A, P_B103A };
  * been heard; either goes Bell 103 on 200 ms of the caller's 1270 Hz */
 typedef struct {
     int       b212, fsk;              /* fsk: in Bell 103 */
+    int       usb1;                   /* 2250 Hz in place of 2225 Hz until a caller answers */
     v22bis_t  v22;
     v21mod_t  mod; v21demod_t dem; arx_t uart; int fbit; long cd; int64_t thr;
     tonedet_t t1270;
@@ -73,7 +76,10 @@ static int16_t bellans_tick(bellans_t *b, int16_t rx)
     x = clip(acc >> 11);
     if (!b->fsk && (!b->b212 || b->v22.state == V22S_WAIT)) {
         (void)tonedet_tick(&b->t1270, x);
-        if (b->t1270.blocks >= 20) b->fsk = 1;
+        if (b->t1270.blocks >= 20) {
+            b->fsk = 1;
+            if (b->usb1) v21mod_init(&b->mod, BELL103_A_MARK, BELL103_A_SPACE, FS, 300, 4243);
+        }
     }
     if (b->fsk) {
         int level = v21demod_tick(&b->dem, x), c, i;
@@ -147,6 +153,7 @@ static void start(int kind, unsigned our_modes, unsigned their_modes, const line
         ac.level = 3000; ac.modes = their_modes; ac.getbit = v14_getbit; ac.putbit = v14_putbit; ac.user = &a_dte;
         answer_init(&A, &ac);
     } else bellans_init(&B, kind == P_B212A);
+    if (kind == P_USB1) { B.usb1 = 1; v21mod_init(&B.mod, 2250, 2250, FS, 300, 4243); }
     now = 0; o_rx = 0;
 }
 
@@ -257,8 +264,14 @@ int main(int argc, char **argv)
         { "V.22 and Bell, 2225 Hz-only 103 answerer", P_B103A, V8_MOD_V22 | V8_MOD_V21 | ORIG_MODE_BELL212A | ORIG_MODE_BELL103, 0,
           ORIG_MOD_BELL103, ANS_MOD_BELL103, 0, 300 },
     };
+    static const call_t usb1[] = {
+        { "103 only, answerer with 2250 Hz, no answer tone", P_USB1, ORIG_MODE_BELL103, 0,
+          ORIG_MOD_BELL103, ANS_MOD_BELL103, 0, 300 },
+        { "212A and 103, 2250 Hz, no answer tone", P_USB1, ORIG_MODE_BELL212A | ORIG_MODE_BELL103, 0,
+          ORIG_MOD_BELL103, ANS_MOD_BELL103, 0, 300 },
+    };
     enum { NC = sizeof calls / sizeof calls[0], NF = sizeof fallbacks / sizeof fallbacks[0],
-           C_FALL = NC * NLINES, C_NONE = C_FALL + NF * 2, C_HST = C_NONE + 3, NCASES = C_HST + 1 };
+           C_FALL = NC * NLINES, C_NONE = C_FALL + NF * 2, C_HST = C_NONE + 3, C_USB1 = C_HST + 1, NCASES = C_USB1 + 4 };
     int i, l;
     const int only = t_case_arg(argc, argv, NCASES);
 
@@ -285,11 +298,12 @@ int main(int argc, char **argv)
         CHECK_EQ_I(O.phase, ORIG_FAILED); CHECK_EQ_I(O.end, ORIG_END_NO_CARRIER); CHECK_EQ_I(A.modulation, ANS_MOD_NONE);
     }
     if (T_CASE(only, C_NONE + 2)) {
-        /* Bell not offered: the 2225 Hz-only answerer is no answer tone to us (as before) */
+        /* Bell not offered: 2225 Hz is taken for V.22's 2250 Hz, and V.22 at 1200 bit/s is what a 212A answerer takes */
         start(P_B212A, V8_MOD_V22 | V8_MOD_V21, 0, &LINES[1]);
-        run(MS(12000));
-        printf("  no Bell offered, 2225 Hz-only answerer: phase %d, end %d\n", O.phase, O.end);
-        CHECK_EQ_I(O.phase, ORIG_FAILED); CHECK_EQ_I(O.end, ORIG_END_NO_TONE);
+        run(MS(20000));
+        printf("  no Bell offered, 2225 Hz-only answerer: phase %d, modulation %d, %d bit/s; answerer modulation %d\n",
+               O.phase, O.modulation, O.bitrate, peer_modulation());
+        CHECK_EQ_I(O.connected, 1); CHECK_EQ_I(O.modulation, ORIG_MOD_V22); CHECK_EQ_I(peer_modulation(), ANS_MOD_BELL212A);
     }
     if (T_CASE(only, C_NONE + 3)) {
         /* Bell offered, no answer at all */
@@ -308,6 +322,10 @@ int main(int argc, char **argv)
         printf("HST offered\n");
         call(&hst, &LINES[1], 1);
     }
+
+    for (i = 0; i < 2; i++)
+        for (l = 0; l < 2; l++)
+            if (T_CASE(only, C_USB1 + i * 2 + l + 1)) call(&usb1[i], &LINES[l], 1);
 
     T_REPORT("orig_bell");
 }

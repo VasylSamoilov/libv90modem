@@ -960,51 +960,152 @@ static void metrics_back(const v34_rx_t *rx, unsigned i, uint32_t m[8])
         v34_slice_subsets(p, re, im, m, pt);
 }
 
-void v34_rx_flush_before(v34_rx_t *rx, unsigned n)
+/* the survivor that costs least over the c oldest undecided steps, their
+ * metrics m taken again from the inputs kept; idx is the last of them. Returns
+ * the state it ends in; *last is the largest cost of one of its last 4 steps,
+ * *rest the cost of those before */
+static unsigned best_before(const v34_rx_t *rx, unsigned idx, unsigned c, uint32_t m[][8],
+                            uint32_t *last, uint64_t *rest)
 {
-    unsigned pend = 2u * (unsigned)(rx->nsteps - rx->nout) + rx->k;
-    unsigned d = (unsigned)(rx->nsteps - rx->nout), c, t, s, idx, bs = 0;
-    uint32_t m[2 * V34_VIT_DEPTH][8];
     uint64_t best = UINT64_MAX;
-
-    /* a mapping frame (8 symbols) of margin: where S begins is found from
-     * its points, and a real channel turns the first few of them (up to 37
-     * degrees in a recording), so the start found can be late by several
-     * symbols; a frame that could hold S is never delivered */
-#ifdef V34_TEST_API
-    if (rx->hard)
-        return;
-#endif
-    if (!rx->xmode || pend <= n + 8)
-        return;
-    c = (pend - n - 8) / 2;                 /* 4D symbols wholly before the margin */
-    c = ((rx->j + c) / 4) * 4;              /* ... to the end of the last whole frame */
-    if (c <= rx->j)
-        return;
-    c -= rx->j;
-    /* The best state now is the best through what came after them (S):
-     * the path through them is the survivor, of the states at the last of
-     * them, that costs least over the steps still undecided, their metrics
-     * taken again from the inputs kept. */
-    idx = (rx->head + 2u * V34_VIT_DEPTH - 1u - (d - c)) % V34_VIT_DEPTH;
-    for (t = 0; t < 2 * c; t++)
-        metrics_back(rx, pend - 1 - t, m[t]);
+    unsigned s, t, bs = 0;
     for (s = 0; s < rx->p->nstates; s++) {
-        uint64_t cost = 0;
+        uint64_t cost = 0, old = 0;
+        uint32_t top = 0;
         unsigned st = s, ix = idx;
         for (t = c; t-- > 0;) {
             unsigned pr = rx->hist[ix].pair[st];
-            cost += (uint64_t)m[2 * t][pr >> 3] + m[2 * t + 1][pr & 7];
+            uint32_t one = m[2 * t][pr >> 3] + m[2 * t + 1][pr & 7];
+            cost += one;
+            if (t + 4 < c) old += one;
+            else if (one > top) top = one;
             st = rx->hist[ix].prev[st];
             ix = ix ? ix - 1 : V34_VIT_DEPTH - 1u;
         }
         if (cost < best) {
             best = cost;
             bs = s;
+            *last = top;
+            *rest = old;
         }
+    }
+    return bs;
+}
+
+/* how many inputs before the n newest are S's too: a channel turns and
+ * shrinks S's first points (up to 37 degrees in a recording), so two more at
+ * a time as long as both lie within that of S's points at the end */
+static unsigned s_more(const v34_rx_t *rx, unsigned n, unsigned pend)
+{
+    unsigned more, i;
+    for (more = 0; n + more + 2 <= pend; more += 2)
+        for (i = n + more; i < n + more + 2; i++) {
+            const int16_t *x = xd_back(rx, i), *r = xd_back(rx, i & 1);
+            int64_t dr = x[0] - r[0], di = x[1] - r[1];
+            if (5 * (dr * dr + di * di) > 2 * ((int64_t)r[0] * r[0] + (int64_t)r[1] * r[1]))
+                return more;
+        }
+    return more;
+}
+
+/* a step of the last frame before S may cost this many times the mean step,
+ * in halves: more than noise alone reaches; and less where the end of the
+ * frame looks like S */
+#define FLUSH_STEP_MAX  16
+#define FLUSH_STEP_MAX2 5
+
+/* delivers the whole mapping frames before the n newest inputs. limit > 0:
+ * the last of them only if each of its steps costs no more than limit times
+ * the mean step before it, in halves (a metric unit a step allowed for
+ * rounding); if one costs more, `all` delivers nothing, else the frames
+ * before that one go on. Returns 0 when frames were kept back */
+static int flush_to(v34_rx_t *rx, unsigned n, unsigned limit, int all)
+{
+    unsigned pend = 2u * (unsigned)(rx->nsteps - rx->nout) + rx->k;
+    unsigned d = (unsigned)(rx->nsteps - rx->nout), c, e, t, idx, bs;
+    uint32_t m[2 * V34_VIT_DEPTH][8], last = 0;
+    uint64_t rest = 0;
+    int whole = 1;
+
+    e = (pend - n) / 2;                     /* 4D symbols wholly before S */
+    c = ((rx->j + e) / 4) * 4;              /* ... to the end of the last whole frame */
+    if (c <= rx->j)
+        return 1;
+    c -= rx->j;
+    e -= c;                                 /* ... of the frame S cut */
+    if (!limit) {
+        /* S's start is certain: the path goes on through the frame S cut */
+        for (t = 0; t < 2 * (c + e); t++)
+            metrics_back(rx, pend - 1 - t, m[t]);
+        idx = (rx->head + 2u * V34_VIT_DEPTH - 1u - (d - c - e)) % V34_VIT_DEPTH;
+        bs = best_before(rx, idx, c + e, m, &last, &rest);
+        for (t = c + e; t > e; t--)
+            rx_decide(rx, bs, idx, t);
+        return 1;
+    }
+    for (t = 0; t < 2 * c; t++)
+        metrics_back(rx, pend - 1 - t, m[t]);
+    idx = (rx->head + 2u * V34_VIT_DEPTH - 1u - (d - c)) % V34_VIT_DEPTH;
+    bs = best_before(rx, idx, c, m, &last, &rest);
+    if (c <= 4)
+        return 0;
+    if (2 * (uint64_t)last * (c - 4) > limit * (rest + c - 4)) {
+        if (all)
+            return 0;
+        whole = 0;
+        c -= 4;
+        idx = (idx + V34_VIT_DEPTH - 4u) % V34_VIT_DEPTH;
+        bs = best_before(rx, idx, c, m, &last, &rest);
     }
     for (; c > 0; c--)
         rx_decide(rx, bs, idx, c);
+    return whole;
+}
+
+void v34_rx_flush_before(v34_rx_t *rx, unsigned n)
+{
+    unsigned pend = 2u * (unsigned)(rx->nsteps - rx->nout) + rx->k, more;
+
+#ifdef V34_TEST_API
+    if (rx->hard)
+        return;
+#endif
+    if (!rx->xmode || pend <= n)
+        return;
+    /* a start of S on a frame boundary is where a far end that sends its last
+     * frame whole starts it; any other start can have been found late */
+    more = s_more(rx, n, pend);
+    if ((2u * rx->j + pend - n) % 8 != 0) {
+        n += more;
+        more = 0;
+    }
+    (void)flush_to(rx, n, more ? FLUSH_STEP_MAX2 : FLUSH_STEP_MAX, 0);
+}
+
+void v34_rx_flush_s(v34_rx_t *rx, unsigned n)
+{
+    unsigned pend = 2u * (unsigned)(rx->nsteps - rx->nout) + rx->k, run = v34_rx_s_run(rx);
+
+#ifdef V34_TEST_API
+    if (rx->hard)
+        return;
+#endif
+    if (!rx->xmode)
+        return;
+    if (n < pend) {
+        unsigned in = 2u * rx->j + pend;
+        /* both starts leave the same whole frames */
+        if (run > 0 && run <= pend && (in - n) / 8 == (in - run) / 8) {
+            (void)flush_to(rx, n > run ? n : run, 0, 0);
+            return;
+        }
+        /* the two starts differ: the counted one holds if the inputs between
+         * them can be S's (n the earlier) and the last frame before it is data */
+        if ((run == 0 || n < run || n <= run + s_more(rx, run, pend)) && flush_to(rx, n, FLUSH_STEP_MAX, 1))
+            return;
+    }
+    if (run > 0)
+        v34_rx_flush_before(rx, run);
 }
 
 uint32_t v34_rx_quality(const v34_rx_t *rx)

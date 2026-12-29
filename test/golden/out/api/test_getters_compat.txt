@@ -24,27 +24,27 @@ v92
   echo, caller: valid 0, in -1 res -1, near -1+-1 loss -1, far -1+-1 loss -1
   38 moments, both ends, 0 with a member off its getter; ended 0 / 3
 x2
-  17 moments, 0 with a member off its getter; data at 10.67 s, end 4
+  17 moments, 0 with a member off its getter; data at 10.68 s, end 4
   symbols a second: before data tx 0 rx 0, connected tx 8000 rx 3200, after the end tx 8000 rx 3200
 k56flex
   23 moments, 0 with a member off its getter; data at 16.45 s, end 4
   symbols a second: before data tx 0 rx 0, connected tx 8000 rx 3200, after the end tx 8000 rx 3200
 every call: 138 moments, 0 with a member off its getter
 v34 symbol rates
-  echo, answerer: valid 1, in 208 res 208, near 0+-1 loss -1, far 298+-1 loss -1
+  echo, answerer: valid 1, in 207 res 207, near 0+-1 loss -1, far 298+-1 loss -1
   echo, caller: valid 1, in 208 res 208, near 0+-1 loss -1, far 299+-1 loss -1
   data at 8.75 s: answerer 33600 / 33600 bit/s, symbols tx 3429 rx 3429; caller 33600 / 33600 bit/s, tx 3429 rx 3429
   0.8.0's size: the prefix, the symbol rates untouched: yes
   after the end: answerer tx 3429 rx 3429
 v34 symbol rates, V90M_OPT_V34_NO_3429
-  echo, answerer: valid 1, in 208 res 208, near 0+-1 loss -1, far 298+-1 loss -1
-  echo, caller: valid 1, in 206 res 206, near 0+-1 loss -1, far 299+-1 loss -1
-  data at 8.80 s: answerer 28800 / 28800 bit/s, symbols tx 3200 rx 3200; caller 28800 / 28800 bit/s, tx 3200 rx 3200
+  echo, answerer: valid 1, in 210 res 210, near 0+-1 loss -1, far 298+-1 loss -1
+  echo, caller: valid 1, in 209 res 209, near 0+-1 loss -1, far 299+-1 loss -1
+  data at 8.82 s: answerer 31200 / 31200 bit/s, symbols tx 3200 rx 3200; caller 31200 / 31200 bit/s, tx 3200 rx 3200
   0.8.0's size: the prefix, the symbol rates untouched: yes
   after the end: answerer tx 3200 rx 3200
 echo, v34
-  echo, answerer: valid 1, in 205 res 206, near 330+8 loss 216, far -1+-1 loss -1
-  echo, caller: valid 1, in 206 res 206, near 1090+4 loss 481, far -1+-1 loss -1
+  echo, answerer: valid 1, in 207 res 207, near 330+8 loss 216, far -1+-1 loss -1
+  echo, caller: valid 1, in 208 res 208, near 216+85 loss 501, far 299+2 loss 505
   v90m_echo by size: a smaller size its prefix, a larger the rest zeroed: yes
 echo, v90
   echo, answerer: valid 1, in -1 res -1, near 330+8 loss 215, far -1+-1 loss -1

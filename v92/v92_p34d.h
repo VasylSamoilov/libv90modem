@@ -32,6 +32,7 @@
 #ifndef V90D_V92_P34D_H
 #define V90D_V92_P34D_H
 #include <stdint.h>
+#include "../modem/linecopy.h"
 #include "../modem/seqhunt.h"
 #include "../modem/callev.h"
 #include "../modem/supnote.h"
@@ -83,6 +84,7 @@ typedef struct {
     v92d_getbit_fn getbit;  /* data to send */
     v92d_putbit_fn putbit;  /* data received */
     void *user;
+    linecopy_t *copy;       /* the watch for repeated packets, kept here, or NULL */
 } v92d_cfg;
 
 typedef enum {
@@ -203,6 +205,7 @@ enum {
  * length modulo 12. */
 #define V92D_SL_WIN   64        /* trellis frames a window (256 symbols) */
 #define V92D_SL_TEST  192       /* symbols tested (trn.rb holds the last 256) */
+#define V92D_SL_CALM  64        /* windows the calm level is averaged over (2 s) */
 #define V92D_SL_TRIES 4         /* rises in a row that no numbering explains before the level is the calm one */
 /* (#150) The test sets every numbering of the data frame's 12 against the
  * one in use (V92D_SL_MIN to V92D_SL_MAX symbols away), each of those the
@@ -223,7 +226,8 @@ typedef struct {
     uint16_t n;                 /* trellis frames in the window so far */
     uint16_t hold;              /* symbols before the next test (after the start or a repair) */
     uint8_t  tries;             /* rises in a row that no numbering explained */
-    uint8_t  pad[3];
+    uint8_t  nw;                /* windows the calm level is the mean of, up to V92D_SL_CALM */
+    uint8_t  pad[2];
 } v92slip_t;
 
 /* (#150) The PCM upstream's bits watch, data mode, always on (v92_p34d.c
@@ -439,6 +443,8 @@ typedef struct {
     int64_t    jd_pw;               /* ... the residual's power, smoothed over 32 samples, times 64, */
     uint32_t   jd_ref;              /* ... TRN1d's noise */
     int16_t    jd_blk;              /* ... quiet blocks so far; -1 = not learning */
+    int16_t    rest;                /* A-law: samples in a row (to LINE_IDLE_RUN) with +8, or as a
+                                       negative number with -8 */
 } v92d_t;
 
 /* Returns 0, or -1 if the configuration cannot work (state is V92D_FAILED):

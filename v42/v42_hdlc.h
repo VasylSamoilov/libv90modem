@@ -109,6 +109,9 @@ typedef struct {
                                 of 2 with this first octet and a good FCS-16 gives those 2 (a
                                 Courier V.Everything's LNA run on, no flag, after the LT it cut,
                                 hst-facts `Reversal` [REC]); counted in good and resynced */
+    uint8_t  short_rep;      /* 1: a frame of one octet whose low 4 bits are 0xC or 0xD is taken when
+                                its FCS-16 holds over that octet and one octet 0xFF that is not on
+                                the line (HST's repeat of short data, hst-facts `MNP frames`) */
     int      nbits;
     int      ones;           /* run of ones on the line */
     int      fcs_mode;
@@ -124,6 +127,9 @@ typedef struct {
 void v42hdlc_rx_init(v42hdlc_rx_t *r);
 void v42hdlc_rx_set_fcs(v42hdlc_rx_t *r, int fcs_mode);
 /* Limit the accepted frame length (address + control + information + FCS). */
+/* the bit stream ends here and another follows: what has come of a frame is
+ * left, uncounted, and a flag is awaited, as after an abort */
+void v42hdlc_rx_cut(v42hdlc_rx_t *r);
 void v42hdlc_rx_set_max(v42hdlc_rx_t *r, int max_len);
 /* Feed one line bit. Returns the length (FCS stripped) of a valid frame now
  * held in r->buf, 0 when nothing completed, or a negative V42HDLC_RX_* code

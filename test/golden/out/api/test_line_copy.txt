@@ -1,0 +1,50 @@
+  V.34 u-law, 10 ms added   , 12 times: 0 old frames, 2233 lost, at most 1629 ms without a frame, retrains 0
+  V.90 u-law, 10 ms added   , 12 times: 0 old frames, 1211 lost, at most 1649 ms without a frame, retrains 0
+  V.34 u-law, 20 ms added   , 12 times: 0 old frames, 2342 lost, at most 1864 ms without a frame, retrains 0
+  V.90 u-law, 20 ms added   , 12 times: 0 old frames, 1059 lost, at most 1731 ms without a frame, retrains 0
+  V.34 u-law, 30 ms added   , 12 times: 0 old frames, 2220 lost, at most 1872 ms without a frame, retrains 0
+  V.90 u-law, 30 ms added   , 12 times: 0 old frames, 992 lost, at most 1802 ms without a frame, retrains 0
+  V.34 u-law, 10 ms in place, 12 times: 0 old frames, 40 lost, at most 35 ms without a frame, retrains 0
+  V.90 u-law, 10 ms in place, 12 times: 0 old frames, 43 lost, at most 37 ms without a frame, retrains 0
+  V.34 u-law, 20 ms in place, 12 times: 0 old frames, 61 lost, at most 44 ms without a frame, retrains 0
+  V.90 u-law, 20 ms in place, 12 times: 0 old frames, 67 lost, at most 37 ms without a frame, retrains 0
+  V.34 u-law, 30 ms in place, 12 times: 0 old frames, 80 lost, at most 49 ms without a frame, retrains 0
+  V.90 u-law, 30 ms in place, 12 times: 0 old frames, 96 lost, at most 49 ms without a frame, retrains 0
+  V.34 A-law, 10 ms added   , 12 times: 0 old frames, 2231 lost, at most 1629 ms without a frame, retrains 0
+  V.90 A-law, 10 ms added   , 12 times: 0 old frames, 1208 lost, at most 1651 ms without a frame, retrains 0
+  V.34 A-law, 20 ms added   , 12 times: 0 old frames, 2338 lost, at most 1864 ms without a frame, retrains 0
+  V.90 A-law, 20 ms added   , 12 times: 0 old frames, 1050 lost, at most 1731 ms without a frame, retrains 0
+  V.34 A-law, 30 ms added   , 12 times: 0 old frames, 2238 lost, at most 1872 ms without a frame, retrains 0
+  V.90 A-law, 30 ms added   , 12 times: 0 old frames, 1384 lost, at most 1706 ms without a frame, retrains 0
+  V.34 A-law, 10 ms in place, 12 times: 0 old frames, 42 lost, at most 35 ms without a frame, retrains 0
+  V.90 A-law, 10 ms in place, 12 times: 0 old frames, 43 lost, at most 37 ms without a frame, retrains 0
+  V.34 A-law, 20 ms in place, 12 times: 0 old frames, 62 lost, at most 37 ms without a frame, retrains 0
+  V.90 A-law, 20 ms in place, 12 times: 0 old frames, 66 lost, at most 37 ms without a frame, retrains 0
+  V.34 A-law, 30 ms in place, 12 times: 0 old frames, 81 lost, at most 49 ms without a frame, retrains 0
+  V.90 A-law, 30 ms in place, 12 times: 0 old frames, 96 lost, at most 49 ms without a frame, retrains 0
+  V.92 u-law, 10 ms in place, 12 times: 0 old frames, 43 lost, at most 33 ms without a frame, retrains 0
+  V.92 u-law, 20 ms in place, 12 times: 0 old frames, 69 lost, at most 42 ms without a frame, retrains 0
+  V.92 u-law, 30 ms in place, 12 times: 0 old frames, 99 lost, at most 45 ms without a frame, retrains 0
+  V.92 A-law, 10 ms in place, 12 times: 0 old frames, 42 lost, at most 28 ms without a frame, retrains 0
+  V.92 A-law, 20 ms in place, 12 times: 0 old frames, 70 lost, at most 37 ms without a frame, retrains 0
+  V.92 A-law, 30 ms in place, 12 times: 0 old frames, 100 lost, at most 48 ms without a frame, retrains 0
+  V.34 3200 u-law, 20 ms in place, 12 times: 0 old frames, 56 lost, at most 40 ms without a frame, retrains 0
+  V.34 3200 A-law, 20 ms in place, 12 times: 0 old frames, 58 lost, at most 40 ms without a frame, retrains 0
+  V.90 linear u-law, 10 ms in place, 12 times: 0 old frames, 46 lost, at most 37 ms without a frame, retrains 0
+  V.90 linear u-law, 20 ms in place, 12 times: 0 old frames, 69 lost, at most 37 ms without a frame, retrains 0
+  V.90 linear u-law, 30 ms in place, 12 times: 0 old frames, 94 lost, at most 49 ms without a frame, retrains 0
+  V.90 linear A-law, 10 ms in place, 12 times: 0 old frames, 43 lost, at most 32 ms without a frame, retrains 0
+  V.90 linear A-law, 20 ms in place, 12 times: 0 old frames, 67 lost, at most 37 ms without a frame, retrains 0
+  V.90 linear A-law, 30 ms in place, 12 times: 0 old frames, 94 lost, at most 49 ms without a frame, retrains 0
+  V.90 linear u-law, no copy, 30 s, 0 bit/s at most: 13678 frames, 0 lost, 0 old
+  V.34 u-law, no copy, 30 s, 0 bit/s at most: 10256 frames, 0 lost, 0 old
+  V.90 u-law, no copy, 30 s, 0 bit/s at most: 13678 frames, 0 lost, 0 old
+  V.90 u-law, no copy, 30 s, 40000 bit/s at most: 11236 frames, 0 lost, 0 old
+  V.90 u-law, no copy, 30 s, 33333 bit/s at most: 10218 frames, 0 lost, 0 old
+  V.90 u-law, no copy, 30 s, 28000 bit/s at most: 9404 frames, 0 lost, 0 old
+  V.34 A-law, no copy, 30 s, 0 bit/s at most: 10256 frames, 0 lost, 0 old
+  V.90 A-law, no copy, 30 s, 0 bit/s at most: 13678 frames, 0 lost, 0 old
+  V.90 A-law, no copy, 30 s, 40000 bit/s at most: 11236 frames, 0 lost, 0 old
+  V.90 A-law, no copy, 30 s, 33333 bit/s at most: 10218 frames, 0 lost, 0 old
+  V.90 A-law, no copy, 30 s, 28000 bit/s at most: 9404 frames, 0 lost, 0 old
+line_copy: 87 checks, 0 failures

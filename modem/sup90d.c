@@ -28,6 +28,9 @@ static int grace_run(const p34d_t *p)
     uint32_t units = rate_age(p);
     return units * 1024u >= 1000u * p->up_grace;
 }
+/* an up-step of ours that did not hold (a drop within SUP_UP_HELD, or turned
+ * down by our own measure): the next one waits longer (supup.h) */
+static void raise_failed(p34d_t *p) { p->up_grace = SUP_NEXT_GRACE(p->up_grace); }
 static int may_raise(const p34d_t *p) { return (p->up_flags & P34_UP_LAST) || grace_run(p); }
 
 /* out of step with the caller's frames (0.7.7's watch), or an error a slip
@@ -62,10 +65,13 @@ static void rate_down(p34d_t *p, int one_step, int rule)
     if (one_step && drn < 2) drn = (now < p->mp.max_rate ? now : p->mp.max_rate) - 1;   /* (as v34dx's) */
     if (drn < 2) { supnote(&p->note, rule, SUPA_RETRAIN, cause, 0); retrain(p, WHY_RX_ERRORS); return; }
     supnote(&p->note, rule, SUPA_RATE_DOWN, cause, drn * 2400);
-    /* an up-step of ours that a drop followed within the grace: wait twice
-     * as long before the next (60 s at most; t_rate: the up-step's) */
-    if ((p->up_flags & P34_UP_LAST) && !grace_run(p))
-        p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
+    /* a drop after an up-step of ours: soon after, the next one waits
+     * longer; after ten minutes the up-step has held, and the first wait
+     * counts again (t_rate: the up-step's) */
+    if (p->up_flags & P34_UP_LAST) {
+        if (rate_age(p) < SUP_UP_HELD) raise_failed(p);
+        else p->up_grace = P34_UP_GRACE_MS / 1000;
+    }
     if (!(p->up_flags & P34_UP_DROPPED) || now > (p->up_flags >> 4)) p->up_flags = (uint8_t)((now > 15 ? 15 : now) << 4);
     p->up_flags = (uint8_t)((p->up_flags & 0xF0u) | P34_UP_DROPPED);
     p->up_good = 0;
@@ -111,26 +117,27 @@ int p34d_slip(p34d_t *p, int32_t rel)
     return 0;
 }
 
-/* In data mode, a symbol with no event: is the line good again for a
+/* In data mode, once a window of 1024 samples: is the line good again for a
  * higher upstream rate than a drop of ours left (p34d.h, P34_UP_*)? */
 static void up_watch(p34d_t *p)
 {
     int cur = p->up_rate / 2400, from = p->up_flags >> 4, n;
-    if (!(p->up_flags & P34_UP_DROPPED) || p->clearing) return;
+    if (!(p->up_flags & P34_UP_DROPPED) || p->clearing || (p->now & 1023) >= 3) return;
     /* an up-step the caller did not take: nothing more to ask for */
     if ((p->up_flags & P34_UP_LAST) && cur < p->mp.max_rate) {
         from = cur; p->up_flags = (uint8_t)((from << 4) | P34_UP_DROPPED);
     }
     if (p->cfg.max_up_rate && from > p->cfg.max_up_rate / 2400) from = p->cfg.max_up_rate / 2400;
     if (from > 14) from = 14;
-    /* the grace runs from our last drop; an up-step since leaves the next
-     * to the 5 s of good error alone */
-    if (cur >= from || !may_raise(p)) {
-        p->up_good = 0; return;
+    if (cur >= from) { p->up_good = 0; return; }
+    n = v34up_rate_n(v34up_snr_db10(v34up_mse_mean(&p->up)), p->cfg.sym_rate);  /* TRN2d's own rule */
+    if (p->cfg.sym_rate == 3429) {
+        if (v34up_data_mean_db10(&p->up) >= V34DX_33600_DB10) n = 14;
+        else if (n > 13) n = 13;
     }
-    n = v34up_rate_n(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);  /* TRN2d's own rule */
-    if (n <= cur) { p->up_good = 0; return; }
-    if (++p->up_good < P34_UP_SYMS(p->cfg.sym_rate)) return;
+    /* the grace runs from our last drop; an up-step since leaves the next to
+     * the 5 s of room alone, unless one has not held */
+    if (!sup_up_room(&p->up_good, p->up_grace, p->now, n > cur && (sup_up_slow(p->up_grace) || may_raise(p)))) return;
     p->up_good = 0;
     p->mp.max_rate = (uint8_t)(n > from ? from : n);
     p->up_flags = (uint8_t)((from << 4) | P34_UP_DROPPED | P34_UP_LAST);
@@ -152,13 +159,17 @@ void sup90d_reneg_limit(p34d_t *p)
     if (p->rxmode != RX_SEQ) return;
     if ((p->up_flags & P34_RN_FRAMES) || (p->up_flags2 & RESYNC_ON)) return;     /* (as v34dx's reneg_limits) */
     drn = v34up_rate_n(v34up_snr_db10(p->up.rx.mse), p->cfg.sym_rate);
+    if (p->cfg.sym_rate == 3429 && p->mp.max_rate >= 14) {
+        if (v34dx_33600_stays(&p->up, p->up_rate == 33600)) drn = 14;
+        else if (drn > 13) drn = 13;
+    }
     if (drn < 2) drn = 2;
     if (drn < p->mp.max_rate) {
         /* an up-step of ours that our own measure turns down (as v34dx's
-         * reneg_limits; line E review I2): gaining nothing, a flap; the grace
-         * doubles and the next up-step waits it out */
+         * reneg_limits; line E review I2): gaining nothing, a flap;
+         * the next up-step waits longer */
         if ((p->up_flags & P34_UP_LAST) && drn <= p->up_rate / 2400) {
-            p->up_grace = (uint8_t)(p->up_grace >= 30 ? 60 : 2 * p->up_grace);
+            raise_failed(p);
             p->up_flags = (uint8_t)(p->up_flags & ~P34_UP_LAST);
             supnote(&p->note, SUPR_UP_REFUSED, SUPA_NONE, CEV_RATE_UP, 0);
         }

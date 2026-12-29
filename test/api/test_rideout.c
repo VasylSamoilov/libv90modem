@@ -84,6 +84,7 @@ static void one(int mi, int hears, int form, int ms, int fill)
 
     bearer_cfg_clear(&bc);
     bc.echo_b = hybrid; bc.echo_b_delay = 24;
+    cp_hdlc = m->conn == V90M_CONN_V92;
     if (cp_init(&p, m->mods, m->mods, m->conn, &bc)) { CHECK(0); return; }
     if (m->conn == V90M_CONN_V22) CHECK_EQ_I(v90m_set_legacy(p.b.m, V90M_CONN_V22), V90M_OK);
     if (cp_to_data(&p, 8000L * 40)) { printf("  %s: no data mode\n", m->name); CHECK(0); cp_free(&p); return; }

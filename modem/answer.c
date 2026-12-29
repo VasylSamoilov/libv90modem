@@ -157,6 +157,8 @@ static void k56_offer(answer_t *a)
 void answer_init(answer_t *a, const answer_cfg *cfg)
 {
     v8_menu_t local;
+    int sides = cfg->v90_sides ? cfg->v90_sides : V8_PCM_DIGITAL;
+    a->as_analog = 0;
     a->cfg = *cfg;
     local.call_function = V8_CALLF_DATA;
     local.modes = (uint16_t)cfg->modes;
@@ -164,7 +166,7 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
     local.has_pcm = (cfg->modes & ANS_MODE_V90) != 0;
     /* V.8 6.3: PCM rides on V.34, so the V.34 bit goes out with it; the
      * flag says whether V.34 itself may be selected as the data mode */
-    local.pcm = !local.has_pcm ? 0 : (cfg->modes & V8_MOD_V34) ? V8_PCM_DIGITAL : (V8_PCM_DIGITAL | V8_PCM_NO_V34_DATA);
+    local.pcm = !local.has_pcm ? 0 : (uint8_t)(sides | (cfg->modes & V8_MOD_V34 ? 0 : V8_PCM_NO_V34_DATA));
     if (local.has_pcm) local.modes |= V8_MOD_V34;
     a->echo_delay = 0; a->max_down = a->max_up = 0;
     v32_aadet_init(&a->aadet);
@@ -179,7 +181,7 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
      * that got JM with "digital modem" but "analogue access" started V.34
      * (recorded on the box, 2026-11-15). */
     local.has_prot = 1; local.prot = V8_PROT_LAPM;
-    local.has_access = local.has_pcm; local.access = local.has_pcm ? V8_ACC_DIGITAL : 0;
+    local.has_access = local.has_pcm; local.access = local.has_pcm && (sides & V8_PCM_DIGITAL) ? V8_ACC_DIGITAL : 0;
     v8ans_init(&a->v8, 8000, ans_msg_amp(a), &local);
     ans_enter(a, ANS_V8); a->t = 0; a->t_phase = 0; a->used_v8 = 0;
     a->connected = 0; a->modulation = ANS_MOD_NONE; a->bitrate = 0; a->rx_bitrate = 0; a->pcm = 0xFF; a->end = ANS_END_NONE; a->retrains = 0; a->retraining = 0; a->rt_recent = 0; a->rt_clock = 0;
@@ -189,13 +191,15 @@ void answer_init(answer_t *a, const answer_cfg *cfg)
      * there; Table 5/V.8 has one bit for "V.90 or V.92 digital modem"), so
      * nothing above depends on ANS_MODE_V92. Phase 2 says it. */
     a->v92_both = 0; a->v92_data = 0; a->rd_gone = 0; a->v92_norate = 0;
-    a->via_bell = 0; a->step = ANS_MOD_NONE; a->step_ms = 0; a->v23_try = 0; a->ans_ms = ANS_MS_NONE;
+    a->via_bell = 0; a->step = ANS_MOD_NONE; a->step_ms = 0; a->v23_try = 0; a->v32_late = 0; a->ans_ms = ANS_MS_NONE;
     memset(&a->ev, 0, sizeof a->ev);
-    a->pcm_up = local.has_pcm && (cfg->modes & ANS_MODE_V92) != 0;
+    memset(&a->loop, 0, sizeof a->loop);
+    a->pcm_up = local.has_pcm && (cfg->modes & ANS_MODE_V92) != 0 && (sides & V8_PCM_DIGITAL);
     /* V.92 Quick Connect is part of V.92 (a QC1a taken: 9.2.4.1);
      * ANS_MODE_NO_QC answers it as 0.7.3 did; a K56flex agreement takes
      * it away (modem/ans_k56.c) */
-    v8ans_offer_qc(&a->v8, (cfg->modes & ANS_MODE_V90) && (cfg->modes & ANS_MODE_V92) && !(cfg->modes & ANS_MODE_NO_QC));
+    v8ans_offer_qc(&a->v8, (cfg->modes & ANS_MODE_V90) && (cfg->modes & ANS_MODE_V92) && !(cfg->modes & ANS_MODE_NO_QC)
+                                 && (sides & V8_PCM_DIGITAL));
     /* no V.8 (V90M_OPT_NO_V8): plain ANS, nothing of the caller's heard */
     if (cfg->v8_opts & ANS_V8_OPT_NO_V8) v8ans_no_v8(&a->v8);
     a->x2_offered = 0;
@@ -229,6 +233,19 @@ void answer_v90_cfg(answer_t *a, const p2d_cfg *cfg)
     x2_offer(a); k56_offer(a);
 }
 
+int answer_v90_sides(answer_t *a, int sides)
+{
+    int digital = (sides & V8_PCM_DIGITAL) != 0;
+    if (!before_first_tick(a) || !(a->cfg.modes & ANS_MODE_V90)) return -1;
+    a->cfg.v90_sides = (uint8_t)sides;
+    a->v8.local.pcm = (uint8_t)((a->v8.local.pcm & V8_PCM_NO_V34_DATA) | sides);
+    a->v8.local.access = digital ? V8_ACC_DIGITAL : 0;
+    /* PCM upstream and Quick Connect are offered as the digital modem only */
+    a->pcm_up = digital && (a->cfg.modes & ANS_MODE_V92) != 0;
+    v8ans_offer_qc(&a->v8, digital && (a->cfg.modes & ANS_MODE_V92) && !(a->cfg.modes & ANS_MODE_NO_QC));
+    return 0;
+}
+
 /* at: the call's sample where the start-up's own signal begins (ans_step:
  * the next one, the phase being entered on this one's end) */
 void ans_step_at(answer_t *a, int mod, uint32_t at)
@@ -247,6 +264,7 @@ void ans_start_no_cm(answer_t *a)
     if (a->cfg.modes & V8_MOD_V22) ans_start_v22(a);
     else if (a->cfg.modes & V8_MOD_V21) ans_start_v21(a);
     else if (a->cfg.modes & ANS_V23_MODES) ans_start_v23(a, (a->cfg.v23_opts & ANS_V23_OPT_HALF) != 0, 0);  /* a bare V.23 terminal */
+    else if (a->cfg.modes & ANS_MODE_BELL103) ans_start_bell103(a);
     else ans_fail(a, ANS_END_FAILED);
 }
 
@@ -312,7 +330,8 @@ static int16_t tick_v8(answer_t *a, int16_t rx)
         a->pcm = pcm_encode(a->p2cfg.alaw, tx);
         return tx;
     }
-    if (a->v8.selected == V8_SEL_V90) ans_start_p2(a);     /* V.90 9.2.1.1.1 */
+    if (a->v8.selected == V8_SEL_V90 && a->v8.jm.pcm == V8_PCM_ANALOG) a->as_analog = 1;
+    else if (a->v8.selected == V8_SEL_V90) ans_start_p2(a);     /* V.90 9.2.1.1.1 */
     else if (a->v8.selected == 1 && (a->cfg.modes & V8_MOD_V34)) ans_start_v34(a);
     else if (a->v8.selected == 3 && (a->cfg.modes & V8_MOD_V32)) ans_start_v32(a);
     else if (a->v8.selected == 4) ans_start_v22(a);

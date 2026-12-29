@@ -1,7 +1,13 @@
 /* Tests for V.8 CM/JM coding and framing. */
 #include <string.h>
+#include <math.h>
 #include "test.h"
 #include "../modem/v8msg.h"
+#include "../modem/v21.h"
+#include "../sim/g711.h"
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 static int has_flag(const uint8_t *b, int n)
 {
@@ -9,6 +15,115 @@ static int has_flag(const uint8_t *b, int n)
     int i;
     for (i = 0; i + 8 <= n; i++) if (!memcmp(b + i, f, 8)) return 1;
     return 0;
+}
+
+/* ---- CM against V.FC's calling tone ---- */
+
+/* A detector of V.FC's 800 Hz as an answerer may have it: a phase locked
+ * loop at 7200 samples a second and its in-phase product summed over blocks
+ * of 20 ms. A block counts when the sum is that of a tone some 31 dB under
+ * the CM or stronger; five in a row are the tone. The total power is not
+ * looked at, so CM's own power at 800 Hz can pass. Loop gains in turns a
+ * sample, for a CM of 1 RMS. */
+#define VT_FS    7200
+#define VT_BLOCK 144
+#define VT_KP    0.01337
+#define VT_KI    3.626e-6
+#define VT_MIN   0.0191
+#define VT_NSIN  4096
+static float vt_x[8000];
+static float vt_sin[VT_NSIN];
+
+/* the longest run of counting blocks, 5 at most, in x[0..n) */
+static int vt_run(const float *x, int n)
+{
+    double ph = 0, f = 0;
+    int i, k, run = 0, best = 0;
+    for (i = 0; i + VT_BLOCK <= n; i += VT_BLOCK) {
+        double s = 0;
+        for (k = 0; k < VT_BLOCK; k++) {
+            int a;
+            ph += 800.0 / VT_FS; ph -= floor(ph);
+            a = (int)(ph * VT_NSIN);
+            s += x[i + k] * vt_sin[(a + VT_NSIN / 4) % VT_NSIN];
+            {
+                double e = -x[i + k] * vt_sin[a % VT_NSIN];
+                ph += f + VT_KP * e;
+                f += VT_KI * e;
+            }
+        }
+        if (s < 0) f = 0;
+        run = s > VT_MIN * VT_BLOCK ? run + 1 : 0;
+        if (run > best) best = run;
+        if (best >= 5) break;
+    }
+    return best;
+}
+
+/* one menu's CM, twice over, through G.711 and at 160 places of the block:
+ * h[r] counts the places whose longest run is r */
+static void vt_menu(const v8_menu_t *m, int cm, int alaw, int *h)
+{
+    static double in[8000], w[10][41];
+    static int have;
+    uint8_t oct[V8_MAX_OCTETS], bits[400];
+    v21mod_t mod;
+    int n, nb, pos = 0, i, k, ns, lead = 160, done;
+    double p = 0;
+    if (!have) {
+        /* 8000 to 7200 samples a second: 41 taps for each of 9 places */
+        for (i = 0; i < 9; i++) for (k = 0; k < 41; k++) {
+            double t = k - 20 - i / 9.0, a = M_PI * 0.9 * t;
+            w[i][k] = (fabs(t) < 1e-9 ? 0.9 : sin(a) / (M_PI * t)) * (0.5 + 0.5 * cos(M_PI * t / 21));
+        }
+        for (i = 0; i < VT_NSIN; i++) vt_sin[i] = (float)sin(2 * M_PI * i / VT_NSIN);
+        have = 1;
+    }
+    n = cm ? v8_encode_cm(m, oct, V8_MAX_OCTETS) : v8_encode(m, oct, V8_MAX_OCTETS);
+    nb = v8_frame(V8_SYNC_CM_JM, oct, n, bits, 400);
+    v21mod_init(&mod, V21L_MARK, V21L_SPACE, 8000, 300, 5585);
+    ns = lead + 2 * nb * 80 / 3;
+    for (i = 0; i < ns + 40; i++) {
+        int s = 0;
+        if (i >= lead) { s = v21mod_tick(&mod, bits[pos], &done); if (done && ++pos == nb) pos = 0; }
+        in[i] = alaw ? alaw_to_linear(linear_to_alaw(s)) : ulaw_to_linear(linear_to_ulaw(s));
+        if (i >= lead && i < ns) p += in[i] * in[i];
+    }
+    p = 1 / sqrt(p / (ns - lead));
+    for (i = 0; i * 10 / 9 + 21 < ns + 40; i++) {
+        int at = i * 10 / 9, fr = i * 10 % 9;
+        double y = 0;
+        for (k = 0; k < 41; k++) if (at + k - 20 >= 0) y += in[at + k - 20] * w[fr][k];
+        vt_x[i] = (float)(y * p);
+    }
+    n = i;
+    for (i = 0; i < 144; i++) h[vt_run(vt_x + i, n - i)]++;
+}
+
+/* every menu of data modes: V.32, V.22, V.23, V.21 with or without V.34 or a
+ * V.90 menu of either side or both */
+static void vt_all(int cm, int alaw, int *fire, int *four)
+{
+    static const unsigned M[4] = { V8_MOD_V32, V8_MOD_V22, V8_MOD_V23, V8_MOD_V21 };
+    int base, s, k, menus = 0;
+    *fire = *four = 0;
+    for (base = 0; base < 5; base++) for (s = 0; s < 16; s++) {
+        v8_menu_t m;
+        int h[6] = { 0, 0, 0, 0, 0, 0 };
+        if (!base && !s) continue;
+        memset(&m, 0, sizeof m);
+        m.call_function = V8_CALLF_DATA; m.n_mod_octets = 3;
+        m.has_prot = 1; m.prot = V8_PROT_LAPM;
+        for (k = 0; k < 4; k++) if (s >> k & 1) m.modes |= (uint16_t)M[k];
+        if (base) m.modes |= V8_MOD_V34;
+        if (base > 1) {
+            m.has_pcm = m.has_access = 1; m.pcm = (uint8_t)(base - 1);
+            m.access = m.pcm & V8_PCM_DIGITAL ? V8_ACC_DIGITAL : 0;
+        }
+        vt_menu(&m, cm, alaw, h);
+        *fire += h[5] > 0; *four += h[4] > 0; menus++;
+    }
+    CHECK_EQ_I(menus, 79);
 }
 
 int main(void)
@@ -154,19 +269,59 @@ int main(void)
         jm.modes = V8_MOD_V34 | V8_MOD_V22;
         jm_v34_only = jm;
         jm.has_pcm = 1; jm.pcm = V8_PCM_ANALOG;
-        CHECK_EQ_I(v8_selected_caller(&jm), v8_selected(&jm_v34_only));
-        CHECK_EQ_I(v8_selected_caller(&jm), V8_SEL_V34);
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), v8_selected(&jm_v34_only));
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), V8_SEL_V34);
         jm.pcm = V8_PCM_DIGITAL;
-        CHECK_EQ_I(v8_selected_caller(&jm), v8_selected(&jm));
-        CHECK_EQ_I(v8_selected_caller(&jm), V8_SEL_V90);
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), v8_selected(&jm));
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), V8_SEL_V90);
         jm.pcm = V8_PCM_DIGITAL | V8_PCM_ANALOG;
-        CHECK_EQ_I(v8_selected_caller(&jm), V8_SEL_V90);
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), V8_SEL_V90);
         jm.has_pcm = 0;
-        CHECK_EQ_I(v8_selected_caller(&jm), V8_SEL_V34);
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), V8_SEL_V34);
         jm.modes = 0; jm.has_pcm = 1; jm.pcm = V8_PCM_ANALOG;
-        CHECK_EQ_I(v8_selected_caller(&jm), 0);
+        CHECK_EQ_I(v8_selected_caller(&jm, V8_PCM_ANALOG), 0);
+    }
+
+    /* V.90 9.1.1: every offer of either end; side: ours when we answer */
+    for (i = 0; i < 9; i++) {
+        static const int side[9] = { 0, V8_PCM_ANALOG, V8_PCM_ANALOG, V8_PCM_DIGITAL, 0, V8_PCM_DIGITAL,
+                                     V8_PCM_DIGITAL, V8_PCM_ANALOG, V8_PCM_DIGITAL };
+        int ours = i / 3 + 1, far = i % 3 + 1;
+        memset(&m, 0, sizeof m);
+        m.call_function = V8_CALLF_DATA; m.modes = V8_MOD_V34; m.n_mod_octets = 3;
+        m.has_pcm = m.has_access = 1; m.pcm = (uint8_t)far;
+        local.modes = V8_MOD_V34; local.pcm = (uint8_t)ours;
+        v8_build_jm(&m, &local, &jm);
+        CHECK_EQ_I(jm.has_pcm, side[i] != 0); CHECK_EQ_I(jm.pcm, side[i]); CHECK_EQ_I(jm.has_access, side[i] != 0);
+        CHECK_EQ_I(v8_selected(&jm), side[i] ? V8_SEL_V90 : V8_SEL_V34);
+        /* the caller comes to the other side from that JM */
+        CHECK_EQ_I(v8_pcm_side(far, jm.pcm, 1), side[i] ? V8_PCM_ANALOG + V8_PCM_DIGITAL - side[i] : 0);
+        CHECK_EQ_I(v8_selected_caller(&jm, far), side[i] ? V8_SEL_V90 : V8_SEL_V34);
     }
     (void)i;
+
+    /* the CM's order: access before PCM, all else as v8_encode has it */
+    memset(&m, 0, sizeof m);
+    m.call_function = V8_CALLF_DATA; m.n_mod_octets = 3;
+    m.modes = V8_MOD_V34 | V8_MOD_V32 | V8_MOD_V22 | V8_MOD_V21;
+    m.has_prot = 1; m.prot = V8_PROT_LAPM;
+    m.has_pcm = 1; m.pcm = V8_PCM_ANALOG; m.has_access = 1;
+    n = v8_encode_cm(&m, oct, V8_MAX_OCTETS);
+    CHECK_EQ_I(n, 7);
+    CHECK_EQ_I(oct[4], 0x2A); CHECK_EQ_I(oct[5], 0x0D); CHECK_EQ_I(oct[6], 0x27);
+    CHECK_EQ_I(v8_decode(oct, n, &d), 0);
+    CHECK_EQ_I(d.modes, m.modes);
+    CHECK(d.has_pcm && d.pcm == m.pcm && d.has_access && d.access == 0 && d.has_prot && d.prot == V8_PROT_LAPM);
+
+    /* no CM of ours holds the 800 Hz detector for five blocks, wherever its
+     * blocks fall; the JM's order would */
+    for (i = 0; i < 2; i++) {
+        int f0, r0, f1, r1;
+        vt_all(0, i, &f0, &r0); vt_all(1, i, &f1, &r1);
+        printf("  %s, 79 menus, five blocks of 800 Hz: %d in the JM's order, %d in the CM's (four blocks: %d, %d)\n",
+               i ? "A-law" : "mu-law", f0, f1, r0, r1);
+        CHECK(f0 > 0); CHECK_EQ_I(f1, 0);
+    }
 
     T_REPORT("v8msg");
 }

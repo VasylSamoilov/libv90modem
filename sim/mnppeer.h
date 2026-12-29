@@ -115,6 +115,11 @@ typedef struct {
     int lr_delay_ms;     /* our LR goes out no earlier than this (the responder: after the caller's) */
     int odp_first;       /* originator: V.42's ODP for T400 before the LR */
     int unknown_ids;     /* HST: every Nth new LT once with first octet 0x3F (0: none) */
+    int short_lt;        /* HST, streamlined: a new LT of 1 to 3 octets goes as `N(S)<<4 | (8 + n)`
+                            and its octets; one with the data of the last LT of fewer than 5
+                            octets as the one octet `N(S)<<4 | 0xC`, with that data twice `N(S)<<4
+                            | 0xD`, their FCS over the octet and an octet 0xFF not sent; sent
+                            again, an ordinary LT (counted in tx_short) */
     int never_lr;        /* 1: never send an LR */
     int t401_ms;         /* T401 (0: 2000 ms in establishment, 4000 ms in data) */
     int n400;            /* N400 (0: 12) */
@@ -253,6 +258,8 @@ typedef struct {
     int lna_spliced;              /* LNAs run on after an LT cut (lna_splice) */
     int rej_due;                  /* rej_03: the 03 is owed: 1 its LA first, 2 next */
     int rej_vr;                   /* rej_03: V(R) + 1 it was last sent for (0 none) */
+    int tx_short;                 /* short_lt: LTs sent in a short form */
+    uint8_t short_d[4]; int short_n;   /* the data of our last LT of fewer than 5 octets */
     int tx_rej;                   /* rej_03: 03 frames sent */
     int tx_lt;                    /* LT frames sent, first time */
     int tx_retx;                  /* LT frames sent again */

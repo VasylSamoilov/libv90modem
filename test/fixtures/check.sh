@@ -8,6 +8,7 @@
 # V90M_FIXTURE_LIST (default fixtures.txt) and V90M_FIXTURE_DIR (default: this
 # directory) name another list and the directory its recordings are in: that
 # is how `make replay-extra` runs recordings kept out of the tree.
+# -p10 among a recording's options: REPLAY-p10 replays it (Makefile).
 rec=0
 [ "${1:-}" = --record ] && { rec=1; shift; }
 [ $# -eq 1 ] || { echo "usage: test/fixtures/check.sh [--record] REPLAY" >&2; exit 2; }
@@ -29,10 +30,12 @@ while IFS= read -r line; do
     f=${line%% *}; n=${f%.raw.xz}
     [ -f "$FD/$f" ] || continue
     opts=$(echo "$line" | sed 's/^[^ ]* *//; s/ *modulation.*//')
+    P=$R
+    case " $opts " in *" -p10 "*) P=$R-p10; opts=$(echo " $opts " | sed 's/ -p10 / /') ;; esac
     # shellcheck disable=SC2086
     # in a directory of its own: v90m-replay writes bits.txt where it runs
     mkdir -p "$tmp/$n" || exit 1
-    { xz -dc "$FD/$f" > "$tmp/$n/$n.raw" && (cd "$tmp/$n" && "$R" $opts "$n.raw") > "$tmp/$n.txt" 2>&1
+    { xz -dc "$FD/$f" > "$tmp/$n/$n.raw" && (cd "$tmp/$n" && "$P" $opts "$n.raw") > "$tmp/$n.txt" 2>&1
       echo $? > "$tmp/$n.rc"; rm -f "$tmp/$n/$n.raw"; } &
 done <<EOT
 $list

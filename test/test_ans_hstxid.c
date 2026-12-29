@@ -16,7 +16,7 @@
  *                    9600 / 450; 4 KiB to the caller, 256 octets from it;
  *                    no retrain counted
  *   back_on_ab       the caller's back channel on our AB: the same
- *   back300          flags 0x09: 300 back, lane 1 alone
+ *   back300          flags 0x03: 300 back, lane 1 alone
  *   no_back          no back channel: ANS_END_HST_FAILED at our first AB +
  *                    3 s; the endpoint NO_EC at trained + 5 s
  *   dm_lost          the DM lost: commit by CARRIER (its carrier off, the line,
@@ -56,7 +56,7 @@ typedef struct {
     int conn_state, by, lane_other, ended_conn, retr_bad, retrains, mod, bitrate, rx_bitrate, end_code;
     int got_set, cp_phase, comp;
     long rt_at, rt_moved;            /* retrain_after: answer_retrain's sample; data moving again */
-    int rt_ret, rt_s1, rt_accb;
+    int rt_ret, rt_s1, rt_trn;
     uint32_t txh;
     size_t to_c, from_c;
     int ok_to, ok_from;
@@ -155,7 +155,7 @@ static void call(run_t *r, unsigned modes, const hstxid_cfg *xc, long max, size_
              * symbol begun there, before answer_retrain (on a symbol
              * boundary it read as a 73rd AB) */
             if (n > r->rt_at && h->ftx.tx.newsym && hst_ftx_seg(&h->ftx) == HST_SEG_S1) r->rt_s1++;
-            if (hst_ftx_seg(&h->ftx) == HST_SEG_ACCB) r->rt_accb = 1;
+            if (n > r->rt_at && h->ftx.tx.newsym && hst_ftx_seg(&h->ftx) == HST_SEG_S3) r->rt_trn++;
             if (r->rt_moved < 0 && n > r->rt_at && moving) r->rt_moved = n;
         }
         if (r->back < 0 && hstxid_phase(&X) == HXP_HST && hstcall_state(hstxid_hst(&X)) == HC_BACK) r->back = n;
@@ -253,8 +253,8 @@ static void back300(void)
 {
     hstxid_cfg c;
     hstxid_defaults(&c);
-    c.v42.flags = 0x09;
-    c.hc.flags = 0x09;
+    c.v42.flags = 0x03;
+    c.hc.flags = 0x03;
     call(&R, xid_modes(), &c, MS(50000), 2048, 128, 0);
     switch_checks("back300", &R, 300);
     CHECK_EQ_I(A.u.hst.lane, 1);
@@ -349,8 +349,8 @@ static void mode_off(void)
 }
 
 /* a retrain of ours after the switch (fwd_retrain: v90m_retrain's path,
- * as a line hit's): the Courier's short training again, the only form a
- * Courier was seen to send and take [REC], not 0.7's; the caller's
+ * as a line hit's): HST's own training again, its TRN the length of the
+ * rate in force; the caller's
  * receiver takes it and data moves again */
 static void retrain_after(void)
 {
@@ -360,12 +360,12 @@ static void retrain_after(void)
     retrain_after_ms = 2000;
     call(&R, xid_modes(), &c, MS(60000), 8192, 256, 0);
     retrain_after_ms = -1;
-    printf("retrain_after: answer_retrain %d at %ld; AB symbols %d, A C C B %s; data moving again %ld ms on; "
-           "retrains %d; %zu octets to it, %zu from it\n", R.rt_ret, R.rt_at, R.rt_s1, R.rt_accb ? "sent" : "not sent",
+    printf("retrain_after: answer_retrain %d at %ld; AB symbols %d, TRN %d; data moving again %ld ms on; "
+           "retrains %d; %zu octets to it, %zu from it\n", R.rt_ret, R.rt_at, R.rt_s1, R.rt_trn,
            R.rt_moved >= 0 ? (R.rt_moved - R.rt_at) / 8 : -1, R.retrains, R.to_c, R.from_c);
     CHECK_EQ_I(R.rt_ret, 0);
     CHECK_EQ_I(R.rt_s1, HST_CR_AB);
-    CHECK_EQ_I(R.rt_accb, 1);
+    CHECK_EQ_I(R.rt_trn, HST_CR_TRN(A.u.hst.code));
     CHECK(R.rt_moved > R.rt_at);
     CHECK_EQ_I(R.retrains, 1);
     CHECK(R.ok_to); CHECK(R.ok_from);

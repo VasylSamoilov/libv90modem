@@ -278,10 +278,10 @@ static void seq_bit(x2d_t *d, int bit)
 static void reneg_begin(x2d_t *d)
 {
     /* the frames its V.34 decoder still holds from before S are data: they
-     * go on now, but for a frame of margin (as p34d's s_heard). Called on
+     * go on at the end of S-bar (v34up_s_sym, as p34d). Called on
      * each sample from S heard on: an S too new in the decoder is waited
      * for (SDET_RUN_WAIT) */
-    if (!v34up_s_flush(&d->up, &d->sdet)) return;
+    if (!v34up_s_heard(&d->up, &d->sdet)) return;
     /* its S before our data ever moved (our start segment going out): no
      * bit of the host's goes down until our answer's start segment is out
      * (ones in its place, should the start end before its MP is in) */
@@ -347,7 +347,7 @@ static void rx_symbol(x2d_t *d)
 
     switch (d->rxmode) {
     case RX_KNOWN:
-        if (v34up_known(&d->up, TRN_KNOWN)) {
+        if (v34up_known(&d->up, TRN_KNOWN, 0)) {
             v34_tdem_init(&d->up.tdem, V34_GPA, 4);
             d->jsr = 0; d->jbits = d->j_at = 0; d->j_type = 0;
             d->rxmode = RX_J;
@@ -362,7 +362,9 @@ static void rx_symbol(x2d_t *d)
     }
 
     case RX_SRES:
-        if (!sres_symbol(&d->sres, r)) break;
+        k = sres_symbol(&d->sres, r);
+        v34up_s_sym(&d->up, k);
+        if (!k) break;
         d->fn = d->sh.ones = 0;
         if (d->state == X2D_RENEG) {
             /* a rate change: its TRN, MP, MP' and E on 4 points (the

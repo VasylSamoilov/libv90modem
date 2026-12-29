@@ -704,6 +704,10 @@ define V90M_OPT_V23_EARLY 16
 define V90M_TX_LEVEL_MAX 16384
 define V90M_HAS_SET_LEGACY 1
 define V90M_HAS_V32_UNCODED 1
+define V90M_HAS_V90_SIDES 1
+define V90M_V90_ANALOG 1
+define V90M_V90_DIGITAL 2
+define V90M_HAS_HST_16800 1
 define V90M_HAS_V34_PRECODING 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
@@ -751,6 +755,10 @@ define V90M_LEVELS_MAX 16
 define V90M_COMP_AUTO 0
 define V90M_COMP_ALWAYS 1
 define V90M_COMP_NEVER 2
+define V90M_HAS_MNP_CALL 1
+define V90M_MNP_CALL_OFF 0
+define V90M_MNP_CALL_AFTER 1
+define V90M_MNP_CALL_DIRECT 2
 define V90M_HAS_MNP5 1
 define V90M_HST_VIA_NONE 0
 define V90M_HST_VIA_LR 1
@@ -802,6 +810,7 @@ func v90m_ec_reset
 func v90m_ec_rx_bit
 func v90m_ec_send_break
 func v90m_ec_set_mnp5
+func v90m_ec_set_mnp_call
 func v90m_ec_set_rates
 func v90m_ec_state
 func v90m_ec_tick
@@ -852,9 +861,11 @@ func v90m_renegotiate
 func v90m_reset
 func v90m_retrain
 func v90m_rule_name
+func v90m_set_hst_16800
 func v90m_set_legacy
 func v90m_set_v32_uncoded
 func v90m_set_v34_precoding
+func v90m_set_v90_sides
 func v90m_spec_attach
 func v90m_spec_freeze
 func v90m_spec_init
@@ -864,4 +875,5 @@ func v90m_stage_name
 func v90m_stop_name
 func v90m_v23_rts
 func v90m_v23_turn
+func v90m_v90_transparent
 func v90m_version

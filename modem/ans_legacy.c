@@ -10,6 +10,8 @@
 
 #define V22_TOTAL_MS     30000   /* give up on V.22bis start-up */
 #define V22_LEGACY_MS     8000   /* pre-V.8 caller silent this long: try V.21 */
+#define V32_LATE_MS       3000   /* V.32bis A.2.2, Ta: unscrambled ones unanswered this long: V.32's AC */
+#define V32_LATE_AC_MS    900    /* that AC unanswered this long: back to what else is offered */
 #ifndef V22_BELL_MS
 #define V22_BELL_MS       4000   /* silent this long: the Bell answer tone from then on */
 #endif
@@ -82,6 +84,7 @@ static void start_fsk(answer_t *a, int bell)
 }
 
 void ans_start_v21(answer_t *a) { start_fsk(a, 0); }
+void ans_start_bell103(answer_t *a) { start_fsk(a, 1); }
 
 /* V.23 (modem/v23, in u.v23): half from V.8's V.23 half-duplex mode, or
  * from ANS_V23_OPT_HALF without V.8. By default we send the forward
@@ -331,6 +334,13 @@ static int16_t tick_v22(answer_t *a, int16_t rx)
             } else a->via_bell = 1;
         }
     }
+    if (!a->connected && !a->used_v8 && !a->v32_late && (a->cfg.modes & V8_MOD_V32) && a->v22.state == V22S_WAIT
+        && !a->v22.rx.carrier && a->t > MS(V32_LATE_MS)) {
+        a->v32_late = 1;
+        ans_start_v32(a);
+        ans_step(a, ANS_MOD_V32BIS);
+        return tx;
+    }
     if (!a->connected) {
         if (a->v22.tx_ready && a->v22.rx_ready) {
             a->connected = 1; a->bitrate = a->v22.bitrate;
@@ -368,6 +378,12 @@ static int16_t tick_v22(answer_t *a, int16_t rx)
 static int16_t tick_v32(answer_t *a, int16_t rx)
 {
     int16_t tx = v32_tick(&a->u.v32, rx);
+    if (a->v32_late == 1 && a->u.v32.state != V32S_AC1) a->v32_late = 2;       /* its AA has come */
+    if (a->v32_late == 1 && a->t > MS(V32_LATE_AC_MS)) {
+        ans_start_v22(a);
+        a->t = MS(V32_LATE_MS);
+        return tx;
+    }
     if (a->u.v32.state == V32S_FAILED) { ans_fail(a, ans_lost_or(a, ANS_END_FAILED)); return 0; }   /* carrier loss included */
     if (a->u.v32.connected) {
         a->connected = 1; a->modulation = ANS_MOD_V32BIS;

@@ -278,6 +278,12 @@ static void xid_call(void)
     v90m_get_diag(C.m, &d);
     printf("xid_call: caller stats %d %d/%d, retrains %d; answerer %d %d/%d; caller's diag phase %d, selection %d\n",
            sc.modulation, sc.tx_bps, sc.rx_bps, sc.retrains, sa.modulation, sa.tx_bps, sa.rx_bps, d.phase, d.selected);
+    {
+        v90m_ec_status ec, ea;
+        v90m_ec_get_status(C.ec, &ec); v90m_ec_get_status(A.ec, &ea);
+        printf("xid_call: frames bad, the caller's %lu, the answerer's %lu\n", ec.rx_frames_bad, ea.rx_frames_bad);
+        bound("the switch counts no bad frame at either end", ec.rx_frames_bad == 0 && ea.rx_frames_bad == 0);
+    }
     printf("xid_call: holding back, an LA owed %ld ms at most; our longest LT %d octets of information\n", owe_max, slow_lt_max);
     bound("holding back: every LT taken acknowledged before our next LT (owed under 1.2 s), ours 57 octets at most",
           owe_max > 0 && owe_max < 1200 && slow_lt_max > 0 && slow_lt_max <= 57);

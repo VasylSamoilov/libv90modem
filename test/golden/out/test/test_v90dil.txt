@@ -30,7 +30,7 @@ ceilings
   our ceiling 44000: 44000
   noise 2000 units: K 0, drn 0
 CPt: d >= 20 sigma
-  sigma    2: K 24, 40000 bit/s, z 64.0
+  sigma    2: K 24, 40000 bit/s, z 125.6
   sigma    5: K 24, 40000 bit/s, z 64.0
   sigma   10: K 24, 40000 bit/s, z 37.6
   sigma   20: K 23, 38666 bit/s, z 20.3

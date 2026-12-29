@@ -412,8 +412,9 @@ static int feasible(dsn_t *g, int K, int z_q4)
     uint64_t prod = 1, need = (uint64_t)1 << K;
     int s, j, m0;
     for (s = 0; s < 6; s++) {
-        int32_t d = (int32_t)(((int64_t)z_q4 * g->sig[s] + 8) >> 4);
-        g->n[s] = (uint8_t)pick(g, s, d, g->pts[s]);
+        int64_t d = ((int64_t)z_q4 * g->sig[s] + 8) >> 4;
+        if (d > INT32_MAX) return 0;
+        g->n[s] = (uint8_t)pick(g, s, (int32_t)d, g->pts[s]);
         if (g->n[s] == 0) return 0;
     }
     /* the least moduli with prod >= 2^K: start even, then where it costs least */
@@ -457,6 +458,14 @@ static int feasible(dsn_t *g, int K, int z_q4)
     return (uint64_t)g->power <= g->lim2;
 }
 
+/* The points are put up to 64 sigma apart (Z_MAX, Q4), as far as the power
+ * limit of Table 15 lets them. 8.5.2: CP's average power is at most 3 dB above
+ * CPt's, so CPt's points go further apart than 64 sigma while CPt's power is
+ * under 0.6 of that limit. The highest d / sigma tried for CPt is CPT_Z_MAX:
+ * d is full scale there at the least sigma. */
+#define Z_MAX     (64 * 16)
+#define CPT_Z_MAX (1 << 18)
+
 enum { CP_K = 1, CP_Z, CP_FIN, CP_DONE };
 
 void v90dil_design_begin(v90dil_cpjob_t *j, const v90dil_res_t *res, const v90dil_req_t *req, v90_cp_t *cp, v90dil_choice_t *ch)
@@ -472,6 +481,7 @@ void v90dil_design_begin(v90dil_cpjob_t *j, const v90dil_res_t *res, const v90di
     table1(req->alaw, g->t1);
     /* Table 15 less 0.1 dB (a factor of 0.977 in power) */
     g->lim2 = (uint64_t)(lim * lim) * 977 / 1000;
+    if (req->max_power && g->lim2 > req->max_power) g->lim2 = req->max_power;
     for (s = 0; s < 6; s++) {
         g->sig[s] = (int32_t)isqrt_u64(req->sigma2_q8[s]);     /* units Q4 = Q YF */
         if (g->sig[s] < 16) g->sig[s] = 16;         /* not below one unit */
@@ -507,7 +517,7 @@ int v90dil_design_step(v90dil_cpjob_t *j, const v90dil_res_t *res, v90_cp_t *cp,
             if (req->max_bps > 0 && bps > req->max_bps) continue;
             if (feasible(g, j->K, req->z_q4)) {
                 /* as much margin as the power allows */
-                j->lo = req->z_q4; j->hi = 64 * 16;
+                j->lo = req->z_q4; j->hi = req->is_cp ? Z_MAX : CPT_Z_MAX;
                 j->phase = CP_Z;
             } else j->K--;
             return 0;
@@ -518,7 +528,8 @@ int v90dil_design_step(v90dil_cpjob_t *j, const v90dil_res_t *res, v90_cp_t *cp,
     case CP_Z:
         if (j->lo < j->hi) {
             int z = (j->lo + j->hi + 1) / 2;
-            if (feasible(g, j->K, z)) j->lo = z; else j->hi = z - 1;
+            if (feasible(g, j->K, z) && (z <= Z_MAX || g->power <= g->lim2 * 3 / 5)) j->lo = z;
+            else j->hi = z - 1;
             return 0;
         }
         j->phase = CP_FIN;

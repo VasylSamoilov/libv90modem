@@ -16,19 +16,19 @@ recovery
   the caller back at INFO0a in WAIT_REV2 (9.2.1.2.1) analogue 13 (err 0) at 2394 ms, digital 12 at 2398 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
   caller back at INFO0a during probing         analogue 13 (err 0) at 4789 ms, digital 12 at 4936 ms; rtd 2441 / 2440 (line 2440); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
   the caller back at INFO0a in RECOVER (9.2.1.2.1) analogue 13 (err 0) at 4397 ms, digital 12 at 4402 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
-  no Tone A after our L2: our retrain (9.2.1.2.5) analogue 13 (err 0) at 3835 ms, digital 12 at 3840 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
+  no Tone A after our L2: our retrain (9.2.1.2.5) analogue 13 (err 0) at 3875 ms, digital 12 at 3880 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
     our retrains in Phase 2 1, the caller's 1, recoveries 1
   ... answered by the caller's 9.2.2.2.4       analogue 13 (err 0) at 5405 ms, digital 12 at 5410 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
   no Tone A after our L2, our retrain unanswered: digital 13, error 3 at 4396 ms, retrains in Phase 2 1
-  our retrain answered, then the second reversal lost: digital 13, error 2 at 10545 ms, retrains in Phase 2 1, recoveries 4
-  INFO1a lost, the caller's Tone A (9.2.1.2.6) analogue 13 (err 0) at 4982 ms, digital 12 at 4986 ms; rtd 161 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
+  our retrain answered, then the second reversal lost: digital 13, error 2 at 10735 ms, retrains in Phase 2 1, recoveries 4
+  INFO1a lost, the caller's Tone A (9.2.1.2.6) analogue 13 (err 0) at 5032 ms, digital 12 at 5036 ms; rtd 161 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
     our retrains in Phase 2 1, the caller's 1, recoveries 1
-  INFO1d lost, the caller's Tone A (9.2.1.2.6) analogue 13 (err 0) at 4614 ms, digital 12 at 4619 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
+  INFO1d lost, the caller's Tone A (9.2.1.2.6) analogue 13 (err 0) at 4654 ms, digital 12 at 4659 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
     our retrains in Phase 2 1, the caller's 1
-  INFO1d lost, the caller's INFOMARKSa (9.2.1.2.6) analogue 13 (err 0) at 4637 ms, digital 12 at 4641 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
+  INFO1d lost, the caller's INFOMARKSa (9.2.1.2.6) analogue 13 (err 0) at 4677 ms, digital 12 at 4681 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
     INFOMARKSa from 1616 ms; our retrains in Phase 2 1, the caller's 1
   INFO1d lost, the caller silent: digital 13, error 4 at 5786 ms, retrains in Phase 2 0
-  Tone A never heard after L2: digital 13, error 3 at 9836 ms, retrains in Phase 2 4
+  Tone A never heard after L2: digital 13, error 3 at 9996 ms, retrains in Phase 2 4
   INFO1d lost, the caller's retrain (9.2.2.2.4) analogue 13 (err 0) at 5405 ms, digital 12 at 5410 ms; rtd 160 / 160 (line 160); up 3200, INFO1a: v90 1, UINFO 90, MD 15, up_sr 4
     the caller's restarts 1
   V.92: INFO1d lost, the caller's retrain      analogue 13 (err 0) at 5405 ms, digital 12 at 5410 ms; rtd 160 / 160 (line 160); up 0, INFO1a: v90 1, UINFO 90, MD 0, up_sr 6
@@ -47,6 +47,9 @@ V.92 INFO1a whose first 33 payload bits pass INFO0a's CRC
 time-outs
   no digital modem: analogue 14, error 1 at 8000 ms
   digital modem gone after INFO0: analogue 14, error 2 at 9038 ms
+a retrain's first reversal
+  V.90: 80.1 ms after Tone B began
+  V.92: 80.1 ms after Tone B began
 a retrain's Phase 2 bounded (spec D5)
   INFO0d for ever: analogue 14, error 2 at 1807 ms, restarts 4, INFO0a sent 10, digital started 5 times
-p2v90: 269 checks, 0 failures
+p2v90: 271 checks, 0 failures

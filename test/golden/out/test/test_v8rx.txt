@@ -1,1 +1,1 @@
-v8rx: 57 checks, 0 failures
+v8rx: 61 checks, 0 failures

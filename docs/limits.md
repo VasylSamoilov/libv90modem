@@ -12,6 +12,17 @@ The interval includes 8.71 seconds away from data at an unchanged rate.
 Shadow recommendations do not trigger modem actions. A periodic outage
 alone cannot identify its cause.
 
+In a retrain, the side that sends Tone A (V.34 answering, V.90 and V.92
+calling) reverses it 50 ms later than in the first Phase 2: once Tone B has
+been steady for 70 ms, not 20 ms. V.90 9.2.2.1.3 lets the reversal go when
+Tone A "has been transmitted for at least 50 ms" and gives no upper limit; a
+retrain follows the same clause (9.5.2.1: Tone A "for at least 50 ms";
+9.5.2.2: "proceed in accordance with 9.2.2.1.3"), as V.92 9.7.2 and V.34
+11.5.2 do. A far end may count the round trip measured in the first start-up
+before it listens for the reversal. One that came earlier was lost and cost
+2 s, until the reversal was sent again (9.2.2.2.2). At a round trip well over
+130 ms it can still be early for such a far end.
+
 ## Coverage limits
 
 - **Calling coverage varies.** Simulations exercise the calling role against
@@ -107,11 +118,22 @@ alone cannot identify its cause.
   Conexant CX93001, which asks for precoding too, 33600 both ways. The calling side at 3429 has met our
   own answerer only.
   `V90M_OPT_V34_NO_3429` returns a call to 2400 / 3000 / 3200 sample for
-  sample. Through G.711 at the default level the rate rule (TRN's 9 dB and
-  3 dB a bit per symbol, about 3 dB in hand) stops at 31200 at 3429 (28800
-  at 3200); 33600 is carried through mu-law and A-law without an error
-  when both MPs ask for it (`test_v34_3429`, which asks past the rule),
-  and taken by the rule itself on a line without a codec. The probing's
+  sample. Through G.711 at the default level the rate rule (TRN's 6.7 dB and
+  3 dB a bit per symbol) takes 33600 at 3429 on a clean line and 31200 at
+  3200. 33600 needs 35.6 dB, at the start and to
+  come back to it after a drop, and is given up at 33.2 dB. The decoder alone loses 1 block of
+  1000 bits in 5000 at 35.05 dB and 1 in 30 at 33.2 (errors of four digital captures, scaled;
+  A-law, the worse of the two). In a renegotiation 33600 that is in force, or
+  that data mode's mean supports, is given up only when the mean of its TRN is
+  three standard deviations under 34.95 dB (34.3 over 448 symbols); otherwise
+  TRN has to be as far over 35.15. No TRN heard yet: no change. A call at 31200
+  goes up when data mode's mean has been 35.6 dB or more for 5 s. V.90's V.34
+  upstream has the same limits for 33600, with the codec's noise from the echo of
+  the PCM downstream counted in; its other rates, and x2's and K56flex's upstream
+  (3200 symbols/s), keep 9 dB, for that echo. V.90 gives 33600 up at 33.7 dB. Under 35.6 dB
+  the other rates' rule decides, which wants 36.3 dB for 31200: such a start gets 28800, two
+  steps less, as the loss at 31200 is not measured. V.90 comes back to 33600 only after a
+  drop of ours: a start at 31200 stays. The probing's
   choice of 3429 rests on the L2 tones within half a symbol rate and 75 Hz
   of its carrier, 170 to 3748 Hz (p2ans `band_snr`, p2common `band`): the
   top witness is the 3600 Hz tone, while the signal reaches 3845 Hz (Table
@@ -150,8 +172,8 @@ alone cannot identify its cause.
   wants calibrating on a real line with a caller that takes 3429 (an
   Agere SV92 or a PCtel), the gate off and on. Between our
   own ends every rate 4800 to 33600 is carried at 3429 through mu-law and
-  A-law (`test_v90_3429`; 33600 with our MP set past TRN2d's rule, which
-  stops at 31200 through G.711). Our upstream receiver is a linear
+  A-law (`test_v90_3429`). TRN2d's rule takes 33600 from 35.6 dB on; between our
+  own ends it reads 37.1 to 38.0 dB through G.711 alone. Our upstream receiver is a linear
   equaliser and the caller's signal is not precoded, so a line whose top
   falls off does worse at 3429 than at 3200; INFO1d projects 3429 under
   3000 / 3200 unless the probing's 3750 Hz tone is within 3 dB of the band
@@ -435,13 +457,10 @@ alone cannot identify its cause.
   arrived, as that softmodem does for servers that wait for S without a
   round trip: V.90 9.3.2.7 has S follow the reception of Jd.
 
-- **MNP's start-stop FCS** (framing mode 2, V.42 Annex A) is unverified:
-  no public text gives its initial value or octet order. The code takes
-  CRC-16/ARC (initial 0, low octet first), and the test peer was written
-  from the same reading. Until a recording of an MNP-only caller settles
-  it, a wrong reading would drop every mode 2 LR, and such a call would end
-  in start-stop with no error control (a clean fallback). HST calls use
-  HDLC framing and are not affected
+- **MNP's start-stop FCS** (framing mode 2, V.42 Annex A) has not met
+  a real caller yet. The text gives neither its initial value nor its octet
+  order. The code takes CRC-16/ARC (initial 0, low octet first); the framing
+  code of a U.S. Robotics modem does the same. HST calls use HDLC framing
   ([error-control.md](error-control.md), MNP).
 
 ## A packet bearer's faults
@@ -704,6 +723,12 @@ each way with no error, no lock lost, no retrain.
   B1u's last 200 or so symbols, which no test can confirm before it ends.
   Not done. V.92's Phase 3 and 4 upstream sequences are not watched
   either: a slip there is the start-up's to bear, as before 0.9.0.
+  Open. Of 60 simulated calls with different slip instants (20 to 100
+  ppm), 14 connect without V.92, each with a slip in the start-up. The
+  answerer was in: B1u (4 calls, `V92D_ERR_B1`); the second TRN1u, no
+  usable CPt in 8 s (4, `V92D_ERR_CPT`); Phase 4, no upstream rate in the
+  design (1, `V92D_ERR_DESIGN`); and in 5 the caller began a retrain, two
+  in the first TRN1u and one each in Jd, Jp and the second TRN1u.
 - **An AudioCodes-style gateway** (lateness spikes re-timed over 35 ms, the
   echo moving with them): V.32bis and V.22bis hold (V.22bis retrains); V.34
   58.7 % right over 900 s; V.90 lost after 208 s.
@@ -1310,8 +1335,8 @@ reached data mode (`CHANGELOG.md`); no other real HST modem has.
   most `HST_XID_CUT_MS` (100 ms, [REC]: the real answerer's ~90) after
   the commit, until the endpoint is between frames; `HST_XID_GAP_MS`
   (935 ms, [REC]) of silence from its stop to our first AB symbol; the
-  Courier's training `HST_CR_AB` 72, `HST_CR_CD` 8, `HST_CR_MARK` 4 (A C C
-  B), `HST_CR_TRN` 189 symbols at `HST_XID_OPEN_CODE` 4 (9600) ([REC]);
+  Courier's training `HST_CR_AB` 72 and `HST_CR_TRN` 200 symbols (3096 at 12000
+  and 14400, [IM]) at `HST_XID_OPEN_CODE` 4 (9600) ([REC]);
   no back-channel lock `HST_XID_BACK_MS` (3000 ms, [OURS]) after our
   first AB: `V90M_END_HST_FAILED`; the caller's V.22bis carrier off
   `HST_XID_CD_MS` (60 ms, [OURS]) while our set is offered: the commit
@@ -1403,18 +1428,17 @@ reached data mode (`CHANGELOG.md`); no other real HST modem has.
 
   | code | rate | SNR at BER 1e-5 | the receiver's error 3 dB above | `hst_good_mse` |
   |---|---|---|---|---|
-  | 3 | 7200 | 13.5 dB | -17.76 dB | 1098 |
-  | 4 | 9600 | 16.5 dB | -20.54 dB | 579 |
-  | 5 | 12000 | 21.0 dB | -23.78 dB | 274 |
-  | 6 | 14400 | 23.5 dB | -24.13 dB | 253 |
+  | 3 | 7200 | 13.5 dB | -17.95 dB | 1051 |
+  | 4 | 9600 | 16.5 dB | -20.86 dB | 538 |
+  | 5 | 12000 | 21.0 dB | -25.28 dB | 194 |
+  | 6 | 14400 | 23.5 dB | -27.42 dB | 119 |
+  | 7 | 16800 | 26.5 dB | -29.97 dB | 66 |
 
   Near the crossing the errors come as events (a burst, or a lost lock),
   not as a smooth curve: at 12000, 20.5 dB had 26 errors in 2 000 000 bits,
   20.0 and 19.5 none, 19.0 a lost lock. The crossing is taken at the
   first point over 1e-5 going down, so it errs high. The receiver's error
-  flattens at about -24.5 dB (28 dB of SNR and up), so 14400's "good"
-  (-24.13 dB) needs a line of 26.5 dB or better and has only 0.4 dB in
-  hand on the cleanest line.
+  follows the line: -28.3 dB at 27.5 dB of SNR, -30.7 dB at 30.5 dB.
 - **The forward receiver in long calls** (`test_hst_fwd` `long_drift`;
   the full set `make hst-drift`). Until Task 22c the data mode's gain loop
   and the equaliser drifted apart on a noisy line: the loop held the
@@ -1429,9 +1453,8 @@ reached data mode (`CHANGELOG.md`); no other real HST modem has.
   at the end within 0.2 dB of a frozen gain's. Short calls are unchanged:
   `test_hst_fwd`'s 23 earlier cases print the same, level steps of -3..+6
   dB at 9600 and 14400 (8 seeds each, a scratch sweep) fail 3 of 96 before
-  and after, and `make hst-thresh` again gives the crossings above and
-  the receiver's error 3 dB above them within 0.04 dB (-17.80, -20.56,
-  -23.79, -24.13 dB), so `hst_good_mse` stands. The thresholds' runs of
+  and after, and `make hst-thresh` again gives the crossings above.
+  The thresholds' runs of
   20 s were chosen to keep the drift out; they are kept.
 - **The forward receiver's first training and the band's lower edge**
   (Task 23b and its fix round; `test_hstcall fwd_edge`, `test_hstcall
@@ -1519,22 +1542,18 @@ reached data mode (`CHANGELOG.md`); no other real HST modem has.
 
   | up to | line | error at c - 1 | error at c | `hst_good_mse[c]` |
   |---|---|---|---|---|
-  | 3 (from 4800) | 16.5 dB | 1075 (-17.85 dB) | 1090 | 1098 |
-  | 4 | 19.5 dB | 578 (-20.55 dB) | 577 | 579 |
-  | 5 | 24.0 dB | 276 (-23.75 dB) | 274 | 274 |
-  | 6 | 26.5 dB | 253 (-24.13 dB) | 253 | 253 |
+  | 3 (from 4800) | 16.5 dB | 1038 (-18.00 dB) | 1053 | 1051 |
+  | 4 | 19.5 dB | 539 (-20.85 dB) | 538 | 538 |
+  | 5 | 24.0 dB | 201 (-25.14 dB) | 195 | 194 |
+  | 6 | 26.5 dB | 117 (-27.47 dB) | 118 | 119 |
+  | 7 | 29.5 dB | 67 (-29.93 dB) | 66 | 66 |
 
-  The error is the line's, not the code's (within 0.06 dB), so the table
-  is used as it is, read at c - 1: no table per code. A code-5 receiver
-  on a 26.5 dB line reads 253, 14400's threshold exactly. But "good" is
+  The error is the line's, not the code's (within 0.13 dB), so the table
+  is used as it is, read at c - 1: no table per code. But "good" is
   90 % of the time, and the error over 256 symbols swings about its mean:
-  at the line of each threshold the receiver is under it 32 to 69 % of
-  the time, and 1 dB higher 99 to 100 % at codes 3..5; at code 6 it is 8 %
-  at 26.5 dB, 25 % at 27.5, 65 % at 28.5 and 100 % at 30.5. So the
-  upshift to 14400 comes on lines of about 29 to 30 dB, 3 dB more than
-  its definition, the others 1 dB more. Left so (it errs safe: 14400's
-  BER 1e-5 is at 23.5 dB); lowering 14400's threshold would need the
-  error's spread at 26.5 dB, not its mean.
+  at the line of each threshold the receiver is under it 24 to 61 % of the
+  time, and 1 dB higher 93 to 100 %. So an upshift comes on lines 1 dB
+  better than its definition.
 - **The rate policy** (`modem/ans_hst.c`; spec "Rate changes"; hst.h
   `HST_UP_MS` ...). Holding the back channel: an upshift every 10 s at 90 %
   good, none within 10 s of a downshift; one agreed rate lower on 15
@@ -1717,8 +1736,8 @@ reached data mode (`CHANGELOG.md`); no other real HST modem has.
   for; holding each LA until k/2 LTs wait (A.7.3.3's other trigger), not
   sending it at once when we have nothing else to send, gave 947 and 762
   octets/s in the same runs, +9 and +5 %, not worth leaving the rule for.
-  What does: N401 256, parameter 8 bit 0 (`mnp.opt` 3, `mnp.n401`
-  256), when the caller's LR offers it (BinModem's does, parameter 8 = 3,
+  What does: N401 256, parameter 8 bit 0 (`mnp.opt` 3, `mnp.n401` left
+  at 64: some modems refuse an LR that names a size other than 64), when the caller's LR offers it (BinModem's does, parameter 8 = 3,
   [BM]): 1728 octets/s in the same run at 450 and at 300 bit/s. Not the
   default, because it is both ways (A.6.4.1.8): our own LTs on the back
   channel then carry up to 256 octets, 4.6 s each at 450 bit/s (7 s at
@@ -1945,6 +1964,10 @@ channel"):
 
 ## Memory
 
+- **A repeated packet** (`modem/linecopy.h`): 1816 octets of each modem hold the
+  last 128 ms of received samples and the last 4096 bits, so that data the line
+  brings twice reaches `putbit` once. Copies of 5 to 60 ms, whole milliseconds;
+  not in FSK or HST.
 - **The answering side's state sets the memory of a modem.** One modem,
   either role, is `v90m_mem_size()` octets: 106568 on x86-64 (0.7.7: 106320), 106092 on i386
   and 106256 on 32-bit ARM (0.7.7: 106016), within `V90M_MEM_SIZE` (108 KiB) on every port target. The
@@ -1954,8 +1977,8 @@ channel"):
   `v90m_mem_size()`; only a smaller answering state (its union of engines,
   or the V.34 and Phase 2 state outside it) would.
   (`docs/history/audit-0.6.md`, Task 29.)
-- **The V.42 endpoint** (`v90m_ec_mem_size()`) is 54896 octets on x86-64
-  and 54652 on i386 and 32-bit ARM, 256 of them the far end's manufacturer
+- **The V.42 endpoint** (`v90m_ec_mem_size()`) is 54920 octets on x86-64
+  and 54680 on i386 and 32-bit ARM, 256 of them the far end's manufacturer
   ID (`v90m_ec_get_remote_id`); 54640 and 54396 in 0.8.0 (0.7.7: 50448,
   50196 and 50200): LAPM keeps both ends' USR HST sets between the XID and the DM,
   the endpoint its commit window and what was agreed
@@ -2002,8 +2025,9 @@ Every wait of a call is bounded, and every end of a call has an end code
   every Phase 4 (15 or 20 s each) meets the start-up's 60 s. No rate that
   fits what was measured gets one retrain, the start-up's first; on a line
   that carries none the call ends some 11 to 13 s after V.8 (5 to 7 s up to
-  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. These times are without a
-  round trip; at 800 ms they are 17, 37 and 24 to 29 s.
+  0.9.7), `V90M_END_FAILED` and `V90A_ERR_RATE`. After data mode each such
+  measurement is a retrain within the same limit of three. These times are
+  without a round trip; at 800 ms they are 17, 37 and 24 to 29 s.
 - **V.22bis, both roles:** the wait for the end of a far S1 ends after 1 s
   (S1 is 100 ms).
 - **V.92 cleardown, answering:** a caller that never acknowledges our

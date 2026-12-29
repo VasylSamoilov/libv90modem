@@ -1317,9 +1317,8 @@ static void k56_reneg_tests(void)
 
     /* the upstream whole across its renegotiation: counter words. Its S
      * after its mapping frame (1000 ms into data mode: 3200 symbols) loses
-     * exactly the one frame k56d keeps as a margin against an S found late
-     * (v34_rx_flush_before); its S 3 symbols into a frame (1001 ms) loses
-     * that one too. Nothing repeated or wrong either way. */
+     * nothing (v34_rx_flush_before); its S 3 symbols into a frame (1001 ms)
+     * loses that one. Nothing repeated or wrong either way. */
     for (j = 0; j < 2; j++) {
         int64_t frame, gap;
         kd_default(&ko); ko.reneg_ms = j ? 1001 : 1000; ko.reneg_rate = 10;
@@ -1336,9 +1335,8 @@ static void k56_reneg_tests(void)
         CHECK_EQ_I(A.phase, ANS_K56); CHECK_EQ_I(A.u.k56.state, K56D_DATA);
         CHECK(KWU.words > DBITS / 16);
         CHECK_EQ_I(KWU.again, 0);
-        CHECK_EQ_I(KWU.breaks, 1);
-        if (!j) CHECK(gap >= frame - 1 && gap <= frame);
-        else CHECK(gap >= frame - 1 && gap <= 2 * frame);
+        CHECK_EQ_I(KWU.breaks, j);
+        CHECK(j ? gap > 0 && gap <= frame : gap == 0);
         CHECK(16 * KWU.lost > gap - 16 && 16 * KWU.lost < gap + 32);   /* (a word lost whole for every 16 bits missing, the rest of the gap in the words beside it) */
         CHECK_EQ_I(KWU.locked, 1);
     }
@@ -1350,25 +1348,24 @@ static void k56_reneg_tests(void)
      * plain client 20 .. 70 ms into its data (from its B1's first symbol: B1
      * is 30 ms; ours is not out until some 67 ms after its E): up to 40 ms
      * its S is heard before its B1 is decided and nothing before it is data;
-     * from 55 ms what it sent before S comes but for the margin frame; at
+     * from 55 ms what it sent before S comes; at
      * 50 ms either, by the rate the line gave (0.8.0: at 28800 B1 is
      * decided before it, at 26400 or 31200 after). The client ignoring our MP 60 .. 150 ms in,
      * while the stored points are caught up with (about 110 ms from the
-     * retry): the margin frame lost, as without the catch-up */
+     * retry): nothing lost, as without the catch-up */
     {
-        static const struct { int ms, heavy, kept; } st[] = {
-            { 20, 0, 0 }, { 40, 0, 0 }, { 50, 0, -1 }, { 55, 0, 1 }, { 60, 0, 1 }, { 70, 0, 1 },
-            { 60, 1, 1 }, { 70, 1, 1 }, { 100, 1, 1 }, { 150, 1, 1 }
+        static const struct { int ms, heavy; } st[] = {
+            { 20, 0 }, { 40, 0 }, { 50, 0 }, { 55, 0 }, { 60, 0 }, { 70, 0 },
+            { 60, 1 }, { 70, 1 }, { 100, 1 }, { 150, 1 }
         };
         for (j = 0; j < (int)(sizeof st / sizeof st[0]); j++) {
-            int64_t frame, gap;
+            int64_t gap;
             kd_default(&ko); ko.reneg_ms = st[j].ms; ko.reneg_rate = 10;
             ko.heavy_up = st[j].heavy ? K56C_HEAVY_ALWAYS : K56C_HEAVY_NONE;
             KW = 1; memset(&KWU, 0, sizeof KWU); KWU.gen = 0x2c00;
             kd_call(&ko, 60, &o);
             KW = 0;
             gap = KWU.gap_bits;
-            frame = (int64_t)o.up_rn * 8 / 3200;       /* bits of a mapping frame */
             printf("  K56flex client%s, its S %d ms into its data, counter words up: %ld words, lost %" PRId64
                    ", again %" PRId64 "; breaks %" PRId64 " (%" PRId64 " bits missing), %" PRId64 " bits before the first\n",
                    st[j].heavy ? " ignoring our MP" : "", st[j].ms, (long)KWU.words, KWU.lost, KWU.again,
@@ -1379,15 +1376,7 @@ static void k56_reneg_tests(void)
             CHECK_EQ_I(KWU.again, 0);
             CHECK(KWU.lead >= 0 && KWU.lead < 16); CHECK_EQ_I(KWU.lead_tail, 1);
             CHECK_EQ_I(KWU.locked, 1);
-            if (st[j].kept < 0 && KWU.breaks == 0) {
-                CHECK_EQ_I(KWU.lost, 0);            /* (either way: whole, or the margin frame lost) */
-            } else if (st[j].kept) {
-                CHECK_EQ_I(KWU.breaks, 1);
-                CHECK(gap >= frame - 1 && gap <= frame);
-                CHECK(16 * KWU.lost > gap - 16 && 16 * KWU.lost < gap + 32);   /* (a word lost whole for every 16 bits missing, the rest of the gap in the words beside it) */
-            } else {
-                CHECK_EQ_I(KWU.breaks, 0); CHECK_EQ_I(KWU.lost, 0);
-            }
+            CHECK_EQ_I(KWU.breaks, 0); CHECK_EQ_I(KWU.lost, 0);
         }
     }
 
@@ -2033,9 +2022,10 @@ static void k56_version_tests(void)
 /* K56flex and 0.7.7's frame watch (0.8.0, line E7; owner's decision D-E2,
  * decision 14 kept: we never retrain):
  *  - k56_frames_late: a 20 ms late packet on the client's upstream (a
- *    whole-symbol shift) 5 s into data: the call ends V90M_END_LOST
- *    (K56D_ERR_FRAMES) within 3 of the watch's windows (about 4 s), not
- *    garbled until the end;
+ *    whole-symbol shift) 5 s into data: the call ends V90M_END_LOST, by
+ *    the frame watch (K56D_ERR_FRAMES, mostly within 3 of its windows,
+ *    about 4 s) or by the watch on the error (K56D_ERR_DEAF, after
+ *    K56D_DEAF_S), whichever is first, not garbled until the end;
  *  - k56_frames_clean (Review Focus 5): 60 s of data, 10 noise sequences,
  *    clean and at the noisiest line that connects: no end */
 static void k56_frames_tests(void)
@@ -2046,8 +2036,8 @@ static void k56_frames_tests(void)
     printf("  k56_frames_late: end %d (error %d), %.2f s after the late packet\n", answer_end(&A), A.u.k56.error,
            o.end_at < 0 ? -1.0 : (o.end_at - o.data_at - 5000 * 8) / 8000.0);
     CHECK_EQ_I(o.connected_once, 1);
-    CHECK_EQ_I(answer_end(&A), ANS_END_LOST); CHECK_EQ_I(A.u.k56.error, K56D_ERR_FRAMES);
-    CHECK(o.end_at > o.data_at + 5000 * 8 && o.end_at <= o.data_at + 5000 * 8 + 4 * 8000);
+    CHECK_EQ_I(answer_end(&A), ANS_END_LOST); CHECK(A.u.k56.error == K56D_ERR_FRAMES || A.u.k56.error == K56D_ERR_DEAF);
+    CHECK(o.end_at > o.data_at + 5000 * 8 && o.end_at <= o.data_at + 5000 * 8 + K56D_DEAF_S * 8000 + 800);
     {
         /* Review Focus 5 (line E review I5): 60 s of data, 10 noise
          * sequences, on a clean line and on the noisiest line that still

@@ -1,8 +1,9 @@
-  early: wanted after 4003 ms, heard again: octets 1408985 and 1406973 more, 0 wrong
-  late : wanted after 4005 ms, heard again: octets 1409025 and 1409022 more, 0 wrong
-  deaf for good: wanted after 4002 ms and 3000 ms, ended 10000 ms after the second
+  early: wanted after 3003 ms, heard again: octets 1408985 and 1406973 more, 0 wrong
+  late : wanted after 3005 ms, heard again: octets 1409025 and 1409022 more, 0 wrong
+  a far end that sends no frames: wanted after 3983 ms
+  deaf for good: wanted after 3002 ms and 2000 ms, ended 10000 ms after the second
   refused: ended after 11002 ms
   the far end's retrain, the first poll after it lost: wanted 0, octets 1298546 and 1404930 more
   deaf on after the far end's retrain: wanted 3000 ms after it
   deaf for good, the far end retrains again and again: ended after 5 of its retrains, wanted 0
-test_ec_silence: 66 checks, 0 failures
+test_ec_silence: 68 checks, 0 failures

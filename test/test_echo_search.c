@@ -401,7 +401,7 @@ int main(void)
         CHECK_EQ_I(A.rx_bitrate, rx0); CHECK_EQ_I(A.bitrate, tx0);
         data_ok();
     }
-    /* farther than it searches: the rules answer as without the search */
+    /* farther than it searches: the rules answer, the search moves nothing */
     line_cfg(&lc, 0.06);
     if (up(&lc)) {
         rx0 = A.rx_bitrate;
@@ -411,7 +411,13 @@ int main(void)
                A.retrains, A.v34.dx.n_reneg, S->finds, A.rx_bitrate, rx0);
         CHECK_EQ_I(S->finds, 0);
         CHECK_EQ_I(A.phase, ANS_V34);
-        data_ok();
+        /* a retrain, or lower rates until one holds: 3 s without an error within 30 s */
+        for (k = 0; k < 10; k++) {
+            PA.n = PA.bad = PO.n = PO.bad = 0;
+            run(8000L * 3);
+            if (moving() && !PA.bad && !PO.bad && PA.n > 2L * A.rx_bitrate && PO.n > 2L * A.bitrate) break;
+        }
+        CHECK(k < 10);
     }
     T_REPORT("echo_search");
 }

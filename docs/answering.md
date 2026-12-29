@@ -136,7 +136,8 @@ CM and QC1a are not listened for, no JM is sent, and after the same 5 s of
 tone the call goes on as for a caller without V.8 (the entries above: HST's
 back channel, V.32bis AA, V.22bis, V.21, Bell 103, V.23, by what the caller
 starts). What needs V.8 is not offered: V.34, V.90, V.92 and Quick Connect,
-x2 and K56flex (V.8bis). Answering with none of V.21, V.22, V.32bis, Bell 103, V.23 or HST offered
+x2 and K56flex (V.8bis). V.FC's 800 Hz is listened for under the plain tone too.
+Answering with none of V.21, V.22, V.32bis, Bell 103, V.23, HST or V.FC offered
 is `V90M_EINVAL`. A caller that sends CM gets no JM and, with HST
 on offer, is listened to for its back channel. Calling: ignored. Tried in
 simulation (V.32bis, V.22bis and HST callers, `test_answer_hst` `no_v8`);
@@ -566,7 +567,8 @@ exactly as in 0.7.3.
   in a row let a call go with `V90M_END_RETRAIN_FAILED` (`DESIGN.md`,
   4.2): in V.90, V.92, and V.34 after a V.90 Phase 2, the fourth due when
   three began without a minute of data mode between them (one is
-  forgotten per minute of data mode), as on the calling side; in V.34 the
+  forgotten per minute of data mode; V.34's data leaves one at most), as on
+  the calling side; in a call that began in V.34 the
   fifth in a row without data mode between. `v90m_retrain` is refused
   (`V90M_ESTATE`) where its retrain would be that one, and the call is
   kept, as on the calling side (from 0.8.0; 0.7.5 took it and ended the
@@ -584,16 +586,25 @@ exactly as in 0.7.3.
   caller selects again: PCM upstream stays on offer after any retrain of a
   call that reached V.92 data mode, whoever began it. It is withdrawn (the
   call goes on as V.90 to its end) at once when a call without V.92 data so
-  far fails its V.92 start-up, when a start-up's design finds no rate, or
-  when the upstream did not hold even the lowest PCM rate. A call that has
-  had V.92 data gets one more try first: a start-up that fails before data,
-  the caller's own retrain in it included, or a rate renegotiation that
-  fails, keeps PCM upstream on offer in the next retrain; a second such
-  failure withdraws it. A minute of V.92 data in one stretch gives the try
-  back. It is not given when it would take the last of the 3 retrains in a
-  row that V.90 then needs, nor for a renegotiation the modem began itself
-  because the upstream had gone bad (a slip in the caller's path): that one
-  failing too withdraws PCM upstream at once.
+  far fails its V.92 start-up (but see B1u below), when a start-up's design
+  finds no rate, or when the upstream did not hold even the lowest PCM rate.
+  A call that has had V.92 data gets one more try first: a start-up that
+  fails before data, the caller's own retrain in it included, or a rate
+  renegotiation that fails, keeps PCM upstream on offer in the next retrain;
+  a second such failure withdraws it. A minute of V.92 data in one stretch
+  gives the try back. It is not given when it would take the last of the 3
+  retrains in a row that V.90 then needs, nor for a renegotiation the modem
+  began itself because the upstream had gone bad (a slip in the caller's
+  path): that one failing too withdraws PCM upstream at once. A start-up that
+  fails because its B1u, on the design's points, has some wrong bits (more
+  than 8, at most one in eight) also keeps PCM upstream on offer, once in a
+  call, V.92 data so far or not: the retrain's upstream takes a rate at least
+  one step (1333 bit/s) lower. V.92 allows this: 9.6.1.2 lets the digital
+  modem "initiate a retrain at any time during Phase 4", 9.7.1.1 takes that
+  retrain through "the full Phase 2 start-up procedure", and after 9.3 "any
+  subsequent retrains shall use Phase 2 of ITU-T V.92", whose INFO1d says
+  anew whether PCM upstream is supported (Table 17, bit 70: "Set to 0
+  indicates that the channel does not support PCM upstream").
 - **B1u gate.** A start-up's B1u whose symbols sit on none of the
   constellation's scales (under 100 of its first 144 within a quarter
   spacing of their point: `V92D_B1U_MIN`, v92/v92_p34d.h) fails the V.92

@@ -1772,6 +1772,34 @@ static void test_adp_no_gap(void)
     CHECK(flags >= 8);
 }
 
+/* Originator: the ADPs still coming after the one that ended the detection
+ * phase are characters between runs of ones, not frames. The bits
+ * come a millisecond at a time, and the protocol starts between two such
+ * blocks, on any bit of the ADP; none may count as a bad frame. */
+static void test_adp_not_frames(void)
+{
+    static v42ec_t E;
+    v42ec_cfg_t c;
+    int phase, i, j, k, n, bad = 0;
+    for (phase = 0; phase < 33; phase++) {
+        v42ec_cfg_default(&c, 1);
+        v42ec_init(&E, &c);
+        v42ec_set_rates(&E, 33600, 33600);
+        for (i = 0, n = phase; i < 20; i++) {
+            unsigned ch = 0xfe00u | (i & 1 ? 'C' : 'E') << 1;       /* start bit, 8 bits, ones */
+            for (k = 0; k < 18; k++) {
+                v42ec_rx_bit(&E, k < 16 ? ch >> k & 1 : 1);
+                if (++n % 33) continue;
+                for (j = 0; j < 33; j++) (void)v42ec_tx_bit(&E);
+                v42ec_tick(&E, 1);
+            }
+        }
+        CHECK_EQ_I(v42ec_state(&E), V42EC_ESTABLISH);
+        bad += (int)(E.hrx.aborts + E.hrx.runts + E.hrx.bad_fcs + E.hrx.misaligned);
+    }
+    CHECK_EQ_I(bad, 0);
+}
+
 /* v42ec_tick with any ms: past INT_MAX it expires the timers, not
  * extends them */
 static void test_tick_huge(void)
@@ -1829,6 +1857,7 @@ int main(void)
     test_tick_huge();
     test_partial_odp();
     test_adp_no_gap();
+    test_adp_not_frames();
 
     /* V.44: its own cases, then the data tests above once more with V.44
      * doing the compression */

@@ -1,117 +1,151 @@
 call clean: echo 300 / 300 dB, noise -70 dBm0, 0.0 Hz, 0 ppm, linear, delay 40; ceilings 0 / 0
   caller: state 6 err 0; onset 4042 (the tone sent at 4000, heard from 4042), 800 Hz at 15582 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  frames sent C0-C4 x 6 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
+  S of our training 1: 420 symbols
   its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 400A; ours ones 404
-  the line's estimate: caller 43.3 dB, answerer 37.7 dB; the rate 28800 / 28800
-  data at 9.63 s; caller 49.9 dB, answerer 49.7 dB; shell errors 0 / 0, violations 0 / 0
+  the line's estimate: caller 43.3 dB, answerer 38.6 dB; the rate 28800 / 28800
+  data at 9.49 s; caller 49.9 dB, answerer 49.7 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-call a line: echo 25 / 25 dB, noise -50 dBm0, 2.0 Hz, -20 ppm, mu-law, delay 120; ceilings 0 / 0
+call 200 ms round trip: echo 300 / 300 dB, noise -70 dBm0, 0.0 Hz, 0 ppm, linear, delay 800; ceilings 0 / 0
+  caller: state 6 err 0; onset 4802 (the tone sent at 4000, heard from 4802), 800 Hz at 16342 (+11540); reversals 3
+  frames sent C0-C4 x 14 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
+  S of our training 1: 1058 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 400A; ours ones 1552
+  the line's estimate: caller 43.3 dB, answerer 38.1 dB; the rate 28800 / 28800
+  data at 10.67 s; caller 49.9 dB, answerer 50.0 dB; shell errors 0 / 0, violations 0 / 0
+  caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
+call 100 ms round trip: echo 300 / 300 dB, noise -70 dBm0, 0.0 Hz, 0 ppm, linear, delay 400; ceilings 0 / 0
+  caller: state 6 err 0; onset 4402 (the tone sent at 4000, heard from 4402), 800 Hz at 15942 (+11540); reversals 3
+  frames sent C0-C4 x 10 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
+  S of our training 1: 716 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 400A; ours ones 866
+  the line's estimate: caller 45.1 dB, answerer 37.7 dB; the rate 28800 / 28800
+  data at 10.03 s; caller 49.9 dB, answerer 50.0 dB; shell errors 0 / 0, violations 0 / 0
+  caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
+call a line: echo 25 / 25 dB, noise -51 dBm0, 2.0 Hz, -20 ppm, mu-law, delay 120; ceilings 0 / 0
   caller: state 6 err 0; onset 4153 (the tone sent at 4000, heard from 4152), 800 Hz at 15693 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 424
-  the line's estimate: caller 25.8 dB, answerer 26.1 dB; the rate 19200 / 19200
-  data at 9.74 s; caller 23.6 dB, answerer 23.3 dB; shell errors 0 / 0, violations 30 / 18
+  frames sent C0-C4 x 8 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  S of our training 1: 502 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 440
+  the line's estimate: caller 26.7 dB, answerer 27.1 dB; the rate 19200 / 19200
+  data at 9.62 s; caller 23.6 dB, answerer 23.4 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-call echo: echo 25 / 12 dB, noise -50 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
+call echo: echo 25 / 12 dB, noise -51 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
   caller: state 6 err 0; onset 4122 (the tone sent at 4000, heard from 4122), 800 Hz at 15662 (+11540); reversals 3
   frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 404
-  the line's estimate: caller 25.9 dB, answerer 26.4 dB; the rate 19200 / 19200
-  data at 9.71 s; caller 23.5 dB, answerer 23.3 dB; shell errors 0 / 0, violations 29 / 6
+  S of our training 1: 476 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 414
+  the line's estimate: caller 26.9 dB, answerer 26.8 dB; the rate 19200 / 19200
+  data at 9.58 s; caller 23.5 dB, answerer 23.3 dB; shell errors 0 / 0, violations 0 / 10
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call no ID: echo 300 / 300 dB, noise -70 dBm0, 0.0 Hz, 0 ppm, linear, delay 40, no ID; ceilings 0 / 0
   caller: state 7, onset 4042, ID 0; the answerer heard no 800 Hz: 1
-call ANSam: echo 25 / 25 dB, noise -50 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
+call ANSam: echo 25 / 25 dB, noise -51 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
   caller: state 6 err 0; onset 4122 (the tone sent at 4000, heard from 4122), 800 Hz at 15662 (+11540); reversals 3
   frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 404
-  the line's estimate: caller 26.4 dB, answerer 26.4 dB; the rate 19200 / 19200
-  data at 9.71 s; caller 23.5 dB, answerer 23.3 dB; shell errors 0 / 0, violations 31 / 6
+  S of our training 1: 474 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 410
+  the line's estimate: caller 27.0 dB, answerer 26.5 dB; the rate 19200 / 19200
+  data at 9.57 s; caller 23.5 dB, answerer 23.4 dB; shell errors 0 / 0, violations 5 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-call ANSam late: echo 25 / 25 dB, noise -50 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
+call ANSam late: echo 25 / 25 dB, noise -51 dBm0, 0.0 Hz, 0 ppm, mu-law, delay 120; ceilings 0 / 0
   the tone reversed every 475 ms
   caller: state 6 err 0; onset 4122 (the tone sent at 4000, heard from 4122), 800 Hz at 15662 (+11540); reversals 3
   frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 404
-  the line's estimate: caller 26.4 dB, answerer 26.4 dB; the rate 19200 / 19200
-  data at 9.71 s; caller 23.5 dB, answerer 23.3 dB; shell errors 0 / 0, violations 31 / 6
+  S of our training 1: 474 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 410
+  the line's estimate: caller 27.0 dB, answerer 26.5 dB; the rate 19200 / 19200
+  data at 9.57 s; caller 23.5 dB, answerer 23.4 dB; shell errors 0 / 0, violations 5 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-call ANS late: echo 25 / 25 dB, noise -50 dBm0, 1.0 Hz, 20 ppm, mu-law, delay 120; ceilings 0 / 0
+call ANS late: echo 25 / 25 dB, noise -51 dBm0, 1.0 Hz, 20 ppm, mu-law, delay 120; ceilings 0 / 0
   the tone reversed every 475 ms
   caller: state 6 err 0; onset 4153 (the tone sent at 4000, heard from 4153), 800 Hz at 15693 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 424
-  the line's estimate: caller 25.8 dB, answerer 26.4 dB; the rate 19200 / 19200
-  data at 9.73 s; caller 23.5 dB, answerer 23.5 dB; shell errors 0 / 0, violations 27 / 19
+  frames sent C0-C4 x 8 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  S of our training 1: 500 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 440
+  the line's estimate: caller 26.5 dB, answerer 27.1 dB; the rate 19200 / 19200
+  data at 9.62 s; caller 23.6 dB, answerer 23.4 dB; shell errors 0 / 0, violations 0 / 4
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call answerer to 21600: echo 25 / 25 dB, noise -65 dBm0, 1.0 Hz, 10 ppm, linear, delay 120; ceilings 0 / 21600
   caller: state 6 err 0; onset 4153 (the tone sent at 4000, heard from 4153), 800 Hz at 15693 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8FC5 E 040A; ours ones 426
-  the line's estimate: caller 39.7 dB, answerer 36.6 dB; the rate 21600 / 21600
-  data at 9.74 s; caller 43.6 dB, answerer 43.6 dB; shell errors 0 / 0, violations 0 / 0
+  frames sent C0-C4 x 8 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  S of our training 1: 500 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8FC5 E 040A; ours ones 440
+  the line's estimate: caller 39.7 dB, answerer 36.1 dB; the rate 21600 / 21600
+  data at 9.62 s; caller 43.6 dB, answerer 43.7 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call caller to 16800: echo 25 / 25 dB, noise -65 dBm0, 1.0 Hz, 10 ppm, linear, delay 120; ceilings 16800 / 0
   caller: state 6 err 0; onset 4153 (the tone sent at 4000, heard from 4153), 800 Hz at 15693 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 010A; ours ones 426
-  the line's estimate: caller 39.7 dB, answerer 36.6 dB; the rate 16800 / 16800
-  data at 9.74 s; caller 39.3 dB, answerer 39.4 dB; shell errors 0 / 0, violations 0 / 0
+  frames sent C0-C4 x 8 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  S of our training 1: 500 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 010A; ours ones 440
+  the line's estimate: caller 39.7 dB, answerer 36.1 dB; the rate 16800 / 16800
+  data at 9.62 s; caller 39.3 dB, answerer 39.4 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call both, 26400 / 24000: echo 25 / 25 dB, noise -65 dBm0, 1.0 Hz, 10 ppm, linear, delay 120; ceilings 26400 / 24000
   caller: state 6 err 0; onset 4153 (the tone sent at 4000, heard from 4153), 800 Hz at 15693 (+11540); reversals 3
-  frames sent C0-C4 x 7 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 9FC5 E 100A; ours ones 426
-  the line's estimate: caller 39.7 dB, answerer 36.6 dB; the rate 24000 / 24000
-  data at 9.74 s; caller 46.4 dB, answerer 45.7 dB; shell errors 0 / 0, violations 0 / 0
+  frames sent C0-C4 x 8 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 2, other 0
+  S of our training 1: 500 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 9FC5 E 100A; ours ones 440
+  the line's estimate: caller 39.7 dB, answerer 36.1 dB; the rate 24000 / 24000
+  data at 9.62 s; caller 46.4 dB, answerer 45.7 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 14400 / 14400
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 88C5 E 004A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 14400 / 14400
-  data at 9.90 s; caller 37.8 dB, answerer 37.8 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 88C5 E 004A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 14400 / 14400
+  data at 9.87 s; caller 37.8 dB, answerer 37.8 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 16800 / 16800
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 89C5 E 010A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 16800 / 16800
-  data at 9.90 s; caller 39.3 dB, answerer 39.5 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 89C5 E 010A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 16800 / 16800
+  data at 9.87 s; caller 39.3 dB, answerer 39.5 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 19200 / 19200
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 19200 / 19200
-  data at 9.90 s; caller 41.5 dB, answerer 41.5 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8BC5 E 020A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 19200 / 19200
+  data at 9.87 s; caller 41.6 dB, answerer 41.5 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 21600 / 21600
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 8FC5 E 040A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 21600 / 21600
-  data at 9.90 s; caller 43.6 dB, answerer 43.7 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 8FC5 E 040A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 21600 / 21600
+  data at 9.87 s; caller 43.6 dB, answerer 43.7 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 24000 / 24000
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R 9FC5 E 100A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 24000 / 24000
-  data at 9.90 s; caller 46.4 dB, answerer 45.8 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R 9FC5 E 100A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 24000 / 24000
+  data at 9.87 s; caller 46.4 dB, answerer 45.8 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 26400 / 26400
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R BFC5 E 200A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 26400 / 26400
-  data at 9.90 s; caller 39.4 dB, answerer 41.9 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R BFC5 E 200A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 26400 / 26400
+  data at 9.87 s; caller 40.9 dB, answerer 40.1 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
 call at: echo 25 / 25 dB, noise -65 dBm0, -1.5 Hz, -15 ppm, linear, delay 272; ceilings 28800 / 28800
   caller: state 6 err 0; onset 4304 (the tone sent at 4000, heard from 4304), 800 Hz at 15844 (+11540); reversals 3
   frames sent C0-C4 x 9 4 4 4 11; heard A0-A6 x 4 4 4 4 4 4 1, other 0
-  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 400A; ours ones 410
-  the line's estimate: caller 39.7 dB, answerer 36.4 dB; the rate 28800 / 28800
-  data at 9.90 s; caller 34.4 dB, answerer 34.6 dB; shell errors 0 / 0, violations 0 / 0
+  S of our training 1: 634 symbols
+  its records 6: 500000 900000 100000 400000 800000 000000; its R FFC5 E 400A; ours ones 700
+  the line's estimate: caller 38.6 dB, answerer 36.1 dB; the rate 28800 / 28800
+  data at 9.87 s; caller 34.6 dB, answerer 35.9 dB; shell errors 0 / 0, violations 0 / 0
   caller -> answerer: 0 of 59975 bits wrong; answerer -> caller: 0 of 59975 bits wrong
-vfc test_call: 895 checks, 0 failures
+both messages with coefficients
+  the caller from symbol 1909 of 1909, the answerer from 1948 of 1948
+vfc test_call: 1087 checks, 0 failures

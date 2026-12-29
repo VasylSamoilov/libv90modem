@@ -156,6 +156,8 @@ typedef struct {
     int         x2_hunt;            /* cfg.x2 in the first Phase 2 of the call: not in a
                                        retrain's (p2ans_init_retrain, or one begun here) */
     int         k56;                /* 1 when INFO1a went out flagged (0x001) */
+    int32_t     tb_need;            /* steady Tone B before our first reversal, samples: longer
+                                       in a retrain (TONE_SEEN_RT) */
 } p2ans_t;
 
 void    p2ans_init(p2ans_t *p, const p2ans_cfg *cfg);

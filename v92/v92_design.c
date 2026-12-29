@@ -154,7 +154,7 @@ static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
     while (j < end) {
         /* the x(n - j) down to the ring's first, then from its last */
         int at = (n - j) & 255, m = end - j <= at ? end - j : at + 1;
-        acc += mac_down(d->g + j, d->xh + at, m);
+        acc += mac_down(d->g + j, d->u.xh + at, m);
         j += m;
     }
     return acc;
@@ -163,10 +163,23 @@ static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
 {
     int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1;
     int64_t acc;
-    d->xh[n & 255] = x;
+    d->u.xh[n & 255] = x;
     if (D < 0 || D >= ng) acc = isi_run(d, n, 0, ng);
     else acc = isi_run(d, n, 0, D) + isi_run(d, n, D + d->lp1 + 1, ng);     /* (the feedback taps may reach the end of g) */
     return acc / ((int64_t)d->g0 << V92_XQ);
+}
+
+/* the error of the channel estimate, linear^2: an NLMS estimate with step
+ * 1/32 is off by 1/64 of its residual */
+static uint64_t est_var(const v92_dsn_t *d)
+{
+    return (uint64_t)(d->cfg.res / 64) * d->est_lf / V92_DSN_LF_REF;
+}
+
+uint32_t v92_dsn_left(const v92_dsn_t *d)
+{
+    uint64_t s = est_var(d) + d->isi_var;
+    return s > UINT32_MAX ? UINT32_MAX : (uint32_t)s;
 }
 
 int v92_dsn_step(v92_dsn_t *d)
@@ -371,7 +384,7 @@ int v92_dsn_step(v92_dsn_t *d)
     case ST_POINTS: {
         /* candidate points, smallest first */
         uint32_t n0, isi, kap = (uint32_t)c->kappa_q4;
-        uint64_t est = (uint64_t)(c->res / 64) * d->est_lf / V92_DSN_LF_REF;
+        uint64_t est = est_var(d);
         /* above LC (decided by the last constellation: the first is always
          * built as on LC) the estimate's error V92_DSN_WIDE_KAPPA deviations
          * from the points rather than kappa's, see v92_design.h */
@@ -459,7 +472,7 @@ int v92_dsn_step(v92_dsn_t *d)
         if (v92_enc_init(&d->enc, &d->cpd.map, f, mc_bit, d) != 0) { d->st = ST_FAIL; return V92_DSN_ERR_CHANNEL; }
         d->pacc = 0; d->iacc = 0; d->xacc = 0; d->imax = 0; d->i = 0; d->usum = 0;
         d->lp = 0; d->lfacc = 0;
-        memset(d->xh, 0, sizeof d->xh);
+        memset(d->u.xh, 0, sizeof d->u.xh);
         d->st = d->lo == d->hi && (d->pass || !d->wide) ? ST_VERIFY : ST_MC;
         return 0;
 

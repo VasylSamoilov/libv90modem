@@ -16,6 +16,7 @@
  *   HP_MOD_HST            the modulation number of HST
  *   HP_FULL_LEVEL(a)      V90M_OPT_HST_FULL_LEVEL's (0 or 1)
  *   HP_FWD_FULL(a)        V90M_OPT_HST_FWD_FULL's (0 or 1)
+ *   HP_16800(a)           v90m_set_hst_16800's (0 or 1)
  *   HP_ADAPT              defined: V90M_OPT_HST_ADAPT's rules (tick_ad)
  * and MS(ms), samples in ms. Each file compiles the pump on its own modem,
  * with no indirection: the answerer's code is what it was before the
@@ -63,15 +64,23 @@ static uint8_t rates_under(int bps)
 {
     uint8_t m = 0;
     int n;
-    for (n = 2; n <= 6; n++) if (bps <= 0 || 2400 * n <= bps) m = (uint8_t)(m | 1u << n);
+    for (n = 2; n <= 7; n++) if (bps <= 0 || 2400 * n <= bps) m = (uint8_t)(m | 1u << n);
     return m;
+}
+
+/* the rates we offer in the XID and in our LR, for a ceiling in bit/s:
+ * 16800 only with v90m_set_hst_16800. Its points were never heard on a
+ * line, and a far end with other points loses the call in the simulation */
+static uint8_t offer_under(const HP_T *a, int bps)
+{
+    return (uint8_t)(rates_under(bps) & (HP_16800(a) ? 0xFFu : 0x7Fu));
 }
 
 /* the highest code in a rate mask, 0 none */
 static int best_code(unsigned rates)
 {
     int n;
-    for (n = 6; n >= 2; n--) if (rates & (1u << n)) return n;
+    for (n = 7; n >= 2; n--) if (rates & (1u << n)) return n;
     return 0;
 }
 
@@ -86,26 +95,29 @@ static int hst_level(const HP_T *a)
 
 static uint8_t fwd_cap(const HP_T *a)
 {
-    return suphst_fwd_cap(HP_FWD_FULL(a));
+    return suphst_fwd_cap(HP_FWD_FULL(a), HP_16800(a));
 }
 
-/* a short training of ours at code (a retrain, recovery, a rate change by
- * training, a reversal's): on a call started through the XID the
- * Courier's short form (hst_ftx_train_courier), the only one a Courier was
- * seen to send and take [REC]; else 0.7's short form */
-static void short_train(hst_t *h, int code)
+/* a training of ours at code (the opening, a retrain, recovery, a rate
+ * change by training, a reversal's): HST's own; under HST_LONG_V17
+ * V.17's, but for a call started through the XID */
+static void fwd_train(hst_t *h, int code)
 {
-    if (h->xid) hst_ftx_train_courier(&h->ftx, code);
-    else hst_ftx_train(&h->ftx, code, 0);
+    if (HST_LONG_V17 && !h->xid) hst_ftx_train(&h->ftx, code, 0);
+    else hst_ftx_train_courier(&h->ftx, code);
 }
 
-/* the back receivers: the lane whose bits go on, and those bits */
+static void fwd_retrain(HP_T *a, int why);
+
+/* the back receivers: the lane whose bits go on, and those bits; and the
+ * far end's tone for a training: it has lost our signal, and gets the
+ * training at the rate in force. Not heard while a training, a change of
+ * rate or a reversal is under way */
 static void back_rx(HP_T *a, int16_t rx)
 {
     hst_t *h = HP_H(a);
     hst_brx_t *r;
-    int pref = h->link.agreed && h->link.agreed_rates && h->link.back300 ? 1 : 0, k, n;
-    hst_det_rx(&h->det, rx);
+    int pref = h->link.agreed && h->link.agreed_rates && h->link.back300 ? 1 : 0, k, n, y = hst_det_rx(&h->det, rx);
     if (hst_brx_locked(&h->det.rx[pref])) h->lane = pref;
     else if (hst_brx_locked(&h->det.rx[1 - pref])) h->lane = 1 - pref;
     r = &h->det.rx[h->lane];
@@ -114,6 +126,9 @@ static void back_rx(HP_T *a, int16_t rx)
         if (a->connected) a->cfg.putbit(a->cfg.user, r->bits[k]);
         else (void)hst_pre_put(&h->link, r->bits[k]);
     }
+    if (!a->connected || HP_RETRAINING(a) || h->rc != HST_RC_NONE || h->rev != HST_REV_NONE || h->btone.lane != h->lane)
+        hst_btone_init(&h->btone, h->lane);
+    else if (y && hst_btone_tick(&h->btone, h->det.rx[0].y)) fwd_retrain(a, WHY_FAR);
 }
 
 /* ------------------------------------------------------------ rate changes
@@ -139,6 +154,14 @@ static void rc_clear(hst_t *h)
     h->link.recover = 0;
     h->fq = 0;
     suphst_role(h);
+}
+
+/* a reversal or rate change is over. kept: both channels were in data
+ * throughout (hst_link.h), so no frame was lost in it */
+static void change_done(hst_t *h, int kept)
+{
+    h->link.kept = kept;
+    h->link.epoch++;
 }
 
 /* holding back, the rules' request: the endpoint sends it (ln_req) and
@@ -193,7 +216,7 @@ static void rc_given_up(HP_T *a)
     hst_t *h = HP_H(a);
     int r = h->rc_order & 15;
     rc_settle(a);
-    h->link.epoch++;
+    change_done(h, 0);
     failed(a, r);
 }
 
@@ -219,7 +242,7 @@ static void rc_not_made(HP_T *a)
 {
     hst_t *h = HP_H(a);
     h->rc = HST_RC_NONE;
-    h->link.epoch++;
+    change_done(h, 1);
     hst_frx_set_code(&h->frx, h->frx.code);
     h->code = h->frx.code;
     h->hold_t = 0;
@@ -303,7 +326,7 @@ static void rate_back(HP_T *a)
             h->rc_late = h->rc == HST_RC_ASK ? h->rc_order : 0;
             if (h->rc == HST_RC_ASK && !h->rc_left) h->link.ln_acted = 1;
             h->rc = HST_RC_NONE;
-            h->link.epoch++;
+            change_done(h, !h->rc_left && !by_training(h, h->rc_order));
             h->code = r;
             h->link.fwd_code = r;
             a->rx_bitrate = h->link.rx_bps = 2400 * r;
@@ -324,14 +347,14 @@ static void rate_back(HP_T *a)
     act(a, suphst_back(h, st, d));
 }
 
-/* holding forward, our short training at the code in force (a retrain;
+/* holding forward, our training at the code in force (a retrain;
  * why: WHY_*) */
 static void fwd_retrain(HP_T *a, int why)
 {
     hst_t *h = HP_H(a);
     h->next = h->code;
     h->ones = 0;
-    short_train(h, h->code);
+    fwd_train(h, h->code);
     HP_RETRAINING(a) = 1; HP_RT_COUNT(a, why);
 }
 
@@ -359,13 +382,13 @@ static void rate_fwd(HP_T *a)
             if (!by_training(h, h->rc_order)) take_watch(a, h->far_code ? h->far_code : HST_TAKE_CODE);
             if (!by_training(h, h->rc_order) && r == h->code) {        /* no change */
                 suphst_same(h);                 /* the supervisor's windows go on (#66) */
-                h->link.epoch++;
+                change_done(h, 1);
                 break;
             }
             h->rc = HST_RC_WAIT; h->rct = 0;
         } else if (h->link.recover) {
             /* nothing acknowledged for 2 x T401, the far end's back channel
-             * there: the short training at the code in force [OURS] */
+             * there: the training at the code in force [OURS] */
             h->link.recover = 0;
             if (!HP_RETRAINING(a) && (hst_brx_locked(&h->det.rx[0]) || hst_brx_locked(&h->det.rx[1]))) fwd_retrain(a, WHY_OURS);
         }
@@ -390,7 +413,7 @@ static void rate_fwd(HP_T *a)
         if (++h->rct >= MS(HST_REV_DRAIN_MS)) {
             h->next = r;
             h->ones = 0;
-            short_train(h, r);
+            fwd_train(h, r);
             HP_RETRAINING(a) = 1; HP_RT_COUNT(a, h->rc_own ? WHY_OURS : WHY_FAR);  /* the far end's 0x2R / 0x3R, or ours */
             h->cut = 0;
             h->rc = HST_RC_TRAIN;
@@ -401,21 +424,23 @@ static void rate_fwd(HP_T *a)
             h->code = r;
             a->bitrate = h->link.tx_bps = 2400 * r;
             h->link.fwd_code = r;
-            h->link.epoch++;
+            change_done(h, 1);
             h->rc = HST_RC_NONE;
         }
         break;
     default:   /* HST_RC_TRAIN: the retrain's end below set the code */
-        if (!HP_RETRAINING(a)) { h->link.epoch++; h->rc = HST_RC_NONE; }
+        if (!HP_RETRAINING(a)) { change_done(h, 0); h->rc = HST_RC_NONE; }
         break;
     }
 }
 
-/* a reversal's switch: the endpoint's HDLC receiver reset (an abort: 8
- * ones) for the stream that follows, the far end's other channel [BM] */
+/* a switch of the channel received (a reversal's, or from V.22bis): the
+ * endpoint's HDLC receiver reset (an abort: 8 ones) for the stream that
+ * follows [BM] */
 static void rx_abort(HP_T *a)
 {
     int k;
+    HP_H(a)->link.rx_break = 1;
     for (k = 0; k < 8; k++) a->cfg.putbit(a->cfg.user, 1);
 }
 
@@ -550,7 +575,7 @@ static void to_fwd(HP_T *a, int rev)
     h->rev = rev; h->rt = 0;
     if (rev == HST_REV_TRAIN) {
         h->next = h->code; h->ones = 0;
-        short_train(h, h->code);
+        fwd_train(h, h->code);
     }
 }
 
@@ -609,7 +634,7 @@ static void reversal(HP_T *a)
          * within HST_REV_BOUND_MS (nor training by then, nor in data within
          * HST_REV_BOUND_MS + 2 s): the forward channel taken back, as a
          * retrain [OURS] (Task 23: the watchdogs after it) */
-        if (hst_frx_state(&h->frx) == HST_FRX_DATA) { h->link.epoch++; h->rev = HST_REV_NONE; }
+        if (hst_frx_state(&h->frx) == HST_FRX_DATA) { change_done(h, 0); h->rev = HST_REV_NONE; }
         else if ((h->rt >= MS(HST_REV_BOUND_MS) && hst_frx_state(&h->frx) != HST_FRX_TRAIN)
                  || h->rt >= MS(HST_REV_BOUND_MS + 2000)) {
             HP_RETRAINING(a) = 1; HP_RT_COUNT(a, WHY_OURS);
@@ -619,12 +644,12 @@ static void reversal(HP_T *a)
     case HST_REV_GAP:
         if (h->rt >= MS(HST_REV_GAP_MS)) {
             h->next = h->code; h->ones = 0;
-            short_train(h, h->code);   /* short: the far receiver kept its equaliser */
+            fwd_train(h, h->code);
             h->rev = HST_REV_TRAIN; h->rt = 0;
         }
         break;
     default:   /* HST_REV_TRAIN: done with its ones */
-        if (h->ones >= HST_ONES_N) { h->link.epoch++; h->rev = HST_REV_NONE; }
+        if (h->ones >= HST_ONES_N) { change_done(h, 0); h->rev = HST_REV_NONE; }
         break;
     }
 }
@@ -691,7 +716,7 @@ static void fwd_ceiling(HP_T *a)
 
 /* holding forward, connected, no reversal in progress, with
  * V90M_OPT_HST_ADAPT: our level the supervisor's (suphst_lvl), noted (both
- * transmitters, the back one for after a reversal). Our short training at
+ * transmitters, the back one for after a reversal). Our training at
  * the rate in force carries it, as a receiver that set its gain on our
  * training would take a step in data for noise (one in simulation stopped
  * taking our frames at all): the rule waits while a change of ours or the
@@ -765,7 +790,7 @@ static int16_t tick_hst(HP_T *a, int16_t rx)
                 if (best) {
                     h->next = best;
                     h->ones = 0;
-                    short_train(h, best);
+                    fwd_train(h, best);
                     HP_RETRAINING(a) = 1; HP_RT_COUNT(a, WHY_OURS);
                 }
             }
@@ -840,7 +865,7 @@ static int cleardown(HP_T *a)
     return 0;
 }
 
-/* holding the forward channel: the short training at the rate in force;
+/* holding the forward channel: the training at the rate in force;
  * holding back, our 0x2R at it (the receiver armed for the holder's
  * training; data stops once it is under way). Not during a reversal, a
  * rate change or retrain, or our cleardown */

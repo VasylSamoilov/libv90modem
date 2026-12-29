@@ -106,7 +106,8 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
     pt.re = pt.im = 0;
     switch (a->us) {
     case U_SIL:
-        if (++a->un >= a->p2.sym_rate * 70 / 1000) ugo(a, U_S1);    /* 9.3.2.1: 70 ms */
+        /* 9.3.2.1: 70 ms on the line */
+        if (v34sr_samples(a->p2.sym_rate, ++a->un) >= MS(70) - v34mod_lead(a->p2.sym_rate, a->p2.tx_preemph)) ugo(a, U_S1);
         return;
     case U_S1: case U_S2: case U_S4: case U_RS:
         v34_s(n, V34_S_LEN, re, im);
@@ -134,6 +135,7 @@ void v90a__up_symbol(v90a_t *a, int32_t *re, int32_t *im)
             v34_tmod_init(&a->tmod, V34_GPA, cp_points(a->jd.cp16_train));
             load_cp(a, &a->cpt, 0);
             a->state = V90A_P4;
+            a->t_cpt = a->now;
             ugo(a, U_CPT);
         } else {                        /* U_RSB: renegotiation or cleardown, CP follows */
             a->cp_ack_sent = 0; a->cps_sent = 0;

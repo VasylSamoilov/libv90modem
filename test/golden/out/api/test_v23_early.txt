@@ -1,5 +1,5 @@
 V.23 early (V90M_OPT_V23_EARLY) and the steps (v90m_get_step)
-V.34 caller with V.8, V.23 early: answer tone at 200 ms; steps; connected V.34 at 8192 ms after the tone
+V.34 caller with V.8, V.23 early: answer tone at 200 ms; steps; connected V.34 at 8208 ms after the tone
 390 Hz in V.22: answer tone at 200 ms; steps V.22bis@5075 V.23@5975; connected V.23 at 6200 ms after the tone
 390 Hz in V.21: answer tone at 200 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075 V.21@16075 V.23@17975; connected V.23 at 18200 ms after the tone
 390 Hz before V.22: answer tone at 200 ms; steps V.22bis@5075 V.23@5275; connected V.23 at 5496 ms after the tone
@@ -7,21 +7,21 @@ V.34 caller with V.8, V.23 early: answer tone at 200 ms; steps; connected V.34 a
 400 Hz progress tone: answer tone at 200 ms; steps V.22bis@5075; no connection none at -1 ms after the tone
 450 Hz space: answer tone at 200 ms; steps V.22bis@5075; no connection none at -1 ms after the tone
 390 Hz option off: answer tone at 200 ms; steps V.22bis@5075; no connection none at -1 ms after the tone
-V.23 terminal, as before: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.21@13075 V.23@33075; connected V.23 at 33754 ms after the tone
-V.23 terminal, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075; connected V.23 at 13762 ms after the tone
-V.23 terminal, V.23 early, echo at 0 dB: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075; connected V.23 at 13762 ms after the tone
-V.21 caller, as before: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.21@13075; connected V.21 at 13490 ms after the tone
-V.21 caller, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075 V.21@16075; connected V.21 at 16490 ms after the tone
-V.21 caller on 1300 Hz, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075 V.21@13585; connected V.21 at 13690 ms after the tone
-V.21 caller on 1300 Hz, V.23 early, echo 6 dB over it: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075 V.21@16075; connected V.21 at 16186 ms after the tone
-nobody, as before: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.21@13075 V.23@33075; no connection none at -1 ms after the tone
-nobody, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.23@13075 V.21@16075 V.23@36075; no connection none at -1 ms after the tone
+V.23 terminal, as before: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.21@13975 V.23@33975; connected V.23 at 34650 ms after the tone
+V.23 terminal, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975; connected V.23 at 14650 ms after the tone
+V.23 terminal, V.23 early, echo at 0 dB: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975; connected V.23 at 14650 ms after the tone
+V.21 caller, as before: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.21@13975; connected V.21 at 14386 ms after the tone
+V.21 caller, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975 V.21@16975; connected V.21 at 17386 ms after the tone
+V.21 caller on 1300 Hz, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975 V.21@14485; connected V.21 at 14594 ms after the tone
+V.21 caller on 1300 Hz, V.23 early, echo 6 dB over it: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975 V.21@16975; connected V.21 at 17082 ms after the tone
+nobody, as before: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.21@13975 V.23@33975; no connection none at -1 ms after the tone
+nobody, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.23@13975 V.21@16975 V.23@36975; no connection none at -1 ms after the tone
 Bell 103 caller, as before: answer tone at 1990 ms; steps V.22bis@5075 Bell 103@5435; connected Bell 103 at 5546 ms after the tone
 Bell 103 caller, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 103@5435; connected Bell 103 at 5546 ms after the tone
 V.22bis caller (no V.8), V.23 early: answer tone at 200 ms; steps V.22bis@5075; connected V.22bis at 6616 ms after the tone
 V.22bis and V.23 offered, V.23 early: answer tone at 200 ms; steps V.22bis@5075 V.23@13075; connected V.23 at 13760 ms after the tone
 V.22bis and V.23 offered, as before: answer tone at 200 ms; steps V.22bis@5075 V.23@35075; connected V.23 at 35760 ms after the tone
 V.22bis, Bell and V.23 offered, V.23 early: answer tone at 200 ms; steps V.22bis@5075 Bell 212A@9075 V.23@35075; connected V.23 at 35760 ms after the tone
-half duplex, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.21@13075; connected V.21 at 13490 ms after the tone
-the other way round, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 Bell 212A@9075 V.21@13075; connected V.21 at 13490 ms after the tone
-v23_early: 362 checks, 0 failures
+half duplex, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.21@13975; connected V.21 at 14386 ms after the tone
+the other way round, V.23 early: answer tone at 1990 ms; steps V.22bis@5075 V.32bis@8075 V.22bis@8975 Bell 212A@9975 V.21@13975; connected V.21 at 14386 ms after the tone
+v23_early: 424 checks, 0 failures

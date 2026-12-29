@@ -1,18 +1,18 @@
 data end: how a call ended after data mode
   V.34, the caller's signal stops in data mode:
-    answerer end 2 (V34A_ERR_CARRIER): signal in data, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 23.6 dB, level -63.4 dB, quiet 2500 ms
+    answerer end 2 (V34A_ERR_CARRIER): signal in data, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 25.6 dB, level -63.4 dB, quiet 2500 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.90, the caller's signal stops in data mode:
-    answerer end 2 (P34_ERR_CARRIER): signal in data, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 23.6 dB, level -63.4 dB, quiet 2500 ms
-    caller   end 2 (V90A_ERR_CARRIER): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
+    answerer end 2 (P34_ERR_CARRIER): signal in data, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 25.6 dB, level -63.4 dB, quiet 2500 ms
+    caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.34, the answerer clears down:
-    answerer end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 220 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 38.1 dB, level 0.0 dB, quiet 0 ms
-    caller   end 3 (none): cleardown_far in reneg_mp, renegotiation the far end's, 167 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.7 dB, level 0.0 dB, quiet 0 ms
+    answerer end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 220 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.3 dB, level 0.0 dB, quiet 0 ms
+    caller   end 3 (none): cleardown_far in reneg_mp, renegotiation the far end's, 169 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 38.1 dB, level 0.0 dB, quiet 0 ms
   V.34, the caller clears down:
-    answerer end 3 (none): cleardown_far in reneg_mp, renegotiation the far end's, 167 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 38.1 dB, level 0.0 dB, quiet 0 ms
-    caller   end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 219 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 38.1 dB, level 0.0 dB, quiet 0 ms
+    answerer end 3 (none): cleardown_far in reneg_mp, renegotiation the far end's, 167 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.3 dB, level 0.0 dB, quiet 0 ms
+    caller   end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 219 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.7 dB, level 0.0 dB, quiet 0 ms
   V.90, the answerer clears down:
-    answerer end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 99 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.3 dB, level 0.0 dB, quiet 0 ms
+    answerer end 4 (none): cleardown_ours in reneg_mp, renegotiation ours, 99 ms in; again tx 0 rx 0; asked 0, offered 0; SNR 37.7 dB, level 0.0 dB, quiet 0 ms
     caller   end 3 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.34, the answerer retrains into a line gone silent:
     answerer end 8 (P2N_ERR_REV): retrain_failed in retrain phase2, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
@@ -21,27 +21,27 @@ data end: how a call ended after data mode
     answerer end 8 (P2D_ERR_REV): retrain_failed in retrain phase2, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.90, the caller gone, noise in its place:
-    the answerer ended 16115 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
-    its status after the end: round trip 2 samples, SNR 37.0 dB; the SNR its last MP was built on 37.3 dB
-    answerer end 2 (P2D_ERR_REV): signal in reneg_mp, renegotiation ours, 5087 ms in; again tx 0 rx 0; asked 0, offered 31200; SNR 28.1 dB, level -11.6 dB, quiet 0 ms
+    the answerer ended 16113 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
+    its status after the end: round trip 2 samples, SNR 37.7 dB; the SNR its last MP was built on 37.3 dB
+    answerer end 2 (P2D_ERR_REV): signal in reneg_mp, renegotiation ours, 5088 ms in; again tx 0 rx 0; asked 0, offered 33600; SNR 30.1 dB, level -11.4 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.90, the caller gone, a reorder tone:
-    the answerer ended 16844 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
-    its status after the end: round trip 2 samples, SNR 37.0 dB; the SNR its last MP was built on 37.3 dB
-    answerer end 2 (P2D_ERR_REV): signal in reneg_mp, renegotiation ours, 5088 ms in; again tx 0 rx 0; asked 0, offered 31200; SNR 25.3 dB, level -22.7 dB, quiet 11 ms
+    the answerer ended 16840 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
+    its status after the end: round trip 2 samples, SNR 37.7 dB; the SNR its last MP was built on 37.3 dB
+    answerer end 2 (P2D_ERR_REV): signal in reneg_mp, renegotiation ours, 5088 ms in; again tx 0 rx 0; asked 0, offered 33600; SNR 27.7 dB, level -18.8 dB, quiet 7 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.90, the caller gone, noise for 5 s, then silence:
-    the answerer ended 6045 ms after the caller went; retrains 0 of ours (last rx_errors), 0 the caller's
-    answerer end 2 (P34_ERR_CARRIER): signal in reneg_mp, renegotiation ours, 5087 ms in; again tx 0 rx 0; asked 0, offered 31200; SNR 23.6 dB, level -63.4 dB, quiet 1035 ms
+    the answerer ended 6043 ms after the caller went; retrains 0 of ours (last rx_errors), 0 the caller's
+    answerer end 2 (P34_ERR_CARRIER): signal in reneg_mp, renegotiation ours, 5088 ms in; again tx 0 rx 0; asked 0, offered 33600; SNR 25.6 dB, level -63.4 dB, quiet 1033 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.92, the caller gone, noise in its place:
-    the answerer ended 18415 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
-    its status after the end: round trip 2 samples, SNR 56.4 dB; the SNR its last MP was built on -0.1 dB
+    the answerer ended 18424 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
+    its status after the end: round trip 2 samples, SNR 57.2 dB; the SNR its last MP was built on -0.1 dB
     answerer end 2 (P2D_ERR_REV): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.92, the caller gone, a reorder tone:
-    the answerer ended 18735 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
-    its status after the end: round trip 2 samples, SNR 56.4 dB; the SNR its last MP was built on -0.1 dB
+    the answerer ended 18744 ms after the caller went; retrains 1 of ours (last rx_lost), 0 the caller's
+    its status after the end: round trip 2 samples, SNR 57.2 dB; the SNR its last MP was built on -0.1 dB
     answerer end 2 (P2D_ERR_REV): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.92, the caller gone, noise for 5 s, then silence:
@@ -53,7 +53,7 @@ data end: how a call ended after data mode
     answerer end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
   V.90, the caller there, the line noisy:
-    the answerer after 49 s: modulation 4, moving 1, 31200 bit/s up; retrains 0, renegotiations 0
+    the answerer after 49 s: modulation 4, moving 1, 33600 bit/s up; retrains 0, renegotiations 0
     answerer end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
     caller   end 0 (none): none in none, renegotiation -, -1 ms in; again tx 0 rx 0; asked 0, offered 0; SNR -0.1 dB, level 0.0 dB, quiet 0 ms
 data_end: 162 checks, 0 failures

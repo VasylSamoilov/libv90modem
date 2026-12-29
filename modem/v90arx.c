@@ -18,8 +18,16 @@
 #define SD_SKIP  12             /* periods of Sd before its clock is measured */
 #define TBLK     64             /* symbols per timing measurement */
 #define ECLIP    (1 << 15)      /* error used for adaptation, Q YF */
+#define ERR_MOST 1024           /* power ratio: 30 dB */
 #define FASTN    8000           /* equaliser symbols with the larger steps (1 s) */
-#define LS_FROM  700            /* estimator steps over which each interval's UINFO level is measured (ls_set) */
+/* The gate's least error squared (Q8) is 1 unit's, or that at which its 4
+ * sigma are half the least distance of two levels in use, if that is less
+ * (gate_least). Up to there a decision is right. Without it a signal free of
+ * noise would close the gate for good. */
+#define GATE_LEAST ((int64_t)1 << 2 * V90ARX_YF)
+#define CMP_DRIFT (ONE32 >> 18) /* 3.8 ppm: computed equalisers are compared below this drift (dsn_start) */
+#define LS_FROM  1000           /* estimator steps over which each interval's UINFO level is measured (ls_set) */
+#define LS_SIGMA 4              /* a level differs when it is this many standard errors off L */
 #define LS_TO    1300
 /* The far end is not trusted: whatever the line carries, the clock ratio
  * stays within this of one (Q32; 1000 ppm, ten times what V.90's clocks
@@ -27,6 +35,7 @@
  * interpolator makes at most this many outputs per input sample. */
 #define STEP_MAX ((int64_t)4294967)
 #define CLK_TRUST ((int64_t)21475)  /* 5 ppm: Sd overrules a clock set with v90arx_clock() */
+#define CLK_SIGMA 5             /* ... only when it is also this many of its own standard errors off */
 #define SLEW_MAX (STEP_MAX / 2)
 #define PRODUCE_MAX 3
 
@@ -73,6 +82,7 @@ void v90arx_init(v90arx_t *r, const v90arx_cfg_t *cfg)
         r->cons.n[i] = 1; r->cons.u[i][0] = (uint8_t)cfg->uinfo;
         r->cons.lv[i][0] = (int32_t)r->L << V90ARX_YF;
     }
+    r->gate_least = GATE_LEAST;
     r->state = V90ARX_WAIT;
 }
 
@@ -112,6 +122,21 @@ void v90arx_hold(v90arx_t *r, int on)
 {
     r->hold = on != 0 || r->hunt_on;    /* (#29: the hunt forms its sums on the held taps) */
     if (r->hold) r->slew = 0;   /* the timing loop's phase correction is per block: none while it waits */
+}
+
+/* Levels that a pad has laid on one another do not count: no gate tells them
+ * apart. A network's gain brings the levels closer than Table 1's 8 units. */
+static int64_t gate_least(const v90arx_cons_t *c)
+{
+    int32_t dmin = 8 << V90ARX_YF, d;
+    int s, i;
+    for (s = 0; s < 6; s++)
+        for (i = 0; i < c->n[s]; i++) {
+            d = i ? c->lv[s][i] - c->lv[s][i - 1] : 2 * c->lv[s][0];
+            if (d > 0 && d < dmin) dmin = d;
+        }
+    d = dmin / 8;
+    return d > 1 ? (int64_t)d * d : 1;
 }
 
 void v90arx_set_cons(v90arx_t *r, const v90arx_cons_t *c, int32_t m)
@@ -189,11 +214,14 @@ static V90M_NOINLINE int64_t upd_small(int32_t *h, const int16_t *sb, int32_t m0
     int64_t an = 0;
     int i0 = (int)(m0 & 255), j = 0, n1 = i0 + 1 < V90ARX_NCH ? i0 + 1 : V90ARX_NCH;
     const int16_t *s = sb + i0;
-    for (; j + 4 <= n1; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+#define UPD8 UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); \
+        UPD2(j + 4, s[-4]); UPD2(j + 5, s[-5]); UPD2(j + 6, s[-6]); UPD2(j + 7, s[-7])
+    for (; j + 8 <= n1; j += 8, s -= 8) { UPD8; }
     for (; j < n1; j++, s--) UPD2(j, s[0]);
     s = sb + i0 - j + 256;
-    for (; j + 4 <= V90ARX_NCH; j += 4, s -= 4) { UPD2(j, s[0]); UPD2(j + 1, s[-1]); UPD2(j + 2, s[-2]); UPD2(j + 3, s[-3]); }
+    for (; j + 8 <= V90ARX_NCH; j += 8, s -= 8) { UPD8; }
     for (; j < V90ARX_NCH; j++, s--) UPD2(j, s[0]);
+#undef UPD8
     return an;
 }
 #undef UPD2
@@ -239,6 +267,7 @@ static void estimate(v90arx_t *r, int32_t k, int64_t pd, int g)
     if (r->state == V90ARX_EST && r->nest >= LS_FROM && r->nest < LS_TO) {
         int64_t c[6] = { 0, 0, 0, 0, 0, 0 };
         int s;
+        r->ls_ee += (int64_t)e * e;
         for (j = 0; j < V90ARX_NCH; j++) c[(m0 - j) % 6] += (int64_t)r->h[j] * r->sb[(m0 - j) & 255];
         for (s = 0; s < 6; s++) {
             int32_t u = asr64(div_l(r, c[s]), 16);
@@ -369,7 +398,14 @@ static int find_cursor(v90arx_t *r)
  * 4.6 kHz), each over its 46.875 Hz, added to R as
  *   R_ij += sum_k w P_k cos(2 pi f_k (i - j)),  w = 2 46.875 / 8000 / 4,
  * the same on each diagonal of R: v[i - j]. hh and R in the units of the
- * design (dsn_start). */
+ * design (dsn_start).
+ * A path that is digital from end to end has no such filters and no image. It
+ * is recognised by its response: a codec's filter is at least 14 dB down at
+ * 4 kHz (G.712), so a response at 3969 Hz within EDGE_FLAT of that at 1 kHz
+ * cannot have passed one. Nothing is added then: the interference that is not
+ * there would cost a strong feedback filter, in which one wrong decision
+ * makes the next ones wrong. */
+#define EDGE_FLAT 4                     /* power ratio: 6 dB */
 static void edge_image(const int32_t *hh, int64_t *v)
 {
     int k, j, d;
@@ -384,6 +420,19 @@ static void edge_image(const int32_t *hh, int64_t *v)
         }
         xr /= 32768; xi /= 32768;               /* |X| <= 2^27 */
         P[k] = (xr * xr + xi * xi) * 3 / 1024;  /* w = 3 / 1024 */
+    }
+    {
+        int64_t xr = 0, xi = 0;
+        for (j = 0; j < V90ARX_NCH; j++) {
+            int ph = (128 * j) & SIN_MASK;      /* 1 kHz */
+            xr += (int64_t)hh[j] * sintab[(ph + SIN_N / 4) & SIN_MASK];
+            xi -= (int64_t)hh[j] * sintab[ph];
+        }
+        xr /= 32768; xi /= 32768;
+        if (P[3] > (xr * xr + xi * xi) * 3 / 1024 / EDGE_FLAT) {
+            for (d = 0; d < V90ARX_NF; d++) v[d] = 0;
+            return;
+        }
     }
     /* the same on every entry of diagonal d of R (i - j = d) */
     for (d = 0; d < V90ARX_NF; d++) {
@@ -424,7 +473,24 @@ static int64_t dot32(const int32_t *a, const int32_t *b, int n)
  *   chol    Cholesky in place, columns by the step's budget: G in Q14
  *           (|G_ij| <= sqrt(2^28 R_ii) <= 2^28)
  *   solve   z, f, the bias, the forward taps
- *   fb      the feedback taps; both sets go in
+ *   fb      the feedback taps; both sets go in, or
+ *   cmp     V90ARX_CMP symbols are equalised with the new taps as well, each
+ *           set's error taken to its own decision; the new ones go in if
+ *           the sum of their squared errors is the smaller
+ *
+ * The taps computed are those of the estimate, with its error. On a clean
+ * line LMS comes below that, and with its slow step it takes some 2000
+ * symbols to come back there from the computed ones (their squared error is
+ * 4 to 8 times as large). The comparison is therefore made with the slow
+ * step only. The computed taps go in at once
+ *   with the fast step, which removes their error in a few hundred symbols;
+ *   when the clocks drift by CMP_DRIFT or more: LMS falls behind the turning
+ *   band edge until the next computation (measured on lines of 0 to 4 km:
+ *   comparing gives the lower error up to 5 ppm, the higher from 10 ppm on);
+ *   when asked for (redo);
+ *   when mse is more than twice the smaller error of the last comparison:
+ *   the signal or the line has changed. (That mean over V90ARX_CMP = 128
+ *   symbols scatters by 12.5 %, mse, over about 511, by 6 %.)
  *
  * A value that does not fit 32 bits (none can, by the bounds above) ends
  * the job as a failed design. */
@@ -433,6 +499,7 @@ static int64_t dot32(const int32_t *a, const int32_t *b, int n)
 #define DSN_CHOL  2
 #define DSN_SOLVE 3
 #define DSN_FB    4
+#define DSN_CMP   5
 #define DSN_SPLIT 14                            /* diagonals 0 .. 13: 581 of R's 1176 values */
 #define DSN_BUDGET 9000                         /* Cholesky: multiplies (and 12 a division) per step */
 
@@ -460,7 +527,7 @@ static int dsn_fill(v90arx_dsn_t *q, const int32_t *hp, int d0, int d1)
 }
 
 /* the job's first step: 0, or -1 (no design) */
-static int dsn_start(v90arx_t *r)
+static int dsn_start(v90arx_t *r, int cmp)
 {
     v90arx_dsn_t *q = &r->dsn;
     int64_t c0[V90ARX_NF], dg[V90ARX_NF], ev[V90ARX_NF], mx = 0, dmax = 0, s2;
@@ -503,11 +570,20 @@ static int dsn_start(v90arx_t *r)
     while ((dmax >> rs) > ((int64_t)1 << 28)) rs += 2;
     while (rs > -28 && (rs >= 0 ? dmax >> rs : dmax << -rs) <= ((int64_t)1 << 26)) rs -= 2;
     for (d = 0; d < V90ARX_NF; d++) { q->c0[d] = c0[d]; q->ev[d] = ev[d] + (d == 0 ? s2 : 0); }
-    q->a = a; q->hs = hs; q->rs = rs;
+    q->a = a; q->hs = hs; q->rs = rs; q->cmp = cmp;
     /* the first DSN_SPLIT diagonals now (about half of R), the rest in the next step */
     if (dsn_fill(q, hp, 0, DSN_SPLIT) != 0) return -1;
     q->step = DSN_FILL;
     return 0;
+}
+
+/* the computed taps go in */
+static void dsn_take(v90arx_t *r)
+{
+    memcpy(r->f, r->dsn.fn, sizeof r->f);
+    memcpy(r->b, r->dsn.hh, sizeof r->b);
+    r->eqnext_m = -1;                   /* new taps: the next sums from them */
+    r->dsn.step = DSN_IDLE;
 }
 
 /* the next step: 0 more to come, 1 done (the taps are in), -1 failed */
@@ -596,6 +672,7 @@ static int dsn_step(v90arx_t *r)
     }
     if (q->step == DSN_FB) {
         int rs = q->rs;
+        int32_t bn[V90ARX_NB];
         /* b_j = sum f_true h_true / bias = sum fs hh 2^(-rs/2) / bias, Q16 */
         for (j = 0; j < V90ARX_NB; j++) {
             int64_t acc = 0;
@@ -605,11 +682,15 @@ static int dsn_step(v90arx_t *r)
             for (i = lo; i <= hi; i++) acc += (int64_t)q->fs[i] * q->hh[c - i];
             acc = rs > 0 ? (acc + (1 << (rs / 2 - 1))) >> (rs / 2) : acc * ((int64_t)1 << (-rs / 2));
             acc = sdiv_rcp(acc * 16, (uint64_t)q->bias, q->rb);   /* Q32 / Q20 -> Q16 */
-            r->b[j] = (int32_t)(acc > 0x7fffffff ? 0x7fffffff : acc < -0x7fffffff ? -0x7fffffff : acc);
+            bn[j] = (int32_t)(acc > 0x7fffffff ? 0x7fffffff : acc < -0x7fffffff ? -0x7fffffff : acc);
         }
-        memcpy(r->f, q->fn, sizeof r->f);
-        r->eqnext_m = -1;               /* new taps: the next sums from them */
-        q->step = DSN_IDLE;
+        memcpy(q->hh, bn, sizeof bn);
+        if (q->cmp) {
+            q->col = 0; q->c0[0] = q->ev[0] = 0;
+            q->step = DSN_CMP;
+            return 0;
+        }
+        dsn_take(r);
         return 1;
     }
     return -1;
@@ -631,6 +712,41 @@ static int32_t slice(const v90arx_cons_t *c, int slot, int32_t y, int *ucode, in
     if (lo + 1 < n && lv[lo + 1] - a < a - lv[lo]) lo++;
     *ucode = c->u[slot][lo];
     return *pos ? lv[lo] : -lv[lo];
+}
+
+/* One symbol with the computed taps beside the ones in use (e: their
+ * error), after d[] has taken the decision (at dpos). A known symbol has
+ * its level lev, any other the nearest to each output. A gated symbol says
+ * nothing of the taps. */
+static void dsn_compare(v90arx_t *r, int slot, int known, int32_t lev, int32_t e, int gate)
+{
+    v90arx_dsn_t *q = &r->dsn;
+    const int16_t *x = &r->x[r->xpos], *dl = &r->d[r->dpos + 1];    /* the line before this symbol */
+    int64_t a1 = 0, a2 = 0;
+    int32_t y, en;
+    int i, uc, pos;
+    if (!gate) {
+        /* (four taps a pass, as equalise's) */
+        for (i = 0; i < V90ARX_NF; i += 4) {
+            a1 += (int64_t)q->fn[i] * x[i]; a1 += (int64_t)q->fn[i + 1] * x[i + 1];
+            a1 += (int64_t)q->fn[i + 2] * x[i + 2]; a1 += (int64_t)q->fn[i + 3] * x[i + 3];
+        }
+        for (i = 0; i < V90ARX_NB; i += 4) {
+            a2 += (int64_t)q->hh[i] * dl[i]; a2 += (int64_t)q->hh[i + 1] * dl[i + 1];
+            a2 += (int64_t)q->hh[i + 2] * dl[i + 2]; a2 += (int64_t)q->hh[i + 3] * dl[i + 3];
+        }
+        y = asr64(a1, 20) - asr64(a2, 16 - V90ARX_YF);
+        en = y - (known ? lev : slice(&r->cons, slot, y, &uc, &pos));
+        q->c0[0] += (int64_t)e * e; q->ev[0] += (int64_t)en * en;
+    }
+    if (++q->col < V90ARX_CMP) return;
+    {
+        int better = q->ev[0] < q->c0[0];
+        int64_t mean = (better ? q->ev[0] : q->c0[0]) / V90ARX_CMP;
+        r->cmp_e = mean > 0xffffffff ? 0xffffffffu : (uint32_t)mean;
+        if (better) dsn_take(r);
+    }
+    q->step = DSN_IDLE;
 }
 
 /* ---- timing ------------------------------------------------------------------ */
@@ -805,11 +921,11 @@ static void slip_relabel(v90arx_t *r, int32_t c, int n, int ec)
     r->eqnext_m = -1; r->hnext_m0 = -1;     /* m moves */
 }
 
-/* slip_relabel's decisions without it (nothing written): how many of the
- * newest n come out far off (beyond 4 sigma of the gate g) under the
- * shift c, and in *en the sum of their errors squared (c = 0: the
- * decisions as they stand) */
-static int slip_try(const v90arx_t *r, int32_t c, int n, int64_t g, int64_t *en)
+/* slip_relabel's decisions without it (nothing written): the newest n made
+ * again under the shift c; how many of the newest win of them come out far
+ * off (beyond 4 sigma of the gate g), and in *en the sum of all n errors
+ * squared (c = 0: the decisions as they stand) */
+static int slip_try(const v90arx_t *r, int32_t c, int n, int win, int64_t g, int64_t *en)
 {
     const int K = V90ARX_SLIP_HIST - 1;
     int16_t dl[V90ARX_NB];
@@ -825,7 +941,7 @@ static int slip_try(const v90arx_t *r, int32_t c, int n, int64_t g, int64_t *en)
         dl[a % V90ARX_NB] = (int16_t)((lo >> V90ARX_YF) - (ln >> V90ARX_YF));
         e = y - ln;
         *en += (int64_t)e * e;
-        if ((int64_t)e * e > 16 * g) far++;
+        if (a < win && (int64_t)e * e > 16 * g) far++;
     }
     return far;
 }
@@ -872,8 +988,8 @@ int v90arx_invert(v90arx_t *r, int32_t m0, int32_t tol, int32_t *y, int max)
         for (i = 0; i < V90ARX_NF; i++) r->snap[s].f[i] = -r->snap[s].f[i];
         for (i = 0; i < V90ARX_NCH; i++) r->snap[s].h[i] = -r->snap[s].h[i];
     }
-    /* a design under way is of the old signs */
-    if (r->dsn.step != 0) { r->dsn.step = 0; r->redo = 1; }
+    /* a design under way is of the old signs; one only being compared is left */
+    if (r->dsn.step != DSN_IDLE) { r->redo |= r->dsn.step != DSN_CMP; r->dsn.step = DSN_IDLE; }
     r->eqnext_m = -1; r->hnext_m0 = -1;
     return n;
 }
@@ -940,19 +1056,35 @@ int v90arx_slip(v90arx_t *r, int delta, int32_t late)
  * does see then is a long hole's own errors, which undoing would make a
  * real misalignment: V.92 at 53333 after 240 zeros, measured), so it
  * stands, its report not back in the budget.
- * Any other: kept, its report back in the budget, or, its confirmation's
- * decisions far off (more than 1 in V90ARX_SLIP_BAD of those not held as
- * fill, at least half the window counted: no slip, or not that one), undone by the numbers
- * (the decisions since the hold began made again) and not checked again.
+ * Any other: kept, its report back in the budget, or, no slip or not that
+ * one, undone by the numbers (the decisions since the hold began made
+ * again) and not checked again. The share of the confirmation's decisions
+ * far off does not tell the two apart alone: with constellations much the
+ * same in every interval (56000 bit/s) a wrong shift gives 1 in 13 to 1 in
+ * 5 of them. So from 1 in V90ARX_SLIP_LOOK on (of those not held as fill,
+ * at least half the window counted) the decisions are made again without
+ * the shift (slip_try), and it is undone when fewer than three quarters as
+ * many are far off then.
  * (Slicing the same outputs on the intervals they had without the shift
  * cannot tell the two apart: out of step, the outputs themselves carry the
- * wrong decisions fed back, and are far off either way; tried, measured) */
+ * wrong decisions fed back, and are far off either way; tried, measured.)
+ * The watch's own repair was chosen by such a comparison: it is undone at
+ * more than 1 in V90ARX_SLIP_BAD */
+static int slip_wrong(const v90arx_t *r, int net)
+{
+    int64_t en;
+    if (r->slip_cnt < V90ARX_SLIP_CHECK / 2) return 0;
+    if (r->sw_self) return r->slip_bad * V90ARX_SLIP_BAD > r->slip_cnt;
+    if (r->slip_bad * V90ARX_SLIP_LOOK <= r->slip_cnt) return 0;
+    return slip_try(r, net, r->slip_ndec - V90ARX_SLIP_LATE, V90ARX_SLIP_CHECK, r->gmse, &en) * 4 < r->slip_bad * 3;
+}
+
 static void slip_done(v90arx_t *r)
 {
     int net = r->slip_net;
     r->slip_net = 0;
     if (net == 0 || net % 6 == 0) return;
-    if (r->slip_cnt >= V90ARX_SLIP_CHECK / 2 && r->slip_bad * V90ARX_SLIP_BAD > r->slip_cnt) {
+    if (slip_wrong(r, net)) {
         if (r->sw_self) {
             /* the watch's: its run and the hold made again under the numbers
              * they had, the owner told as of a repair */
@@ -1036,7 +1168,7 @@ static void sw_search(v90arx_t *r)
                 int64_t en;
                 int f;
                 if (e0[a] <= 16 * r->sw_g) continue;
-                f = pfar + slip_try(r, C[i], a + 1, r->sw_g, &en);
+                f = pfar + slip_try(r, C[i], a + 1, a + 1, r->sw_g, &en);
                 en += pre;
                 /* it fits: at most one in 8 of the run's decisions far off,
                  * under a quarter of those far as decided; or its error 12 dB
@@ -1229,6 +1361,18 @@ static V90M_NOINLINE void tail_decided(v90arx_t *r, int32_t m, int slot, int uc,
     }
 }
 
+void v90arx_refeed(v90arx_t *r, int a, int32_t lev)
+{
+    int p;
+    int16_t dv = (int16_t)(lev >> V90ARX_YF);
+    if (a < 0 || a >= V90ARX_NB) return;
+    p = (r->dpos + a) % V90ARX_NB;
+    r->refed += (int32_t)asr64((int64_t)r->b[a] * (r->d[p] - dv), 16 - V90ARX_YF);
+    r->d[p] = r->d[p + V90ARX_NB] = dv;
+    r->sb[(newest_m(r) - a) & 255] = dv;
+    r->eqnext_m = -1; r->hnext_m0 = -1;
+}
+
 /* ---- the equaliser ---------------------------------------------------------- */
 
 static void equalise(v90arx_t *r, int32_t k, int16_t q)
@@ -1291,18 +1435,21 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
     r->eqnext_m = -1;
     y = asr64(acc, 20) - asr64(acc2, 16 - V90ARX_YF);
 
-    if (r->have_next && m >= r->next_m) { r->cons = r->next; r->have_next = 0; }
+    if (r->have_next && m >= r->next_m) { r->cons = r->next; r->have_next = 0; r->gate_least = gate_least(&r->cons); }
     slot = (int)(m % 6);
+    r->refed = 0;
     if (m < r->cfg.ntrain && m < r->mref) {
         lev = (int32_t)r->sb[m & 255] * (1 << V90ARX_YF);
         uc = r->cfg.uinfo; pos = lev >= 0; known = 1;
     } else if (r->cfg.known_lv && r->cfg.known_lv(r->cfg.known_ctx, m, &uc, &pos, &lev)) {
         known = 1;
+        y += r->refed;
     } else if (r->cfg.known && r->cfg.known(r->cfg.known_ctx, m, &uc, &pos)) {
         lev = v90_ucode_linear(r->cfg.alaw, (unsigned)uc) << V90ARX_YF;
         if (!pos) lev = -lev;
         known = 1;
     } else {
+        y += r->refed;
         lev = slice(&r->cons, slot, y, &uc, &pos);
     }
     if (r->state == V90ARX_TRAIN && m >= r->cfg.ntrain) r->state = V90ARX_DD;
@@ -1316,8 +1463,9 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
         int64_t e2 = (int64_t)e * e;
         gate = !known && e2 > 16 * r->gmse;
         if (fill) { /* nothing of the fill (or a slip's): the gate as it was */ }
-        else if (gate) r->gmse += r->gmse >> 10;
+        else if (gate) r->gmse += (r->gmse >> 10) + 1;
         else r->gmse += (e2 - r->gmse) >> 8;
+        if (r->gmse < r->gate_least) r->gmse = r->gate_least;
     }
     /* A slot whose error stands 9 dB above the best slot's is impaired as
      * a whole (robbed bits): its symbols are not adapted on either. */
@@ -1325,6 +1473,7 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
         uint64_t mn = r->mse_slot[0];
         int s;
         for (s = 1; s < 6; s++) if (r->mse_slot[s] < mn) mn = r->mse_slot[s];
+        if (mn < (uint64_t)r->gate_least) mn = (uint64_t)r->gate_least;
         if (r->mse_slot[slot] > 8 * mn) gate = 1;
     }
     held = r->hold || fill;
@@ -1349,7 +1498,10 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
              * step wraps there as well, defined; the retrain follows) */
 #define FUPD(ii) do { int32_t v_ = (int32_t)((uint32_t)r->f[ii] - (uint32_t)((int32_t)((uint32_t)es * (uint32_t)x[ii] + (uint32_t)half) >> sh)); \
         r->f[ii] = v_; an += (int64_t)v_ * p; p = x[ii]; } while (0)
-            for (i = 0; i < V90ARX_NF; i += 4) { FUPD(i); FUPD(i + 1); FUPD(i + 2); FUPD(i + 3); }
+            /* (16 taps a pass: the loop's own four instructions, on an ARMv5,
+             * spread thin; NF and NB are multiples of 16) */
+#define UPD4(U, ii) U(ii); U((ii) + 1); U((ii) + 2); U((ii) + 3)
+            for (i = 0; i < V90ARX_NF; i += 16) { UPD4(FUPD, i); UPD4(FUPD, i + 4); UPD4(FUPD, i + 8); UPD4(FUPD, i + 12); }
 #undef FUPD
             r->fnext = an;
         }
@@ -1360,8 +1512,9 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
             int64_t an = 0;
 #define BUPD(ii) do { int32_t v_ = (int32_t)((uint32_t)r->b[ii] + (uint32_t)((int32_t)((uint32_t)es * (uint32_t)dl[ii] + (uint32_t)half) >> sh)); \
         r->b[ii] = v_; an += (int64_t)v_ * p; p = dl[ii]; } while (0)
-            for (i = 0; i < V90ARX_NB; i += 4) { BUPD(i); BUPD(i + 1); BUPD(i + 2); BUPD(i + 3); }
+            for (i = 0; i < V90ARX_NB; i += 16) { UPD4(BUPD, i); UPD4(BUPD, i + 4); UPD4(BUPD, i + 8); UPD4(BUPD, i + 12); }
 #undef BUPD
+#undef UPD4
             r->bnext = an;
         }
         r->eqnext_m = m + 1;
@@ -1377,6 +1530,11 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
     {
         int16_t dv = infill ? 0 : (int16_t)(lev >> V90ARX_YF);
         int64_t e2 = (int64_t)e * e;           /* Q YF squared = Q8 */
+        /* a decided symbol counts in the smoothed error up to ERR_MOST times
+         * the noise accepted at present: one octet changed on the way is
+         * then forgotten at once, while a lost receiver, wrong at symbol
+         * after symbol, still shows its full error */
+        if (!known && r->state == V90ARX_DD && e2 > ERR_MOST * r->gmse) e2 = ERR_MOST * r->gmse;
         int64_t ms = (int64_t)r->mse, mss = (int64_t)r->mse_slot[slot];
         if (--r->dpos < 0) r->dpos = V90ARX_NB - 1;
         r->d[r->dpos] = r->d[r->dpos + V90ARX_NB] = dv;
@@ -1425,8 +1583,13 @@ static void equalise(v90arx_t *r, int32_t k, int16_t q)
         if (++r->tblk >= TBLK) { r->tblk = 0; if (!r->thold) timing(r); else r->slew = 0; }
         /* a design under way takes its next step, one a symbol (a failed
          * one leaves the taps as they are) */
-        if (r->dsn.step != DSN_IDLE) { (void)dsn_step(r); r->dsn_ran = 1; }
-        else if (r->state == V90ARX_DD && ((r->neq & (uint32_t)(rc - 1)) == 0 || r->redo)) { r->redo = 0; (void)dsn_start(r); r->dsn_ran = 1; }
+        if (r->dsn.step == DSN_CMP && !r->redo) dsn_compare(r, slot, known, lev, e, gate);
+        else if (r->dsn.step != DSN_IDLE && r->dsn.step != DSN_CMP) { (void)dsn_step(r); r->dsn_ran = 1; }
+        else if (r->state == V90ARX_DD && ((r->neq & (uint32_t)(rc - 1)) == 0 || r->redo)) {
+            int cmp = !r->redo && off < CMP_DRIFT && r->neq >= FASTN && (r->cmp_e == 0 || r->mse <= 2 * (uint64_t)r->cmp_e);
+            if (!cmp) r->cmp_e = 0;
+            r->redo = 0; (void)dsn_start(r, cmp); r->dsn_ran = 1;
+        }
     } else r->hnext_m0 = -1;
     /* the slip watch (v90arx_slip_watch): the decision given first, then
      * the hold's confirmation and the watch (lev == y - e), out of line;
@@ -1467,7 +1630,9 @@ static void eq_start(v90arx_t *r, int32_t k)
  * modem's measurements (docs/history/PROGRESS.md, robust 2b). So the estimate's residual
  * is projected on each interval's part of the prediction over TRN1d's
  * symbols LS_FROM .. LS_TO, and each interval's level set from it (within
- * 25 % of L; one closer than 1 % to L stays L); the reference from there,
+ * 25 % of L; one closer than 1 % to L stays L, and so does one closer than
+ * LS_SIGMA standard errors of the projection: the estimate still settles
+ * there, and its error alone gives up to 3); the reference from there,
  * and the symbols in the estimate's span, take it, and the estimate has
  * EST0 - LS_TO steps to settle on it. */
 static void ls_set(v90arx_t *r)
@@ -1481,6 +1646,8 @@ static void ls_set(v90arx_t *r)
         if (d > 1024) d = 1024;
         if (d < -1024) d = -1024;
         if (d > -41 && d < 41) continue;
+        /* d^2 (Q24) against LS_SIGMA^2 (mean e^2) / (sum u^2) */
+        if (d * d * r->ls_den[s] < (int64_t)LS_SIGMA * LS_SIGMA * (r->ls_ee / (LS_TO - LS_FROM)) << 24) continue;
         r->ls[s] = (int16_t)(r->L + (r->L * d) / 4096);
     }
     for (m = r->mref - 256 > 0 ? r->mref - 256 : 0; m < r->mref; m++) {
@@ -1489,6 +1656,21 @@ static void ls_set(v90arx_t *r)
     }
     for (s = 0; s < 6; s++) r->cons.lv[s][0] = (int32_t)r->ls[s] << V90ARX_YF;
     r->hnext_m0 = -1;                   /* sb[] changed under the estimate's next sum */
+}
+
+/* The standard error (Q32) of the tangent sd_yi / sd_yr, from the noise in
+ * the N products summed. Two periods SDLAG apart differ by their noise
+ * alone, so res / 2N is a period's noise power. In sd_yi the noise of every
+ * period that is in one product as the later and in another as the earlier
+ * cancels: what is left is that of min(N, SDLAG) products. The variance is
+ * then res min(N, SDLAG) / (2 N^2 sd_yr). */
+static int64_t sd_scatter(const v90arx_t *r)
+{
+    int64_t n = r->sd_np - 2 - V90ARX_SDLAG - SD_SKIP, d = r->res, y = r->sd_yr, v;
+    while (y >= ((int64_t)1 << 30)) { y >>= 1; d >>= 1; }
+    if (d > 4 * y) d = 4 * y;           /* no Sd in that much noise; the product below stays under 2^63 */
+    v = (d << 30) / y * (n < V90ARX_SDLAG ? n : V90ARX_SDLAG) / n / n / 2;      /* Q30 */
+    return isqrt_s64(v << 34);
 }
 
 /* ---- one network-rate sample ----------------------------------------------- */
@@ -1521,6 +1703,7 @@ static void process(v90arx_t *r, int16_t q)
                     const int32_t *a = r->sd_x[(p - 2) % w], *b = r->sd_x[(p - 2 - V90ARX_SDLAG) % w];
                     r->sd_yr += (int64_t)a[0] * b[0] + (int64_t)a[1] * b[1];
                     r->sd_yi += (int64_t)a[1] * b[0] - (int64_t)a[0] * b[1];
+                    r->res += (int64_t)(a[0] - b[0]) * (a[0] - b[0]) + (int64_t)(a[1] - b[1]) * (a[1] - b[1]);
                 }
                 r->sd_br = r->sd_bi = 0; r->sd_i = 0;
             }
@@ -1543,22 +1726,25 @@ static void process(v90arx_t *r, int16_t q)
                     t = clamp64(t * ONE32 / y, -ONE32, ONE32);
                     /* (relative to the step Sd came through: one sample, or
                      * what v90arx_clock() set; that one, from a longer
-                     * measurement, stands unless Sd finds it 5 ppm off) */
+                     * measurement, stands unless Sd finds it off by 5 ppm
+                     * and by CLK_SIGMA standard errors of its own) */
                     int64_t corr = ((t * 683565276) >> 32) / V90ARX_SDLAG;  /* 1 / (2 pi), Q32 */
-                    if (!r->clk_set || corr > CLK_TRUST || corr < -CLK_TRUST) r->step = r->step - corr;
+                    if ((corr > CLK_TRUST || corr < -CLK_TRUST)
+                        && (t < 0 ? -t : t) > CLK_SIGMA * sd_scatter(r)) r->clk_set = 0;
+                    if (!r->clk_set) r->step = r->step - corr;
                     r->step = clamp64(r->step, ONE32 - STEP_MAX, ONE32 + STEP_MAX);
                 }
             }
             /* Sd-bar is 48 symbols, then TRN1d */
             r->n0 = n - (uint32_t)V92_P6_REV_LAG + 48;
             v90_scr_init(&r->scr);
-            r->mref = 0; r->nest = 0;
+            r->mref = 0; r->nest = 0; r->res = 0;
             memset(r->h, 0, sizeof r->h);
             { int s; for (s = 0; s < 6; s++) { r->ls[s] = r->L; r->ls_num[s] = r->ls_den[s] = 0; } }
             r->state = V90ARX_EST;
         } else if (st == 0) {
             r->sd_pow = 0; r->sd_cnt = 0;
-            r->sd_br = r->sd_bi = 0; r->sd_i = 0; r->sd_np = 0; r->sd_yr = r->sd_yi = 0;
+            r->sd_br = r->sd_bi = 0; r->sd_i = 0; r->sd_np = 0; r->sd_yr = r->sd_yi = 0; r->res = 0;
         }
         return;
     }
@@ -1585,7 +1771,7 @@ static void process(v90arx_t *r, int16_t q)
          * EST0 steps, over the next few symbols (the estimate goes on), and
          * started on the symbol its design ends on */
         if (r->nest == V90ARX_EST0) {
-            if (find_cursor(r) != 0 || dsn_start(r) != 0) r->state = V90ARX_FAIL;
+            if (find_cursor(r) != 0 || dsn_start(r, 0) != 0) r->state = V90ARX_FAIL;
             r->dsn_ran = 1;
             return;
         }
@@ -1640,7 +1826,7 @@ void v90arx_deaf(v90arx_t *r, int on)
     r->deaf = on != 0;
     v92_p6_init(&r->sd);
     r->sd_pow = 0; r->sd_cnt = 0;
-    r->sd_br = r->sd_bi = 0; r->sd_i = 0; r->sd_np = 0; r->sd_yr = r->sd_yi = 0;
+    r->sd_br = r->sd_bi = 0; r->sd_i = 0; r->sd_np = 0; r->sd_yr = r->sd_yi = 0; r->res = 0;
 }
 
 /* one sample after the canceller into the interpolator, and the network

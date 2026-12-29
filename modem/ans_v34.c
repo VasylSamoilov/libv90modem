@@ -7,10 +7,10 @@
 
 void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
 {
-    c->level = a->cfg.level;
+    c->level = v34_nominal_level(a->cfg.level);
     c->law = a->p2cfg.alaw ? 2 : 1;
     c->io_delay = a->echo_delay;
-    c->max_tx_rate = a->max_down; c->max_rx_rate = a->max_up;
+    c->max_tx_rate = v34loop_cap(a->max_down, a->loop.tx); c->max_rx_rate = v34loop_cap(a->max_up, a->loop.rx);
     c->getbit = a->cfg.getbit; c->putbit = a->cfg.putbit; c->user = a->cfg.user;
     /* (2: A-law x2, INFO0a bit 21 as well: spec X4) */
     c->x2 = v8ans_x2(&a->v8) ? (a->p2cfg.alaw ? 2 : 1) : 0;
@@ -65,15 +65,45 @@ static v34slip_t *slip_watch(answer_t *a)
     return a->modulation == ANS_MOD_NONE || a->modulation == ANS_MOD_V34 || a->modulation == ANS_MOD_V90 ? &a->u.v34w.slip : NULL;
 }
 
+/* V.34's retrain begins (modem/v34loop.h): 1 when it ended the call instead */
+static int loop_retrain(answer_t *a)
+{
+    if (v34loop_retrain(&a->loop, a->ev.now, &a->v34.dx)) {
+        ans_fail(a, a->connected ? ANS_END_RETRAIN_FAILED : ANS_END_FAILED);
+        return 1;
+    }
+    a->v34.cfg.max_tx_rate = v34loop_cap(a->v34.cfg.max_tx_rate, a->loop.tx);
+    a->v34.cfg.max_rx_rate = v34loop_cap(a->v34.cfg.max_rx_rate, a->loop.rx);
+    return 0;
+}
+
+/* data has moved for a minute since the ceilings went down: one rate more */
+static void loop_up(answer_t *a)
+{
+    v34ans_t *v = &a->v34;
+    int tx;
+    if (!v34loop_up(&a->loop, a->ev.now, v->state == V34A_DATA)) return;
+    v->cfg.max_tx_rate = tx = v34loop_cap(a->max_down, a->loop.tx);
+    v->cfg.max_rx_rate = v34loop_cap(a->max_up, a->loop.rx);
+    if (v->cfg.tx_cap) tx = v34_tx_ceiling(tx, v->from_v90 ? a->p2.info1a.max_rate : v->p2.info1c.sr[v->p2.sym_idx].max_rate);
+    v34dx_set_ceilings(&v->dx, v->cfg.max_rx_rate, tx);
+}
+
 static int16_t tick(answer_t *a, int16_t rx)
 {
     int16_t tx = v34ans_tick_slip(&a->v34, rx, slip_watch(a));
+    if (a->loop.rx | a->loop.tx) loop_up(a);
     if (a->v34.from_v90) {
         /* the caller chose V.34 in INFO1a: a retrain is Phase 2 of V.90
          * again, whoever began it (V.90 9.2.1.1.8), with the silence and
          * the limit of the V.90 retrain */
-        if (a->v34.state == V34A_RETRAIN) { ans_v90_retrain(a, a->v34.dx.retrain_ours); return 0; }
-        if (a->v34.state == V34A_DATA) ans_rt_data_tick(a, &ans_rt_v90);
+        if (a->v34.state == V34A_RETRAIN) { if (!loop_retrain(a)) ans_v90_retrain(a, a->v34.dx.retrain_ours); return 0; }
+        if (a->v34.state == V34A_DATA) {
+            /* data in V.34: the retrains in a row counted afresh, as in a
+             * call that began in V.34 (the calling side: back_to_v90) */
+            if (a->rt_recent > 1) a->rt_recent = 1;
+            ans_rt_data_tick(a, &ans_rt_v90);
+        }
     }
     if (a->v34.state == V34A_X2) {           /* the client's x2 marker */
         ans_start_x2(a);
@@ -106,6 +136,7 @@ static int16_t tick(answer_t *a, int16_t rx)
                   ? a->v34.dx.retrain_ours : WHY_OURS;
         while (a->retrains < a->v34.retrains) { a->retrains++; callev_retrain(&a->ev, why); }
         a->retrains = a->v34.retrains;
+        if (a->v34.state == V34A_RETRAIN && loop_retrain(a)) return 0;
     }
     return tx;
 }

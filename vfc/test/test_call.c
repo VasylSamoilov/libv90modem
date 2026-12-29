@@ -66,7 +66,7 @@ static void test_call(const call_case *cc)
     ansam_t ans;
     int16_t a_tx = 0;
     int32_t n, data_n = -1, end = 40 * FS, tone_at = -1;
-    int started = 0, bad_a, bad_c, chk_a, chk_c, i;
+    int started = 0, bad_a, bad_c, chk_a, chk_c, i, s1 = 0;
     cs.c = &c; cs.n = 0; cs.at800 = -1;
     printf("call %s: echo %.0f / %.0f dB, noise %.0f dBm0, %.1f Hz, %.0f ppm, %s, delay %d%s; ceilings %d / %d\n",
            cc->name, cc->echo_db, cc->c_echo_db, cc->noise, cc->foff, cc->ppm, cc->mulaw ? "mu-law" : "linear", cc->delay,
@@ -103,6 +103,7 @@ static void test_call(const call_case *cc)
             continue;
         }
         a_tx = vfc_ans_tick(&v, a_rx);
+        if (c.state == VFCC_T1) s1 = c.trn.n_s;
         if (data_n < 0 && vfc_ans_data(&v) && vfc_call_data(&c)) { data_n = n; end = n + 6 * FS; }
         if (v.state == VFCA_FAILED || c.state == VFCC_FAILED) break;
     }
@@ -130,9 +131,17 @@ static void test_call(const call_case *cc)
     for (i = 0; i < 7; i++) printf(" %d", c.af_n[i]);
     printf(", other %d\n", c.af_other);
     for (i = 0; i < 7; i++) { CHECK_EQ_I(c.af[i], vfc_a8_fixed[i]); CHECK(c.af_n[i] >= (i == 6 ? 1 : 4)); }
+    /* our 800 Hz's reversal, heard by the answerer */
+    CHECK_EQ_I(v.rev_st, VFC_REV_PLACED);
     CHECK_EQ_I(c.c_sent[1], 4); CHECK_EQ_I(c.c_sent[2], 4); CHECK_EQ_I(c.c_sent[3], 4); CHECK_EQ_I(c.c_sent[4], 11);
     /* the answerer: our frames, decoded for its log */
     for (i = 0; i < 5; i++) { CHECK_EQ_I(v.cf[i], vfc_c8_fixed[i]); CHECK(v.cf_n[i] >= 4); }
+    /* S of our training 1, 7/3 samples a symbol: the round trip, in which an
+     * answerer waits for its own signal to end, then 64 symbols to hear S and
+     * 256 to train on; even, and never under the 420 of spec 5.2 */
+    printf("  S of our training 1: %d symbols\n", s1);
+    CHECK(s1 >= 420 && s1 % 2 == 0);
+    CHECK(s1 * 7 / 3 >= 2 * cc->delay + 320 * 7 / 3); CHECK(s1 * 7 / 3 <= 2 * cc->delay + 440 * 7 / 3);
     printf("  its records %d:", c.n_rec);
     for (i = 0; i < c.n_rec; i++) printf(" %06X", (unsigned)c.rec[i]);
     printf("; its R %04X E %04X; ours ones %u\n", (unsigned)c.r_far, (unsigned)c.e_far, (unsigned)c.seq2.ones2);
@@ -194,17 +203,66 @@ static void test_plain(void)
     CHECK(!vfc_call_data(&c));
 }
 
+/* Both messages asking for a precoder (the records put in the place of the
+ * zeros read): it starts with the symbol after the 01010101 and again, from
+ * zero, with the first data symbol. */
+static void test_records(void)
+{
+    static const uint32_t rec[6] = { 0x5010b7, 0x907c5f, 0x104108, 0x4025c0, 0x803c29, 0x002dc0 };
+    static vfc_call_t c;
+    static vfc_ans_t v;
+    static ecdly_t ecd;
+    static int16_t to_a[41], to_c[41];
+    ansam_t ans;
+    io_t io, cio;
+    int16_t a_tx = 0;
+    int n, i, started = 0, c_at = -1, a_at = -1, c_data = 0;
+    uint32_t c_from = 0, a_from = 0;
+    printf("both messages with coefficients\n");
+    memset(&io, 0, sizeof io); memset(&cio, 0, sizeof cio);
+    memset(to_a, 0, sizeof to_a); memset(to_c, 0, sizeof to_c);
+    vfc_call_init(&c, 4096, io_get, io_put, &cio); vfc_call_ecd(&c, &ecd);
+    vfc_ans_init(&v, 4096, io_get, io_put, &io);
+    ansam_init(&ans, FS, 4000, 1); ansam_plain(&ans);
+    for (n = 0; n < 20 * FS && !c_data; n++) {
+        int k = n % 41;
+        int16_t a_rx = to_a[k], c_rx = to_c[k];
+        to_a[k] = vfc_call_tick(&c, c_rx);
+        if (c.n_rec == 6) memcpy(c.rec, rec, sizeof rec);
+        if (v.msg.n == 6) memcpy(v.msg.rec, rec, sizeof rec);
+        if (n >= FS / 2 && !started) {
+            ansam_run(&ans, &a_tx, 1);
+            a_tx = (int16_t)(a_tx + vfc_ans_id(&v));
+            if (vfc_ans_watch(&v, a_rx)) { vfc_ans_start(&v, &ans); started = 1; }
+        } else if (started) a_tx = vfc_ans_tick(&v, a_rx);
+        to_c[k] = a_tx;
+        if (c.mod.pre && c_at < 0) { c_at = (int)c.sym; c_from = vfc_trn_pre(VFC_S2_LEN) + (c.seq2.ones1 + VFC_MSG_BITS + c.seq2.ones2 + 8u) / 2; }
+        if (v.mod.pre && a_at < 0) { a_at = (int)v.sym; a_from = vfc_trn_pre(VFC_S2_LEN) + (v.seq2.ones1 + VFC_MSG_BITS + v.seq2.ones2 + 8u) / 2; }
+        if (c.state == VFCC_DATA) c_data = 1;
+        if (c.state == VFCC_FAILED) break;
+    }
+    printf("  the caller from symbol %d of %u, the answerer from %d of %u\n", c_at, (unsigned)c_from + 1, a_at, (unsigned)a_from + 1);
+    CHECK_EQ_I(c_at, c_from + 1); CHECK_EQ_I(a_at, a_from + 1);
+    CHECK(c_data);
+    CHECK_EQ_I(c.sym, 1);
+    CHECK(c.mod.pre);
+    for (i = 0; i < 2; i++) { CHECK_EQ_I(c.mod.x[i][0], 0); CHECK_EQ_I(c.mod.x[i][1], 0); }
+    CHECK(c.mod.x[2][0] || c.mod.x[2][1]);
+}
+
 int main(void)
 {
     static const call_case calls[] = {
         { "clean",   300, 300, -70, 0.0,   0, 0,  40, 0, 0, 0, 0, 0, 28800 },
-        /* 26.7 dB: 19200 (vfc_need_db10 25.8 dB), not 21600 (27.9) */
-        { "a line",   25,  25, -50, 2.0, -20, 1, 120, 0, 0, 0, 0, 0, 19200 },
-        { "echo",     25,  12, -50, 0.0,   0, 1, 120, 0, 0, 0, 0, 0, 19200 },     /* our hybrid only 12 dB down */
+        { "200 ms round trip", 300, 300, -70, 0.0, 0, 0, 800, 0, 0, 0, 0, 0, 28800 },
+        { "100 ms round trip", 300, 300, -70, 0.0, 0, 0, 400, 0, 0, 0, 0, 0, 28800 },
+        /* about 27 dB: 19200 (vfc_need_db10 25.8 dB), not 21600 (27.9) */
+        { "a line",   25,  25, -51, 2.0, -20, 1, 120, 0, 0, 0, 0, 0, 19200 },
+        { "echo",     25,  12, -51, 0.0,   0, 1, 120, 0, 0, 0, 0, 0, 19200 },     /* our hybrid only 12 dB down */
         { "no ID",   300, 300, -70, 0.0,   0, 0,  40, 1, 0, 0, 0, 0, 0 },
-        { "ANSam",    25,  25, -50, 0.0,   0, 1, 120, 0, 1, 0, 0, 0, 19200 },  /* V.8's tone: its AM and reversals over the ID */
-        { "ANSam late", 25, 25, -50, 0.0,  0, 1, 120, 0, 1, 3800, 0, 0, 19200 },  /* V.25's slowest reversals: the third at 1.425 s (issue #70) */
-        { "ANS late", 25,  25, -50, 1.0,  20, 1, 120, 0, 0, 3800, 0, 0, 19200 },
+        { "ANSam",    25,  25, -51, 0.0,   0, 1, 120, 0, 1, 0, 0, 0, 19200 },  /* V.8's tone: its AM and reversals over the ID */
+        { "ANSam late", 25, 25, -51, 0.0,  0, 1, 120, 0, 1, 3800, 0, 0, 19200 },  /* V.25's slowest reversals: the third at 1.425 s (issue #70) */
+        { "ANS late", 25,  25, -51, 1.0,  20, 1, 120, 0, 0, 3800, 0, 0, 19200 },
         /* the ceilings: the answerer's, the caller's, both */
         { "answerer to 21600", 25, 25, -65, 1.0, 10, 0, 120, 0, 0, 0, 0, 21600, 21600 },
         { "caller to 16800",   25, 25, -65, 1.0, 10, 0, 120, 0, 0, 0, 16800, 0, 16800 },
@@ -220,5 +278,6 @@ int main(void)
         test_call(&cc);
     }
     test_plain();
+    test_records();
     T_REPORT("vfc test_call");
 }

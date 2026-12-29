@@ -2,22 +2,24 @@
 
 ## Selection and reporting
 
-The answering EC endpoint can accept class 5 on an ordinary MNP link.
+The EC endpoint can use class 5 on an ordinary MNP link, answering, or
+calling after `v90m_ec_set_mnp_call`.
 The default is off. Detect the feature with `V90M_HAS_MNP5`. Set
-`cfg.mnp.enable = 1` on an answering EC configuration and leave
+`cfg.mnp.enable = 1` in the EC configuration and leave
 `comp_policy` at AUTO or ALWAYS. Call `v90m_ec_set_mnp5(ec, 1)` after
 each create, init or reset and before sending or receiving link bits,
 before or after `v90m_ec_link_hst`, which keeps it.
-Check its return. A calling endpoint, MNP disabled, or enabling with
+Check its return. A calling endpoint that does not ask for MNP, MNP
+disabled, or enabling with
 NEVER gives `V90M_EINVAL`. A call already transmitting or committed to
 MNP gives `V90M_ESTATE`. A zero argument disables the offer during setup.
 
 Only a well-formed single LR parameter 9 with bit 0 set can select this
-codec. The acknowledgment carries only that bit. A missing parameter,
+codec. The answering end's LR carries only that bit. A missing parameter,
 other bits alone or an ambiguous duplicate leaves ordinary MNP
 uncompressed. Both directions start on link confirmation. Compression is
 continuous across LT boundaries. The existing LAPM, HST LR and HST XID
-profiles keep their own agreements. There is no MNP5 initiator here.
+profiles keep their own agreements.
 
 Read `v90m_ec_get_status` once the EC link is connected. Gate the
 class 5 display on `protocol == V90M_EC_PROTO_MNP` and

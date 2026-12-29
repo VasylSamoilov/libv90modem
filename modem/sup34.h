@@ -11,12 +11,14 @@
 /* a data-mode symbol's event from the watches (V34UP_*); inrow: the error
  * watch's bad symbols in a row before it */
 void sup34_rules(v34dx_t *p, int ev, int32_t inrow);
+/* the first symbol or two of a window of 1024 samples */
+static inline int sup34_window(const v34dx_t *p) { return (p->now & 1023) < 3; }
 /* the same, at the cost of a test where nothing is to be judged: no event,
  * no host's slip report waiting, no drop of ours to raise back from, no
- * training watch on (suptrn.h) */
+ * training watch on (suptrn.h), no window's begin (better_watch) */
 static inline void sup34_data(v34dx_t *p, int ev, int32_t inrow)
 {
-    if (ev != V34UP_NONE || p->slip_on || (p->up_flags & DX_UP_DROPPED) || (p->noisy_fl & SUP_NF_ON))
+    if (ev != V34UP_NONE || p->slip_on || (p->up_flags & DX_UP_DROPPED) || (p->noisy_fl & SUP_NF_ON) || sup34_window(p))
         sup34_rules(p, ev, inrow);
 }
 /* a renegotiation's MP, our receive ceiling (the end of our TRN) */

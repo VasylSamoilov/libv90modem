@@ -1,0 +1,23 @@
+  u-law 28000: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 601 ms
+  u-law 33333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 596 ms
+  u-law 34666: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 600 ms
+  u-law 37333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 599 ms
+  u-law 41333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 595 ms
+  u-law 46666: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 596 ms
+  u-law 56000: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 589 ms
+  A-law 28000: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 602 ms
+  A-law 33333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 596 ms
+  A-law 34666: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 600 ms
+  A-law 37333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 599 ms
+  A-law 41333: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 595 ms
+  A-law 46666: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 596 ms
+  A-law 56000: 20 s, retrains 0, wrong bits 0; downstream gone, noticed after 590 ms
+  u-law from the start: V.90 at 28000 bit/s, retrains 0, wrong bits 0
+  u-law in the call: V.90 at 30666 bit/s, retrains 0, wrong bits 0
+  u-law from the start: V.92 at 28000 bit/s, retrains 0, wrong bits 0
+  u-law in the call: V.92 at 30666 bit/s, retrains 0, wrong bits 0
+  A-law from the start: V.90 at 28000 bit/s, retrains 0, wrong bits 0
+  A-law in the call: V.90 at 30666 bit/s, retrains 0, wrong bits 0
+  A-law from the start: V.92 at 28000 bit/s, retrains 0, wrong bits 0
+  A-law in the call: V.92 at 30666 bit/s, retrains 0, wrong bits 0
+v90_ceiling: 150 checks, 0 failures

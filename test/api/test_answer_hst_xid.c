@@ -19,7 +19,7 @@
  *                 octets from it; no retrain, no renegotiation, no end
  *   xid_reversal  the caller asks for the forward channel (backlog 64, 2 KiB
  *                 written): one reversal, the data intact
- *   xid_back300   flags 0x09: RATES rx 300, the data intact
+ *   xid_back300   flags 0x03: RATES rx 300, the data intact
  *   xid_level     xid_rates' call with and without V90M_OPT_HST_FULL_LEVEL:
  *                 V.22bis at the same RMS, HST at half of it without
  * Part 2:
@@ -157,10 +157,11 @@ static void our_init(our_t *o, const our_cfg *c)
     CHECK(o->ec != NULL);
     v90m_cfg_default(&mc);
     mc.role = V90M_ROLE_ANSWER; mc.modulations = c->mods; mc.max_down_bps = c->max_down;
-    mc.options = V90M_OPT_HST_FWD_FULL | c->opts;   /* our forward channel up to 14400, as the cases were written for */
+    mc.options = V90M_OPT_HST_FWD_FULL | c->opts;   /* our forward channel up to 16800 (below), as the cases were written for */
     mc.getbit = our_get; mc.putbit = our_put; mc.on_event = our_event; mc.user = o;
     o->m = v90m_create(&mc, &err);
     CHECK(o->m != NULL);
+    CHECK_EQ_I(v90m_set_hst_16800(o->m, 1), c->mods & V90M_MOD_HST ? V90M_OK : V90M_EINVAL);
     if (c->link) CHECK_EQ_I(v90m_ec_link_hst(o->ec, o->m), V90M_OK);
 }
 static answer_t *ans(void) { return v90m__answer(O.m); }
@@ -359,7 +360,7 @@ static void xid_rates(void)
     our_cfg oc = xid_ours();
     v90m_stats sx;
     v90m_state st;
-    int c, m0, s, r, mv, r1, r2, k;
+    int c, m0, s, r, mv, r1, r2, r3, k;
     long last37;
     hstxid_defaults(&xc);
     xid_call(&xc, &oc, 512, 16384, 31u, 60000);
@@ -377,15 +378,16 @@ static void xid_rates(void)
     bound("events: CONNECTED V.22bis 2400/2400, DATA_MOVING, DATA_STOPPED, RATES HST 9600/450, DATA_MOVING",
           c == 0 && m0 == 1 && s == 2 && r == 3 && mv == 4 && O.ev_mod[0] == (int)V90M_CONN_V22BIS && O.ev_tx[0] == 2400
           && O.ev_rx[0] == 2400 && O.ev_mod[3] == (int)V90M_CONN_HST && O.ev_tx[3] == 9600 && O.ev_rx[3] == 450);
-    bound("HST info: via XID, theirs 0x07/0xFC/0x06, ours 0x07/0x7C/0x06, by DM",
-          info_is(V90M_HST_VIA_XID, 0x07, 0xFC, 0x06, 0x07, 0x7C, 0x06, V90M_HST_BY_DM));
+    bound("HST info: via XID, theirs 0x07/0xFC/0x06, ours 0x07/0xFC/0x06, by DM",
+          info_is(V90M_HST_VIA_XID, 0x07, 0xFC, 0x06, 0x07, 0xFC, 0x06, V90M_HST_BY_DM));
     r1 = index_of(V90M_EV_RATES, mv + 1);
     r2 = r1 >= 0 ? index_of(V90M_EV_RATES, r1 + 1) : -1;
-    k = r2 >= 0 ? count_of(V90M_EV_RATES, r2 + 1) : -1;
-    printf("xid_rates: after it RATES tx %d, then %d; %d more; DATA_STOPPED after %d; %ld octets to the caller, %ld from it, %ld wrong\n",
-           r1 >= 0 ? O.ev_tx[r1] : -1, r2 >= 0 ? O.ev_tx[r2] : -1, k, count_of(V90M_EV_DATA_STOPPED, mv + 1), C.r, O.r, C.bad + O.bad);
-    bound("the caller's 0x35 and 0x36: RATES 12000, then 14400; nothing for its 0x37",
-          r1 >= 0 && r2 >= 0 && O.ev_tx[r1] == 12000 && O.ev_tx[r2] == 14400 && k == 0);
+    r3 = r2 >= 0 ? index_of(V90M_EV_RATES, r2 + 1) : -1;
+    k = r3 >= 0 ? count_of(V90M_EV_RATES, r3 + 1) : -1;
+    printf("xid_rates: after it RATES tx %d, %d, then %d; %d more; DATA_STOPPED after %d; %ld octets to the caller, %ld from it, %ld wrong\n",
+           r1 >= 0 ? O.ev_tx[r1] : -1, r2 >= 0 ? O.ev_tx[r2] : -1, r3 >= 0 ? O.ev_tx[r3] : -1, k, count_of(V90M_EV_DATA_STOPPED, mv + 1), C.r, O.r, C.bad + O.bad);
+    bound("the caller's 0x35, 0x36 and 0x37: RATES 12000, 14400, then 16800",
+          r1 >= 0 && r2 >= 0 && r3 >= 0 && O.ev_tx[r1] == 12000 && O.ev_tx[r2] == 14400 && O.ev_tx[r3] == 16800 && k == 0);
     bound("data never stopped by them", count_of(V90M_EV_DATA_STOPPED, mv + 1) == 0);
     bound("16 KiB to the caller, 512 octets from it, intact", C.r >= 16384 && O.r >= 512 && C.bad == 0 && O.bad == 0);
     v90m_get_stats(O.m, &sx);
@@ -440,7 +442,7 @@ static void xid_back300(void)
     our_cfg oc = xid_ours();
     int r;
     hstxid_defaults(&xc);
-    xc.v42.flags = 0x09; xc.hc.flags = 0x09;
+    xc.v42.flags = 0x03; xc.hc.flags = 0x03;
     xc.hc.force_kind = 0; xc.hc.force_more[0].kind = xc.hc.force_more[1].kind = 0;
     xid_call(&xc, &oc, 256, 4096, 33u, 60000);
     r = index_of(V90M_EV_RATES, 0);
@@ -659,7 +661,7 @@ static void nov8_hst_same(void)
         hstcall_cfg hc;
         our_cfg oc = xid_ours();
         if (!k) oc.mods &= ~V90M_OPT_HST_XID;
-        hstcall_defaults(&hc);
+        hstcall_defaults(&hc); hc.short_ab = 1;
         our_init(&O, &oc);
         line_init(53u);
         memset(&C, 0, sizeof C);

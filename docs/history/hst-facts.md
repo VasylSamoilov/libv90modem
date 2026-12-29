@@ -24,6 +24,9 @@ its bullet or table row:
 - `[OURS]`: our guess or decision, with its reason. A recording or a test
   settles it. When a recording settles one, the tag becomes `[OURS ->
   observed]` and the recording's hash is named (section `Recordings`).
+- `[IM]`: read by us in the firmware of a Courier I-Modem, its behaviour in
+  our words. First-hand, but of another product than the V.Everything of
+  `[FW]`; not yet seen on a call unless a `[REC]` stands beside it.
 - `[REC]`: observed in the Retrocet 2024 public recording (section
   `Recordings`, row REC: a Courier V.Everything calling a Courier I-Modem,
   connected at 16800 HST), measured by us from its audio
@@ -143,7 +146,7 @@ firmware's DSP (BF §3).
 - BinModem's end holding the forward channel listens for both speeds at once
   (two receivers, two HDLC decoders), so a speed change needs no coordination
   (BF §3). [BM]
-- A 300 bit/s call is chosen if either end sets the 300 flag in 0xC0; the
+- BinModem chooses a 300 bit/s call if either end sets its 300 flag (0x08) in 0xC0; the
   change waits until the confirming LA has been sent, then 250 ms (BF §3).
   [BM]
 - BinModem's pulse is a 35 % RRC over +-4 symbols and its preamble 60 symbols
@@ -193,7 +196,7 @@ firmware's DSP (BF §3).
   | 4 | 9600 | trellis coded as V.32bis |
   | 5 | 12000 | trellis coded as V.32bis |
   | 6 | 14400 | trellis coded as V.32bis |
-  | 7 | 16800 | 256-point set (V.32terbo's, published); not implemented |
+  | 7 | 16800 | trellis coded, HST's own 256 points (`16800` below) |
 
 - Mapper: the V.32bis signal sets, 8-state trellis encoder and differential
   encoding, looked up by the same tables and indices as the firmware's V.32
@@ -233,13 +236,43 @@ firmware's DSP (BF §3).
 - BinModem uses V.17's 25 % RRC pulse and a 10th-order Butterworth high-pass
   at 560 Hz on its forward transmitter output and in front of its forward
   receiver (BF §2). [BM]
-- Rates we offer: forward 4800, 7200, 9600, 12000, 14400; 16800 deferred
-  until a Courier recording shows its 256-point set; back 450 and 300 (SPEC
-  D2, the owner's). The public recording does not show it: through Opus
-  (some 14 dB SNR on the forward channel) the 12000, 14400 and 16800 sets
-  cannot be told apart, so 0.7.3 still does not offer 16800, though the
-  recorded Couriers offered it (rates 0xFC) and the caller asked for it
-  (0x37). [OURS]
+- `16800`: a square of 16 by 16 points, one signal space unit apart, at
+  +-0.5 to +-7.5 on both axes: mean power 42.5 (14400's is 41). Five uncoded
+  bits and the three of the trellis, with the encoder and the differential
+  encoding of the lower rates. It is not V.32terbo's set: another geometry,
+  other labels and no radial stretch. The labels Y0 Y1 Y2 Q3 .. Q7, in hex,
+  Y0 the most significant bit; y from 7.5 down, x from -7.5 up:
+
+        23 81 73 F3 2B 8D 6F EF 2E 9D 7F FF 27 91 63 E3
+        A3 01 C5 45 AB 0D CC 4C AE 1D C9 49 A7 11 C1 41
+        71 F1 3B 99 77 F7 2A 9C 7E FE 26 95 7B FB 25 93
+        C7 47 BB 19 C4 44 AA 1C C8 48 A6 15 D9 59 A5 13
+        3F 89 75 F5 3A 98 76 F6 22 94 7A FA 24 97 6B EB
+        BF 09 C6 46 BA 18 C0 40 A2 14 D8 58 A4 17 CD 4D
+        7D FD 3E 88 74 F4 32 90 72 F2 20 96 6A EA 2C 8F
+        CE 4E BE 08 C2 42 B2 10 D0 50 A0 16 DC 5C AC 0F
+        2F 8C 7C FC 36 80 70 F0 30 92 62 E2 28 9E 6E EE
+        AF 0C CA 4A B6 00 D2 52 B0 12 D4 54 A8 1E DD 5D
+        6D ED 37 84 78 F8 34 82 60 E0 38 9A 66 E6 29 9F
+        CB 4B B7 04 DA 5A B4 02 D6 56 B8 1A D5 55 A9 1F
+        33 85 79 F9 35 86 68 E8 3C 8A 64 E4 39 9B 67 E7
+        B3 05 DB 5B B5 06 DE 5E BC 0A D7 57 B9 1B D1 51
+        61 E1 31 87 69 E9 3D 8E 6C EC 2D 8B 65 E5 21 83
+        C3 43 B1 07 DF 5F BD 0E CF 4F AD 0B D3 53 A1 03
+
+  How it was read: the receiver of the I-Modem's firmware has, for each rate,
+  a table that takes a cell of the plane to the uncoded bits of the point in
+  it. Those of 7200 to 14400, read as points and labels, are V.32bis's sets
+  label for label; the same reading of 16800's gives this square, with 256
+  different labels and a quarter turn that changes Y0 Y1 Y2 only. The
+  transmitter's own table is not in the firmware image, and no recording
+  shows the set: the public one, through Opus (some 14 dB SNR on the forward
+  channel), cannot tell 12000, 14400 and 16800 apart. [IM]
+- Rates we offer: forward 4800 to 14400, and 16800 with
+  v90m_set_hst_16800; back 450 and 300. The recorded Couriers offered all
+  six (rates 0xFC), and the caller asked for 16800 (0x37). It waits for a call
+  that shows the points right: a simulated far end with some labels exchanged
+  was asked down to 14400, up again 11 s later, and then ended the call. [OURS]
 - Our receiver, built on `qamrx` (2400 baud, carrier 3/4): guard high-pass
   and carrier detect in 600 to 3000 Hz; AB detection on both band-edge tones
   (600 and 3000 Hz) for 40 ms, or (0.7.3) for 16 ms and then ended, as a
@@ -250,19 +283,29 @@ firmware's DSP (BF §3).
 
 ## Training
 
-- Our training on the XID path (0.8.0, `hst_ftx_train_courier`): AB 72
-  from A, CD 8 from C, the 4 symbols A C C B, TRN 189, then data at 9600;
-  the GPC scrambler not reset, each AB, CD and A C C B symbol's Table 4
-  dibit shifted into it as line bits, so TRN descrambles to ones with them
-  as its history. [OURS -> REC] (the recording report's "Forward
-  channel"). Open: the report numbers the recorded A C C B 107-110 from
-  the start of AB, where AB 72 and CD 8 put them at 80-83; we send them at
-  80-83. The 0.7 path's training is unchanged.
+- The I-Modem's training, the same in every case (the opening, a retrain, a
+  reversal, 0x2R): AB 72 symbols from A; TRN, scrambled ones by Table 4, 200
+  symbols at 4800 to 9600 bit/s and 3096 at 12000 to 16800; scrambled ones at
+  the data rate, 16 symbols up to 9600 and 24 above; data. The scrambler
+  starts TRN from a fixed state (GPC, 0x04677C with the newest bit in bit 0).
+  A training that begins while the forward transmitter is already sending has
+  75 ms (180 symbols) of silence before AB. [IM]
+- This agrees with the recordings below. TRN's first 12 symbols from that
+  state are C D C D C D C D A C C B, so the recorded "CD 8" and "A C C B" are
+  TRN's beginning and the recorded 189 symbols its remaining 188; 23 bits
+  fill the scrambler, so TRN also reads as one that carries on from them. The
+  V.Everything's trainings: some 0.1 s at 9600, 1.3 s at 12000 (`Rate
+  changes`). The [FW] 180, 72, 200 or 3096 are the silence, AB and TRN.
+  [IM, REC]
+- Ours, every training of a call (`hst_ftx_train_courier`): AB 72, TRN 200 or
+  3096 by the rate from that state, then the `HST_ONES_N` ones the pump
+  already sent, 48 symbols, which cover the 16 or 24; then data. Without the
+  75 ms of silence. The 0.7 training (180 + 72 + 3096 or 200, below) is sent
+  by tests only. [OURS]
 
 - The Courier's forward start-up is 180 symbols, then 72, then either 200
-  or 3096 (written 180 + 72 + 200 or 3096). The contents of the segments and the rule that picks the 200 or the 3096 form
-  are not known (BF §2; BF "Open questions" 1). Not seen in REC (below).
-  [FW]
+  or 3096 (written 180 + 72 + 200 or 3096). What the segments hold and which length goes when: above. (BF §2; BF "Open
+  questions" 1) [FW]
 - There is no in-band rate signal: the rates are agreed in the LR's 0xC0
   before the forward retrain, unlike V.32's R sequences (BF §2). [BM]
 - In the firmware, a change of rate alters the bits sent per symbol with no
@@ -274,9 +317,8 @@ firmware's DSP (BF §3).
 - The recorded answerer's first training (the only one in the recording):
   AB 72 symbols (30 ms), CD 8, then 4 symbols A C C B, then TRN, about 189
   symbols (193 from the end of CD), then data: about 113 ms in all. HST.bis's
-  AB 72 and CD 8 (P3) with a short TRN; the [FW] 180 + 72 + 200 or 3096 was
-  not seen. The 4 symbols descramble to `01 10 01 01`; unexplained, perhaps a
-  marker. [REC]
+  AB 72 and CD 8 (P3) with a short TRN. The 4 symbols descramble to `01 10 01
+  01`: TRN's beginning (above). [REC]
 - Its TRN: scrambled ones under GPC, the dibits mapped by V.32's Table 4 (00
   A, 01 B, 11 C, 10 D, the first bit the left digit) on all four points from
   its first symbol; the scrambler is not reset at TRN but carries on from the
@@ -287,11 +329,9 @@ firmware's DSP (BF §3).
   scrambler's start (`test_hstcall` `fwd_to_ours`, codes 4 to 6;
   `test_answer_hst` `courier`). `sim/hstcall`'s `courier_train` sends it
   (`hc_ftx_courier`). [OURS]
-- We send, provisionally, V.32's segment generators with the firmware's
-  lengths (spec "Forward training"). 0.7.3 keeps them: a Courier receiver's
-  tolerance of our 1.4 s long training is unknown, the golden files and
-  BinModem's interop rest on it; matching the recorded training (AB 72, CD
-  8, a short TRN, the scrambler carried on) is for 0.8.0. [OURS]
+- The training 0.7 sent, V.32's segment generators with the firmware's
+  lengths (spec "Forward training"), now in tests only (`hst_ftx_train`):
+  [OURS]
 
   | segment | symbols | contents |
   |---|---|---|
@@ -302,8 +342,8 @@ firmware's DSP (BF §3).
 
 - Totals: long 3348 symbols (1.395 s), short 452 symbols (188.3 ms), at 2400
   baud (180 + 72 + 3096; 180 + 72 + 200). [OURS]
-- Long for the first training of each direction (the far receiver has nothing
-  stored), short for later ones in the same direction (the post-agreement
+- 0.7 sent the long one for the first training of each direction (the far receiver has nothing
+  stored), the short one for later ones in the same direction (the post-agreement
   retrain, 0x2R, recovery, a reversal back). [OURS]
 - V.17's long train is 3344 symbols, a hint that the long form is equaliser
   training, not proof (spec "Forward training"). [OURS]
@@ -462,9 +502,19 @@ is the type. From the firmware's receive path 8FBB:1892 and frame builders at
   2F` at 42.971 s) and `9B`, `BB`, `FB 2B 2B 2B` (the `+++` before a
   hang-up, 6 calls): an LT of n octets is `N(S)<<4 | (8 + n), octets`. We
   took only n 1, so it sent 2F again and 30, the LT after it. [REC]
-- Ours from #66: n 1 to 7 by that rule, the frame's length 1 + n
-  (`v42/mnp.c` `usr_short`; `test_mnp_xid` `usr_short`). 4 to 7 are not
-  seen. [OURS]
+- The I-Modem has 1 to 3 octets by that rule, `x9`, `xA`, `xB`, and two
+  forms of one octet: `xC`, the LT with that number holds the last short data
+  again, and `xD`, the last short data twice. Short data is that of the last
+  LT, in any form, of fewer than 5 octets; what `xC` and `xD` bring does not
+  replace it. Their FCS is computed over that octet and then one octet FF
+  that is not sent (the patent's "phantom 0FFH"); `xE` and `xF` are ignored.
+  It sends the short forms on the back channel only, each closed with a flag,
+  and an LT sent again goes as `04`. [IM]
+- Ours: n 1 to 3, `xC` and `xD`, in both channels, since a V.Everything sent
+  the first three in both (`v42/mnp.c` `usr_short`, `v42/v42_hdlc.c`
+  `short_rep`; `test_mnp_xid` `usr_short`, `test_ec_hst` `short_lts`). `xC`
+  and `xD` are not in a recording yet. We send none of the short forms.
+  [OURS]
 - What `03` asks (bench, 2026-12-05, six calls on 183e45e, 5a751bb and
   e388491, both directions; each of our LTs lined up with its LAs): it comes
   straight after an LA with the same N(R) and N(k), and its N(R) is the
@@ -557,7 +607,8 @@ is the type. From the firmware's receive path 8FBB:1892 and frame builders at
   initiated disconnect" (PS §2.1, [S6]). [PUB]
 - We send reason 4 when retries run out ("remote modem retry timeout"; spec
   "Status, end reasons"). [OURS]
-- USR frame types we do not implement: NAK (a double ACK: the last good LT,
+- USR frame types of the patent (we receive them as `03`, `08` and `x9` to `xD`,
+  above, and send none): NAK (a double ACK: the last good LT,
   later ones out of sequence), LTA (a data frame and an acknowledgement
   combined), and on the back channel only LT1, LT2, LT3 (fixed frames of 1, 2
   or 3 data octets; the low 4 bits of the sequence number in the upper nibble
@@ -580,10 +631,10 @@ is the type. From the firmware's receive path 8FBB:1892 and frame builders at
 On the XID path (`Call start`, [REC]) the 0xC0 parameter travels in the
 LAPM XID's user data subfield, not in an LR: inside a manufacturer-ID set
 (V.42 Table 11c) opened by PI 0xFF with PV "HST", which holds `C0 02 07
-FC` (flags 0x07: bit 0 HST, bits 1 and 2 unknown, bit 3 clear; rates
+FC` (flags 0x07: HST, rate changes during the call, 450 bit/s back; rates
 0xFC, 4800 to 16800) and `F1 01 06` (PI 0xF1, meaning unknown). Both XIDs
 carry the set. Our answer (0.8.0, the HST-XID spec's decisions 1 to 4,
-[OURS]): flags theirs & 0x0F (bits 1 and 2 echoed), rates theirs & ours
+[OURS]): flags theirs & 0x07 (bits 1 and 2 only if theirs has them), rates theirs & ours
 (0x7C), 0xF1 echoed, and no compression set in that response.
 
 The Courier's link request template, byte for byte, from firmware address
@@ -619,14 +670,22 @@ LI  LR  c1  p1: len 6 "1,0,0,0,0,255"  p2: 3  p3: k = 8  p4: N401 = 0x0040 = 64
 - The USR parameter is `C0 02 flags rates`. The firmware routine that
   assembles it is at 0x85A82 and the one that reads it at 0x85422 (BF §5).
   [FW]
-- flags: bit 0 (0x01) is HST; bit 3 (0x08) is the 300 bit/s back channel; any
-  other bits are unknown (BF §5). [FW]
+- flags: bit 0 (0x01) is HST. Bit 1 (0x02): rate changes during the call are
+  allowed (off with S15 bit value 2 or a fixed rate). Bit 2 (0x04): the back
+  channel at 450 bit/s; clear means 300 (off with S15 bit value 4). The
+  answering end sends bits 1 and 2 only if the caller's flags have them, and
+  both ends then hold to the answer. Bit 3 (0x08) is neither sent nor read.
+  An LR's 0xC0 and the XID's mean the same. [IM]
+- BinModem's author reports bit 3 (0x08) as the 300 bit/s back channel and
+  the other bits as unknown (BF §5) [FW]; the reading above replaces it. A
+  caller with 0x01 alone, as BinModem sends, so gets 300. We do not act on
+  bit 1 beyond answering it.
 - On the recorded path the parameter travels in a V.42 XID, not an LR: in
   the user data subfield (GI 0xFF, no length), a USR set with PI 0xFF =
   "HST", then PI 0xC0, length 2, flags 0x07 and rates 0xFC (codes 2 to 7,
   4800 to 16800), and PI 0xF1 = 0x06 (unknown). Both ends sent the same set
-  (the response's N401 aside). Flags 0x07: bit 0 HST, bits 1 and 2
-  unknown, bit 3 (back at 300) clear. Rates 0xFC: both Couriers offered
+  (the response's N401 aside). Flags 0x07: HST, rate changes during
+  the call, 450 bit/s back. Rates 0xFC: both Couriers offered
   16800. [REC]
 - rates: a bit mask, bit n set when rate code n (2400 x n bit/s) is acceptable,
   n = 2..7. Examples: 7200 to 14400 is 0x78; 9600 only is 0x10; all six rates
@@ -634,13 +693,13 @@ LI  LR  c1  p1: len 6 "1,0,0,0,0,255"  p2: 3  p3: k = 8  p4: N401 = 0x0040 = 64
 - The answering end's reply carries the intersection of the two rate masks
   (BF §5). [FW]
 - Merge details: HST is agreed only if both ends set bit 0; the agreed flags
-  are the AND plus the OR of the 300 bit/s bits (if either end wants 300 the
-  call gets 300); the agreed rates are the AND of both masks, then AND 0xFC;
+  are the AND plus the OR of bit 3, its 300 bit/s bit; the agreed rates are the AND of both masks, then AND 0xFC;
   the best rate is the highest bit set, 7 down to 2 (BF §5). [BM]
-- Our merge: rates = ours AND theirs AND 0x7C, so 16800 is never agreed (spec
-  "HST profile"); 0.7.3 still so (section `Forward channel`). [OURS]
-- Our offer: flags 0x01; rates = the codes n = 2..6 with 2400 x n <=
-  `max_down_bps` (0x7C at the default), because the mask governs our fast
+- Our merge: flags = ours AND theirs AND 0x07 [IM]; rates = ours AND theirs AND 0xFC (spec
+  "HST profile"). [OURS]
+- Our offer: flags 0x07; rates = the codes n = 2..7 with 2400 x n <=
+  `max_down_bps` (0x7C at the default, 0xFC with
+  v90m_set_hst_16800), because the mask governs our fast
   channel at connect; `max_up_bps` does not trim the mask and is enforced at
   reversal (SPEC D20). [OURS]
 - No 0xC0, or an empty agreed mask: plain MNP over the HST channels, the pump
@@ -802,10 +861,10 @@ As responder (we answer), from Annex A.7.1 (PS §3.1):
   Lb = 10 (mode 2) or 8 (mode 3), Lf, Llt and Lla from `MNP frames`, and Trt
   the round trip including remote processing and queuing. [PUB]
 - Table A.9, N401 = 64: 6 s at 1200 bit/s and 4 s at 2400 bit/s; N401 = 256:
-  16 s at 1200 and 19 s at 2400 (A.7.5.1). [PUB]
-- The 256 column does not follow the formula (18.1 s plus Trt at 1200, more
-  than the table's 16; 9.1 s plus Trt at 2400, less than 19). We use the
-  formula and treat N401 = 256 as optional. [OURS]
+  16 s at 1200 and 9 s at 2400 (A.7.5.1; the PDF's text layer has 19, the
+  page 9). [PUB]
+- All four follow the formula with mode 3, k = 8 and Trt = 2 s. We treat
+  N401 = 256 as optional. [OURS]
 - `MNP_TRT_MS` = 1000. Annex A leaves Trt to the implementer. With k = 8, mode
   2 and N401 = 64 the formula's first term is 5.32 s at 1200 and 2.66 s at
   2400, so Table A.9's 6 s and 4 s imply a Trt of about 0.7 to 1.3 s; 1000
@@ -1158,9 +1217,20 @@ As responder (we answer), from Annex A.7.1 (PS §3.1):
   endpoint takes it, and the switch, LNA or not, carries it out
   (`modem/hst_pump.h` `rate_back`; `test/fixtures/replay-courier-ans.sh`).
   [OURS]
-- 0x2R as holder: the short training at R (spec "Rate changes"). [OURS]
+- 0x2R as holder: the training at R (spec "Rate changes"). [OURS]
+- The end that receives the forward channel and has lost it can ask for a
+  training without a frame: 100 ms of a plain tone on the back channel, half
+  the symbol rate from its carrier (75 Hz at 450 bit/s, 50 Hz at 300), then 17
+  symbols of scrambled ones, then data. The holder trains at the rate in
+  force, after 75 ms of silence. It does so as well when the back channel's
+  carrier is lost. [IM]
+- That tone is above the carrier (450 Hz, 400 Hz) by the sign of its phase
+  step in the program, not from a signal heard; as holder we take it below the
+  carrier too. Heard for 70 ms (60 ms at 300 bit/s) it is our training at the
+  rate in force, without the silence; we never send it, as our 0x2R asks the
+  same. [OURS]
 - Recovery: holding the forward channel, with the back channel showing the far
-  end alive but nothing acknowledged for 2 x T401, send the short training at
+  end alive but nothing acknowledged for 2 x T401, send the training at
   the current rate. [OURS]
 - Who asks: the forward channel's receiver. "Good" is our MSE under the next
   rate's threshold: the SNR for a bit error ratio of 1e-5 at that rate plus 3
@@ -1323,10 +1393,10 @@ Courier settles", verbatim, questions 1 to 11; 12 from the line A review), each 
    across LTs, compressed mode (ESC ECM) from about 5 s after the switch
    (ATI6 "Data Compression V42BIS 2048/32", 1083 chars, 461 octets).
    Calling us, with our response leaving it out, it compresses nothing.
-4. Rates 0x7C (no 16800): does it accept them, and does it then stop at
-   0x36?
-   Try: the default. Settled by: its DM and its LNs (`attn_rx`, the last
-   0x3R it asks).
+4. Rates 0xFC (with 16800): does it take our 16800 without frame errors, and
+   do we take its?
+   Try: V90M_OPT_HST_FWD_FULL, its forward channel and ours.
+   Settled by: the rates after its 0x37 or ours, and the frame errors there.
 5. Does it start its back channel on hearing our AB, or on a timer? How
    much does our gap (try 700-1200 ms) and our carrier-off delay after DM
    matter?
@@ -1367,13 +1437,10 @@ Courier settles", verbatim, questions 1 to 11; 12 from the line A review), each 
     response at 1200 (no set: the call stays LAPM) and whether it then
     asks for anything.
 12. After a line hit or a reversal, which training does it accept? (Added by
-    the line A review, not the spec's.) On an XID call every short training
-    of ours (a retrain, recovery, an 0x2R, taking the forward channel
-    back after a reversal) is the Courier's short form, AB 72, CD 8, A C C
-    B, TRN 189, the only one seen [OURS -> REC]; 0.7's (S1 180, S2 72, S3
-    200, the scrambler from zero) is never sent on this path.
-    Try: `v90m_retrain` in data; a long upload from it for a reversal;
-    then a test build that sends 0.7's short form. Settled by: data moving
+    the line A review, not the spec's.) Ours is AB 72 and TRN 200 or 3096 by
+    the rate in every case (`Training`).
+    Try: `v90m_retrain` in data; a long upload from it for a reversal, at
+    9600 and at 14400. Settled by: data moving
     again after each (`DATA_MOVING`, `rx_frames_bad`, `t401_expiries`),
     or the call lost.
 
@@ -1405,7 +1472,7 @@ Courier settles", verbatim, questions 1 to 11; 12 from the line A review), each 
 | the mode 2 FCS's initial value and octet order; how soon MNP callers send their LR (is T400 = 750 ms enough?) | 8 | | | yes |
 | when a Courier moves to the 300 back channel | 9 | (d) | `S15` bit 2 | |
 | low-band loss through the ATAs (a high-pass near 300 Hz hurts the back channel) | 10 | | the back receiver's SNR status on the HT802v2 and the VG202XM; recorded in `limits.md` | |
-| 16800's set and trellis; whether the 1986 HST shares the framing | 11 | `&N9`, or a 1986 unit if one turns up; out of scope for 0.7.0 | | |
+| 16800's set on the line (read in the firmware's receiver, never recorded); whether the 1986 HST shares the framing | 11 | `&N9`, or a 1986 unit if one turns up; out of scope for 0.7.0 | | |
 
 ## Recordings
 
@@ -1446,14 +1513,14 @@ and T400 (750 ms, held for an LR's start) stay as they are until R3.
 | forward training contents and long/short rule (Q3) | V.32 S, S-bar and TRN, 180, 72, 3096 or 200 | R1, R2. REC: the contents and the scrambler's carrying on; a first training of AB 72, CD 8, TRN ~189 (we receive it; our own sending is for 0.8.0); the long form not seen |
 | forward pulse and level | RRC beta = 1/12 from three points | R1 |
 | back pulse, preamble, start, tribit order (Q4) | 35 % RRC; 300 ms scrambled ones; tribit LSB first | R2; R1 after a reversal. REC: the tribit order; RRC 0.2 to 0.35; a caller's preamble of 110 to 120 ms |
-| 0xC0 bits other than 0 and 3; parameter 8; the layout a Courier sends (Q5) | ignored; both offered, every layout received | R1, R2 |
+| parameter 8; the layout a Courier sends (Q5) | ignored; both offered, every layout received | R1, R2 |
 | NAK, LTA, LT1-3, LTR, LTDR ids (Q6) | counted and dropped | FIG. 5; R2 |
 | rate change without retrain: marks, state continuity (Q7) | 0x3R with 15 ms marks, 0x2R retrain, recovery | R2 |
 | reversal gap and thresholds (Q7) | 20 ms, 200 ms; 64 octets and 2 s | R1, R2 |
 | mode 2 FCS initial value and octet order; T400 (Q8) | CRC-16/ARC, low octet first; 750 ms | R3 |
 | the 300 bit/s back-channel switch (Q9) | by LR flag, after the confirming LA plus 250 ms | R2 |
 | low-band loss through ATAs (Q10) | none assumed | R2 |
-| 16800 set; the 1986 HST (Q11) | not implemented; assumed the same | out of scope. REC: offered (0xFC) and asked for (0x37), the set not measurable through Opus |
+| 16800 set; the 1986 HST (Q11) | the set of `16800` (section `Forward channel`) [IM]; assumed the same | a call that reaches 16800. REC: offered (0xFC) and asked for (0x37), the set not measurable through Opus |
 | LN N(SA) on HST | a new code with the last N(SA) is a new attention (0.7.3) | REC (seen as the caller); R2 for our side's LNs to a Courier |
 | symbol rate at 9600 | 2400 baud (HST.bis's 3200 is a later modem) | R1 |
 | answer tone, 2100 or 2225 Hz | ANSam | R1, R2 |
@@ -1462,9 +1529,9 @@ and T400 (750 ms, held for an LR's start) stay as they are until R3.
 | MNP 5 over HST; HST without error control | not offered | follow-up |
 | V.42bis over MNP-HST, agreed in the XID | taken as the response agrees (calling, #66); answering, not offered | settled for a Courier answering, [REC] 2026-12-09 |
 | XID path: whether a Courier calling us puts the set in its XID, and with which settings (R2 question 1) | assumed as recorded | R2 |
-| XID path: 0xC0 flags bits 1 and 2, 0xF1 = 0x06; a response with flags 0x01 or another F1 (R2 question 2) | echoed | R2 |
+| XID path: 0xF1 = 0x06 (constant, not read by the I-Modem [IM]); another F1 (R2 question 2) | echoed | R2 |
 | XID path: compression over MNP-HST; a response with no V.42 bis set (R2 question 3) | no compression set offered | R2 |
-| XID path: rates 0x7C (no 16800) accepted (R2 question 4) | 0x7C | R2 |
+| XID path: rates 0xFC, 16800 taken (R2 question 4) | 0x7C, 0xFC with v90m_set_hst_16800 | R2 |
 | XID path: the caller's back channel on our AB or on a timer; our gap and our carrier off after the DM (R2 question 5) | 935 ms, off within 100 ms | R2 |
 | XID path: the caller's N401 on MNP-HST; the longest it takes (R2 question 6) | we send 64, take 256 | R2 |
 | XID path: our LA and LTs before its first LA; an LR on this path (R2 question 7) | sent at once, none expected | R2 |

@@ -246,6 +246,27 @@ int main(void)
     CHECK(a_chk.bits > 14400L); CHECK_EQ_I(a_chk.errs, 0); CHECK_EQ_I(c_chk.errs, 0);
     printf("  no V.8, AA: V.32bis data at %.2f s\n", (now - 16000) / 8000.0);
 
+    /* a caller that comes after the answer tone (V.32bis Annex A, Figure A-3):
+     * unscrambled ones for 3 s, then AC, which it answers; nobody there:
+     * the ones again after that, and the call goes on as without V.32 */
+    start(ALL, 0, 0, 0); c_wait = 8000L * 6;
+    CHECK_EQ_I(to_data(30000), 1);
+    CHECK_EQ_I(A.phase, ANS_V32); CHECK_EQ_I(A.modulation, ANS_MOD_V32BIS); CHECK_EQ_I(A.bitrate, 14400);
+    run(8000L * 2);
+    CHECK(a_chk.bits > 14400L); CHECK_EQ_I(a_chk.errs, 0); CHECK_EQ_I(c_chk.errs, 0);
+    printf("  no V.8, late AA: V.32bis data at %.2f s\n", (now - 16000) / 8000.0);
+    start(ALL, 0, 0, 0); mute = 1;
+    {
+        long t22 = 0, t32 = 0, t32_at = 0;
+        while (now < 8000L * 30 && A.phase != ANS_V21) {
+            run(8);
+            if (A.phase == ANS_V22) t22 += 8;
+            if (A.phase == ANS_V32) { if (!t32) t32_at = t22; t32 += 8; }
+        }
+        CHECK_EQ_I(A.phase, ANS_V21);
+        CHECK_NEAR(t32_at / 8.0, 3000, 50); CHECK_NEAR(t32 / 8.0, 900, 5); CHECK_NEAR(t22 / 8.0, 8000, 50);
+    }
+
     /* V.32bis not offered: V.8 picks V.22bis for this caller, AA is not listened for */
     start(ALL & ~V8_MOD_V32, 1, 0, 0);
     for (t = 0; t < 8000 && A.phase == ANS_V8; t += 10) run(80);

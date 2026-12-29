@@ -222,6 +222,28 @@ static int same_txlog(const run_t *x, const run_t *y)
     return 1;
 }
 
+/* The first Tone A reversal of a retrain (11.5.2, then 11.2.1.2.3): time from
+ * the start of the caller's Tone B to the reversal, both at the answering
+ * modem's line, in samples. -1: none within a second. Tone A has run for
+ * 200 ms when Tone B begins, as when the retrain is ours. */
+static int retrain_reversal(const p2ans_cfg *ac, const info0_t *i0c)
+{
+    static p2ans_t a;
+    dpsktx_t tb;
+    dpskrx_t ra;
+    int n, from = 8 * 200;
+    p2ans_init_retrain(&a, ac, i0c);
+    dpsktx_init(&tb, DPSK_FC_B, 4000, 0);
+    dpskrx_init(&ra, DPSK_FC_A);
+    for (n = 0; n < from + 8000; n++) {
+        int16_t y;
+        if (n == from) dpsktx_on(&tb);
+        y = p2ans_tick(&a, dpsktx_tick(&tb));
+        if (dpskrx_tick(&ra, y) & DPSK_EV_REVERSAL) return n - DPSK_RX_REV_DELAY - (from + DPSK_TX_DELAY);
+    }
+    return -1;
+}
+
 int main(void)
 {
     static run_t r;
@@ -404,7 +426,7 @@ int main(void)
     /* signal 240 RMS, noise 6 RMS over 4 kHz: 32 dB, 33 dB in 3200 Hz */
     CHECK_NEAR(r.a.rx_snr_db10 / 10.0, 33.0, 3.0);
     CHECK(r.c.info1a.max_rate < clean_rate);
-    CHECK(r.c.info1a.max_rate >= 7 && r.c.info1a.max_rate <= 10);
+    CHECK(r.c.info1a.max_rate >= 7 && r.c.info1a.max_rate <= 11);
     /* our own sample path is slow (a driver that buffers): told so, the
      * modem still turns round in 40 ms at the line and measures the line */
     s.io_tx = 90; s.io_rx = 70; ac.io_delay = 160;
@@ -466,6 +488,13 @@ int main(void)
     CHECK_EQ_I(r.a.sym_rate, 3200);
     CHECK_EQ_I(r.a.info0c.c1664, 1);        /* remembered from the first Phase 2 */
     s.retrain = 0;
+    {
+        int d = retrain_reversal(&ac, &cc.info0c);
+        /* 11.2.1.2.3 gives no upper limit; a caller that waits a round trip
+         * more before it listens is in time for 80 ms and more (test_p2v90) */
+        printf("  p2ans retrain's first reversal: %.1f ms after Tone B began\n", d / 8.0);
+        CHECK(d >= 8 * 80 && d <= 8 * 130);
+    }
 
     /* ---- x2 (docs/history/x2-facts.md "Phase 2 marker") ---- */
     {

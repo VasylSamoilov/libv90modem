@@ -16,6 +16,22 @@ rates: code 6, back 300, start 450
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
+rates: code 7, back 450, start 450
+  connected: HST 1, tx 9600 rx 450; now tx 16800 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0xFC back300 0
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
+rates: code 7, back 300, start 450
+  connected: HST 1, tx 9600 rx 450; now tx 16800 rx 300; retrains 1, reversals 0; MNP hst 1 rates 0xFC back300 1
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
 rates: code 6, back 300, start 300
   connected: HST 1, tx 9600 rx 300; now tx 14400 rx 300; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 1
   data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
@@ -24,5 +40,13 @@ rates: code 6, back 300, start 300
   the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
   RATES with the best agreed rate: pass
   the data both ways, intact: pass
-v90m_get_status against the getters: 1491 moments, 0 off
-test_answer_hst: 50 checks, 0 failures
+rates: 16800 offered, without v90m_set_hst_16800
+  connected: HST 1, tx 9600 rx 450; now tx 14400 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x7C back300 0
+  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
+  CONNECTED as HST at the opening rate: pass
+  in data at the best agreed rate and the back speed: pass
+  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
+  RATES with the best agreed rate: pass
+  the data both ways, intact: pass
+v90m_get_status against the getters: 2782 moments, 0 off
+test_answer_hst: 102 checks, 0 failures

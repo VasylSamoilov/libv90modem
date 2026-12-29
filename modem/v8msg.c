@@ -10,7 +10,7 @@
 
 static uint8_t cat(uint8_t tag, uint8_t opt) { return (uint8_t)(tag | ((opt & 7) << 5)); }
 
-int v8_encode(const v8_menu_t *m, uint8_t *oct, int max)
+static int encode(const v8_menu_t *m, uint8_t *oct, int max, int access_first)
 {
     int n = 0;
     unsigned md = m->modes;
@@ -23,10 +23,14 @@ int v8_encode(const v8_menu_t *m, uint8_t *oct, int max)
     if (m->n_mod_octets >= 3)
         oct[n++] = (uint8_t)(0x10 | ((md >> 8) & 7) | ((md >> 11) & 3) << 6);
     if (m->has_prot)   oct[n++] = cat(TAG_PROT, m->prot);
+    if (m->has_access && access_first) oct[n++] = cat(TAG_ACCESS, m->access);
     if (m->has_pcm)    oct[n++] = cat(TAG_PCM, m->pcm);
-    if (m->has_access) oct[n++] = cat(TAG_ACCESS, m->access);
+    if (m->has_access && !access_first) oct[n++] = cat(TAG_ACCESS, m->access);
     return n;
 }
+
+int v8_encode(const v8_menu_t *m, uint8_t *oct, int max) { return encode(m, oct, max, 0); }
+int v8_encode_cm(const v8_menu_t *m, uint8_t *oct, int max) { return encode(m, oct, max, 1); }
 
 int v8_decode(const uint8_t *oct, int n, v8_menu_t *m)
 {
@@ -81,8 +85,17 @@ int v8_frame(uint8_t sync, const uint8_t *oct, int n, uint8_t *bits, int max)
     return k;
 }
 
+int v8_pcm_side(int ours, int far, int calling)
+{
+    int analog = (ours & V8_PCM_ANALOG) && (far & V8_PCM_DIGITAL);
+    int digital = (ours & V8_PCM_DIGITAL) && (far & V8_PCM_ANALOG);
+    if (analog && digital) return calling ? V8_PCM_ANALOG : V8_PCM_DIGITAL;
+    return analog ? V8_PCM_ANALOG : digital ? V8_PCM_DIGITAL : 0;
+}
+
 void v8_build_jm(const v8_menu_t *cm, const v8_menu_t *local, v8_menu_t *jm)
 {
+    int side;
     jm->call_function = local->call_function;
     jm->n_mod_octets = cm->n_mod_octets;
     jm->modes = 0;
@@ -92,11 +105,11 @@ void v8_build_jm(const v8_menu_t *cm, const v8_menu_t *local, v8_menu_t *jm)
     if (cm->call_function != local->call_function) return;   /* 8.2.3: zeros */
 
     jm->modes = (uint16_t)(cm->modes & local->modes);
-    /* A digital answerer pairs with an analogue caller (V.90 9.1.1); PCM also
-     * needs V.34 common (V.8 6.3) since V.90 start-up/upstream is V.34. */
-    if (cm->has_pcm && (cm->pcm & V8_PCM_ANALOG) && (local->pcm & V8_PCM_DIGITAL)
-        && (jm->modes & V8_MOD_V34) && cm->n_mod_octets >= 1) {
-        jm->has_pcm = 1; jm->pcm = V8_PCM_DIGITAL;
+    /* PCM needs V.34 common (V.8 6.3) since V.90's start-up and upstream are
+     * V.34's */
+    side = cm->has_pcm ? v8_pcm_side(local->pcm, cm->pcm, 0) : 0;
+    if (side && (jm->modes & V8_MOD_V34) && cm->n_mod_octets >= 1) {
+        jm->has_pcm = 1; jm->pcm = (uint8_t)side;
     } else if (local->pcm & V8_PCM_NO_V34_DATA) {
         jm->modes &= (uint16_t)~V8_MOD_V34;
     }
@@ -123,8 +136,8 @@ int v8_selected(const v8_menu_t *jm)
     return lowest_mode(jm);
 }
 
-int v8_selected_caller(const v8_menu_t *jm)
+int v8_selected_caller(const v8_menu_t *jm, int ours)
 {
-    if (jm->has_pcm && (jm->pcm & V8_PCM_DIGITAL)) return V8_SEL_V90;
+    if (jm->has_pcm && v8_pcm_side(ours, jm->pcm, 1)) return V8_SEL_V90;
     return lowest_mode(jm);
 }

@@ -1,81 +1,107 @@
 V.90: case, ms back, down/up before, after (the modulation if it changed), retrains (ours, of them ours, the
   answerer's), renegotiations; 5 s: bits down, fail, bits up, fail
-  the answerer retrains           6859  52000/31200  49333/31200      1 0 1 0    246642    0    156010    0
-  we retrain                      6840  49333/31200  49333/31200      1 1 1 0    246642    0    156010    0
-  noise +15 dB                    1996  46666/31200  37333/31200      0 0 0 2    186648    0    156010    0  then 6017 ms 52000, fail 0
-    the receiver's watch: the renegotiation rx_errors, the renegotiation up ours
-  level -10 dB                    7100  48000/31200  40000/31200      1 1 1 0    200010    0    156010    0
-  a 6 dB pad put in               7139  50666/31200  45333/31200      1 1 1 0    226644    0    156010    0
-  we renegotiate, ceiling 40000    969  52000/31200  40000/31200      0 0 0 2    200010    0    156010    0  then 969 ms 52000, fail 0
-  the answerer renegotiates        404  50666/31200  50666/31200      0 0 0 1    253308    0    156010    0
-  receiver wiped                  7389  50666/31200  50666/28800      1 1 1 0    253308    0    144010    0
-  noise burst 300 ms              7099  48000/31200  49333/31200      1 1 1 0    246642    0    156010    0
-  the answerer's own retrain      6859  49333/31200  48000/31200      1 0 1 0    239976    0    156010    0
-  answerer retrains with INFO0d   7362  52000/31200  48000/31200      1 0 1 0    239976    0    156010    0
+  the answerer retrains           6887  48000/33600  49333/33600      1 0 1 0    246642    0    168011    0
+  we retrain                      6900  48000/33600  50666/33600      1 1 1 0    253308    0    168011    0
+  noise +15 dB                    7189  49333/33600  37333/33600      1 1 1 1    186648    0    168011    0  then 6069 ms 46666, fail 0
+    the receiver's watch: the retrain rx_errors, the renegotiation up ours
+  level -10 dB                    7160  48000/33600  41333/33600      1 1 1 0    206646    0    168011    0
+  a 6 dB pad put in               7169  48000/33600  41333/33600      1 1 1 0    206646    0    168011    0
+  we renegotiate, ceiling 40000    974  48000/33600  40000/33600      0 0 0 2    200010    0    168011    0  then 975 ms 48000, fail 0
+  the answerer renegotiates        407  49333/33600  49333/33600      0 0 0 1    246642    0    168011    0
+  receiver wiped                  7159  49333/33600  46666/33600      1 1 1 0    233310    0    168011    0
+  noise burst 300 ms              7149  49333/33600  49333/33600      1 1 1 0    246642    0    168011    0
+  the answerer's own retrain      6887  46666/33600  49333/33600      1 0 1 0    246642    0    168011    0
+  answerer retrains with INFO0d   7321  50666/33600  48000/33600      1 0 1 0    239976    0    167933    0
+  we renegotiate, 8 doubled       7906  48000/33600  40000/33600      1 1 1 0    199980    0    168011    0
+  V.90 connected, noise +30 dB for 6200 ms: data after 13421 ms, end 0, error 0, retrains 2
+  V.90 connected, noise +36 dB for 5000 ms: data after 12711 ms, end 0, error 0, retrains 2
 V.92: case, ms back, down/up before, after (the modulation if it changed), retrains (ours, of them ours, the
   answerer's), renegotiations; 5 s: bits down, fail, bits up, fail
-  the answerer retrains          10226  50666/36000  48000/33333      1 0 1 0    240012    0    166650    0
-  we retrain                      9479  52000/32000  52000/34666      1 1 1 0    260013    0    173316    0
-  noise +15 dB                    8252  49333/34666  36000/36000      1 1 1 1    179982    0    179982    0  then 9079 ms 46666, fail 0
+  the answerer retrains           8010  49333/36000  49333/36000      1 0 1 0    246679    0    179982    0
+  we retrain                      9531  52000/36000  50666/34666      1 1 1 0    253308    0    173316    0
+  noise +15 dB                   10572  50666/36000  37333/34666      1 1 1 1    186676    0    173316    0  then 9835 ms 48000, fail 0
     the receiver's watch: the retrain rx_errors, the renegotiation up ours
-  level -10 dB                    8990  48000/34666  40000/34666      1 1 1 0    199980    0    173316    0
-  a 6 dB pad put in               8999  50666/36000  45333/34666      1 1 1 0    226678    0    173316    0
-  we renegotiate, ceiling 40000   2536  50666/34666  40000/36000      0 0 0 2    200010    0    179982    0  then 4489 ms 49333, fail 0
-  the answerer renegotiates       3346  52000/34666  52000/36000      0 0 0 1    259974    0    179982    0
-  receiver wiped                  9750  48000/34666  48000/34666      1 1 1 0    240012    0    173316    0
-  noise burst 300 ms              8986  49333/34666  48000/34666      1 1 1 0    240012    0    173316    0
-  the answerer's own retrain      8724  49333/34666  52000/34666      1 0 1 0    260013    0    173316    0
-  answerer retrains with INFO0d  10003  52000/34666  52000/34666      1 0 1 0    260013    0    173316    0
-V.90: the answerer renegotiates, counter words: back 404 ms, words before 6327, after 6365, lost 0
-  upstream: words before 3899, after 3975, lost 6, again 0; breaks down 0, up 1 (73 bits missing)
-V.92: the answerer renegotiates, counter words: back 3346 ms, words before 6479, after 6517, lost 0
-  upstream: words before 4332, after 4537, lost 36, again 0; breaks down 0, up 1 (572 bits missing)
-  V.92: 11 data frames of 52 bits lost, the bound 12 (dly 116)
+  level -10 dB                   10560  49333/34666  41333/32000      1 1 1 0    206677    0    159984    0
+  a 6 dB pad put in               9059  49333/36000  46666/34666      1 1 1 0    233345    0    173316    0
+  we renegotiate, ceiling 40000   4786  50666/34666  40000/32000      0 0 0 2    200010    0    160032    0  then 3287 ms 52000, fail 0
+  the answerer renegotiates       3341  52000/34666  52000/34666      0 0 0 1    259974    0    173316    0
+  receiver wiped                  9800  49333/36000  50666/34666      1 1 1 0    253308    0    173316    0
+  noise burst 300 ms              9038  52000/36000  52000/34666      1 1 1 0    260013    0    173316    0
+  the answerer's own retrain      9608  50666/34666  52000/34666      1 0 1 0    259974    0    173316    0
+  answerer retrains with INFO0d  10703  52000/34666  50666/33333      1 0 1 0    253346    0    166650    0
+  we renegotiate, 8 doubled       9848  52000/36000  40000/34666      1 1 1 0    199980    0    173316    0
+  V.92 connected, noise +30 dB for 6200 ms: data after 16423 ms, end 0, error 0, retrains 2
+  V.92 connected, noise +36 dB for 5000 ms: data after 13386 ms, end 0, error 0, retrains 2
+V.90: the answerer renegotiates, counter words: back 407 ms, words before 6493, after 6533, lost 0
+  upstream: words before 4199, after 4292, lost 0, again 0; breaks down 0, up 0 (0 bits missing)
+V.92: the answerer renegotiates, counter words: back 5299 ms, words before 6649, after 6689, lost 0
+  upstream: words before 4498, after 4544, lost 38, again 0; breaks down 0, up 1 (594 bits missing)
+  V.92: 11 data frames of 54 bits lost, the bound 12 (dly 116)
 V.90: limits
-  retrain 1: 6840 ms, down 49333
-  retrain 2: 6839 ms, down 48000
-  retrain 3: 6839 ms, down 50666
-  lost past the limit: end 8 after 882 ms, answerer cleared 1, retrains 3
+  retrain 1: 6900 ms, down 48000
+  retrain 2: 6899 ms, down 48000
+  retrain 3: 6889 ms, down 48000
+  lost past the limit: end 8 after 1268 ms, answerer cleared 1, retrains 3
   never answered: phase 4, end 8 after 8070 ms, retrains 1
 V.92: limits
-  retrain 1: 9480 ms, down 48000
-  retrain 2: 10232 ms, down 50666
-  retrain 3: 8807 ms, down 52000
-  lost past the limit: end 8 after 867 ms, answerer cleared 1, retrains 3
+  retrain 1: 9309 ms, down 48000
+  retrain 2: 10284 ms, down 49333
+  retrain 3: 9528 ms, down 50666
+  lost past the limit: end 8 after 862 ms, answerer cleared 1, retrains 3
   never answered: phase 4, end 8 after 8070 ms, retrains 1
 V.90: the start-up
-  V.90 Phase 2, the reversal before L1      60 ms lost  975 ms into Phase 2: data at 13748 ms, end 0, 50666/31200, retrains 0 (ours 0)
-  V.90 Phase 2, INFO1d                      60 ms lost 1600 ms into Phase 2: data at 13259 ms, end 0, 52000/31200, retrains 0 (ours 0)
-  V.90 Sd                                 2000 ms lost  500 ms into Phase 3: data at 15034 ms, end 0, 50666/28800, retrains 1 (ours 1)
-  V.90 TRN1d                               100 ms lost 1600 ms into Phase 3: data at 15034 ms, end 0, 50666/28800, retrains 1 (ours 1)
-  V.90 the DIL                             100 ms lost 2800 ms into Phase 3: data at 15283 ms, end 0, 50666/31200, retrains 1 (ours 1)
-  V.90 B1d                                 100 ms lost 4800 ms into Phase 3: data at 26754 ms, end 0, 49333/31200, retrains 1 (ours 1)
-  V.90 Jd (no rate from it)                100 ms lost 2400 ms into Phase 3: data at 15284 ms, end 0, 49333/31200, retrains 1 (ours 1)
-  V.90 the DIL (no rate from it)           100 ms lost 3300 ms into Phase 3: data at 15994 ms, end 0, 50666/31200, retrains 1 (ours 1)
-  INFO1a lost once, round trip 0 ms: data after 15026 ms, retrains 1
-  INFO1a lost once, round trip 400 ms: data after 21621 ms, retrains 1
-  V.90 no rate fits (noise -42 dBm0): end 4 9061 ms after Phase 3 began (10901 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
-  V.90 no rate fits (noise -45 dBm0): end 4 11046 ms after Phase 3 began (12886 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
-  V.90 connected, no rate fits in a retrain: end 8 after 6775 ms, error 10, cleared down 1
-  V.90 connected, no rate fits in a renegotiation: end 5 after 1188 ms, error 10, cleared down 1
-  V.90 the answerer gone from Phase 3 on: end 4 11376 ms after Phase 3 began (13216 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
-  V.90 no Phase 3 heard: end 4 19059 ms after Phase 3 began (20899 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
-  V.90 a retrain of the answerer's in every Phase 3: end 4 14722 ms after Phase 3 began (16562 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
+  V.90 Phase 2, the reversal before L1      60 ms lost  975 ms into Phase 2: data at 13750 ms, end 0, 49333/33600, retrains 0 (ours 0)
+  V.90 Phase 2, INFO1d                      60 ms lost 1600 ms into Phase 2: data at 13262 ms, end 0, 48000/33600, retrains 0 (ours 0)
+  V.90 Sd                                 2000 ms lost  500 ms into Phase 3: data at 15077 ms, end 0, 49333/33600, retrains 1 (ours 1)
+  V.90 TRN1d                               100 ms lost 1600 ms into Phase 3: data at 15077 ms, end 0, 49333/33600, retrains 1 (ours 1)
+  V.90 the DIL                             100 ms lost 2800 ms into Phase 3: data at 14637 ms, end 0, 50666/33600, retrains 1 (ours 1)
+  V.90 B1d                                 100 ms lost    0 ms into Phase 4: data at 26807 ms, end 0, 48000/33600, retrains 1 (ours 1)
+  V.90 Jd                                  100 ms lost 2400 ms into Phase 3: data at 9786 ms, end 0, 48000/33600, retrains 0 (ours 0)
+  V.90 the DIL (no rate from it)           100 ms lost 3300 ms into Phase 3: data at 15137 ms, end 0, 50666/33600, retrains 1 (ours 1)
+  INFO1a lost once, round trip 0 ms: data after 15074 ms, retrains 1
+  INFO1a lost once, round trip 400 ms: data after 21678 ms, retrains 1
+  V.90 no rate fits (noise -42 dBm0): end 4 9108 ms after Phase 3 began (10948 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
+  V.90 no rate fits (noise -45 dBm0): end 4 11096 ms after Phase 3 began (12936 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
+  V.90 connected, no rate fits in a retrain: end 8 after 19353 ms, error 10, retrains 3, cleared down 1
+  V.90 connected, no rate fits in a renegotiation: end 8 after 19973 ms, error 10, retrains 3, cleared down 1
+  V.90, no PCM rate fits in a retrain: V.34 21600/28800 after 18125 ms, retrains 3, bits 108007/144009, failures 0/0
+    a retrain at once: V.34 after 5597 ms
+    the line quiet again: V.90 or V.92 50666/33600 after 21874 ms, failures 0/0
+  V.90, no PCM rate fits in a renegotiation: V.34 21600/28800 after 18745 ms, retrains 3, bits 108007/144009, failures 0/0
+    a retrain at once: V.34 after 5598 ms
+  V.90, no PCM rate fits in a start-up: V.34 19200/28800 after 19592 ms, retrains 2, bits 96006/144009, failures 0/0
+    a retrain at once: V.34 after 5597 ms
+  V.90, noise, V.34 at 21600; quiet, no Sd in the return: V.34 26400/28800, tries of V.90 1, retrains 5, failures 0/0
+  V.90, noise for good, 1000 s in V.34 at 19200: 3 interruptions, end 0
+  V.34, noise +30 dB until 5 s into data: 21600 received at first, then 28800; 1 interruptions, retrains 0
+  V.34, noise +36 dB until 5 s into data: 16800 received at first, then 26400; 1 interruptions, retrains 0
+  V.34, noise +30 dB swinging by 6 dB: 21600 received at first, then 21600; 11 interruptions, retrains 0
+  V.90 the answerer gone from Phase 3 on: end 4 11371 ms after Phase 3 began (13211 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
+  V.90 no Phase 3 heard: end 4 19173 ms after Phase 3 began (21013 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
+  V.90 a retrain of the answerer's in every Phase 3: end 4 14942 ms after Phase 3 began (16782 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
 V.92: the start-up
-  V.92 Phase 2, the reversal before L1      60 ms lost 1050 ms into Phase 2: data at 17188 ms, end 0, 48000/34666, retrains 0 (ours 0)
-  V.92 Phase 2, INFO1d                      60 ms lost 1650 ms into Phase 2: data at 15248 ms, end 0, 48000/34666, retrains 0 (ours 0)
-  V.92 Sd                                  100 ms lost 1000 ms into Phase 3: data at 14932 ms, end 0, 50666/28800, retrains 1 (ours 1)
-  V.92 the DIL                             100 ms lost 2200 ms into Phase 3: data at 15092 ms, end 0, 49333/28800, retrains 1 (ours 1)
-  V.92 B1d                                 100 ms lost 5900 ms into Phase 3: data at 17895 ms, end 0, 48000/28800, retrains 1 (ours 1)
-  V.92 Jd (no rate from it)                100 ms lost 1300 ms into Phase 3: data at 15103 ms, end 0, 46666/28800, retrains 1 (ours 1)
-  V.92 the DIL (no rate from it)           100 ms lost 2500 ms into Phase 3: data at 15892 ms, end 0, 52000/28800, retrains 1 (ours 1)
-  INFO1a lost once, round trip 0 ms: data after 18594 ms, retrains 1
-  INFO1a lost once, round trip 400 ms: data after 24633 ms, retrains 1
-  V.92 no rate fits (noise -42 dBm0): end 4 8701 ms after Phase 3 began (10593 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
-  V.92 no rate fits (noise -45 dBm0): end 4 10836 ms after Phase 3 began (12728 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
-  V.92 connected, no rate fits in a retrain: end 8 after 7022 ms, error 10, cleared down 1
-  V.92 connected, no rate fits in a renegotiation: end 5 after 886 ms, error 10, cleared down 1
+  V.92 Phase 2, the reversal before L1      60 ms lost 1050 ms into Phase 2: data at 16550 ms, end 0, 49333/34666, retrains 0 (ours 0)
+  V.92 Phase 2, INFO1d                      60 ms lost 1650 ms into Phase 2: data at 16001 ms, end 0, 50666/34666, retrains 0 (ours 0)
+  V.92 Sd                                  100 ms lost 1000 ms into Phase 3: data at 14986 ms, end 0, 48000/28800, retrains 1 (ours 1)
+  V.92 the DIL                             100 ms lost 2200 ms into Phase 3: data at 14376 ms, end 0, 48000/28800, retrains 1 (ours 1)
+  V.92 B1d                                 100 ms lost   20 ms into Phase 4: data at 18751 ms, end 0, 46666/28800, retrains 1 (ours 1)
+  V.92 Jd (no rate from it)                100 ms lost 1300 ms into Phase 3: data at 15156 ms, end 0, 48000/28800, retrains 1 (ours 1)
+  V.92 the DIL (no rate from it)           100 ms lost 2500 ms into Phase 3: data at 14676 ms, end 0, 46666/28800, retrains 1 (ours 1)
+  INFO1a lost once, round trip 0 ms: data after 16619 ms, retrains 1
+  INFO1a lost once, round trip 400 ms: data after 24684 ms, retrains 1
+  V.92 no rate fits (noise -42 dBm0): end 4 8748 ms after Phase 3 began (10640 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 0
+  V.92 no rate fits (noise -45 dBm0): end 4 10887 ms after Phase 3 began (12779 ms after V.8), error 10 (Phase 2's 0), retrains 1; the answerer's end 3
+  V.92 connected, no rate fits in a retrain: end 8 after 18799 ms, error 10, retrains 3, cleared down 1
+  V.92 connected, no rate fits in a renegotiation: end 8 after 19439 ms, error 10, retrains 3, cleared down 1
+  V.92, no PCM rate fits in a retrain: V.34 19200/28800 after 17444 ms, retrains 3, bits 95962/144010, failures 0/0
+    a retrain at once: V.34 after 5765 ms
+    the line quiet again: V.90 or V.92 50666/28800 after 67147 ms, failures 0/0
+  V.92, no PCM rate fits in a renegotiation: V.34 19200/28800 after 18475 ms, retrains 3, bits 96007/144010, failures 0/0
+    a retrain at once: V.34 after 5714 ms
+  V.92, no PCM rate fits in a start-up: V.34 16800/28800 after 19480 ms, retrains 2, bits 83958/144000, failures 0/0
+    a retrain at once: V.34 after 5770 ms
+  V.92, noise, V.34 at 19200; quiet, no Sd in the return: V.34 24000/28800, tries of V.90 1, retrains 5, failures 0/0
   V.92 the answerer gone from Phase 3 on: end 4 10941 ms after Phase 3 began (12833 ms after V.8), error 1 (Phase 2's 2), retrains 1; the answerer's end 0
-  V.92 no Phase 3 heard: end 4 18865 ms after Phase 3 began (20757 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
-  V.92 a retrain of the answerer's in every Phase 3: end 4 14795 ms after Phase 3 began (16687 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
-orig_retrain: 522 checks, 0 failures
+  V.92 no Phase 3 heard: end 4 19009 ms after Phase 3 began (20901 ms after V.8), error 2 (Phase 2's 0), retrains 3; the answerer's end 0
+  V.92 a retrain of the answerer's in every Phase 3: end 4 14845 ms after Phase 3 began (16737 ms after V.8), error 16 (Phase 2's 0), retrains 3; the answerer's end 0
+orig_retrain: 702 checks, 0 failures

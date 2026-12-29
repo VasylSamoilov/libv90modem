@@ -95,8 +95,10 @@ typedef struct { int have, c0; uint8_t flags, rates; int f1; } v42lapm_hst_t;
 /* rate code 4 (9600, the opening rate): must be in the agreed mask */
 #define V42LAPM_HST_OPEN 0x10u
 /* originator: our set's 0xC0 flags and 0xF1, the recorded Courier caller's
- * (`C0 02 07 FC`, `F1 01 06`; hst-facts `Call start` [REC]); bits 1 and 2
- * and 0xF1's meaning are unknown, and echoed by a Courier answering */
+ * (`C0 02 07 FC`, `F1 01 06`; hst-facts `Call start` [REC]); bit 0
+ * HST, bit 1 rate changes during the call, bit 2 the back channel at 450
+ * bit/s, 300 when clear. Answering, those of them the caller has. 0xF1's
+ * meaning is unknown: it is returned as it came */
 #define V42LAPM_HST_CALL_FLAGS 0x07u
 #define V42LAPM_HST_CALL_F1    0x06
 
@@ -120,6 +122,8 @@ typedef struct {
     uint8_t vs, va, vr, vq;
     uint8_t vh;              /* one past the highest N(S) ever sent */
     uint8_t rr_polls;        /* valid incoming RR commands with P set, modulo 256 */
+    uint8_t again, again_to; /* go-backs in a run, and the N(S) up to which the last
+                                sent frames again (go_back in v42_lapm.c) */
     int data_seen;           /* an I frame was accepted or acknowledged */
     int slot_head;           /* slot of frame V(A) */
     v42lapm_slot_t win[V42_MAX_K];
@@ -233,15 +237,15 @@ int  v42lapm_get_break(v42lapm_t *l, int *opt, int *len10ms);
 void v42lapm_tick(v42lapm_t *l, unsigned ms);
 
 /* Answerer: our USR HST set may answer the caller's (the HST-XID spec,
- * decisions 1 to 4), with the rates offer_rates & 0x7C; 0 never (as after
+ * decisions 1 to 4), with the rates offer_rates & 0xFC; 0 never (as after
  * v42lapm_init). Ours goes when theirs has 0xC0 with flags bit 0 and the
- * rates in common hold V42LAPM_HST_OPEN: flags theirs & 0x0F, rates the
+ * rates in common hold V42LAPM_HST_OPEN: flags theirs & V42LAPM_HST_CALL_FLAGS, rates the
  * common ones, 0xF1 theirs (left out when they sent none); and then the
  * response has no compression set (V.42 bis or V.44), whatever was
  * offered: none is agreed. Otherwise the response is the one without.
  * Originator (0.9.0, #66): our XID commands from now on carry our set
  * when offer_rates holds V42LAPM_HST_OPEN: flags V42LAPM_HST_CALL_FLAGS,
- * rates offer_rates & 0x7C, 0xF1 V42LAPM_HST_CALL_F1 (the recorded
+ * rates offer_rates & 0xFC, 0xF1 V42LAPM_HST_CALL_F1 (the recorded
  * Courier caller's [REC]), last in the command, the compression sets as
  * without it (that caller offered V.42 bis beside its set). A response carrying
  * the set with flags bit 0 and the rates in common holding

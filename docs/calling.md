@@ -174,10 +174,29 @@ rule: no recording past error control up). Not yet run.
   `ORIG_ERR_TIMEOUT` when the 60 s ended it. Retrains of the start-up count
   among the three in a row: data mode begins with those left, and has all
   three again after a minute.
-- **No rate that fits** the line: in the start-up one retrain, then
-  `V90M_END_FAILED`; once connected, `V90M_END_RETRAIN_FAILED` in a retrain
-  and `V90M_END_LOST` in a renegotiation. `v90m_diag.error` is
-  `V90A_ERR_RATE` in all three; the answerer is told with a cleardown when
+- **No PCM rate that fits**, with V.34 among the modes: one more try in V.90, in
+  the start-up as after data, then a retrain whose INFO1a chooses V.34 (V.90
+  9.2.2.1.9); `V90M_EV_RATES` tells the new modulation. The choice holds for
+  that start-up only: every later retrain of either side (9.5) runs Phase 2 of
+  V.90 again, "regardless of the analogue modem's choice of operating mode"
+  (9.2.1.1.8, 9.2.2.1.9), and its INFO1a chooses anew. When to ask for such a
+  retrain the standard leaves open; ours is this. Once the SNR is 3 dB
+  over what V.34's training ended with, and has been for 5 s, a retrain goes
+  back to V.90: after 10 s of data at the earliest, then 20, 40, 80 and 160 s.
+  A receiver trained in noise may never show the better line: V.34 below 28800
+  in a call that has carried V.90 data goes back without that sign, after six
+  times those waits. Three returns in a row that bring no minute of V.90 data
+  are the last ones: on a line that stays as it is, simulated for an hour,
+  three interruptions of 11.8 s each (after 60, 191 and 443 s).
+  When V.90 fails there, V.34 comes next without another try; a digital modem
+  that sends no Sd in it is not asked for V.90 again in the call, and such a
+  retrain stays in V.34, to train on the better line.
+- **No rate that fits** the line and no V.34: in the start-up one retrain, then
+  `V90M_END_FAILED`. Once connected, in a retrain or a renegotiation: a
+  retrain each time, within the limit above, as the line may be bad for some
+  seconds only; then `V90M_END_RETRAIN_FAILED`, or `V90M_END_LOST` when it is
+  a renegotiation that finds it with no retrain left. `v90m_diag.error` is
+  `V90A_ERR_RATE` in all of them; the answerer is told with a cleardown when
   it is found in Phase 4 or a renegotiation.
 - **Cleardown** either way (`v90m_cleardown`; `V90M_END_CLEARDOWN_FAR`
   when the answerer clears down).
@@ -300,13 +319,16 @@ decides 11,540 samples (1.4425 s) after the onset:
   which a Courier answered 5 of 5, sent it there), then the 800-baud
   start-up with our frames C0-C4, the trainings, sequence 2 and data at
   the fastest common rate from 14400 to 28800 bit/s, the same both ways.
-  The answerer's six message records must be zero (what
-  a Courier sends): otherwise the call ends, `VFCC_ERR_RECORDS`.
+  The answerer's six message records are the coefficients of a precoder
+  for our signal, zero for none; unreadable, the call ends,
+  `VFCC_ERR_RECORDS`.
 - Our V.FC signals go under `tx_level` as the answerer's under its
   answer tone (`vfc/README.md`, "Level"): the 800 Hz 1 dB, the
   training and the data 7.1 dB.
 - No ID: the call goes on as without the flag from where it stopped:
-  V.8's CM (or Annex A's AA, or Bell) 1.44 s later than without it.
+  V.8 listens on beside the watch, and its CM goes out as early as without
+  the flag: ANSam with V.8 on offer ends the watch. Annex A's AA and Bell,
+  after a plain tone, come up to 1.44 s later.
   With V.FC alone, the caller probes plain 2100 Hz without phase
   reversals by sending 800 Hz at the same offset. ANSam or phase
   reversals without ID give `V90M_END_NO_COMMON`. A plain tone alone
@@ -340,8 +362,8 @@ the line then brings:
 
 - the answerer clears down first (V.90 9.7, V.92 9.11, V.34 11.7, V.32bis's
   rate signal with no rate): `V90M_END_CLEARDOWN_FAR`;
-- silence (V.90 and V.92: the downstream 12 dB under its level for 0.5 s;
-  V.21, V.22, V.22bis, Bell: no carrier for 0.4 s; V.32bis and V.34: their
+- silence (V.90 and V.92: the downstream 12 dB under its level for 0.5 s,
+  then a retrain of ours (V.90 9.5.2.1) that hears no Tone B for 8 s; V.21, V.22, V.22bis, Bell: no carrier for 0.4 s; V.32bis and V.34: their
   receivers' carrier loss): `V90M_END_LOST`;
 - a signal as loud as the modem's that is not one (dial tone, reorder, a
   recorded message, noise), in V.90, V.92 and V.34: the receiver loses

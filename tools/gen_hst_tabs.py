@@ -112,6 +112,12 @@ The trellis decoder (Task 23c):
                  that v32_vit_step finds a subset's nearest point by
                  rounding each coordinate (modem/hst_fwd.c).
 
+  hst_c16800, hst_dgrid_*
+                 HST's own 256 points at 16800 (docs/history/hst-facts.md,
+                 `16800`), from the points of two subsets and the quarter
+                 turn below; and each subset's square grid, which stands at
+                 45 degrees to the axes, as hst_vgrid_*.
+
 To add a table: write a function that returns (header lines, source
 lines) and append it to TABLES.
 
@@ -861,7 +867,72 @@ def tab_vgrid():
     return h, c
 
 
-TABLES = (tab_bstep, tab_bpulse, tab_bpf, tab_fpulse, tab_fmf_bm, tab_fmf, tab_guard, tab_vgrid)
+# The points of subsets Y0 Y1 Y2 = 000 and 010 at 16800, in half units, in the
+# order of Q3 .. Q7
+S16800 = {
+    0: "-5 -3  -13 13  -1 -7  15 -15  -9 -7  -13 -11  -5 -11  -9 -15 "
+       "-9 1  -13 5  3 -11  7 -15  -13 -3  -5 13  -1 -15  15 1 "
+       "-1 1  11 13  3 -3  15 9  3 5  7 9  7 1  11 5 "
+       "-5 5  -9 9  7 -7  11 -11  -1 9  3 13  11 -3  15 -7",
+    2: "-1 5  15 13  -5 1  -13 -15  -5 9  -9 13  -9 5  -13 9 "
+       "3 9  7 13  -9 -3  -13 -7  -1 13  15 5  -13 1  3 -15 "
+       "3 1  15 -11  -1 -3  11 -15  7 -3  11 -7  3 -7  7 -11 "
+       "7 5  11 9  -5 -7  -9 -11  11 1  15 -3  -1 -11  -5 -15",
+}
+# a quarter turn (x, y) -> (-y, x) of a subset's points is another's, label
+# by label
+TURN16800 = {0: 7, 7: 1, 1: 6, 2: 4, 4: 3, 3: 5}
+
+
+def set16800():
+    """HST's points at 16800 in label order, half units"""
+    sub = {}
+    for k, s in S16800.items():
+        v = [int(x) for x in s.split()]
+        sub[k] = list(zip(v[::2], v[1::2]))
+    for k, to in TURN16800.items():
+        sub[to] = [(-y, x) for x, y in sub[k]]
+    c = [p for k in range(8) for p in sub[k]]
+    odd = range(-15, 16, 2)
+    if sorted(c) != [(x, y) for x in odd for y in odd]:
+        die("16800: not a square of 16 by 16 points")
+    return c
+
+
+def tab_c16800():
+    c = set16800()
+    org, idx = [], []
+    for k in range(8):
+        pts = [((x + y) // 2, (y - x) // 2) for x, y in c[32 * k:32 * k + 32]]   # whole units, turned
+        u0, v0 = min(u for u, _ in pts), min(v for _, v in pts)
+        cell = [-1] * 64
+        for j, (u, v) in enumerate(pts):
+            if (u - u0) % 4 or (v - v0) % 4 or u - u0 > 28 or v - v0 > 28:
+                die("16800: subset %d is not on one grid of 8 by 8" % k)
+            cell[(u - u0) // 4 * 8 + (v - v0) // 4] = j
+        org.append((u0, v0))
+        idx.append(cell)
+    h = ["/* HST's 256 points at 16800 (hst-facts `16800`): a square of 16 by 16, one",
+         " * signal space unit apart, V32_PQ (64) a unit; index = the label, Y0 first */",
+         "extern const int16_t hst_c16800[256][2];",
+         "/* each subset Y0 Y1 Y2 of it (labels 32 k ..) lies on a square grid 4 apart in",
+         " * u = x + y, v = y - x, of 8 by 8 cells from hst_dgrid_org[k] (u, v);",
+         " * hst_dgrid_idx[k][column of u * 8 + row of v] is the point's place in the",
+         " * subset, -1 none */",
+         "extern const int8_t hst_dgrid_org[8][2];",
+         "extern const int8_t hst_dgrid_idx[8][64];"]
+    s = ["const int16_t hst_c16800[256][2] = {"]
+    s += ["    " + " ".join("{%4d,%4d}," % (32 * x, 32 * y) for x, y in c[i:i + 8]) for i in range(0, 256, 8)]
+    s += ["};", "const int8_t hst_dgrid_org[8][2] = {",
+          "    " + " ".join("{ %d, %d }," % o for o in org), "};",
+          "const int8_t hst_dgrid_idx[8][64] = {"]
+    for cell in idx:
+        r = rows(cell, 16, 2)
+        s += ["    {"] + ["  " + x for x in r] + ["    },"]
+    return h, s + ["};"]
+
+
+TABLES = (tab_bstep, tab_bpulse, tab_bpf, tab_fpulse, tab_fmf_bm, tab_fmf, tab_guard, tab_vgrid, tab_c16800)
 
 
 def main():

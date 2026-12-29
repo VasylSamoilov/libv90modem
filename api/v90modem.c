@@ -13,6 +13,7 @@
 #include "v90modem_fields.h"
 #include "v90modem_diag.h"
 #include "v90m_spec.h"
+#include "../modem/linecopy.h"
 #include "../modem/pcmenc.h"
 #include "../modem/v14.h"
 #include "../modem/qc.h"
@@ -94,6 +95,8 @@ struct v90m {
     /* what the last sample left, to report changes */
     uint8_t  was_connected, was_moving, was_ended;
     uint8_t  busy;              /* inside v90m_process_*: a callback may be running */
+    uint8_t  engine_orig;       /* u holds the calling side's engine (ENGINE_ORIG) */
+    uint8_t  swap;              /* V.8 chose the other side of V.90: swap_engine after this sample */
     uint8_t  dead;              /* v90m_destroy came from a callback: stop after this sample */
     uint8_t  reneg_pending;     /* data stopped, not in a retrain: counts when it moves again, becomes
                                    a retrain, or the call ends other than by a cleardown; 0 none,
@@ -138,10 +141,14 @@ struct v90m {
                                    note's seq moves on with each: their low 8 bits match) */
         dec_link_t link;        /* the host's last v90m_link_report */
     } dec;
-    union { answer_t a; orig_t o; } u;     /* by cfg.role */
+    linecopy_t copy;            /* received signal that came twice (modem/linecopy.h) */
+    union { answer_t a; orig_t o; } u;     /* by engine_orig */
 };
 
-#define ORIGINATING(m) ((m)->cfg.role == V90M_ROLE_ORIGINATE)
+/* who dialled; and which engine runs, u.o or u.a: the other one than at
+ * first once V.8 has given us the other side of V.90 (swap_engine) */
+#define CALLING(m) ((m)->cfg.role == V90M_ROLE_ORIGINATE)
+#define ENGINE_ORIG(m) ((m)->engine_orig)
 #define V90M_MOD_ALL  (V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_V92 \
                        | V90M_MOD_BELL103 | V90M_MOD_BELL212A | V90M_MOD_X2 | V90M_MOD_K56 | V90M_MOD_HST | V90M_MOD_V23 | V90M_MOD_V32TERBO \
                        | V90M_MOD_VFC)
@@ -220,7 +227,8 @@ static int check_cfg(const v90m_cfg *c)
     if ((c->modulations & V90M_MOD_V32TERBO) && !(c->modulations & V90M_MOD_V32BIS)) return V90M_ENOTSUP;
     /* no V.8 answering needs a start-up of a caller without V.8 to answer */
     if (c->role == V90M_ROLE_ANSWER && (c->options & V90M_OPT_NO_V8)
-        && !(c->modulations & (V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_BELL103 | V90M_MOD_V23 | V90M_MOD_HST)))
+        && !(c->modulations & (V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_BELL103 | V90M_MOD_V23 | V90M_MOD_HST
+                               | V90M_MOD_VFC)))
         return V90M_EINVAL;
     if (c->role == V90M_ROLE_ORIGINATE) {
         if (!(c->modulations & V90M_MOD_ORIG)) return V90M_ENOTSUP;
@@ -311,9 +319,131 @@ static uint8_t v23_opts_of(const v90m_cfg *cfg)
                      | (rev ? ANS_V23_OPT_REV : 0) | (c > 0 && c < 1200 ? ANS_V23_OPT_600 : 0));
 }
 
+/* the host's bits, by way of the modem: ones for bits read a second time from a copy of
+ * earlier signal, so that no frame ends in it */
+static int user_getbit(void *p) { v90m_t *m = p; return m->cfg.getbit(m->cfg.user); }
+static void user_putbit(void *p, int bit) { v90m_t *m = p; m->cfg.putbit(m->cfg.user, linecopy_bit(&m->copy, bit)); }
+
+/* a block of received samples for the search. Not in FSK, whose steady tones
+ * repeat, nor in HST, whose back channel is FSK */
+static V90M_NOINLINE void copy_search(v90m_t *m)
+{
+    int c = m->was_mod;
+    linecopy_search(&m->copy, c == V90M_CONN_V21 || c == V90M_CONN_V23 || c == V90M_CONN_BELL103
+                              || c == V90M_CONN_HST ? 0 : m->was_rx);
+}
+#define COPY_STEP(m, x) do { if ((m)->was_moving && linecopy_step(&(m)->copy, (uint8_t)(x))) copy_search(m); } while (0)
+#define COPY_LIN(x) ((unsigned)((x) ^ ((x) >> 8)))
+
 /* A host monitoring the carrier can leave the bit pump unconnected. */
 static int idle_bit(void *user) { (void)user; return 1; }
 static void discard_bit(void *user, int bit) { (void)user; (void)bit; }
+
+/* the calling side's engine for cfg, as setup joined it */
+static void engine_orig(v90m_t *m, const v90m_cfg *cfg)
+{
+    orig_cfg oc;
+    memset(&oc, 0, sizeof oc);
+    oc.level = cfg->tx_level;
+    oc.modes = modes_of(cfg->modulations);
+    oc.v23_opts = v23_opts_of(cfg);
+    /* HST's options, as answering (#66) */
+    if (cfg->options & V90M_OPT_HST_FWD_FULL) oc.hst_opts |= ORIG_HST_OPT_FWD_FULL;
+    if (cfg->options & V90M_OPT_HST_FULL_LEVEL) oc.hst_opts |= ORIG_HST_OPT_FULL_LEVEL;
+    if (cfg->options & V90M_OPT_HST_ADAPT) oc.hst_opts |= ORIG_HST_OPT_ADAPT;
+    oc.send_ci = cfg->send_ci != 0;
+    /* V.32bis: one rate both ways, the lower ceiling */
+    oc.max_bps = cfg->max_down_bps;
+    if (cfg->max_up_bps > 0 && (oc.max_bps <= 0 || cfg->max_up_bps < oc.max_bps)) oc.max_bps = cfg->max_up_bps;
+    /* V.34: max_down caps what we send, max_up what we receive (as answering);
+     * V.90 likewise: max_down the V.34 upstream, max_up the PCM downstream */
+    oc.max_tx_bps = cfg->max_down_bps; oc.max_rx_bps = cfg->max_up_bps;
+    oc.echo_delay = cfg->echo_delay;
+    /* V.34 sends codec values, as the answering side's does */
+    oc.law = cfg->alaw ? 2 : 1;
+    /* the options with a calling meaning (docs/api.md) */
+    if (cfg->modulations & V90M_OPT_X2_ALAW) oc.opts |= X2C_OPT_ALAW;
+    if (cfg->modulations & V90M_OPT_X2_UP31200) oc.opts |= X2C_OPT_UP31200;
+    if (cfg->modulations & V90M_OPT_K56_V1) oc.opts |= K56C_OPT_V1;
+    if (cfg->modulations & V90M_OPT_K56_ALAW) oc.opts |= K56C_OPT_ALAW;
+    if (cfg->modulations & V90M_OPT_K56_58_60) oc.opts |= K56C_OPT_58_60;
+    if (cfg->modulations & V90M_OPT_V34_NO_3429) oc.opts |= ORIG_OPT_V34_NO_3429;
+    if (cfg->modulations & V90M_MOD_V32TERBO) oc.opts |= ORIG_OPT_V32TERBO;
+    if (!(cfg->options & V90M_OPT_NO_ECHO_SEARCH)) oc.opts |= ORIG_OPT_ECHO_SEARCH;   /* (#69: on unless NO; ECHO_SEARCH redundant) */
+    if (cfg->options & V90M_OPT_V32_SLIP_REPAIR) oc.opts |= ORIG_OPT_V32_SLIP;
+    if (cfg->options & V90M_OPT_RETRAIN_CLEAN) oc.opts |= ORIG_OPT_RETRAIN_CLEAN;
+    if (cfg->modulations & V90M_MOD_VFC) oc.opts |= ORIG_OPT_VFC;
+    if (cfg->options & V90M_OPT_V90_SLIP_REPAIR) oc.opts |= ORIG_OPT_V90_SLIP;
+    if (cfg->options & V90M_OPT_CLICK_RENEG) oc.opts |= ORIG_OPT_CLICK_RENEG;
+    if (cfg->options & V90M_OPT_UP_SLIP_REPAIR) oc.opts |= ORIG_OPT_UP_SLIP;
+    oc.getbit = user_getbit;
+    oc.putbit = user_putbit;
+    oc.user = m;
+    oc.host_getbit = cfg->getbit; oc.host_putbit = cfg->putbit; oc.host_user = cfg->user;
+    oc.copy = &m->copy;
+    orig_init(&m->u.o, &oc);
+    m->engine_orig = 1;
+}
+
+/* the answering side's */
+static void engine_answer(v90m_t *m, const v90m_cfg *cfg)
+{
+    answer_cfg ac;
+    memset(&ac, 0, sizeof ac);
+    ac.level = (int16_t)cfg->tx_level;   /* (v90m_check_level) */
+    ac.modes = modes_of(cfg->modulations);
+    ac.v23_opts = v23_opts_of(cfg);
+    if ((cfg->options & V90M_OPT_V23_EARLY) && (cfg->modulations & V90M_MOD_V23)) ac.v23_opts |= ANS_V23_OPT_EARLY;
+    /* HST under a ceiling below its lowest rate (4800): not offered,
+     * the modem answers as without it (include/v90modem.h) */
+    if (cfg->max_down_bps > 0 && cfg->max_down_bps < 4800) ac.modes &= ~ANS_MODE_HST;
+    if (cfg->modulations & V90M_OPT_V34_TX_CAP) ac.modes |= ANS_MODE_V34_TX_CAP;
+    if (cfg->modulations & V90M_OPT_K56_V2_ONLY) ac.modes |= ANS_MODE_K56_V2_ONLY;
+    if (cfg->modulations & V90M_OPT_K56_V1) ac.modes |= ANS_MODE_K56_V1;
+    if (cfg->modulations & V90M_OPT_K56_REAL) ac.k56_opts |= ANS_K56_OPT_REAL;
+    if (cfg->modulations & V90M_OPT_K56_V1_NO_TRN1B) ac.k56_opts |= ANS_K56_OPT_V1_NO_TRN1B;
+    if (cfg->modulations & V90M_OPT_K56_ALAW) ac.k56_opts |= ANS_K56_OPT_ALAW;
+    if (cfg->modulations & V90M_OPT_K56_58_60) ac.k56_opts |= ANS_K56_OPT_58_60;
+    if (cfg->modulations & V90M_OPT_NO_QC) ac.modes |= ANS_MODE_NO_QC;
+    if (cfg->options & V90M_OPT_NO_V8) ac.v8_opts |= ANS_V8_OPT_NO_V8;
+    if (cfg->options & V90M_OPT_HST_FWD_FULL) ac.v8_opts |= ANS_OPT_HST_FWD_FULL;
+    if (cfg->options & V90M_OPT_HST_FULL_LEVEL) ac.v8_opts |= ANS_OPT_HST_FULL_LEVEL;
+    if (cfg->options & V90M_OPT_HST_ADAPT) ac.v8_opts |= ANS_OPT_HST_ADAPT;
+    if (!(cfg->options & V90M_OPT_NO_ECHO_SEARCH)) ac.v8_opts |= ANS_V8_OPT_V34_ECHO_SEARCH;   /* (as calling) */
+    if (cfg->options & V90M_OPT_V32_SLIP_REPAIR) ac.v8_opts |= ANS_V8_OPT_V32_SLIP;
+    if (cfg->options & V90M_OPT_RETRAIN_CLEAN) ac.v8_opts |= ANS_V8_OPT_RETRAIN_CLEAN;
+    if (cfg->options & V90M_OPT_V92_RATE_UP) ac.v8_opts |= ANS_V8_OPT_V92_RATE_UP;
+    if (cfg->options & V90M_OPT_UP_SLIP_REPAIR) ac.v8_opts |= ANS_V8_OPT_UP_SLIP;
+    if (cfg->options & V90M_OPT_NO_VFC_WEBTV_T1) ac.v8_opts |= ANS_V8_OPT_NO_VFC_WEBTV_T1;
+    if (cfg->options & V90M_OPT_V92_UP_LC) ac.v8_opts |= ANS_V8_OPT_V92_UP_LC;
+    if (cfg->modulations & V90M_MOD_V32TERBO) ac.v8_opts |= ANS_V8_OPT_V32TERBO;
+    if (cfg->modulations & V90M_MOD_VFC) ac.v8_opts |= ANS_V8_OPT_VFC;
+    if (cfg->modulations & V90M_OPT_X2_SERVER_RETRAIN) ac.modes |= ANS_MODE_X2_SERVER_RT;
+    if (cfg->modulations & V90M_OPT_X2_ALAW) ac.modes |= ANS_MODE_X2_ALAW;
+    if (cfg->modulations & V90M_OPT_V34_NO_3429) ac.modes |= ANS_MODE_V34_NO_3429;
+    /* HST through the V.42 XID: only with HST offered (after the
+     * max_down_bps drop above) */
+    if ((cfg->modulations & V90M_OPT_HST_XID) && (ac.modes & ANS_MODE_HST)) ac.modes |= ANS_MODE_HST_XID;
+    ac.getbit = user_getbit;
+    ac.putbit = user_putbit;
+    ac.user = m;
+    ac.host_getbit = cfg->getbit; ac.host_putbit = cfg->putbit; ac.host_user = cfg->user;
+    ac.copy = &m->copy;
+    ac.rx_linear = cfg->codec_linear_rx != 0;
+    ac.max_tx_code = cfg->max_tx_code;
+    ac.qc_level_db10 = (int16_t)cfg->qc_level_db10;
+    ac.k56_shift = (uint8_t)cfg->k56_shift;
+    answer_init(&m->u.a, &ac);
+    if (cfg->alaw) {
+        /* the Phase 2 defaults with the law changed */
+        p2d_cfg pc = m->u.a.p2cfg;
+        pc.alaw = 1;
+        answer_v90_cfg(&m->u.a, &pc);
+    }
+    answer_v90_line(&m->u.a, cfg->echo_delay, cfg->max_down_bps, cfg->max_up_bps);
+    answer_x2_up31200(&m->u.a, (cfg->modulations & V90M_OPT_X2_UP31200) != 0);
+    m->engine_orig = 0;
+}
 
 /* a checked cfg into m, whatever m held but owned */
 static void setup(v90m_t *m, const v90m_cfg *cfg_in)
@@ -333,99 +463,8 @@ static void setup(v90m_t *m, const v90m_cfg *cfg_in)
     m->last_snr = m->last_rtd = -1;
     { int i; for (i = 0; i < SNR_WAS; i++) m->snr_was[i] = -1; }
     sup_init(&m->sup);
-    if (ORIGINATING(m)) {
-        orig_cfg oc;
-        memset(&oc, 0, sizeof oc);
-        oc.level = cfg->tx_level;
-        oc.modes = modes_of(cfg->modulations);
-        oc.v23_opts = v23_opts_of(cfg);
-        /* HST's options, as answering (#66) */
-        if (cfg->options & V90M_OPT_HST_FWD_FULL) oc.hst_opts |= ORIG_HST_OPT_FWD_FULL;
-        if (cfg->options & V90M_OPT_HST_FULL_LEVEL) oc.hst_opts |= ORIG_HST_OPT_FULL_LEVEL;
-        if (cfg->options & V90M_OPT_HST_ADAPT) oc.hst_opts |= ORIG_HST_OPT_ADAPT;
-        oc.send_ci = cfg->send_ci != 0;
-        /* V.32bis: one rate both ways, the lower ceiling */
-        oc.max_bps = cfg->max_down_bps;
-        if (cfg->max_up_bps > 0 && (oc.max_bps <= 0 || cfg->max_up_bps < oc.max_bps)) oc.max_bps = cfg->max_up_bps;
-        /* V.34: max_down caps what we send, max_up what we receive (as answering);
-         * V.90 likewise: max_down the V.34 upstream, max_up the PCM downstream */
-        oc.max_tx_bps = cfg->max_down_bps; oc.max_rx_bps = cfg->max_up_bps;
-        oc.echo_delay = cfg->echo_delay;
-        /* V.34 sends codec values, as the answering side's does */
-        oc.law = cfg->alaw ? 2 : 1;
-        /* the options with a calling meaning (docs/api.md) */
-        if (cfg->modulations & V90M_OPT_X2_ALAW) oc.opts |= X2C_OPT_ALAW;
-        if (cfg->modulations & V90M_OPT_X2_UP31200) oc.opts |= X2C_OPT_UP31200;
-        if (cfg->modulations & V90M_OPT_K56_V1) oc.opts |= K56C_OPT_V1;
-        if (cfg->modulations & V90M_OPT_K56_ALAW) oc.opts |= K56C_OPT_ALAW;
-        if (cfg->modulations & V90M_OPT_K56_58_60) oc.opts |= K56C_OPT_58_60;
-        if (cfg->modulations & V90M_OPT_V34_NO_3429) oc.opts |= ORIG_OPT_V34_NO_3429;
-        if (cfg->modulations & V90M_MOD_V32TERBO) oc.opts |= ORIG_OPT_V32TERBO;
-        if (!(cfg->options & V90M_OPT_NO_ECHO_SEARCH)) oc.opts |= ORIG_OPT_ECHO_SEARCH;   /* (#69: on unless NO; ECHO_SEARCH redundant) */
-        if (cfg->options & V90M_OPT_V32_SLIP_REPAIR) oc.opts |= ORIG_OPT_V32_SLIP;
-        if (cfg->options & V90M_OPT_RETRAIN_CLEAN) oc.opts |= ORIG_OPT_RETRAIN_CLEAN;
-        if (cfg->modulations & V90M_MOD_VFC) oc.opts |= ORIG_OPT_VFC;
-        if (cfg->options & V90M_OPT_V90_SLIP_REPAIR) oc.opts |= ORIG_OPT_V90_SLIP;
-        if (cfg->options & V90M_OPT_CLICK_RENEG) oc.opts |= ORIG_OPT_CLICK_RENEG;
-        if (cfg->options & V90M_OPT_UP_SLIP_REPAIR) oc.opts |= ORIG_OPT_UP_SLIP;
-        oc.getbit = cfg->getbit;
-        oc.putbit = cfg->putbit;
-        oc.user = cfg->user;
-        orig_init(&m->u.o, &oc);
-    } else {
-        answer_cfg ac;
-        memset(&ac, 0, sizeof ac);
-        ac.level = (int16_t)cfg->tx_level;   /* (v90m_check_level) */
-        ac.modes = modes_of(cfg->modulations);
-        ac.v23_opts = v23_opts_of(cfg);
-        if ((cfg->options & V90M_OPT_V23_EARLY) && (cfg->modulations & V90M_MOD_V23)) ac.v23_opts |= ANS_V23_OPT_EARLY;
-        /* HST under a ceiling below its lowest rate (4800): not offered,
-         * the modem answers as without it (include/v90modem.h) */
-        if (cfg->max_down_bps > 0 && cfg->max_down_bps < 4800) ac.modes &= ~ANS_MODE_HST;
-        if (cfg->modulations & V90M_OPT_V34_TX_CAP) ac.modes |= ANS_MODE_V34_TX_CAP;
-        if (cfg->modulations & V90M_OPT_K56_V2_ONLY) ac.modes |= ANS_MODE_K56_V2_ONLY;
-        if (cfg->modulations & V90M_OPT_K56_V1) ac.modes |= ANS_MODE_K56_V1;
-        if (cfg->modulations & V90M_OPT_K56_REAL) ac.k56_opts |= ANS_K56_OPT_REAL;
-        if (cfg->modulations & V90M_OPT_K56_V1_NO_TRN1B) ac.k56_opts |= ANS_K56_OPT_V1_NO_TRN1B;
-        if (cfg->modulations & V90M_OPT_K56_ALAW) ac.k56_opts |= ANS_K56_OPT_ALAW;
-        if (cfg->modulations & V90M_OPT_K56_58_60) ac.k56_opts |= ANS_K56_OPT_58_60;
-        if (cfg->modulations & V90M_OPT_NO_QC) ac.modes |= ANS_MODE_NO_QC;
-        if (cfg->options & V90M_OPT_NO_V8) ac.v8_opts |= ANS_V8_OPT_NO_V8;
-        if (cfg->options & V90M_OPT_HST_FWD_FULL) ac.v8_opts |= ANS_OPT_HST_FWD_FULL;
-        if (cfg->options & V90M_OPT_HST_FULL_LEVEL) ac.v8_opts |= ANS_OPT_HST_FULL_LEVEL;
-        if (cfg->options & V90M_OPT_HST_ADAPT) ac.v8_opts |= ANS_OPT_HST_ADAPT;
-        if (!(cfg->options & V90M_OPT_NO_ECHO_SEARCH)) ac.v8_opts |= ANS_V8_OPT_V34_ECHO_SEARCH;   /* (as calling) */
-        if (cfg->options & V90M_OPT_V32_SLIP_REPAIR) ac.v8_opts |= ANS_V8_OPT_V32_SLIP;
-        if (cfg->options & V90M_OPT_RETRAIN_CLEAN) ac.v8_opts |= ANS_V8_OPT_RETRAIN_CLEAN;
-        if (cfg->options & V90M_OPT_V92_RATE_UP) ac.v8_opts |= ANS_V8_OPT_V92_RATE_UP;
-        if (cfg->options & V90M_OPT_UP_SLIP_REPAIR) ac.v8_opts |= ANS_V8_OPT_UP_SLIP;
-        if (cfg->options & V90M_OPT_NO_VFC_WEBTV_T1) ac.v8_opts |= ANS_V8_OPT_NO_VFC_WEBTV_T1;
-        if (cfg->options & V90M_OPT_V92_UP_LC) ac.v8_opts |= ANS_V8_OPT_V92_UP_LC;
-        if (cfg->modulations & V90M_MOD_V32TERBO) ac.v8_opts |= ANS_V8_OPT_V32TERBO;
-        if (cfg->modulations & V90M_MOD_VFC) ac.v8_opts |= ANS_V8_OPT_VFC;
-        if (cfg->modulations & V90M_OPT_X2_SERVER_RETRAIN) ac.modes |= ANS_MODE_X2_SERVER_RT;
-        if (cfg->modulations & V90M_OPT_X2_ALAW) ac.modes |= ANS_MODE_X2_ALAW;
-        if (cfg->modulations & V90M_OPT_V34_NO_3429) ac.modes |= ANS_MODE_V34_NO_3429;
-        /* HST through the V.42 XID: only with HST offered (after the
-         * max_down_bps drop above) */
-        if ((cfg->modulations & V90M_OPT_HST_XID) && (ac.modes & ANS_MODE_HST)) ac.modes |= ANS_MODE_HST_XID;
-        ac.getbit = cfg->getbit;
-        ac.putbit = cfg->putbit;
-        ac.user = cfg->user;
-        ac.rx_linear = cfg->codec_linear_rx != 0;
-        ac.max_tx_code = cfg->max_tx_code;
-        ac.qc_level_db10 = (int16_t)cfg->qc_level_db10;
-        ac.k56_shift = (uint8_t)cfg->k56_shift;
-        answer_init(&m->u.a, &ac);
-        if (cfg->alaw) {
-            /* the Phase 2 defaults with the law changed */
-            p2d_cfg pc = m->u.a.p2cfg;
-            pc.alaw = 1;
-            answer_v90_cfg(&m->u.a, &pc);
-        }
-        answer_v90_line(&m->u.a, cfg->echo_delay, cfg->max_down_bps, cfg->max_up_bps);
-        answer_x2_up31200(&m->u.a, (cfg->modulations & V90M_OPT_X2_UP31200) != 0);
-    }
+    if (CALLING(m)) engine_orig(m, cfg);
+    else engine_answer(m, cfg);
 }
 
 static void hst_drop_ec(v90m_t *m);
@@ -435,18 +474,24 @@ int v90m_set_legacy(v90m_t *m, v90m_conn mode)
 {
     unsigned mods;
     if (!m) return V90M_EINVAL;
-    if (m->busy || (ORIGINATING(m) ? (m->u.o.phase != ORIG_V8 || m->u.o.ev.now)
+    if (m->busy || (ENGINE_ORIG(m) ? (m->u.o.phase != ORIG_V8 || m->u.o.ev.now)
                                    : (m->u.a.phase != ANS_V8 || m->u.a.ev.now))) return V90M_ESTATE;
     mods = m->cfg.modulations & V90M_MOD_ALL;
     if (!((mode == V90M_CONN_V22 && mods == V90M_MOD_V22) ||
           (mode == V90M_CONN_V32 && mods == V90M_MOD_V32BIS) ||
-          (mode == V90M_CONN_BELL212A && !ORIGINATING(m) && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
+          (mode == V90M_CONN_BELL103 && mods == V90M_MOD_BELL103) ||
+          (mode == V90M_CONN_BELL212A && mods == (V90M_MOD_V22 | V90M_MOD_BELL212A))))
         return V90M_EINVAL;
-    if (ORIGINATING(m)) m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
+    if (ENGINE_ORIG(m)) {
+        m->u.o.cfg.opts = (m->u.o.cfg.opts & ~ORIG_OPT_V32_NR) | ORIG_OPT_LEGACY;
+        /* V.8 Table 4 has no item for Bell 212A */
+        if (mode == V90M_CONN_BELL212A) m->u.o.cfg.opts |= ORIG_OPT_NO_CM;
+    }
     else {
         m->u.a.cfg.v8_opts &= ~ANS_V8_OPT_V32_NR;
         m->u.a.cfg.v8_opts |= ANS_V8_OPT_LEGACY;
         if (mode == V90M_CONN_BELL212A) ans_start_v22(&m->u.a);
+        if (mode == V90M_CONN_BELL103) ans_start_bell103(&m->u.a);
     }
     return V90M_OK;
 }
@@ -458,14 +503,60 @@ int v90m_set_v32_uncoded(v90m_t *m)
            || (m->cfg.max_up_bps && m->cfg.max_up_bps < 9600)) return V90M_EINVAL;
     rc = v90m_set_legacy(m, V90M_CONN_V32);
     if (rc != V90M_OK) return rc;
-    if (ORIGINATING(m)) m->u.o.cfg.opts |= ORIG_OPT_V32_NR;
+    if (ENGINE_ORIG(m)) m->u.o.cfg.opts |= ORIG_OPT_V32_NR;
     else m->u.a.cfg.v8_opts |= ANS_V8_OPT_V32_NR;
     return V90M_OK;
 }
 
+int v90m_set_v90_sides(v90m_t *m, int sides)
+{
+    if (!m || sides < V90M_V90_ANALOG || sides > (V90M_V90_ANALOG | V90M_V90_DIGITAL)) return V90M_EINVAL;
+    if (!(m->cfg.modulations & V90M_MOD_V90)) return V90M_EINVAL;
+    if (m->busy) return V90M_ESTATE;
+    return (ENGINE_ORIG(m) ? orig_v90_sides(&m->u.o, sides) : answer_v90_sides(&m->u.a, sides)) == 0 ? V90M_OK : V90M_ESTATE;
+}
+
+int v90m_set_hst_16800(v90m_t *m, int on)
+{
+    if (!m || !(m->cfg.modulations & V90M_MOD_HST)) return V90M_EINVAL;
+    if (m->busy || (ENGINE_ORIG(m) ? m->u.o.ev.now : m->u.a.ev.now)) return V90M_ESTATE;
+    if (ENGINE_ORIG(m)) m->u.o.cfg.hst_opts = (uint8_t)((m->u.o.cfg.hst_opts & ~ORIG_HST_OPT_16800) | (on ? ORIG_HST_OPT_16800 : 0));
+    else m->u.a.cfg.v8_opts = (uint16_t)((m->u.a.cfg.v8_opts & ~ANS_OPT_HST_16800) | (on ? ANS_OPT_HST_16800 : 0));
+    return V90M_OK;
+}
+
+/* V.8 has made us the side of V.90 that the other engine has: that engine
+ * from the next sample, at the start of its Phase 2 (V.90 9.2). The call's
+ * clock and the menus go with it. */
+static void swap_engine(v90m_t *m)
+{
+    m->swap = 0;
+    if (ENGINE_ORIG(m)) {
+        v8_menu_t cm = m->u.o.v8.cfg.local, jm = m->u.o.v8.jm;
+        callev_t ev = m->u.o.ev;
+        memset(&m->u, 0, sizeof m->u);
+        engine_answer(m, &m->cfg);
+        m->u.a.ev = ev;
+        m->u.a.v8.cm = cm; m->u.a.v8.jm = jm; m->u.a.v8.njm = 1;
+        m->u.a.v8.selected = V8_SEL_V90; m->u.a.v8.state = V8A_DONE;
+        m->u.a.used_v8 = 1;
+        ans_start_p2(&m->u.a);
+    } else {
+        v8_menu_t cm = m->u.a.v8.cm, jm = m->u.a.v8.jm;
+        callev_t ev = m->u.a.ev;
+        memset(&m->u, 0, sizeof m->u);
+        engine_orig(m, &m->cfg);
+        m->u.o.ev = ev;
+        m->u.o.v8.cfg.local = cm; m->u.o.v8.jm = jm; m->u.o.v8.jm_seen = 1;
+        m->u.o.v8.selected = V8_SEL_V90; m->u.o.v8.state = V8O_DONE;
+        m->u.o.used_v8 = 1;
+        orig_start_v90(&m->u.o);
+    }
+}
+
 int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)
 {
-    if (!m || ORIGINATING(m)) return V90M_EINVAL;
+    if (!m || ENGINE_ORIG(m)) return V90M_EINVAL;
     if (mode != V90M_V34_PRECODING_ON && mode != V90M_V34_PRECODING_OFF && mode != V90M_V34_PRECODING_28800) return V90M_EINVAL;
     if (m->busy || (m->u.a.phase != ANS_V8 && m->u.a.phase != ANS_V8BIS) || m->u.a.ev.now) return V90M_ESTATE;
     m->u.a.cfg.v34_precode = (uint8_t)mode;
@@ -523,7 +614,7 @@ void v90m_destroy(v90m_t *m)
     if (m->owned) free(m);
 }
 
-/* the modem's state, on the side orig says (ORIGINATING(m)): a constant
+/* the modem's state, on the side orig says (ENGINE_ORIG(m)): a constant
  * where the role is known, as in after_answer and after_orig */
 static int failed_of(const v90m_t *m, int orig) { return orig ? m->u.o.phase == ORIG_FAILED : m->u.a.phase == ANS_FAILED; }
 static int connected_of(const v90m_t *m, int orig) { return orig ? m->u.o.connected : m->u.a.connected; }
@@ -543,7 +634,7 @@ static int rx_of(const v90m_t *m, int orig)
 
 static v90m_end end_of(const v90m_t *m)
 {
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         switch (m->u.o.phase == ORIG_FAILED ? m->u.o.end : ORIG_END_NONE) {
         case ORIG_END_NONE: return V90M_END_NONE;
         case ORIG_END_NO_TONE: return V90M_END_NO_ANSWER_TONE;
@@ -633,7 +724,7 @@ static void snr_before(v90m_t *m)
  * Its decision records carry the measurements as none (SUP_NA) but the
  * receiver's own SNR and the time in data mode (dec_push, #66). Either
  * role (#66) */
-static int sup_measured(const v90m_t *m) { return ORIGINATING(m) ? m->u.o.phase != ORIG_HST : m->u.a.phase != ANS_HST; }
+static int sup_measured(const v90m_t *m) { return ENGINE_ORIG(m) ? m->u.o.phase != ORIG_HST : m->u.a.phase != ANS_HST; }
 static void sup_measure(v90m_t *m, int orig, int moving, uint32_t n)
 {
     sup_meas_t r;
@@ -721,7 +812,7 @@ static void spec_end(v90m_t *m)
 
 #define HOP_BUF 160     /* codewords decoded at a time */
 /* the modem's sample clock (v90m_get_restarts'): the call time of the next sample */
-static uint32_t now_of(const v90m_t *m) { return ORIGINATING(m) ? m->u.o.ev.now : m->u.a.ev.now; }
+static uint32_t now_of(const v90m_t *m) { return ENGINE_ORIG(m) ? m->u.o.ev.now : m->u.a.ev.now; }
 
 /* one direction of a block: linear samples, or codewords decoded */
 static void spec_dir(v90m_spec_t *s, int alaw, const int16_t *lin, const uint8_t *cw, size_t n, uint32_t t0)
@@ -780,6 +871,7 @@ static inline void after(v90m_t *m, int orig)
     if (!orig && m->u.a.phase == ANS_K56) m->k56_ran = 1;
     if (!connected && !m->was_connected && !failed) {          /* start-up: nothing to report */
         track(m, orig, 0);
+        m->swap = orig ? m->u.o.as_digital : m->u.a.as_analog;
         return;
     }
     moving = moving_of(m, orig);
@@ -860,7 +952,7 @@ static void after_orig(v90m_t *m) { after(m, 1); }
  * decision is read after it began); *src says whose (0 none) */
 static const supnote_t *note_of(const v90m_t *m, uint8_t *src)
 {
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         const orig_t *o = &m->u.o;
         *src = (uint8_t)(64 + o->modulation);
         switch (o->modulation) {
@@ -905,7 +997,7 @@ static uint8_t conn_exact(const v90m_t *m, int c, int bps)
     const v32_t *v;
     if (c != V90M_CONN_V32BIS) return (uint8_t)c;
     if (bps > 14400) return V90M_CONN_V32TERBO;
-    v = ORIGINATING(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
+    v = ENGINE_ORIG(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
     return v->v32_only ? V90M_CONN_V32 : V90M_CONN_V32BIS;
 }
 
@@ -929,7 +1021,7 @@ static dec_rec_t *dec_new(v90m_t *m, const supnote_t *nt, int shadow)
          * not its last measurement, which is the mode before's (the
          * V.22bis before HST's XID switch). The pump's receiver's own SNR
          * now, the data mode's time (block_end counts it), the rest none */
-        int v = snr_of(m, ORIGINATING(m));
+        int v = snr_of(m, ENGINE_ORIG(m));
         sup_raw_clear(&r->meas);
         r->meas.ms = m->sup.data_n / 8;
         if (v >= 0) r->meas.snr_db10 = (int16_t)v;
@@ -953,7 +1045,7 @@ static void dec_push(v90m_t *m, const supnote_t *nt, int shadow)
 
 static const v34dx_t *dx_of(const v90m_t *m)
 {
-    if (ORIGINATING(m)) return m->u.o.modulation == ORIG_MOD_V34 ? &m->u.o.e.v34.dx : NULL;
+    if (ENGINE_ORIG(m)) return m->u.o.modulation == ORIG_MOD_V34 ? &m->u.o.e.v34.dx : NULL;
     return m->u.a.modulation == ANS_MOD_V34 ? &m->u.a.v34.dx : NULL;
 }
 
@@ -1002,7 +1094,7 @@ static void dec_check_shadow(v90m_t *m)
  * otherwise: the union then holds another engine's) */
 static v34srch_t *srch_of(v90m_t *m)
 {
-    if (ORIGINATING(m)) return m->u.o.modulation == ORIG_MOD_V34 ? m->u.o.e.v34.dx.cfg.srch : NULL;
+    if (ENGINE_ORIG(m)) return m->u.o.modulation == ORIG_MOD_V34 ? m->u.o.e.v34.dx.cfg.srch : NULL;
     return m->u.a.modulation == ANS_MOD_V34 ? m->u.a.v34.dx.cfg.srch : NULL;
 }
 
@@ -1027,7 +1119,7 @@ static void armed_check(v90m_t *m)
  * has us precode: one record a call, with the connection */
 static void precode_check(v90m_t *m)
 {
-    v34dx_t *d = !ORIGINATING(m) && m->u.a.modulation == ANS_MOD_V34 ? &m->u.a.v34.dx : NULL;
+    v34dx_t *d = !ENGINE_ORIG(m) && m->u.a.modulation == ANS_MOD_V34 ? &m->u.a.v34.dx : NULL;
     supnote_t nt;
     if (!d || d->capped != 1) return;
     d->capped = 2;
@@ -1056,7 +1148,7 @@ static void norate_check(v90m_t *m)
     const answer_t *a = &m->u.a;
     supnote_t nt;
     dec_rec_t *r;
-    if (ORIGINATING(m) || !a->v92_norate) return;
+    if (ENGINE_ORIG(m) || !a->v92_norate) return;
     m->u.a.v92_norate = 0;
     memset(&nt, 0, sizeof nt);
     nt.rule = SUPR_V92_NO_RATE; nt.action = SUPA_RETRAIN; nt.cause = (uint8_t)CEV_OF(WHY_OURS);
@@ -1082,7 +1174,7 @@ static int block_end(v90m_t *m, size_t i, size_t n, uint8_t *tx8, int16_t *tx16)
     if (!m->dead) {
         int ticked = 0;
         if (m->was_connected && !m->was_ended && sup_measured(m) && (m->sup.due += (uint32_t)i) >= SUP_TICK) {
-            sup_measure(m, ORIGINATING(m), m->was_moving, m->sup.due);
+            sup_measure(m, ENGINE_ORIG(m), m->was_moving, m->sup.due);
             m->sup.due = 0;
             ticked = 1;
         } else if (m->was_connected && !m->was_ended && m->was_moving && !sup_measured(m)) {
@@ -1128,23 +1220,34 @@ static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
     return V90M_OK;
 }
 
+/* a block's samples, each through the engine that runs: CALL or ANSWER; the
+ * engine may change once within it (swap_engine). i is n at the end, or the
+ * sample whose callback destroyed the modem */
+#define RUN_ENGINE(m, i, n, RX, CALL, ANSWER) \
+    for (i = 0; i < (n) && !(m)->dead;) { \
+        if (ENGINE_ORIG(m)) \
+            for (; i < (n); i++) { \
+                if ((m)->line.gap_len) line_fill_tick(m); \
+                COPY_STEP(m, RX); \
+                CALL; \
+                after_orig(m); \
+                if ((m)->dead | (m)->swap) break; \
+            } \
+        else \
+            for (; i < (n); i++) { COPY_STEP(m, RX); ANSWER; after_answer(m); if ((m)->dead | (m)->swap) break; } \
+        if (!(m)->dead && (m)->swap) { swap_engine(m); i++; } \
+    }
+
 int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
+    int alaw = m && m->cfg.alaw != 0;
     uint32_t t0;
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    if (ORIGINATING(m)) {
-        int alaw = m->cfg.alaw != 0;
-        for (i = 0; i < n; i++) {
-            if (m->line.gap_len) line_fill_tick(m);
-            tx[i] = pcm_encode(alaw, orig_tick(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i])));
-            after_orig(m);
-            if (m->dead) break;
-        }
-    } else
-        for (i = 0; i < n; i++) { tx[i] = answer_tick_pcm(&m->u.a, rx[i]); after_answer(m); if (m->dead) break; }
+    RUN_ENGINE(m, i, n, rx[i], tx[i] = pcm_encode(alaw, orig_tick_octet(&m->u.o, (int16_t)v90_octet_linear(alaw, rx[i]), rx[i])),
+               tx[i] = answer_tick_pcm(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, NULL, rx, NULL, tx);
     return block_end(m, i, n, tx, NULL);
 }
@@ -1152,20 +1255,12 @@ int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 int v90m_process_lin_rx(v90m_t *m, const int16_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
+    int alaw = m && m->cfg.alaw != 0;
     uint32_t t0;
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    if (ORIGINATING(m)) {
-        int alaw = m->cfg.alaw != 0;
-        for (i = 0; i < n; i++) {
-            if (m->line.gap_len) line_fill_tick(m);
-            tx[i] = pcm_encode(alaw, orig_tick(&m->u.o, rx[i]));
-            after_orig(m);
-            if (m->dead) break;
-        }
-    } else
-        for (i = 0; i < n; i++) { tx[i] = answer_tick_lin(&m->u.a, rx[i]); after_answer(m); if (m->dead) break; }
+    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = pcm_encode(alaw, orig_tick(&m->u.o, rx[i])), tx[i] = answer_tick_lin(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, rx, NULL, NULL, tx);
     return block_end(m, i, n, tx, NULL);
 }
@@ -1177,15 +1272,7 @@ int v90m_process_linear(v90m_t *m, const int16_t *rx, int16_t *tx, size_t n)
     int rc = enter(m, rx, tx, n);
     if (rc != V90M_OK) return rc;
     t0 = now_of(m);
-    if (ORIGINATING(m))
-        for (i = 0; i < n; i++) {
-            if (m->line.gap_len) line_fill_tick(m);
-            tx[i] = orig_tick(&m->u.o, rx[i]);
-            after_orig(m);
-            if (m->dead) break;
-        }
-    else
-        for (i = 0; i < n; i++) { tx[i] = answer_tick(&m->u.a, rx[i]); after_answer(m); if (m->dead) break; }
+    RUN_ENGINE(m, i, n, COPY_LIN(rx[i]), tx[i] = orig_tick(&m->u.o, rx[i]), tx[i] = answer_tick(&m->u.a, rx[i]));
     SPEC_BLOCK(m, t0, i, n, rx, NULL, tx, NULL);
     return block_end(m, i, n, NULL, tx);
 }
@@ -1200,9 +1287,9 @@ static int ask_retrain(v90m_t *m, unsigned due)
     /* the next retrain of ours counted is this one (v90m_get_restarts): some
      * engines count it before they return; refused, as it was (one asked
      * for before may still be to count) */
-    ev = ORIGINATING(m) ? &m->u.o.ev : &m->u.a.ev;
+    ev = ENGINE_ORIG(m) ? &m->u.o.ev : &m->u.a.ev;
     was = ev->flags; ev->flags |= (uint8_t)due;
-    r = ORIGINATING(m) ? orig_retrain(&m->u.o) : answer_retrain(&m->u.a);
+    r = ENGINE_ORIG(m) ? orig_retrain(&m->u.o) : answer_retrain(&m->u.a);
     if (r != 0) { ev->flags = (uint8_t)((ev->flags & ~due) | (was & due)); return V90M_ESTATE; }
     return V90M_OK;
 }
@@ -1213,9 +1300,9 @@ int v90m_renegotiate(v90m_t *m)
     callev_t *ev;
     int r;
     if (!m) return V90M_EINVAL;
-    r = ORIGINATING(m) ? orig_renegotiate(&m->u.o, 0) : answer_renegotiate(&m->u.a);
+    r = ENGINE_ORIG(m) ? orig_renegotiate(&m->u.o, 0) : answer_renegotiate(&m->u.a);
     if (r != 0) return V90M_ESTATE;
-    ev = ORIGINATING(m) ? &m->u.o.ev : &m->u.a.ev;
+    ev = ENGINE_ORIG(m) ? &m->u.o.ev : &m->u.a.ev;
     ev->flags |= CEV_HOST_RN;
     return V90M_OK;
 }
@@ -1225,7 +1312,7 @@ int v90m_cleardown(v90m_t *m)
     if (!m) return V90M_EINVAL;
     /* V.34 (11.7), V.90 (9.7), V.92 (9.11), either role; V.21, V.22, V.22bis,
      * V.32bis and Bell have none in data mode */
-    if (ORIGINATING(m)) return orig_cleardown(&m->u.o) == 0 ? V90M_OK : V90M_ESTATE;
+    if (ENGINE_ORIG(m)) return orig_cleardown(&m->u.o) == 0 ? V90M_OK : V90M_ESTATE;
     return answer_cleardown(&m->u.a) == 0 ? V90M_OK : V90M_ESTATE;
 }
 
@@ -1233,7 +1320,7 @@ int v90m_cleardown(v90m_t *m)
 static v23_t *v23_half(const v90m_t *m)
 {
     const v23_t *v;
-    if (ORIGINATING(m)) { if (m->u.o.phase != ORIG_V23) return NULL; v = &m->u.o.e.v23; }
+    if (ENGINE_ORIG(m)) { if (m->u.o.phase != ORIG_V23) return NULL; v = &m->u.o.e.v23; }
     else { if (m->u.a.phase != ANS_V23) return NULL; v = &m->u.a.u.v23; }
     return v->cfg.plan == V23_HALF && v->state == V23S_DATA ? (v23_t *)v : NULL;
 }
@@ -1260,7 +1347,7 @@ int v90m_v23_turn(const v90m_t *m)
 #define LINE_BACK      8000     /* ... before it (v90m_line_gap, v90m_line_slip) */
 #define LINE_HINT_BACK 40000    /* ... before it (v90m_line_hint: an ATA's, seconds late) */
 
-static uint32_t line_now(const v90m_t *m) { return ORIGINATING(m) ? m->u.o.ev.now : m->u.a.ev.now; }
+static uint32_t line_now(const v90m_t *m) { return ENGINE_ORIG(m) ? m->u.o.ev.now : m->u.a.ev.now; }
 static int line_near(const v90m_t *m, uint32_t at, int32_t back)
 {
     int32_t d = (int32_t)(at - line_now(m));
@@ -1268,7 +1355,7 @@ static int line_near(const v90m_t *m, uint32_t at, int32_t back)
 }
 static int line_moving(const v90m_t *m)
 {
-    int orig = ORIGINATING(m);
+    int orig = ENGINE_ORIG(m);
     return moving_of(m, orig) && !failed_of(m, orig);
 }
 static int line_delta_ok(int32_t d) { return d >= -V90M_LINE_SLIP_MAX && d <= V90M_LINE_SLIP_MAX; }
@@ -1298,7 +1385,7 @@ int v90m_line_gap(v90m_t *m, uint32_t first_sample, uint32_t n)
     if (!line_moving(m)) return V90M_ESTATE;
     /* calling: the PCM downstream's fill watch (orig_line_fill); answering,
      * the receivers ride a fill out by themselves */
-    if (ORIGINATING(m)) line_gap_add(m, first_sample - LINE_GAP_LEAD, LINE_GAP_LEAD + n + LINE_GAP_TAIL);
+    if (ENGINE_ORIG(m)) line_gap_add(m, first_sample - LINE_GAP_LEAD, LINE_GAP_LEAD + n + LINE_GAP_TAIL);
     m->line.n.gaps_host++;
     return V90M_OK;
 }
@@ -1316,7 +1403,7 @@ int v90m_line_gap(v90m_t *m, uint32_t first_sample, uint32_t n)
 static void line_slip_to(v90m_t *m, uint32_t at, int32_t delta)
 {
     int32_t rel = (int32_t)(at - line_now(m));
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         orig_t *o = &m->u.o;
         if (o->phase == ORIG_V34 && o->e.v34.state == V34O_DATA) (void)v34dx_slip(&o->e.v34.dx, rel);
         else if (delta != 0) (void)orig_line_slip(o, delta, rel);
@@ -1352,7 +1439,7 @@ void v90m_get_state(const v90m_t *m, v90m_state *st)
 {
     int orig;
     if (!m || !st) return;
-    orig = ORIGINATING(m);
+    orig = ENGINE_ORIG(m);
     st->connected = connected_of(m, orig);
     st->moving = moving_of(m, orig);
     st->retraining = retraining_of(m, orig);
@@ -1368,7 +1455,7 @@ v90m_conn v90m_get_conn(const v90m_t *m)
 {
     int orig;
     if (!m) return V90M_CONN_NONE;
-    orig = ORIGINATING(m);
+    orig = ENGINE_ORIG(m);
     return (v90m_conn)conn_exact(m, mod_of(m, orig), tx_of(m, orig));
 }
 
@@ -1376,12 +1463,12 @@ void v90m_get_stats(const v90m_t *m, v90m_stats *st)
 {
     int orig;
     if (!m || !st) return;
-    orig = ORIGINATING(m);
+    orig = ENGINE_ORIG(m);
     st->modulation = (v90m_conn)mod_of(m, orig);
     st->tx_bps = tx_of(m, orig);
     st->rx_bps = rx_of(m, orig);
     st->renegotiations = m->renegotiations;
-    st->reversals = ORIGINATING(m) ? orig_hst_reversals(&m->u.o) : answer_hst_reversals(&m->u.a);
+    st->reversals = ENGINE_ORIG(m) ? orig_hst_reversals(&m->u.o) : answer_hst_reversals(&m->u.a);
     /* the last measured while connected stays after the call, until the next one */
     if (orig) {
         const orig_t *o = &m->u.o;
@@ -1403,7 +1490,12 @@ void v90m_get_stats(const v90m_t *m, v90m_stats *st)
 int v90m_get_mp_snr(const v90m_t *m)
 {
     if (!m) return -1;
-    return ORIGINATING(m) ? orig_mp_snr_db10(&m->u.o) : answer_mp_snr_db10(&m->u.a);
+    return ENGINE_ORIG(m) ? orig_mp_snr_db10(&m->u.o) : answer_mp_snr_db10(&m->u.a);
+}
+
+int v90m_v90_transparent(const v90m_t *m)
+{
+    return m && ENGINE_ORIG(m) && m->u.o.phase == ORIG_V90 && v90a_transparent(&m->u.o.e.v90);
 }
 
 void v90m_get_diag(const v90m_t *m, v90m_diag *d)
@@ -1413,13 +1505,13 @@ void v90m_get_diag(const v90m_t *m, v90m_diag *d)
     d->phase = (v90m_phase)m->diag.phase;
     d->selected = (v90m_conn)m->diag.sel;
     d->data_reached = m->data_reached;
-    d->sd_phase48 = ORIGINATING(m) ? -1 : m->u.a.p34.sd_ph1 - 1;
+    d->sd_phase48 = ENGINE_ORIG(m) ? -1 : m->u.a.p34.sd_ph1 - 1;
     /* an orderly cleardown after data mode is no failure; otherwise the
      * cause, read from the engine that ran last (nothing changes it after
      * the end) */
     e = end_of(m);
     if (m->data_reached && (e == V90M_END_CLEARDOWN_OURS || e == V90M_END_CLEARDOWN_FAR)) d->error = 0;
-    else d->error = ORIGINATING(m) ? diag_err_orig(&m->u.o, &m->diag) : diag_err_answer(&m->u.a, &m->diag);
+    else d->error = ENGINE_ORIG(m) ? diag_err_orig(&m->u.o, &m->diag) : diag_err_answer(&m->u.a, &m->diag);
 }
 
 void v90m_get_data_end(const v90m_t *m, v90m_data_end *e)
@@ -1432,7 +1524,7 @@ void v90m_get_data_end(const v90m_t *m, v90m_data_end *e)
     /* a call that ended after data mode; the engines as the end left them */
     if (end == V90M_END_NONE || !m->data_reached) return;
     v90m_get_diag(m, &d);
-    if (ORIGINATING(m)) diag_data_end_orig(&m->u.o, &m->diag, d.error, end, e);
+    if (ENGINE_ORIG(m)) diag_data_end_orig(&m->u.o, &m->diag, d.error, end, e);
     else diag_data_end_answer(&m->u.a, &m->diag, d.error, end, e);
 }
 
@@ -1440,7 +1532,7 @@ void v90m_get_v34_cap(const v90m_t *m, v90m_v34_cap *c)
 {
     if (!m || !c) return;
     c->proj_bps = c->ask_bps = c->capped = 0;
-    if (!ORIGINATING(m)) answer_v34_tx_cap(&m->u.a, &c->proj_bps, &c->ask_bps, &c->capped);
+    if (!ENGINE_ORIG(m)) answer_v34_tx_cap(&m->u.a, &c->proj_bps, &c->ask_bps, &c->capped);
 }
 
 typedef char v90m_check_cause[(SAME(V90M_CAUSE_NONE, CEV_NONE) && SAME(V90M_CAUSE_FAR, CEV_FAR)
@@ -1455,7 +1547,7 @@ void v90m_get_restarts(const v90m_t *m, v90m_restarts *r)
     const callev_t *ev;
     unsigned rt, rt_ours;
     if (!m || !r) return;
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         ev = &m->u.o.ev;
         rt_ours = (unsigned)m->u.o.rt_ours;
     } else {
@@ -1492,7 +1584,7 @@ void v90m_get_k56(const v90m_t *m, v90m_k56 *k)
     if (!m || !k) return;
     k->offered = k->exchanged = k->chosen = k->declined = k->agreed = 0;
     k->profile = k->law = k->trn1b = k->js_words = 0;
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         /* calling (0.8.0): the same fields from our side (docs/api.md):
          * offered our MS's versions, exchanged / chosen the server's CL and
          * our choice, declined its NAK, agreed its ACK(1); the training's
@@ -1545,7 +1637,7 @@ void v90m_get_x2(const v90m_t *m, v90m_x2 *x)
     if (!m || !x) return;
     memset(x, 0, sizeof *x);
     x->marker = -1;
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         /* calling (0.8.0): the same fields from our side, "ours" and "the
          * far end's" as answering (docs/api.md) */
         const orig_t *o = &m->u.o;
@@ -1589,7 +1681,7 @@ void v90m_get_qc(const v90m_t *m, v90m_qc *q)
     int wxyz = 0, lapm = 0;
     if (!m || !q) return;
     memset(q, 0, sizeof *q);
-    if (ORIGINATING(m)) return;
+    if (ENGINE_ORIG(m)) return;
     a = &m->u.a;
     q->v8bis_ack = (a->k56 & ANS_K56_MS_V8) != 0;
     f = a->v8.qc.flags;
@@ -1679,7 +1771,7 @@ static void ec_cfg_in(v42ec_cfg_t *c, const v90m_ec_cfg *cfg)
 static hst_link_t *api_hst_get(void *ctx, int *state)
 {
     v90m_t *m = ctx;
-    if (ORIGINATING(m)) return orig_hst_link(&m->u.o, state);     /* calling (#66) */
+    if (ENGINE_ORIG(m)) return orig_hst_link(&m->u.o, state);     /* calling (#66) */
     return answer_hst_link(&m->u.a, state);
 }
 
@@ -1696,7 +1788,7 @@ static void hst_release(v90m_t *m, const v90m_ec_t *e)
 {
     if (!m) return;
     if (m->hst_ec == e) m->hst_ec = NULL;
-    if (!ORIGINATING(m) && !answer_hst_decided(&m->u.a)) m->u.a.cfg.modes &= ~ANS_MODE_HST_LINKED;
+    if (!ENGINE_ORIG(m) && !answer_hst_decided(&m->u.a)) m->u.a.cfg.modes &= ~ANS_MODE_HST_LINKED;
 }
 
 static void hst_unpair(v90m_ec_t *e)
@@ -1772,13 +1864,13 @@ int v90m_ec_link_hst(v90m_ec_t *e, v90m_t *m)
      * Roles as the modem's. Calling, HST comes through the XID alone: the
      * link is needed by V.22bis's CONNECTED (orig_hst_link) */
     if (!e || !m) return V90M_EINVAL;
-    if (ORIGINATING(m) ? !e->e.cfg.originator || !e->e.hst_orig : e->e.cfg.originator || !e->e.cfg.mnp.enable)
+    if (CALLING(m) ? !e->e.cfg.originator || !e->e.hst_orig : e->e.cfg.originator || !e->e.cfg.mnp.enable)
         return V90M_EINVAL;
-    if (ORIGINATING(m) ? m->u.o.connected || m->u.o.phase == ORIG_FAILED : answer_hst_decided(&m->u.a)) return V90M_ESTATE;
+    if (ENGINE_ORIG(m) ? m->u.o.connected || m->u.o.phase == ORIG_FAILED : answer_hst_decided(&m->u.a)) return V90M_ESTATE;
     hst_unpair(e);              /* from the modem it had, if any */
     hst_drop_ec(m);             /* one endpoint per modem: the one it had lets go */
     m->hst_ec = e;
-    if (!ORIGINATING(m)) m->u.a.cfg.modes |= ANS_MODE_HST_LINKED;
+    if (!ENGINE_ORIG(m)) m->u.a.cfg.modes |= ANS_MODE_HST_LINKED;
     v42ec_set_link(&e->e, api_hst_get, m);
     return V90M_OK;
 }
@@ -1803,7 +1895,7 @@ static void ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
 {
     v42ec_t *ec = &e->e;
     v42ec_tick(ec, ms);
-    if (m && !ORIGINATING(m) && m->u.a.phase == ANS_VFC && m->was_moving) {
+    if (m && !ENGINE_ORIG(m) && m->u.a.phase == ANS_VFC && m->was_moving) {
         vfc_ans_t *v = &m->u.a.u.vfc;
         if (ec->state == V42EC_CONNECTED && ec->protocol == V42EC_PROTO_LAPM && !ec->stopped) {
             const v42watch_t *w = &ec->phase.watch;
@@ -1822,7 +1914,7 @@ static void ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
 
 int v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)
 {
-    if (!e || !m || !!ORIGINATING(m) != !!e->e.cfg.originator) return V90M_EINVAL;
+    if (!e || !m || CALLING(m) != !!e->e.cfg.originator) return V90M_EINVAL;
     if (m->busy || (m->hst_ec && m->hst_ec != e) ||
         (linked_modem(e) && linked_modem(e) != m)) return V90M_ESTATE;
     ec_tick_modem(e, m, ms);
@@ -1837,11 +1929,21 @@ void   v90m_ec_line_stopped(v90m_ec_t *e) { if (e) v42ec_line_stopped(&e->e); }
 void   v90m_ec_line_restored(v90m_ec_t *e) { if (e) v42ec_line_restored(&e->e); }
 int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)
 {
-    if (!e || !e->e.cfg.mnp.enable || (enable != 0 && enable != 1)
+    if (!e || (!e->e.cfg.mnp.enable && !e->e.mnp_orig) || (enable != 0 && enable != 1)
         || (enable && e->e.cfg.comp_policy == V42COMP_NEVER)) return V90M_EINVAL;
     if (e->e.tx_seen || e->e.protocol == V42EC_PROTO_MNP ||
         (e->e.state != V42EC_DETECT && e->e.state != V42EC_ESTABLISH)) return V90M_ESTATE;
     e->e.mnp5_enabled = (uint8_t)enable;
+    return V90M_OK;
+}
+
+int v90m_ec_set_mnp_call(v90m_ec_t *e, int mode)
+{
+    if (!e || !e->e.hst_orig || mode < V90M_MNP_CALL_OFF || mode > V90M_MNP_CALL_DIRECT) return V90M_EINVAL;
+    if (e->e.tx_seen || e->e.state != V42EC_DETECT) return V90M_ESTATE;
+    e->e.mnp_orig = (uint8_t)mode;
+    e->e.t400 = mode == V90M_MNP_CALL_DIRECT ? 1 : e->e.cfg.t400_ms > 0 ? e->e.cfg.t400_ms : V42EC_T400_DEFAULT_MS;
+    if (mode == V90M_MNP_CALL_OFF) e->e.mnp5_enabled = 0;
     return V90M_OK;
 }
 
@@ -1922,7 +2024,7 @@ void v90m_get_negotiation(const v90m_t *m, v90m_negotiation *n)
     memset(n, 0, sizeof *n);
     n->trying = (v90m_conn)m->neg.trying;
     n->basis = (v90m_basis)m->neg.basis;
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         if (!m->u.o.v8.jm_seen) return;
         cm = &m->u.o.v8.cfg.local; jm = &m->u.o.v8.jm;
     } else {
@@ -1953,11 +2055,11 @@ int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
     v90m_v32_start t;
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     memset(&t, 0, sizeof t);
-    if (ORIGINATING(m) ? m->diag.iphase == ORIG_V32 : m->diag.iphase == ANS_V32) {
-        const v32_t *v = ORIGINATING(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
+    if (ENGINE_ORIG(m) ? m->diag.iphase == ORIG_V32 : m->diag.iphase == ANS_V32) {
+        const v32_t *v = ENGINE_ORIG(m) ? &m->u.o.e.leg.v32 : &m->u.a.u.v32;
         t.present = 1;
         t.receiver = v->rx.mode;
-        t.turnaround = ORIGINATING(m) ? v->nt : v->mt;
+        t.turnaround = ENGINE_ORIG(m) ? v->nt : v->mt;
         t.rate_word = v->rx.rate_word;
         t.repeats = v->rx.rate_seen;
         t.e_word = v->rx.e_word;
@@ -1981,7 +2083,7 @@ int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
     if (!m || !s || size < sizeof t.size) return V90M_EINVAL;
     memset(&t, 0, sizeof t);
     t.step = V90M_CONN_NONE; t.step_ms = -1; t.ans_ms = -1;
-    if (!ORIGINATING(m)) {
+    if (!ENGINE_ORIG(m)) {
         const answer_t *a = &m->u.a;
         if (a->ans_ms != ANS_MS_NONE) t.ans_ms = a->ans_ms;
         if (a->step != ANS_MOD_NONE) { t.step = (v90m_conn)a->step; t.step_ms = a->step_ms; }
@@ -2004,7 +2106,7 @@ int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
 static void sym_rates_of(const v90m_t *m, int *tx, int *rx)
 {
     *tx = *rx = 0;
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         const orig_t *o = &m->u.o;
         switch (o->modulation) {
         case ORIG_MOD_V34: *tx = *rx = o->e.v34.dx.cfg.sym_rate; break;   /* both directions (v34dx.h) */
@@ -2029,8 +2131,8 @@ static void sym_rates_of(const v90m_t *m, int *tx, int *rx)
 static void echo_of(const v90m_t *m, v90m_echo *e)
 {
     v34dx_echo_t x;
-    int r = ORIGINATING(m) ? orig_v34_echo(&m->u.o, &x) : answer_v34_echo(&m->u.a, &x);
-    if (r != 0 && !ORIGINATING(m)) r = answer_p34_echo(&m->u.a, &x);
+    int r = ENGINE_ORIG(m) ? orig_v34_echo(&m->u.o, &x) : answer_v34_echo(&m->u.a, &x);
+    if (r != 0 && !ENGINE_ORIG(m)) r = answer_p34_echo(&m->u.a, &x);
     memset(e, 0, sizeof *e);
     e->size = sizeof *e;
     if (r != 0) {
@@ -2074,7 +2176,7 @@ static void vfc_of(const v90m_t *m, v90m_vfc *f)
     memset(f, 0, sizeof *f);
     f->size = sizeof *f;
     f->idle_bits = f->onset_ms = -1;
-    if (ORIGINATING(m)) { vfc_of_call(m, f); return; }
+    if (ENGINE_ORIG(m)) { vfc_of_call(m, f); return; }
     if (m->u.a.phase != ANS_VFC && m->diag.iphase != ANS_VFC) return;
     f->valid = 1;
     for (i = 0; i < 5; i++) { f->c[i] = v->cf[i]; f->c_copies[i] = v->cf_n[i]; }
@@ -2119,7 +2221,7 @@ static void vfc_start_of(const v90m_t *m, v90m_vfc_start *s)
     s->size = sizeof *s;
     s->rx_sw = -1; s->line_db10 = -1;
     s->s_ms = -1; s->s_dbm10 = s->res_dbm10 = VFC_DBM10_NONE; s->e_after_sw = -1;
-    if (ORIGINATING(m) || (m->u.a.phase != ANS_VFC && m->diag.iphase != ANS_VFC)) return;
+    if (ENGINE_ORIG(m) || (m->u.a.phase != ANS_VFC && m->diag.iphase != ANS_VFC)) return;
     s->valid = 1;
     s->error = v->err && v->rx_data_at < 0 ? V90M_DIAG_CODE(DG_VFC, v->err) : 0;
     if (v->s_at >= 0) s->s_ms = v->s_at / 8;
@@ -2357,7 +2459,7 @@ int v90m_get_line(const v90m_t *m, v90m_line *l, size_t size)
     t.tx_pwr_red = t.clock_ppm10 = t.carrier_hz100 = V90M_NA;
     for (k = 0; k < V90M_PROBE_TONES; k++) t.probe_dbm10[k] = t.probe_snr10[k] = V90M_NA;
     v90m_get_state(m, &st);
-    if (ORIGINATING(m)) {
+    if (ENGINE_ORIG(m)) {
         if (st.moving && m->u.o.modulation == ORIG_MOD_V34) line_of_dx(&m->u.o.e.v34.dx, &t);
         return give(l, size, &t, sizeof t);
     }
@@ -2413,7 +2515,7 @@ int v90m_get_phase2(const v90m_t *m, v90m_phase2_t *p, size_t size)
     info0_t i0;
     int k;
     if (!m || !p || size < sizeof t.size) return V90M_EINVAL;
-    if (ORIGINATING(m)) return V90M_ENOTSUP;
+    if (ENGINE_ORIG(m)) return V90M_ENOTSUP;
     a = &m->u.a; d = &a->p2;
     /* done in this call (a V.8 call that chose V.34, x2 or K56flex never
      * runs p2d: v90m_init and v90m_reset leave it zeroed, P2D_INFO0) */

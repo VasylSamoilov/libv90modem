@@ -15,7 +15,7 @@ V.8 then V.23
 pre-V.8 answerers: ANS, then
   V.22bis: data at 5.11 s, 2400 bit/s, modulation 3, V.8 0
     2400 bit/s: caller got 63 of 63 octets, answerer got 61 of 61
-  V.22 (1200 bit/s only): data at 5.56 s, 1200 bit/s, modulation 2
+  V.22 (1200 bit/s only): data at 5.57 s, 1200 bit/s, modulation 2
     1200 bit/s: caller got 63 of 63 octets, answerer got 61 of 61
   V.21: data at 3.74 s, modulation 1
     caller got 63 of 63 octets, answerer 61 of 61
@@ -25,5 +25,6 @@ no call
 V.22bis with no answer tone (a Courier in B1)
   HST offered: data at 2.00 s, 2400 bit/s, modulation 3, V.8 0
     2400 bit/s: caller got 63 of 63 octets, answerer got 61 of 61
-  HST not offered: phase 4, end 1
-orig: 55 checks, 0 failures
+  HST not offered: data at 2.00 s, 2400 bit/s, modulation 3, V.8 0
+    without HST: caller got 63 of 63 octets, answerer got 61 of 61
+orig: 58 checks, 0 failures

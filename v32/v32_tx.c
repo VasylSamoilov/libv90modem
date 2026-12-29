@@ -16,7 +16,7 @@ void v32tx_init(v32tx_t *t, int answer, int level, v32_getbit_fn getbit, void *u
     t->h = V32_TXH;
     t->pulse = &v32_txh[0][0][0]; t->pulse_len = V32_TXL;
     t->acc = 10; t->rot = 0; t->ref = 0; t->newsym = 0;
-    t->gain = (int32_t)(((int64_t)level << 12) / v32_tx_rms_q12);
+    v32tx_set_level(t, level);
     t->scr.reg = 0;
     t->enc.y = 0; t->enc.st = 0;
     t->uncoded = 0; t->rate = 0; t->rword = 0; t->rbit = 0; t->abcd = 0;
@@ -26,6 +26,7 @@ void v32tx_init(v32tx_t *t, int answer, int level, v32_getbit_fn getbit, void *u
 
 void v32tx_set_level(v32tx_t *t, int level)
 {
+    if (level > V32_LEVEL_MAX) level = V32_LEVEL_MAX;
     t->gain = (int32_t)(((int64_t)level << 12) / v32_tx_rms_q12);
 }
 
@@ -96,7 +97,7 @@ static void next_symbol(v32tx_t *t)
     case V32_TX_ONES:
     case V32_TX_DATA:
         if (t->nsym == 0) { t->enc.st = 0; t->enc.y = v32_abcd_label[t->abcd]; }
-        n = 2 + t->rate;
+        n = V32_RATE_BITS(t->rate);
         for (q = 0, i = 0; i < n; i++)
             q = (q << 1) | sbit(t, t->mode == V32_TX_DATA ? (t->getbit(t->user) & 1) : 1);
         if (t->rate == 2 && t->uncoded) v32_nr_encode(&t->enc, q, &x, &y);
@@ -121,15 +122,20 @@ typedef char v32_check_pq[(1 << PQ_SHIFT) == V32_PQ ? 1 : -1];
 int16_t v32tx_tick(v32tx_t *t)
 {
     const int16_t *h, (*w)[2], *br, *bi;
-    int32_t acc = 0, ref = 0;
+    int32_t acc = 0, acq = 0, ref = 0;
     int64_t v;
     int j, n = t->pulse_len;
     t->newsym = 0;
     if (t->acc >= 10) { t->acc -= 10; next_symbol(t); t->newsym = 1; }
     h = t->pulse + 2 * n * t->acc;
     br = t->br + t->h; bi = t->bi + t->h;
-    for (j = 0; j < n; j++)
-        acc += br[j + V32_TXD] * h[2 * j] - bi[j + V32_TXD] * h[2 * j + 1];
+    /* six taps a pass (V.32's pulse has 12, HST's 30), each part's products
+     * summed apart: on an ARMv5 four loads and two multiply-accumulates a tap */
+#define TAP(i) acc += br[(i) + V32_TXD] * h[2 * (i)]; acq += bi[(i) + V32_TXD] * h[2 * (i) + 1]
+    for (j = 0; j + 6 <= n; j += 6) { TAP(j); TAP(j + 1); TAP(j + 2); TAP(j + 3); TAP(j + 4); TAP(j + 5); }
+    for (; j < n; j++) { TAP(j); }
+#undef TAP
+    acc -= acq;
     /* the echo canceller's reference, with V.32's own pulse only: another
      * pulse's user (HST's forward channel) has no canceller */
     if (t->pulse == &v32_txh[0][0][0]) {

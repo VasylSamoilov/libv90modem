@@ -103,11 +103,11 @@ void ans_start_no_cm(answer_t *a);      /* modem/answer.c: a caller without V.8,
                                            answers it: V.22bis, else V.21, else the end */
 void ans_start_v22(answer_t *a);        /* modem/ans_legacy.c */
 void ans_start_v21(answer_t *a);
+void ans_start_bell103(answer_t *a);
 void ans_start_v23(answer_t *a, int half, int listen_first);   /* half duplex, or as ANS_V23_OPT_REV says;
                                                    listen_first: a fallback, no turn before the
                                                    caller is heard */
 void ans_start_v32(answer_t *a);
-void ans_start_p2(answer_t *a);         /* modem/ans_v90.c */
 void ans_v90_retrain(answer_t *a, int why);  /* a V.90 retrain is due (why: WHY_*): ANS_RETRAIN, or the end */
 void ans_v34_cfg(const answer_t *a, v34ans_cfg *c);   /* modem/ans_v34.c */
 void ans_start_v34(answer_t *a);

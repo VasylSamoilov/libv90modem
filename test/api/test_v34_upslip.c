@@ -8,8 +8,8 @@
  *     off, no repair; on, the slips repaired by the end that receives them
  *     (each a record: rule v34_slip, action repair, cause rx_frames, not
  *     shadow; none at the other end, and no v90d_slip), the call up with no
- *     renegotiation or retrain, at least 950 per mille delivered right and
- *     more bits right than off;
+ *     retrain and no renegotiation but one to a higher rate, at least 950
+ *     per mille delivered right and more bits right than off;
  *   - clean, loss, dup and ht802v2-wrap: on, no repair at all and the same
  *     bits as off (the watch reads no slip where there is none);
  *   - with the echo search at both ends too (the default since #69; the
@@ -39,13 +39,15 @@ typedef struct {
     br_res_t r;
     int      slips[2];      /* v34_slip records: the answerer's, the caller's */
     int      bad_rec;       /* v34_slip records not as described above, and v90d_slip ones */
+    unsigned ups;           /* renegotiations to a higher rate, both ends' */
 } run_t;
 
-static void drain(v90m_t *m, int *slips, int *bad)
+static void drain(v90m_t *m, int *slips, int *bad, unsigned *ups)
 {
     v90m_decision d;
     while (v90m_get_decision(m, &d, sizeof d) > 0) {
         if (d.rule == V90M_RULE_V90D_SLIP) (*bad)++;
+        if (d.rule == V90M_RULE_UP_STEP && d.action == V90M_ACT_RATE_UP && !d.shadow) (*ups)++;
         if (d.rule != V90M_RULE_V34_SLIP) continue;
         (*slips)++;
         if (d.action != V90M_ACT_REPAIR || d.cause != V90M_CAUSE_RX_FRAMES || d.shadow) (*bad)++;
@@ -75,7 +77,7 @@ static void run(const char *profile, int way, uint32_t opts, run_t *x)
     cp_options = 0;
     while (p.t_data < 0 && p.k < 8000L * 60) {
         if (!cp_step(&p)) break;
-        drain(p.a.m, &x->slips[0], &x->bad_rec); drain(p.b.m, &x->slips[1], &x->bad_rec);
+        drain(p.a.m, &x->slips[0], &x->bad_rec, &x->ups); drain(p.b.m, &x->slips[1], &x->bad_rec, &x->ups);
     }
     if (p.t_data >= 0) {
         r->data = 1;
@@ -83,7 +85,7 @@ static void run(const char *profile, int way, uint32_t opts, run_t *x)
         k_end = p.k + 8000L * 60;
         while (p.k < k_end) {
             int on = cp_step(&p);
-            drain(p.a.m, &x->slips[0], &x->bad_rec); drain(p.b.m, &x->slips[1], &x->bad_rec);
+            drain(p.a.m, &x->slips[0], &x->bad_rec, &x->ups); drain(p.b.m, &x->slips[1], &x->bad_rec, &x->ups);
             if (!on) break;
         }
         r->secs = (p.k - p.t_data) / 8000.0;
@@ -116,8 +118,8 @@ static void same(const run_t *off, const run_t *on)
     CHECK_EQ_I(on->r.renegs, off->r.renegs); CHECK_EQ_I(on->r.retrains, off->r.retrains);
 }
 
-/* on: the receiving ends repaired, nothing else; up with no renegotiation
- * or retrain, 950 per mille */
+/* on: the receiving ends repaired; up with no retrain, and no renegotiation
+ * but those to a higher rate (each counted at both ends); 950 per mille */
 static void held(int way, const run_t *off, const run_t *on)
 {
     CHECK_EQ_I(off->slips[0] + off->slips[1], 0);
@@ -125,7 +127,7 @@ static void held(int way, const run_t *off, const run_t *on)
     if (way == TO_CALL) CHECK_EQ_I(on->slips[0], 0); else CHECK(on->slips[0] > 0);
     if (way == TO_ANS) CHECK_EQ_I(on->slips[1], 0); else CHECK(on->slips[1] > 0);
     CHECK(on->r.data); CHECK(on->r.up);
-    CHECK_EQ_I(on->r.renegs, 0); CHECK_EQ_I(on->r.retrains, 0);
+    CHECK(on->r.renegs <= 2 * on->ups); CHECK_EQ_I(on->r.retrains, 0);
     CHECK(br_good_permille(&on->r) >= 950);
     CHECK(on->r.bits - on->r.errs > off->r.bits - off->r.errs);
 }

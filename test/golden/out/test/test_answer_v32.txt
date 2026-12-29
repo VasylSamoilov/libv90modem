@@ -1,5 +1,6 @@
   V.8, then V.32bis: 14400 bit/s; 43141 / 42445 bits, 0 / 0 bad
   no V.8, AA: V.32bis data at 4.45 s
+  no V.8, late AA: V.32bis data at 11.51 s
   V.32terbo, V.8: 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56615 bits, 0 / 0 bad
   V.32terbo, no V.8 from the caller (AA): 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56607 bits, 0 / 0 bad
   V.32terbo, no V.8 at all (ANS_V8_OPT_NO_V8): 19200 / 19200 bit/s (our rates 7f; the caller heard R3 0993, E f993); 57543 / 56607 bits, 0 / 0 bad
@@ -14,8 +15,8 @@
   terbo answerer, V.32 caller, AA: 9600 / 9600 bit/s, reversals repeated 0; caller's R2 05 of our rates 7f, it heard R3 0391, E f391; 28739 / 28271 bits, 0 / 0 bad
   terbo answerer, V.32 caller, no V.8 at all: 9600 / 9600 bit/s, reversals repeated 0; caller's R2 05 of our rates 7f, it heard R3 0391, E f391; 28739 / 28271 bits, 0 / 0 bad
   terbo answerer, V.32bis caller missing our first reversal: 14400 / 14400 bit/s, reversals repeated 1; caller's R2 1f of our rates 7f, it heard R3 0999, E f999; 43141 / 42445 bits, 0 / 0 bad
-  terbo answerer, V.32 caller missing our first reversal: 9600 / 9600 bit/s, reversals repeated 1; caller's R2 05 of our rates 7f, it heard R3 0391, E f391; 28743 / 28275 bits, 0 / 0 bad
+  terbo answerer, V.32 caller missing our first reversal: 9600 / 9600 bit/s, reversals repeated 1; caller's R2 05 of our rates 7f, it heard R3 0391, E f391; 28735 / 28267 bits, 0 / 0 bad
   terbo answerer, V.32 caller missing our first two: 9600 / 9600 bit/s, reversals repeated 2; caller's R2 05 of our rates 7f, it heard R3 0391, E f391; 28739 / 28271 bits, 0 / 0 bad
   terbo answerer, a V.32bis caller that never reverses: phase 3, V.32 error 1, 2 repeats, over 4.000 s after our first reversal
   terbo answerer, a V.32 caller that never reverses: phase 3, V.32 error 1, 2 repeats, over 4.000 s after our first reversal
-answer_v32: 306 checks, 0 failures
+answer_v32: 317 checks, 0 failures

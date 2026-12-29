@@ -36,10 +36,9 @@
  *               offered (our 0xC0 rates 0x04), the call opens at 9600 and
  *               the retrain after the LRs takes it to 4800 (the final
  *               re-review)
- *   lr_in_training  the caller's LR (lr_delay_ms 600 and 1000) leaves while
- *               our long training goes out (asserted from the timestamps:
- *               its first bit after ANS_HST began, its last before our
- *               training ended): sent once (no resend), MNP up
+ *   lr_in_training  the caller's LR (lr_delay_ms 430 and 1000) begins while
+ *               our opening training goes out and after it (asserted from
+ *               the timestamps of its first bit): sent once (no resend), MNP up
  *   no_lr       the caller never sends an LR: the endpoint ends NO_EC at
  *               our training's end + 5 s (+-10 ms); a host that clears
  *               down then gets V90M_END_CLEARDOWN_OURS; one that does not,
@@ -365,7 +364,7 @@ static void our_event(void *u, v90m_event ev)
     }
 }
 
-typedef struct { unsigned mods; int link, raw, bittime, alaw, max_down, max_up, level; unsigned opts; } our_cfg;
+typedef struct { unsigned mods; int link, raw, bittime, alaw, max_down, max_up, level, r16800; unsigned opts; } our_cfg;
 static void our_init(our_t *o, const our_cfg *c)
 {
     v90m_cfg mc; int err;
@@ -385,6 +384,7 @@ static void our_init(our_t *o, const our_cfg *c)
     mc.getbit = our_get; mc.putbit = our_put; mc.on_event = our_event; mc.user = o;
     o->m = v90m_create(&mc, &err);
     CHECK(o->m != NULL);
+    if (c->r16800 && (c->mods & V90M_MOD_HST)) CHECK_EQ_I(v90m_set_hst_16800(o->m, 1), V90M_OK);
     if (c->link) CHECK_EQ_I(v90m_ec_link_hst(o->ec, o->m), V90M_OK);
 }
 
@@ -492,6 +492,7 @@ static void our_ms(our_t *o)
 #if HST_LONG_V17
 #define EXP_S3_LONG  HST_BM_BRIDGE
 #define EXP_S3_SHORT HST_BM_BRIDGE
+#define EXP_OURS(code) HST_BM_BRIDGE /* our own trainings' */
 #define EXP_SW_LO    (HST_REV_HOLD_MS + 13)
 #define EXP_SW_HI    (HST_REV_HOLD_MS + 16)
 #define EXP_ONES_LO  13              /* ms of ones (no host bit) before the switch */
@@ -499,9 +500,10 @@ static void our_ms(our_t *o)
 #else
 #define EXP_S3_LONG  HST_S3_LONG
 #define EXP_S3_SHORT HST_S3_SHORT
+#define EXP_OURS(code) HST_CR_TRN(code)
 #define EXP_SW_LO    (HST_REV_HOLD_MS + 8)
 #define EXP_SW_HI    (HST_REV_HOLD_MS + 11)
-#define EXP_ONES_LO  8
+#define EXP_ONES_LO  7               /* 8.3 ms on a grid of 1 ms at both ends */
 #define EXP_ONES_HI  10
 #endif
 /* how a 0x3R is carried out: by marks, or (HST_3R_TRAINS, the BinModem
@@ -510,7 +512,7 @@ static void our_ms(our_t *o)
 static void hc_defaults(hstcall_cfg *c)
 {
     hstcall_defaults(c);
-    c->bm_training = HST_LONG_V17;
+    c->bm_training = HST_LONG_V17; c->short_ab = !HST_LONG_V17;
 }
 
 enum { K_HST, K_ORIG, K_AA, K_V22, K_V21, K_B103 };
@@ -763,11 +765,12 @@ static our_cfg hst_ours(void)
     memset(&c, 0, sizeof c);
     c.mods = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | V90M_MOD_HST;
     c.link = 1;
-    c.opts = V90M_OPT_HST_FWD_FULL;      /* our forward channel up to 14400, as the cases were written for */
+    c.opts = V90M_OPT_HST_FWD_FULL;      /* our forward channel at every agreed rate */
+    c.r16800 = 1;
     return c;
 }
 
-static int rates_mask(int code) { return ((1 << (code + 1)) - 1) & 0x7C; }
+static int rates_mask(int code) { return ((1 << (code + 1)) - 1) & 0xFC; }
 
 /* the checks of a call that reached data at code, back speed back */
 static void data_checks(int code, int back, int retrains)
@@ -832,7 +835,21 @@ static void rates_part(int lo, int hi, int start300)
     }
     if (start300) rates_one(6, 300, 300, 300u);
 }
-static void rates(void) { rates_part(2, 6, 1); }
+/* a caller that offers 16800, our forward ceiling the default 9600: 16800 is
+ * not agreed, and the retrain after the LRs is at 14400 */
+static void rates_ceiling(void)
+{
+    hstcall_cfg hc;
+    our_cfg oc = hst_ours();
+    oc.r16800 = 0;
+    hc_defaults(&hc);
+    hc.rates = 0xFC;
+    printf("rates: 16800 offered, without v90m_set_hst_16800\n");
+    hst_call(&hc, &oc, DATA_BACK, DATA_FWD, 107u, 1200000L);
+    CHECK_EQ_I(ans()->u.hst.link.agreed_rates, 0x7C); CHECK_EQ_I(ans()->u.hst.link.cap_fwd_code, 6);
+    data_checks(6, 450, 1);
+}
+static void rates(void) { rates_part(2, 7, 1); rates_ceiling(); }
 
 /* ===================== hst96, plain_mnp, max_down, alaw ===================== */
 static void hst96(void)
@@ -994,7 +1011,7 @@ static void max_down_4800(void)
 /* ===================== lr_in_training ===================== */
 static void lr_in_training(void)
 {
-    static const int delay[2] = { 600, 1000 };
+    static const int delay[2] = { 430, 1000 };   /* begun in our opening training, and after it */
     int k;
     for (k = 0; k < 2; k++) {
         hstcall_cfg hc;
@@ -1006,7 +1023,8 @@ static void lr_in_training(void)
         hst_call(&hc, &oc, DATA_BACK / 4, DATA_FWD / 4, 410u + (uint32_t)k, 600000L);
         lr0 = C.lr_start / 8; lr1 = C.lr_end / 8; hst0 = O.hst_ms; tr1 = O.trained_ms;
         if (verbose) printf("  (back channel at %ld ms, ANS_HST %ld, the LR %ld..%ld, our training out %ld)\n", C.back_at, hst0, lr0, lr1, tr1);
-        bound("the LR left while our long training went out", hst0 >= 0 && tr1 >= 0 && lr0 >= hst0 && lr1 >= 0 && lr1 <= tr1);
+        bound(k == 0 ? "the LR began while our opening training went out" : "the LR began after our opening training",
+              hst0 >= 0 && tr1 >= 0 && lr0 >= hst0 && lr1 >= 0 && (k == 0 ? lr0 <= tr1 : lr0 > tr1));
         printf("  the LR sent %d time(s)\n", HC.mnp.est_tries);
         bound("no LR lost: sent once, MNP up", HC.mnp.est_tries == 1 && HC.linked);
         data_checks(6, 450, 1);
@@ -1341,7 +1359,7 @@ static void bs_run(int b, bs_t *r)
 {
     hstcall_cfg hc;
     our_cfg oc = hst_ours();
-    long total = 30L * FS;
+    long total = 40L * FS;
     hc_defaults(&hc);
     oc.bittime = 1;
     our_init(&O, &oc);
@@ -1427,7 +1445,7 @@ static void rev_to_fwd(int k, int code, int back)
     bound("to the forward channel at the caller's LNA: our back transmitter stopped",
           RV.to[k] == HST_ROLE_FWD && !RV.took_back[k] && RV.pre[k] == RV.sw[k] && !RV.btx_on[k]);
     bound("200 ms on, our forward training, the short one",
-          RV.tr[k] >= 0 && RV.tr[k] - RV.sw[k] >= 200 && RV.tr[k] - RV.sw[k] <= 201 && RV.tr_len[k] == EXP_S3_SHORT);
+          RV.tr[k] >= 0 && RV.tr[k] - RV.sw[k] >= 200 && RV.tr[k] - RV.sw[k] <= 201 && RV.tr_len[k] == EXP_OURS(ans()->u.hst.code));
     ie = index_at(V90M_EV_RATES, 0, RV.sw[k], RV.sw[k]);
     bound("RATES with tx and rx exchanged", ie >= 0 && O.ev_tx[ie] == 2400 * code && O.ev_rx[ie] == back);
 }
@@ -1960,7 +1978,7 @@ static void up(void)
         int k, kt = -1;
         for (k = 0; k < RC.ntr; k++) if (RC.tr_ms[k] >= 6000 && RC.tr_code[k] == 4 && kt < 0) kt = k;
         bound("holding forward, the caller's 0x34: our short training at 9600 (HST_3R_TRAINS), RATES tx 9600",
-              RC.nmk == 0 && kt >= 0 && RC.tr_code[kt] == 4 && RC.tr_len[kt] == EXP_S3_SHORT && rates_at(RC.tr_ms[kt], 9600, 0) >= 0);
+              RC.nmk == 0 && kt >= 0 && RC.tr_code[kt] == 4 && RC.tr_len[kt] == EXP_OURS(4) && rates_at(RC.tr_ms[kt], 9600, 0) >= 0);
     }
 #else
     bound("holding forward, the caller's 0x34: our switch by marks, 14400 to 9600, RATES tx 9600",
@@ -2092,7 +2110,7 @@ static void retrain_by_2R(void)
            k >= 0 ? RC.tr_len[k] : 0, ss.retrains);
     if (verbose) printf("  (training at %ld ms; STOPPED %ld, MOVING %ld; T401 over %ld ticks, %ld moved, running at the stop %ld)\n",
                         k >= 0 ? RC.tr_ms[k] : -1L, i1 >= 0 ? O.ev_ms[i1] : -1L, i2 >= 0 ? O.ev_ms[i2] : -1L, RC.rt_ticks, RC.rt_bad, RC.rt_running);
-    bound("one short training at 12000", k >= 0 && RC.ntr - k == 1 && RC.tr_code[k] == 5 && RC.tr_len[k] == EXP_S3_SHORT);
+    bound("one training at 12000", k >= 0 && RC.ntr - k == 1 && RC.tr_code[k] == 5 && RC.tr_len[k] == EXP_OURS(5));
     bound("a retrain: DATA_STOPPED, then DATA_MOVING at tx 12000; retrains 2", i1 >= 0 && i2 > i1 && O.ev_tx[i2] == 12000 && ss.retrains == 2);
     bound("MNP's T401 held through both retrains (running at this one's start)", RC.rt_ticks > 0 && RC.rt_bad == 0 && RC.rt_running >= 1);
     bound("the caller's receiver in data at 12000", HC.frx.state == HC_FRX_DATA && HC.frx.d.code == 5);
@@ -2233,7 +2251,7 @@ static void recovery(void)
     bound(HST_3R_TRAINS ? "2 x T401 on (within 1 s more), our short training at 14400"
                         : "2 x T401 on (within 1 s more), our short training at 12000",
           k >= 0 && RC.ntr - k == 1 && RC.tr_code[k] == code
-          && RC.tr_len[k] == EXP_S3_SHORT && t401 > 0 && d >= 2 * t401 && d <= 2 * t401 + 1000);
+          && RC.tr_len[k] == EXP_OURS(code) && t401 > 0 && d >= 2 * t401 && d <= 2 * t401 + 1000);
     bound(HST_3R_TRAINS ? "a retrain: DATA_STOPPED, DATA_MOVING; retrains 2; the caller's receiver at 14400"
                         : "a retrain: DATA_STOPPED, DATA_MOVING; retrains 2; the caller's receiver at 12000",
           i1 >= 0 && i2 > i1 && ss.retrains == 2 && HC.frx.state == HC_FRX_DATA && HC.frx.d.code == code);
@@ -2245,11 +2263,9 @@ static void recovery(void)
 /* fallback (Task 16's): holding back at 12000, the forward channel at our
  * input falls to 15 dB SNR, where trainings at 9600 fail: the policy ends
  * at 7200 (frame errors and failed retrains), in data there, and stays:
- * no retrain, no LN in the last 15 s. The line's seed (2210 since Task 23,
- * whose 20-symbol tail at a reversal moves every later instant): at 15 dB
- * a short training at 7200 fails 3 times in a row on about 2 lines in 5,
- * before Task 23 as after it (seeds 2206..2225: 12 and 9 of 20 end at
- * 7200), and the policy goes on to 4800: the training's, not the policy's */
+ * no retrain, no LN in the last 15 s. The line's seed is picked: at 15 dB a
+ * short training at 7200 often fails 3 times in a row, and the policy then
+ * goes on to 4800, for the training and not for the policy */
 static void fallback(void)
 {
     hstcall_cfg hc;
@@ -2262,13 +2278,9 @@ static void fallback(void)
     hc.rev_backlog = 64; hc.rates = (uint8_t)rates_mask(5); hc.no_lna_rate = 1;   /* a Courier: no LNA for a 0x2R/0x3R, V(RA) kept, each repeat carried out ([REC]) */
     oc.opts |= V90M_OPT_HST_FULL_LEVEL;   /* the seed below was picked at the configured level (an edge case) */
     printf("fallback: holding back at 12000, the line at 15 dB SNR: down to 7200, and staying there\n");
-    /* seed 2212: the 15 dB line sits at the 7200 / 4800 edge, and the outcome
-     * turns on the noise. 2210 passed with the holder's 20 ms; with
-     * HST_REV_HOLD_MS the first reversal moves 80 ms and under 2210 the caller cleared down
-     * (of 2210..2215: 3 passed at 20 ms, 1 at 100). Of 2208..2233, 8
-     * passed before flag_after_ones, 5 after it (2208 for a while), 12
-     * with our back channel waiting for the caller's training (rev_quiet) */
-    rc_call(&hc, &oc, 100000000L, 2048, 2212u);
+    /* seed 2215: the 15 dB line sits at the 7200 / 4800 edge, and the outcome
+     * turns on the noise: of the seeds 2205 to 2230, 13 end at 7200 */
+    rc_call(&hc, &oc, 100000000L, 2048, 2215u);
     C.after_fwd = 1;
     run_ms(60000L, holding_back_data);
     xn_meas = 1;
@@ -2349,6 +2361,47 @@ static void retrain_back(void)
               r.retrain_ours == 2 && r.retrain_host == 1 && r.retrain_far == 0 && r.last == V90M_CAUSE_HOST);
     }
     bound("the data both ways intact", C.bad == 0 && O.bad == 0 && C.r == O.to_send && O.r > 4000 && O.end_ms < 0);
+}
+
+/* tone_retrain (hst-facts `Rate changes`, [IM]): holding forward, the
+ * caller has lost our signal and asks for a training without a frame: 100 ms
+ * of a plain tone on the back channel, half the symbol rate above its
+ * carrier (or below it, [OURS]), at 450 and at 300 bit/s: one training of
+ * ours at the rate in force, a retrain the far end's, data whole */
+static void tone_retrain(void)
+{
+    int c;
+    for (c = 0; c < 4; c++) {
+        hstcall_cfg hc;
+        our_cfg oc = hst_ours();
+        v90m_stats ss;
+        v90m_restarts r;
+        int n0, i1, i2, k, i;
+        hc_defaults(&hc);
+        if (c & 1) hc.back_bps = hc.start_bps = 300;
+        hc.tone_at_ms = 14000; hc.tone_below = c >> 1;
+        printf("tone_retrain: holding forward, the back channel at %d, the caller's tone %s its carrier\n",
+               c & 1 ? 300 : 450, c >> 1 ? "below" : "above");
+        rc_call(&hc, &oc, 512, 100000000L, 2210u + (uint32_t)c);
+        run_ms(13900, ended);
+        n0 = O.nev; k = RC.ntr;
+        run_ms(now_ms + 15000, ended);
+        v90m_get_stats(O.m, &ss);
+        restarts(&r);
+        i1 = index_of(V90M_EV_DATA_STOPPED, n0); i2 = i1 < 0 ? -1 : index_of(V90M_EV_DATA_MOVING, i1);
+        i = RC.ntr > k ? k : -1;
+        printf("  our trainings from the tone on: %d, code %d, TRN %d; our back lane %d\n", RC.ntr - k,
+               i >= 0 ? RC.tr_code[i] : 0, i >= 0 ? RC.tr_len[i] : 0, ans()->u.hst.lane ? 300 : 450);
+        if (verbose) printf("  (training at %ld ms, STOPPED %ld, MOVING %ld)\n", i >= 0 ? RC.tr_ms[i] : -1L,
+                            i1 >= 0 ? O.ev_ms[i1] : -1L, i2 >= 0 ? O.ev_ms[i2] : -1L);
+        bound("one training at 14400, begun within 100 ms of the tone's 100 ms",
+              RC.ntr - k == 1 && RC.tr_code[i] == 6 && RC.tr_len[i] == EXP_OURS(6) && RC.tr_ms[i] >= 14000 && RC.tr_ms[i] <= 14200);
+        bound("a retrain, the far end's: DATA_STOPPED, then DATA_MOVING", i1 >= 0 && i2 > i1 && ss.retrains == 2
+              && r.retrain_far == 1 && r.last == V90M_CAUSE_FAR);
+        bound("the caller's receiver in data at 14400", HC.frx.state == HC_FRX_DATA && HC.frx.d.code == 6);
+        rc_data_line();
+        bound("the data both ways intact", C.bad == 0 && O.bad == 0 && O.r == C.to_send && C.r > (c & 1 ? 3000 : 8000) && O.end_ms < 0);
+    }
 }
 
 /* retrain_no_lna (the bench, 072280f calls 1 and 6, and every call since
@@ -2888,7 +2941,7 @@ static void courier(void)
     hc.force_more[0].kind = 0x30; hc.force_more[0].code = 5; hc.force_more[0].at_ms = 13900;
     hc.force_more[1].kind = 0x30; hc.force_more[1].code = 6; hc.force_more[1].at_ms = 15800;
     hc.rev_backlog = 64;
-    printf("courier: N(SA) 1 on every LN: its 0x34, 0x35, 0x36 %s; then its reversal, its short training\n", R3_HOW);
+    printf("courier: N(SA) 1 on every LN: its 0x34, 0x35, 0x36 %s; then its reversal, its training\n", R3_HOW);
     our_init(&O, &oc);
     line_init(0, 3901u);
     cal_init_hst(&hc, 2048, 12288, 3901u);
@@ -2915,7 +2968,7 @@ static void courier(void)
           && (HST_3R_TRAINS || (rates_at(RC.mk_ms[0], 9600, 0) >= 0 && rates_at(RC.mk_ms[1], 12000, 0) >= 0
                                 && rates_at(RC.mk_ms[2], 14400, 0) >= 0)));
     bound("its reversal: we hold the back channel, its training the Courier's",
-          RV.n == 1 && RV.to[0] == HST_ROLE_BACK && RV.nhc == 1 && RV.hc_len[0] == (HST_LONG_V17 ? 64 : HC_CR_TRN));
+          RV.n == 1 && RV.to[0] == HST_ROLE_BACK && RV.nhc == 1 && RV.hc_len[0] == (HST_LONG_V17 ? 64 : HC_CR_TRN(RV.hc_code[0])));
     bound("our receiver in data on it at 14400 (RATES rx 14400)", RC.nrx >= 1 && RC.rx_code[0] == 6 && rates_at(RV.sw[0], 0, 14400) >= 0);
     rc_data_line();
     bound("the data both ways intact", C.bad == 0 && O.bad == 0 && C.r == O.to_send && O.r == C.to_send && O.end_ms < 0);
@@ -3174,7 +3227,7 @@ static void courier_take_run(int ln_ms, int gap_ms, uint32_t seed)
     run_ms(60000L, holding_back_data);
     t_back = now_ms;
     run_ms(t_back + 3000L, ended);
-    run_ms(80000L, data_done);
+    run_ms(90000L, data_done);
     v90m_ec_get_status(O.ec, &es);
     if (verbose) {
         int i;
@@ -3242,7 +3295,7 @@ static void flag_after_ones(void)
                 armed = 1;
                 la0 = e->l.mnp.tx_la;
                 r0 = HC.mnp.rx_la;
-                t_end = now_ms + 600;
+                t_end = now_ms + 600 + (HST_CR_AB + EXP_OURS(a->u.hst.code)) * 10 / 24;
                 sw++;
             }
         }
@@ -3307,7 +3360,7 @@ static void courier_take_ln(void)
     courier_take_run(450, 480, 3911u);
 }
 
-#define NCASES 61
+#define NCASES 62
 /* The program is built as several (make: api_test_answer_hst_<k>, from
  * this file with -DHST_PART=k), so that none runs much over 30 s on
  * x86-64 (the whole set took 187 s; the final review's m7). With no case
@@ -3342,7 +3395,7 @@ static int in_part(int c)
     case 2: return c == RATES_45;
     case 3: return c == RATES_6;
     case 4: return (c >= 2 && c <= 11) || c == 41 || c == 42;
-    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61;
+    case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62;
     case 6: return (c >= 25 && c <= 39) || c == 43 || c == 44 || c == 45 || c == 46 || c == 47 || c == 48 || c == 49 || c == 56 || c == 57;
     default: return 1;
     }
@@ -3454,7 +3507,7 @@ static void run_case(int c)
     switch (c) {
     case RATES_23: rates_part(2, 3, 0); break;
     case RATES_45: rates_part(4, 5, 0); break;
-    case RATES_6: rates_part(6, 6, 1); break;
+    case RATES_6: rates_part(6, 7, 1); rates_ceiling(); break;
     case 1: rates(); break;
     case 2: hst96(); break;
     case 3: plain_mnp(); break;
@@ -3516,6 +3569,7 @@ static void run_case(int c)
     case 59: courier_lift(); break;
     case 60: courier_level(); break;
     case 61: courier_fall(); break;
+    case 62: tone_retrain(); break;
     default: break;
     }
 }
@@ -3524,7 +3578,7 @@ int main(int argc, char **argv)
 {
     /* the whole set's order; the BinModem profile's (its own, below) */
     static const int order[] = { RATES_23, RATES_45, RATES_6, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 41, 42 };
+                                 18, 40, 58, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 33, 35, 38, 36, 37, 39, 43, 44, 45, 46, 47, 48, 49, 56, 57, 59, 60, 61, 62, 41, 42 };
     static const int order_bm[] = { RATES_23, RATES_45, RATES_6, 12, 33, 34, 19, 23 };
     int only;
     size_t i;

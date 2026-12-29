@@ -86,8 +86,9 @@ holds 10 to 60 ms of fill on a 2 km line with the fill on the network side
 looks like fill; `test_v34dx` and `test_p34` renegotiate back up after a
 drop; edge_no_flap holds a line wandering under the up-step's threshold
 (no flap possible there), and burst_flap (a burst that crosses both
-thresholds every 12 s) makes the grace double to 60 s and bounds the
-up-steps; `test_slips` plays late packets 6 to 15 s apart (20 and 40 ms,
+thresholds every 12 s) lengthens the grace and bounds the up-steps, and
+swing (30 dB, up and down by 6 dB once a minute, 600 s) bounds the
+renegotiations; `test_slips` plays late packets 6 to 15 s apart (20 and 40 ms,
 120 s) to V.34 and V.90's upstream and checks the bits against 0.7.7's
 and the rate back within 25 s of each fall, and the restore after a drop
 (the far end's renegotiation, the grace); `test_p34` frames_rd checks that
@@ -597,8 +598,8 @@ the detection within W, our two trainings (code 4, then code 6 after the
 caller's confirming LA), 9600 at CONNECTED and 14400 / 450 after, MNP's
 rates 0x7C, and follows the recording until the endpoint starts; without
 `-H` the same caller gets V.22bis; `hst-scan -b` finds its back channel
-and `hst-scan -f` our trainings' segments (180, 72, 3096 and 200 symbols,
-within 10) and constellations (32 points at 9600, 128 at 14400).
+and `hst-scan -f` our trainings' segments (AB 72 and TRN 200 and 3096 symbols,
+within 14) and constellations (32 points at 9600, 128 at 14400).
 `tools/rtp2rec.py --self-test` checks the RTP converter for R1 and R2 on
 captures it makes itself (pcap and pcapng, IPv4 and IPv6, loss,
 reordering, RFC 2198 with one or two layers, from the first packet on, an

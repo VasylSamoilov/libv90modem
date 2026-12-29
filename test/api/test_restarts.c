@@ -165,6 +165,97 @@ static void cleardown_deaf(void)
     done(&cl, &an);
 }
 
+/* A line on which every retrain succeeds and data is lost again gap_s seconds
+ * later: from the third retrain within 30 s on, each one takes both rates one
+ * lower, down to the lowest, where the next ends the call (loops); retrains
+ * further apart change nothing (modem/v34loop.h) */
+static void endless(int gap_s, int caller, int secs, int loops)
+{
+    static end_t cl, an;
+    int16_t c_rx = 0, a_rx = 0;
+    long k, data = 0, first = -1;
+    int retrains = 0, tx = 0, rx = 0, tx0 = 0;
+    v90m_state s1, s2;
+    v90m_end e1 = V90M_END_NONE, e2 = V90M_END_NONE;
+    end_init(&cl, V90M_ROLE_ORIGINATE, V90M_MOD_V34);
+    end_init(&an, V90M_ROLE_ANSWER, V90M_MOD_V34);
+    if (cl.m && an.m) {
+        for (k = 0; k < 8000L * secs; k++) {
+            int16_t c_tx, a_tx;
+            v90m_process_linear(cl.m, &c_rx, &c_tx, 1);
+            v90m_process_linear(an.m, &a_rx, &a_tx, 1);
+            a_rx = c_tx; c_rx = a_tx;
+            v90m_get_state(cl.m, &s1); v90m_get_state(an.m, &s2);
+            e1 = s1.end; e2 = s2.end;
+            if (e1 != V90M_END_NONE || e2 != V90M_END_NONE) break;
+            data = s1.moving && s2.moving ? data + 1 : 0;
+            if (data == 8000L * gap_s) {
+                /* the retrains before this data: the third is the first to take the rates down */
+                if (!retrains) tx0 = s1.tx_bps;
+                else if (!loops || retrains < 3) { CHECK_EQ_I(s1.tx_bps, tx0); }
+                else { CHECK(s1.tx_bps <= tx - 2400 || tx == 4800); CHECK(s1.rx_bps <= rx - 2400 || rx == 4800); }
+                tx = s1.tx_bps; rx = s1.rx_bps;
+                CHECK_EQ_I(v90m_retrain(caller ? cl.m : an.m), V90M_OK);
+                if (first < 0) first = k;
+                retrains++;
+            }
+        }
+        printf("  V.34, the %s retrains after every %d s of data: %d retrains, %d then %d/%d bit/s, %s %ld s after the first\n",
+               caller ? "caller" : "answerer", gap_s, retrains, tx0, tx, rx,
+               e1 != V90M_END_NONE || e2 != V90M_END_NONE ? "ended" : "still up", first < 0 ? 0 : (k - first) / 8000);
+        if (loops) {
+            CHECK((e1 == V90M_END_RETRAIN_FAILED) + (e2 == V90M_END_RETRAIN_FAILED) >= 1);
+            CHECK_EQ_I(tx, 4800); CHECK_EQ_I(rx, 4800);
+        } else {
+            CHECK_EQ_I(e1, V90M_END_NONE); CHECK_EQ_I(e2, V90M_END_NONE);
+            CHECK(retrains >= 3);
+        }
+    }
+    done(&cl, &an);
+}
+
+/* four retrains with 5 s of data between take the rates down by two; with the
+ * line left alone they come back, one rate a minute at most */
+static void back_up(int caller)
+{
+    static end_t cl, an;
+    int16_t c_rx = 0, a_rx = 0;
+    long k, data = 0, last = 0;
+    int retrains = 0, bps0 = 0, low = 0, bps = 0, ups = 0;
+    v90m_state s1, s2;
+    end_init(&cl, V90M_ROLE_ORIGINATE, V90M_MOD_V34);
+    end_init(&an, V90M_ROLE_ANSWER, V90M_MOD_V34);
+    if (cl.m && an.m) {
+        for (k = 0; k < 8000L * 300; k++) {
+            int16_t c_tx, a_tx;
+            v90m_process_linear(cl.m, &c_rx, &c_tx, 1);
+            v90m_process_linear(an.m, &a_rx, &a_tx, 1);
+            a_rx = c_tx; c_rx = a_tx;
+            v90m_get_state(cl.m, &s1); v90m_get_state(an.m, &s2);
+            if (s1.end != V90M_END_NONE || s2.end != V90M_END_NONE) break;
+            data = s1.moving && s2.moving ? data + 1 : 0;
+            if (data == 40000 && retrains < 4) {
+                if (!retrains) bps0 = s1.tx_bps;
+                CHECK_EQ_I(v90m_retrain(caller ? cl.m : an.m), V90M_OK);
+                retrains++;
+                continue;
+            }
+            if (retrains < 4 || !data) continue;
+            if (!low) { low = bps = s1.tx_bps; last = k; }
+            if (s1.tx_bps + s1.rx_bps > 2 * bps && s1.tx_bps == s1.rx_bps) {
+                CHECK_EQ_I(s1.tx_bps, bps + 2400);
+                CHECK(k - last >= 8000L * 55);
+                bps = s1.tx_bps; last = k; ups++;
+            }
+        }
+        printf("  V.34, 4 retrains of the %s, then none: %d, down to %d, back to %d bit/s in %d steps\n",
+               caller ? "caller" : "answerer", bps0, low, bps, ups);
+        CHECK_EQ_I(s1.end, V90M_END_NONE); CHECK_EQ_I(s2.end, V90M_END_NONE);
+        CHECK_EQ_I(low, bps0 - 4800); CHECK_EQ_I(bps, bps0);
+    }
+    done(&cl, &an);
+}
+
 int main(void)
 {
     v90m_restarts c, a;
@@ -242,5 +333,10 @@ int main(void)
         CHECK_EQ_I(r.reneg_ours, 0x55555555u); v90m_get_restarts(e.m, NULL);
         v90m_destroy(e.m); v90m_async_destroy(e.a);
     }
+    endless(1, 0, 300, 1);
+    endless(5, 1, 300, 1);
+    endless(30, 0, 200, 0);
+    back_up(0);
+    back_up(1);
     T_REPORT("restarts");
 }

@@ -101,6 +101,9 @@ typedef struct {
     uint32_t scr;                         /* line bits, the newest in bit 0 */
     int      npre;                        /* preamble symbols left */
     int      pre;                         /* the preamble's symbols (hc_btx_init: HC_BPRE) */
+    double   level;                       /* RMS */
+    long     tone_at, tone_n;             /* the tone's first sample, samples of it left (hc_btx_tone) */
+    double   tone_w;                      /* its radians a sample */
     hc_bsym  ring[HC_BRING];
     int      rpos, rn;
     long     nsym;
@@ -111,6 +114,10 @@ typedef struct {
 void   hc_btx_init(hc_btx *t, int bps, double level, hc_getbit_fn getbit, void *user);
 void   hc_btx_start(hc_btx *t);           /* preamble, then getbit's bits */
 void   hc_btx_speed(hc_btx *t, int bps);  /* from the next symbol */
+/* the request for a training (`Rate changes`, [IM]): a plain tone for 100 ms,
+ * half the symbol rate above the carrier (below: 1 below it), then 17
+ * symbols of scrambled ones, then getbit's bits */
+void   hc_btx_tone(hc_btx *t, int below);
 void   hc_btx_stop(hc_btx *t);            /* no more symbols; the pulses ring out */
 double hc_btx_tick(hc_btx *t);
 
@@ -171,7 +178,7 @@ double hc_brx_snr(const hc_brx *r);
 /* ---------------- the forward transmitter ----------------
  * 2400 baud on 1800 Hz (`Forward channel`, [FW]); root-raised-cosine,
  * beta 1/12 [OURS], +-15 symbols with a Kaiser taper; GPC scrambler
- * 1 + x^-18 + x^-23; V.32bis's sets and trellis code at codes 3..6, V.32's
+ * 1 + x^-18 + x^-23; V.32bis's sets and trellis code at codes 3..6 and HST's own set at 7, V.32's
  * 4800 at code 2 (v32spec.h). Trainings (`Training`): ours, provisional,
  * S1 180 AB, S2 72 CD, S3 TRN 3096 (long) or 200 (short) [OURS]; or
  * V.17's long train, 256 AB, 2976 conditioning, 64 bridge, 48 ones at the
@@ -186,7 +193,7 @@ enum { HC_FS_OFF, HC_FS_S1, HC_FS_S2, HC_FS_S3, HC_FS_S4, HC_FS_MARK_OLD, HC_FS_
 
 typedef struct {
     double   p[HC_FL * 10 + 1];           /* the pulse in thirds of a sample, a symbol 10 */
-    double   pts[5][128][2];              /* the sets, v32spec's common scale */
+    double   pts[6][256][2];              /* the sets, v32spec's common scale */
     double   gain;
     double   ar[HC_FL + 1], ai[HC_FL + 1];   /* symbols, newest first */
     int      acc;                         /* thirds to the next symbol */
@@ -212,15 +219,15 @@ void   hc_ftx_bm(hc_ftx *t);
  * the same span and taper, at the same level */
 void   hc_ftx_rolloff(hc_ftx *t, double b);
 /* after hc_ftx_init: every training not V.17's is the one a Courier was
- * recorded sending (hst-facts.md `Training`, [REC]): AB 72, CD 8, TRN 192
- * (long or short alike), TRN's scrambler not reset but carrying on from
+ * recorded sending (hst-facts.md `Training`, [REC]): AB 72, CD 8, TRN 192,
+ * or 3088 at codes 5 to 7 (long or short alike), TRN's scrambler not reset but carrying on from
  * the line bits of AB and CD (Table 4's dibits of the states sent). The
  * recorded 4-symbol marker (A C C B) between CD and TRN is not sent */
 #define HC_CR_AB  72
 #define HC_CR_CD   8
-#define HC_CR_TRN 192
+#define HC_CR_TRN(code) ((code) >= 5 ? 3088 : 192)
 void   hc_ftx_courier(hc_ftx *t);
-/* from the next symbol: a training (v17: V.17's long train), then data at code 2..6 */
+/* from the next symbol: a training (v17: V.17's long train), then data at code 2..7 */
 void   hc_ftx_train(hc_ftx *t, int code, int long_form, int v17);
 /* 0x3R: 36 symbols of ones at the code in force, then 36 at new_code, then data */
 void   hc_ftx_marks(hc_ftx *t, int new_code);
@@ -236,7 +243,7 @@ double hc_ftx_tick(hc_ftx *t);
  * difference. Then to baseband, the matched pulse (RRC 1/12) at two strobes
  * a symbol, a 32-tap T/2 LMS equaliser: its gain from 16 symbols, then
  * decision-directed on the 4 points A..D (fast for 300 symbols), with a
- * decision-directed carrier loop. Data at code 3..6 once more than 3 of the
+ * decision-directed carrier loop. Data at code 3..7 once more than 3 of the
  * last 8 points are off the 4 points, but only after 48 symbols of the
  * random 4 points (TRN, V.17's conditioning: AB and CD alone do not train
  * an equaliser) and with the error from before them under -14 dB; at code
@@ -281,7 +288,7 @@ typedef struct {
 typedef struct {
     double   g[HC_GN], gx[2 * HC_GN]; int gp;
     double   mf[2 * HC_FMFH * HC_FMF_R + 1];
-    double   pts[5][128][2];
+    double   pts[6][256][2];
     int      vnext[8][4], vy0[8];
     long     n;
     double   bbr[HC_FBB], bbi[HC_FBB];
@@ -348,11 +355,13 @@ double hc_frx_snr(const hc_frx *r);
 
 /* ---------------- the calling modem ---------------- */
 typedef struct {
-    int     back_bps;      /* the back speed it wants, 450 or 300 (0: 450); 300 sets 0xC0's 0x08 */
+    int     back_bps;      /* the back speed it wants, 450 or 300 (0: 450); 300 clears 0xC0's 0x04 */
     int     start_bps;     /* the back speed it starts at, its LR's (0: 450, BinModem's) */
     int     hst96;         /* the 1986 HST as BinModem models it: rates 0x10, flags 0x09 [BM] */
     uint8_t rates, flags;  /* 0xC0 offered; both 0: no 0xC0 (plain MNP over HST) */
     int     send_opt;      /* the LR carries parameter 8, bit 2 */
+    int     short_ab;      /* its forward receiver takes AB from 20 ms on, as with xid_start:
+                              HST's own AB is 72 symbols, 30 ms (`Training`) */
     int     bm_training;   /* forward trainings V.17's long train; opening code 3; 0x3R retrains;
                               the forward channel in BinModem's shape (hc_ftx_bm) */
     int     no_lr;         /* never sends an LR */
@@ -360,6 +369,8 @@ typedef struct {
     int     drop_at_ms;    /* > 0: every carrier off then */
     int     rev_backlog;   /* > 0: asks for the forward channel above this backlog, octets */
     int     rev_hold_ms;   /* the time it holds back before it asks (0: 2000) */
+    int     tone_at_ms;    /* holding back: the tone for a training at this time (0 none; hc_btx_tone) */
+    int     tone_below;    /* ... below the carrier */
     int     force_rate_code, force_rate_at_ms, force_kind;   /* force_kind 0x20 or 0x30 */
     int     level_dbm0;    /* transmit level (0: -12) */
     /* for the later tasks */
@@ -393,7 +404,7 @@ typedef struct {
                               on every rate change (`Rate changes`, [BM]), the rest of the call ours:
                               holding back, on the LNA to its 0x3R its receiver listens for a
                               training at R (the equaliser kept), as one that restarts would */
-    int     stale_3r;      /* a rate code 2..6 (else off): BinModem's fallback in the 400 ms between the
+    int     stale_3r;      /* a rate code 2..7 (else off): BinModem's fallback in the 400 ms between the
                               LNA to its 0x1R and its training (binmodem-facts.md `Online fallback`, [BM]):
                               on that LNA it sends LN 0x3R at this code, which goes once it holds forward,
                               and does nothing on that LN's LNA (no change, no training) */
@@ -407,7 +418,7 @@ typedef struct {
     int     bpre_syms;     /* its back preamble, symbols (0: HC_BPRE); 17 is the recording's 110-120
                               ms at 150 baud (`Back channel`) */
     int     courier_train; /* its forward trainings the recorded one (hc_ftx_courier: AB 72, CD 8,
-                              TRN 192, the scrambler carried on; `Training`) */
+                              TRN 192 or 3088, the scrambler carried on; `Training`) */
     int     rev_on_3r_ms;  /* > 0: holding back, the LNA to an 0x3R of its own that comes from this ms
                               on is taken as the grant of a reversal: its back transmitter stops, 200 ms,
                               its training at the code it last sent forward at (4 before any), as a
@@ -422,7 +433,7 @@ typedef struct {
                               forward receiver listening at code 4 (AB from 20 ms on), its back
                               transmitter off; MNP is mnppeer's xid_start (no LR), its first LA
                               300 ms after its back channel starts (lr_delay_ms, when 0); 300 bit/s
-                              back from the start when flags has 0x08; the streamlined layouts
+                              back from the start when flags lacks 0x04; the streamlined layouts
                               (mnppeer takes 04 01 ... as an LT once streamlined, not as an LR) */
     int     xid_gap_ms;    /* xid_start: its back channel starts this long after init; -1: once its
                               forward receiver has heard our AB */
@@ -436,7 +447,7 @@ typedef struct {
                               V.Everything ([REC] 2026-12-05..08) */
 } hstcall_cfg;
 
-/* back 450, start 450, rates 0x7C (codes 2..6), flags 0x01, level -12 */
+/* back 450, start 450, rates 0x7C (codes 2..6), flags 0x07, level -12 */
 void hstcall_defaults(hstcall_cfg *c);
 
 enum { HC_TONE, HC_BACK, HC_GAP, HC_FWD, HC_TURN, HC_DROPPED, HC_XWAIT };

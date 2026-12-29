@@ -2,4 +2,28 @@ test_v34up: the shared V.34 upstream receiver
   v34_nl_decode / v34_nl_encode, nonlinear 0, 4096 x 4096 points: 0 differ
   scaling in and out, 23 rate configurations x 200000 points: 0 differ
   B1 verdicts: 7 cases
-test_v34up: 12 checks, 0 failures
+  start-up, 2400 symbols/s, mu-law, filter  0: 38.21 dB, with fixed changes 37.13
+  start-up, 2400 symbols/s, mu-law, filter  5: 34.40 dB, with fixed changes 25.15
+  start-up, 2400 symbols/s, mu-law, filter 10: 35.82 dB, with fixed changes 28.35
+  start-up, 2400 symbols/s, A-law, filter  0: 38.67 dB, with fixed changes 37.58
+  start-up, 2400 symbols/s, A-law, filter  5: 34.30 dB, with fixed changes 24.92
+  start-up, 2400 symbols/s, A-law, filter 10: 36.27 dB, with fixed changes 28.42
+  start-up, 3000 symbols/s, mu-law, filter  0: 38.02 dB, with fixed changes 37.93
+  start-up, 3000 symbols/s, mu-law, filter  5: 34.14 dB, with fixed changes 26.98
+  start-up, 3000 symbols/s, mu-law, filter 10: 36.95 dB, with fixed changes 35.03
+  start-up, 3000 symbols/s, A-law, filter  0: 38.12 dB, with fixed changes 38.06
+  start-up, 3000 symbols/s, A-law, filter  5: 34.31 dB, with fixed changes 26.99
+  start-up, 3000 symbols/s, A-law, filter 10: 36.93 dB, with fixed changes 34.92
+  start-up, 3200 symbols/s, mu-law, filter  0: 37.85 dB, with fixed changes 37.77
+  start-up, 3200 symbols/s, mu-law, filter  5: 34.36 dB, with fixed changes 27.03
+  start-up, 3200 symbols/s, mu-law, filter 10: 36.98 dB, with fixed changes 35.56
+  start-up, 3200 symbols/s, A-law, filter  0: 37.82 dB, with fixed changes 37.72
+  start-up, 3200 symbols/s, A-law, filter  5: 34.49 dB, with fixed changes 27.08
+  start-up, 3200 symbols/s, A-law, filter 10: 37.16 dB, with fixed changes 35.81
+  start-up, 3429 symbols/s, mu-law, filter  0: 37.54 dB, with fixed changes 37.40
+  start-up, 3429 symbols/s, mu-law, filter  5: 34.04 dB, with fixed changes 27.37
+  start-up, 3429 symbols/s, mu-law, filter 10: 36.47 dB, with fixed changes 35.21
+  start-up, 3429 symbols/s, A-law, filter  0: 37.81 dB, with fixed changes 37.63
+  start-up, 3429 symbols/s, A-law, filter  5: 34.17 dB, with fixed changes 27.33
+  start-up, 3429 symbols/s, A-law, filter 10: 36.66 dB, with fixed changes 35.43
+test_v34up: 68 checks, 0 failures

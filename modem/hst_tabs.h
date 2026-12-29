@@ -87,4 +87,14 @@ extern const int8_t hst_vgrid_org[4][8][2];
 extern const int8_t hst_vgrid_dim[4][8][2];
 extern const int8_t hst_vgrid_idx[4][8][HST_VG_N];
 
+/* HST's 256 points at 16800 (hst-facts `16800`): a square of 16 by 16, one
+ * signal space unit apart, V32_PQ (64) a unit; index = the label, Y0 first */
+extern const int16_t hst_c16800[256][2];
+/* each subset Y0 Y1 Y2 of it (labels 32 k ..) lies on a square grid 4 apart in
+ * u = x + y, v = y - x, of 8 by 8 cells from hst_dgrid_org[k] (u, v);
+ * hst_dgrid_idx[k][column of u * 8 + row of v] is the point's place in the
+ * subset, -1 none */
+extern const int8_t hst_dgrid_org[8][2];
+extern const int8_t hst_dgrid_idx[8][64];
+
 #endif

@@ -89,9 +89,11 @@ void vfc_cd_push(vfc_mod_t *mod, vfc_trn_t *trn, vfc_enc_t *enc, const vfc_rate_
 {
     if (*sym < VFC_CD_DATA)
         vfc_mod_push_pt(mod, rate, vfc_enc_symbol(enc), (trn->q + 2u) & 3u);
-    else if (*sym < VFC_CD_DATA + VFC_CD_LEN)
+    else if (*sym < VFC_CD_DATA + VFC_CD_LEN) {
+        if (*sym < VFC_CD_DATA + VFC_CD_PRE + VFC_CD_REV) vfc_mod_precode(mod, 0);
+        else if (!mod->pre) vfc_mod_precode(mod, 1);
         vfc_mod_push_q(mod, vfc_cd_q(trn, *sym - VFC_CD_DATA, answering));
-    else if (far_cd && *sym == VFC_CD_DATA + VFC_CD_LEN) {
+    } else if (far_cd && *sym == VFC_CD_DATA + VFC_CD_LEN) {
         /* straight on from the R (not once the tail has begun): its last 8
          * symbols over again, unbroken */
         vfc_mod_push_q(mod, vfc_cd_q(trn, VFC_CD_LEN - 8u + (*ext & 7u), answering));
@@ -177,6 +179,22 @@ void vfc_msgrx_bit(vfc_msgrx_t *m, unsigned bit)
 }
 
 int vfc_msgrx_done(const vfc_msgrx_t *m) { return m->state == MSGRX_DONE; }
+
+int vfc_msg_coef(const uint32_t *rec, int16_t h[VFC_NCOEF][2])
+{
+    unsigned i, j, seen = 0;
+    for (i = 0; i < VFC_MSG_BLOCKS; i++) {
+        /* the tag as sent t0 t1 t2 t3: the number t0 + 2 t1 + 3 t3, 0 to 2
+         * the real parts, 3 to 5 the imaginary ones; the value: four zeros,
+         * then 16 bits from the least significant */
+        unsigned t = rec[i] >> 20, n = (t >> 3 & 1u) + 2u * (t >> 2 & 1u) + 3u * (t & 1u), v = 0;
+        if (rec[i] & 0xF0000u || t & 2u || n >= VFC_MSG_BLOCKS) return 0;
+        for (j = 0; j < 16; j++) v |= (rec[i] >> (15 - j) & 1u) << j;
+        h[n % VFC_NCOEF][n / VFC_NCOEF] = (int16_t)v;
+        seen |= 1u << n;
+    }
+    return seen == (1u << VFC_MSG_BLOCKS) - 1u;
+}
 
 int vfc_msgrx_zero(const vfc_msgrx_t *m)
 {

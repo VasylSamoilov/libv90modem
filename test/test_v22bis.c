@@ -1,5 +1,6 @@
 /* End-to-end V.22bis: our answerer (digital side) against our caller through
  * the channel simulator: handshake at both rates, then data both ways. */
+#include <math.h>
 #include <string.h>
 #include "test.h"
 #include "../modem/v22bis.h"
@@ -561,6 +562,34 @@ static void test_startup_retry(void)
     CHECK(c > 20000); CHECK_EQ_I(e, 0); CHECK(c2 > 20000); CHECK_EQ_I(e2, 0);
 }
 
+/* A caller that has V.32 as well sends AA, a steady 1800 Hz, after the answer
+ * tone until it has heard our unscrambled ones for 155 ms and more, and then S1
+ * without a pause. AA is not S1: the line is measured on S1, and S1 returned. */
+static void test_aa_before_s1(void)
+{
+    int at;
+    for (at = 0; at < 40; at += 5) {
+        static v22bis_t a, c; static side sa, sc;
+        int16_t atx = 0, ctx = 0;
+        int n;
+        memset(&sa, 0, sizeof sa); memset(&sc, 0, sizeof sc); sa.l = 5; sc.l = 6;
+        v22m_init(&a, V22_ANSWERER, 1, 3000, gb, pb, &sa);
+        v22m_init(&c, V22_CALLER, 1, 3000, gb, pb, &sc);
+        for (n = 0; n < 6 * FS; n++) {
+            int16_t in = ctx;
+            if (c.state == V22S_WAIT || c.state == V22S_SILENT)
+                in = (int16_t)lrint(3000 * sin(6.283185307179586 * 1800 * (n + at / 40.0) / FS));
+            atx = v22m_tick(&a, in);
+            ctx = v22m_tick(&c, atx);
+        }
+        printf("  AA before S1, start %2d/40 of a sample: S1 measured %d, answerer %d bit/s, caller %d bit/s\n", at, a.s1_snr, a.bitrate, c.bitrate);
+        CHECK(a.s1_snr > 1000);
+        CHECK_EQ_I(a.state, V22S_DATA); CHECK_EQ_I(c.state, V22S_DATA);
+        CHECK_EQ_I(a.bitrate, 2400); CHECK_EQ_I(c.bitrate, 2400);
+        CHECK_EQ_I(a.retrains + c.retrains, 0);
+    }
+}
+
 int main(void)
 {
     outcome o;
@@ -669,5 +698,6 @@ int main(void)
         CHECK(worst_a < 1000); CHECK(worst_c < 1000);
     }
 
+    test_aa_before_s1();
     T_REPORT("v22bis");
 }

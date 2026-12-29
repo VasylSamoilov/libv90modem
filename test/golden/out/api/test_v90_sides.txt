@@ -1,0 +1,73 @@
+  V.90 mu-law: caller default, answerer default
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller default, answerer analogue
+    start: V.34, caller sends 33600, answerer 33600
+  V.90 mu-law: caller default, answerer digital
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller default, answerer either
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller analogue, answerer default
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller analogue, answerer analogue
+    start: V.34, caller sends 33600, answerer 33600
+  V.90 mu-law: caller analogue, answerer digital
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller analogue, answerer either
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller digital, answerer default
+    start: V.34, caller sends 33600, answerer 33600
+  V.90 mu-law: caller digital, answerer analogue
+    start: V.90, caller sends 56000, answerer 33600
+    after the caller's retrain: V.90, caller sends 56000, answerer 33600
+    after the answerer's retrain: V.90, caller sends 56000, answerer 33600
+  V.90 mu-law: caller digital, answerer digital
+    start: V.34, caller sends 33600, answerer 33600
+  V.90 mu-law: caller digital, answerer either
+    start: V.90, caller sends 56000, answerer 33600
+    after the caller's retrain: V.90, caller sends 56000, answerer 33600
+    after the answerer's retrain: V.90, caller sends 56000, answerer 33600
+  V.90 mu-law: caller either, answerer default
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller either, answerer analogue
+    start: V.90, caller sends 56000, answerer 33600
+    after the caller's retrain: V.90, caller sends 56000, answerer 33600
+    after the answerer's retrain: V.90, caller sends 56000, answerer 33600
+  V.90 mu-law: caller either, answerer digital
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 mu-law: caller either, answerer either
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 A-law: caller analogue, answerer digital
+    start: V.90, caller sends 33600, answerer 56000
+    after the caller's retrain: V.90, caller sends 33600, answerer 56000
+    after the answerer's retrain: V.90, caller sends 33600, answerer 56000
+  V.90 A-law: caller digital, answerer analogue
+    start: V.90, caller sends 56000, answerer 33600
+    after the caller's retrain: V.90, caller sends 56000, answerer 33600
+    after the answerer's retrain: V.90, caller sends 56000, answerer 33600
+  V.92 mu-law: caller either, answerer either
+    start: V.92, caller sends 40000, answerer 56000
+    after the caller's retrain: V.92, caller sends 40000, answerer 56000
+    after the answerer's retrain: V.92, caller sends 40000, answerer 56000
+  V.92 mu-law: caller digital, answerer analogue
+    start: V.92, caller sends 56000, answerer 40000
+    after the caller's retrain: V.92, caller sends 56000, answerer 40000
+    after the answerer's retrain: V.92, caller sends 56000, answerer 40000
+v90_sides: 1022 checks, 0 failures

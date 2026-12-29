@@ -120,11 +120,15 @@ int    v42ec__drained(v42ec_t *e);
  * C-ERROR (what it gave before the error is in the ring) */
 int    v42ec__decode_step(v42ec_t *e, const uint8_t *p, size_t n, size_t *used);
 
+/* start-stop without error control, or the end when that is not wanted */
+void   v42ec__enter_async(v42ec_t *e);
+
 /* v42_mnp.c: MNP */
 int  v42ec__is_lr(const uint8_t *f, int len);
 int  v42ec__lr_still_taken(const v42ec_t *e);
 int  v42ec__lr_partly_in(const v42ec_t *e);
 void v42ec__mnp_pick(v42ec_t *e, const uint8_t *f, int len, int fr);
+void v42ec__mnp_call(v42ec_t *e);
 void v42ec__mnp_sync(v42ec_t *e);
 void v42ec__mnp_brk_up(v42ec_t *e);
 void v42ec__m5_restart(v42ec_t *e);

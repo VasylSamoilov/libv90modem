@@ -129,7 +129,8 @@ first() { sed -n 's/.*differs from the recording in [0-9]* (first at \([0-9.]*\)
 # -B
 "$R" v34a.raw > b.def; "$R" -B v34a.raw > b.bell || bad "-B v34a"
 cmp -s b.def b.bell || bad "-B changes the trace of v34a (a V.8 caller)"
-"$R" -B v21a.raw > b.bell || bad "-B v21a"
+# --no-v32: V.32bis' AC would come 3 s into V.22, before the Bell tone
+"$R" -B --no-v32 v21a.raw > b.bell || bad "-B v21a"
 v22=$(sed -n 's/^ *\([0-9.]*\) s  modem phase V22 .*/\1/p' l.def | head -1)
 fb=$(first b.bell)
 if [ -n "$v22" ] && [ -n "$fb" ] && awk -v b="$fb" -v v="$v22" 'BEGIN { d = b - v - 4; exit !(d > -0.01 && d < 0.01) }'; then

@@ -25,6 +25,8 @@
  *       neither, 1.5 s after the end of ANS, V.21 on offer: AA stops (its
  *         1800 Hz would mask channel 2), a steady channel 2 mark -> V.21;
  *         AC from then on is still answered with AA (A.2.1.1)
+ *     (AC or the unscrambled binary 1 with no answer tone before it,
+ *     while V.8 still listens: the same from there, A.2.1)
  *     otherwise:
  *       its unscrambled binary 1 at 2400 Hz -> V.22bis 6.3.1.1
  *       a steady mark on V.21 channel 2     -> V.21
@@ -51,6 +53,8 @@
  *        212A and 103: that carrier for 6 s without 2225 Hz -> Bell 103 (an
  *          answerer that offers 212A plays 2225 Hz after 4 s of it; the
  *          library's does)
+ *      2250 Hz with no answer tone before it (ORIG_USB1_MS) is that carrier
+ *      too: 103 at once, 212A and 103 after the same 6 s
  *   4. Bell 212A started and no 1200 bit/s answer within 3 s, 103 offered
  *                                             -> Bell 103
  * Bell 212A: V.22 at 1200 bit/s as the calling modem (the low channel, 1200 Hz
@@ -77,8 +81,9 @@
  * it decides, 11,540 samples after the onset: with V.FC's ID under the
  * tone, ORIG_VFC (o->vfc), our 800 Hz from that sample (spec 10 row 2), and
  * V.8 and the rest are dropped; without, the call goes on from where it
- * stopped, as without V.FC: CM (or V.32bis Annex A's AA, or Bell's wait)
- * some 1.44 s later than it would have gone. With only V.FC enabled and no ID,
+ * stopped, as without V.FC: V.32bis Annex A's AA or Bell's wait up to
+ * 1.44 s later than it would have gone. V.8 listens on meanwhile, and
+ * ANSam ends the watch: CM is not delayed. With only V.FC enabled and no ID,
  * try 800 Hz on plain ANS without phase reversals. Other unidentified
  * tones give ORIG_END_NO_COMMON. ORIG_VFC ends ORIG_END_NO_CARRIER when its
  * start-up fails, ORIG_END_LOST once the carrier has gone 1 s in data mode,
@@ -110,6 +115,7 @@
 #include "../v32/v32.h"
 #include "../vfc/vfc_call.h"
 #include "callev.h"
+#include "v34loop.h"
 #include "hst.h"
 
 typedef enum {
@@ -191,14 +197,15 @@ typedef enum {
 #define ORIG_OPT_RETRAIN_CLEAN 0x100000u
 /* V.FC offered (V90M_MOD_VFC, issue #43): its watch beside V.8 (above) */
 #define ORIG_OPT_VFC         0x200000u
-/* V.90's and V.92's downstream slip watch (0.9.0, #61; V90M_OPT_V90_SLIP_REPAIR): start_v90 */
+/* V.90's and V.92's downstream slip watch (0.9.0, #61; V90M_OPT_V90_SLIP_REPAIR): orig_start_v90 */
 #define ORIG_OPT_V90_SLIP    0x400000u
-/* V.90's and V.92's click renegotiation (0.9.0, #29; V90M_OPT_CLICK_RENEG): start_v90 */
+/* V.90's and V.92's click renegotiation (0.9.0, #29; V90M_OPT_CLICK_RENEG): orig_start_v90 */
 #define ORIG_OPT_CLICK_RENEG 0x800000u
 /* V.34's slip watch (0.9.0, #68; V90M_OPT_UP_SLIP_REPAIR): e.v34w.slip, v34dx_tick_slip */
 #define ORIG_OPT_UP_SLIP     0x1000000u
 #define ORIG_OPT_LEGACY      0x2000000u  /* force V.22 or V.32 without bis */
 #define ORIG_OPT_V32_NR      0x4000000u
+#define ORIG_OPT_NO_CM       0x8000000u  /* no V.8: ANSam is taken as ANS */
 /* orig_cfg.v23_opts (a field of its own: the high bits of modes are
  * other options), the numbers of ANS_V23_OPT_*, with V8_MOD_V23 or
  * V8_MOD_V23HD:
@@ -241,6 +248,7 @@ typedef struct {
                                    starts back (a driver's buffering); -1 = find it in training */
     int           law;       /* V.34 and V.90's upstream: 1 mu-law, 2 A-law when what we send
                                 passes a G.711 codec (only codec values are sent), 0 linear */
+    uint8_t       v90_sides;  /* what CM offers V.90 as (V8_PCM_ANALOG, V8_PCM_DIGITAL); 0 = analogue */
     int           v90_table1; /* tests only: V.90 ignores what its DIL measured (Table 1 levels) */
     unsigned      opts;      /* X2C_OPT_* and K56C_OPT_* (from the V90M_OPT_* of a calling meaning) */
     uint8_t       v23_opts;  /* ORIG_V23_OPT_*: V.23's way (in the padding before getbit on
@@ -250,6 +258,12 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    /* the same bits without the way through the watch for repeated packets
+     * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
+    v22_getbit_fn host_getbit;
+    v22_putbit_fn host_putbit;
+    void         *host_user;
+    linecopy_t   *copy;
 } orig_cfg;
 
 typedef struct {
@@ -257,6 +271,8 @@ typedef struct {
     orig_phase phase;
     int32_t    t;            /* samples in this phase (saturates) */
     int        used_v8;      /* the answerer spoke V.8 */
+    uint8_t    as_digital;   /* V.8 chose V.90 with us as the digital modem: the caller of
+                                orig_tick goes on with the answering side's engine */
     int        x2_ran;       /* the x2 client ran in this call (its state stays in e.x2) */
     /* K56flex offered (on this line); V.8bis's outcome (V8R_RES_*, 0 while
      * it runs), the version our MS selected; the client ran */
@@ -273,6 +289,11 @@ typedef struct {
          * what v90 takes: orig_t keeps its size */
         struct { v34orig_t v34; v34slip_t slip; } v34w;
         v90a_t    v90;                             /* ORIG_V90 */
+        /* ORIG_V34 begun by V.90's Phase 2 (v34.from_v90), and what V.90
+         * needs back at a retrain; data_n: samples of data since,
+         * snr0: the SNR its training ended with, 0.1 dB; good_n: samples in a
+         * row with an SNR well over that */
+        struct { v34orig_t v34; v34slip_t slip; v90a_carry_t v90; int32_t data_n; int snr0; int32_t good_n; } v34v;
         x2c_t     x2;                              /* ORIG_X2 */
         v8bisr_t  k56r;                            /* ORIG_V8 with K56flex offered: V.8bis */
         k56c_t    k56;                             /* ORIG_K56 */
@@ -301,6 +322,9 @@ typedef struct {
     tonedet_t  t2100;        /* ORIG_BELL: 2100 Hz (ANSam, ANS), which is no Bell 103 carrier;
                                 ORIG_LEGACY with V.23 on offer: the V.23 answerer's mark (1300 Hz,
                                 or 390 Hz with ORIG_V23_OPT_REV), or (half duplex) ANS, 2100 Hz */
+    int32_t    ac_n, ac_run;  /* V.8 listening: samples into the block, blocks of V.32's AC in a row */
+    int32_t    ac_s[4];      /* the block's sums at 600 and 3000 Hz */
+    int64_t    ac_pw;        /* and its power */
     int32_t    bell_run;     /* ORIG_BELL: samples of a carrier in the Bell 103 answer channel that
                                 is not 2100 Hz; ORIG_LEGACY, V.23 half duplex: samples since ANS */
     int        fsk_mod;      /* ORIG_V21: ORIG_MOD_V21 or ORIG_MOD_BELL103 */
@@ -314,6 +338,7 @@ typedef struct {
      * engine's counts as last seen (orig_tick), ours of the retrains, and
      * V.22bis's retrain under way (WHY_* + 1, 0 none) */
     callev_t   ev;
+    v34loop_t  loop;         /* V.34's retrains that follow each other */
     int        rt_seen, rt_ours_seen, rt_ours, v22_why;
     uint32_t   v22_at;       /* ... and where it began (ev's clock) */
     /* (0.9.0, #26) V.34's echo search (ORIG_OPT_ECHO_SEARCH): its state. Not in
@@ -330,6 +355,7 @@ typedef struct {
      * e.hst is open (orig_hst_link). At the end, so that no field before
      * it moves */
     int        hst_xid;
+    int        oct;          /* the octet rx was decoded from, + 1; 0 not known (orig_tick_octet) */
 } orig_t;
 /* the phase for everything but orig_tick: under V.FC's watch, the one it
  * runs beside */
@@ -370,6 +396,7 @@ typedef char orig_hst_size_check[sizeof(((orig_t *)0)->e.hst) <= sizeof(v90a_t) 
 #define ORIG_HST_OPT_FWD_FULL   0x01u
 #define ORIG_HST_OPT_FULL_LEVEL 0x02u
 #define ORIG_HST_OPT_ADAPT      0x04u
+#define ORIG_HST_OPT_16800      0x08u   /* 16800 bit/s offered (v90m_set_hst_16800) */
 void        orig_hst_xid_open(orig_t *o);
 void        orig_start_hst_xid(orig_t *o);
 int16_t     orig_hst_tick(orig_t *o, int16_t rx);
@@ -387,7 +414,14 @@ int         orig_hst_snr(const orig_t *o, int64_t *num, int64_t *den);
 unsigned    orig_hst_reversals(const orig_t *o);
 
 void    orig_init(orig_t *o, const orig_cfg *cfg);
+/* before the first sample: orig_cfg.v90_sides; -1 when it is too late, or without V.90 */
+int     orig_v90_sides(orig_t *o, int sides);
+/* V.90's Phase 2 as the analogue modem, from the next sample (V.90 9.2.2.1.1):
+ * after the 75 ms of silence that follow CJ, sent or received */
+void    orig_start_v90(orig_t *o);
 int16_t orig_tick(orig_t *o, int16_t rx);
+/* the same with the octet rx was decoded from (v90a_octet) */
+static inline int16_t orig_tick_octet(orig_t *o, int16_t rx, uint8_t octet) { o->oct = octet + 1; return orig_tick(o, rx); }
 /* 1 while user data moves both ways: connected and not retraining */
 int     orig_moving(const orig_t *o);
 /* the host's fill (v90m_line_gap) in the sample given next (1) or not (0):

@@ -1,39 +1,42 @@
 a call, 2 km, +30 ppm, echo -10 dB, noise -75 dBm0 (downstream) / -70 dBm0 (upstream)
-  state 3, error 0, PCM upstream 1; data at 9015 ms: down 48000, up 36000 bit/s, SNR 53.8 dB; digital 9 (error 0)
-  INFO1a 1869 ms, Sd-bar 2972, Jd 3876, Su 3876, Jp 3939, Jp' 3985, DIL ended 4894, CPt 4903, Ri 5066, Ri-bar 5189, SUVd 7690, CPd 8930, Ed 8978
+  state 3, error 0, PCM upstream 1; data at 9763 ms: down 49333, up 34666 bit/s, SNR 51.7 dB; digital 9 (error 0)
+  INFO1a 1869 ms, Sd-bar 2972, Jd 3876, Su 3876, Jp 3939, Jp' 3985, DIL ended 4894, CPt 4905, Ri 5068, Ri-bar 5190, SUVd 7692, CPd 9681, Ed 9727
   canceller after TRN1u: 73.1 dB; DIL: 8 per interval and Ucode; Jp: 48896/65536 of a symbol
-  our clock against the network's: 30.03 ppm from Phase 2 (L2), 30.01 ppm from Sd and after (line: +30)
-  CPd: K 54, trellis 0, LZ1 0 LP1 64 LZ2 128 LP2 0, 4G 197; B1d wrong bits 0; digital B1u wrong 0
-  4 s of data: down 191988 bits, 0 check failures; up 143964 bits, 0 failures
+  our clock against the network's: 30.03 ppm from Phase 2 (L2), 30.00 ppm from Sd and after (line: +30)
+  CPd: K 52, trellis 0, LZ1 0 LP1 64 LZ2 128 LP2 0, 4G 197; B1d wrong bits 0; digital B1u wrong 0
+  4 s of data: down 197321 bits, 0 check failures; up 138684 bits, 0 failures
 a rate renegotiation begun by the digital modem
-  the stream's break: 12 check failures (the 23-bit check across the gap)
-  1 A/D samples at full scale since the renegotiation began: one cost a retrain (T21.9)
-  state 3, renegotiations 1, retrains 1, digital 9, up 34666; then 2 s: 96012 bits down, 69368 up, 0 new failures
+  the stream's break: 14 check failures (the 23-bit check across the gap)
+  state 3, renegotiations 1, retrains 0, digital 9, up 34666; then 2 s: 98679 bits down, 69316 up, 0 new failures
 cleardown by us
   ours 5 (error 12) after 597 ms; digital 12 (error 9)
   our TRN2u 2399 symbols
 cleardown by the digital modem
-  ours 5 (error 11) after 376 ms
-  the digital modem: state 12 (error 10) after 399 ms
+  ours 5 (error 11) after 375 ms
+  the digital modem: state 12 (error 10) after 398 ms
   downstream: 14868 bits sent, 0 not received
 cleardown by the digital modem, whose acknowledge never reaches us
-  ours 5 (error 11) 199 ms after the CPd
+  ours 5 (error 11) 198 ms after the CPd
 our cleardown (CPu), answered by a retrain of the digital modem's (R3)
   ours 5 (error 12) after 598 ms; Phase 2 entered 0; digital in Phase 2 1
 the digital modem without V.92: V.90
-  state 3, PCM upstream 0, down 49333, up 28800 bit/s; digital p34d 11
+  state 3, PCM upstream 0, down 48000, up 26400 bit/s; digital p34d 11
 a click in data mode (50 units on one sample): recovered by a retrain
-  ours 3 (error 0), retrains 1, digital's 1; data again 10969 ms after the click, PCM upstream 1; then 2 s: 98679 bits down, 69368 up, 0 failures
+  ours 3 (error 0), retrains 1, digital's 1; data again 8998 ms after the click, PCM upstream 1; then 2 s: 101346 bits down, 69368 up, 0 failures
 time-outs: the digital modem silent from
   the start of Phase 3 (no Sd): 2000 ms from Ja    ended 5, error 2, 2000 ms after Ja
   TRN1d learnt (no Jd): 4500 ms from Ja's end      ended 5, error 4, 4500 ms after the end of Ja
   our Su (no Jp)                                   ended 5, error 14, 3000 ms after the silence
-  Jp' (no DIL)                                     ended 5, error 6, 916 ms after the silence
+  Jp' (no DIL)                                     ended 5, error 6, 60 ms after the silence
   Ri-bar (no CPd): 20 s from INFO1a                ended 5, error 8, 20138 ms after INFO1a
   data mode: carrier lost                          ended 5, error 13, 594 ms after the silence
   the start of Phase 3 (no Sd): 2000 ms from Ja    a retrain 2000 ms after Ja, unanswered: error 1 8070 ms on
   TRN1d learnt (no Jd): 4500 ms from Ja's end      a retrain 4500 ms after the end of Ja, unanswered: error 1 8070 ms on
   our Su (no Jp)                                   a retrain 3000 ms after the silence, unanswered: error 1 8070 ms on
-  Jp' (no DIL)                                     a retrain 916 ms after the silence, unanswered: error 1 8070 ms on
+  Jp' (no DIL)                                     a retrain 60 ms after the silence, unanswered: error 1 8070 ms on
   Ri-bar (no CPd): 20 s from INFO1a                a retrain 20138 ms after INFO1a, unanswered: error 1 8070 ms on
-v92a: 125 checks, 0 failures
+  data mode: carrier lost                          a retrain 594 ms after the silence, unanswered: error 13 8070 ms on
+Phase 2's clock measurement missing
+  line of +30 ppm, mean downstream rate of 8 calls: 41333 bit/s with it, 40833 without
+  line of +4 ppm, mean downstream rate of 8 calls: 41666 bit/s with it, 40666 without
+v92a: 164 checks, 0 failures

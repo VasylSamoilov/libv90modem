@@ -96,6 +96,7 @@
 #include "v23.h"
 #include "tonedet.h"
 #include "async.h"
+#include "linecopy.h"
 #include "p2d.h"
 #include "p34d.h"
 #include "v34ans.h"
@@ -110,6 +111,7 @@
 #include "hst.h"
 #include "qcd.h"
 #include "callev.h"
+#include "v34loop.h"
 
 typedef enum {
     ANS_V8, ANS_V22, ANS_V21, ANS_FAILED,
@@ -212,6 +214,8 @@ typedef enum {
  * size): HST, our forward channel up to 14400 (V90M_OPT_HST_FWD_FULL);
  * without it, HST_FWD_MAX_CODE (hst.h) */
 #define ANS_OPT_HST_FWD_FULL 0x02u
+/* ... and HST's 16800 bit/s offered, for either direction (v90m_set_hst_16800) */
+#define ANS_OPT_HST_16800 0x8000u
 /* ... and HST at the configured level (V90M_OPT_HST_FULL_LEVEL); without
  * it, every HST signal of ours 6 dB under it (ans_hst.c hst_level) */
 #define ANS_OPT_HST_FULL_LEVEL 0x04u
@@ -325,6 +329,12 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    /* the same bits without the way through the watch for repeated packets
+     * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
+    v22_getbit_fn host_getbit;
+    v22_putbit_fn host_putbit;
+    void         *host_user;
+    linecopy_t   *copy;
     /* bench settings; 0 in both is how it always was */
     uint8_t       rx_linear; /* (0 or 1) the receive samples are not companded (a codec run in 16-bit
                                 linear, answer_tick_lin): V.92 then designs the upstream
@@ -339,6 +349,7 @@ typedef struct {
                                 downstream to have: -0.5 dBm0 less 0.5 dB per step, 1..31;
                                 0 = the default, ANS_MAX_TX_CODE (-12 dBm0) (a byte since
                                 0.9.0: it was an int, and v8_opts took the room) */
+    uint8_t       v90_sides;  /* what JM offers V.90 as (V8_PCM_ANALOG, V8_PCM_DIGITAL); 0 = digital */
     uint8_t       v34_precode; /* DX_PRECODE_*: V.34's precoding when the caller asks for it */
     int16_t       qc_level_db10; /* Quick Connect's ANSpcm level asked for (qc_lm_at), 0.1 dBm0;
                                 0: -15 dBm0, or the nearest to tx_dbm0 when that is lower.
@@ -357,6 +368,8 @@ typedef struct {
     answer_cfg cfg;
     ans_phase  phase;
     int        used_v8;      /* the caller spoke V.8 */
+    uint8_t    as_analog;    /* V.8 chose V.90 with us as the analogue modem: the caller of
+                                answer_tick goes on with the calling side's engine */
     const struct ans_scheme *s;  /* the scheme of the phase: set with it */
     int32_t    t;            /* samples in this phase (saturates) */
     int32_t    t_phase;      /* the backstop's clock (saturating): samples in this phase, or
@@ -439,9 +452,10 @@ typedef struct {
     int        pcm_up;       /* PCM upstream is on offer: bit 70 of the next INFO1d. Cleared
                                 for the rest of the call when a V.92 start-up failed (after
                                 V.92 data: the second time, v92_again) or the line did not
-                                carry the lowest PCM upstream rate */
+                                carry the lowest PCM upstream rate. Kept once when only B1u
+                                had wrong bits (v92_lower) */
     int16_t    v92_data;     /* ANS_V92_*: this V.92 engine has reached data mode; the call's
-                                one more try with PCM upstream is spent */
+                                one more try with PCM upstream is spent; its rate limit */
     uint8_t    rd_gone;      /* ANS_RD_* (0.8.0): our renegotiation's Rd that no answer met (with
                                 v92_data and peer0a, the int that was v92_data: answer_t keeps
                                 its size) */
@@ -465,12 +479,14 @@ typedef struct {
                                 its design carries no PCM upstream rate the caller's Ja
                                 allows; the API makes the decision record (v92_no_rate) and
                                 clears it */
-    uint8_t    v23_try;      /* (0.9.0) ANS_V23 is ANS_V23_OPT_EARLY's trial: V.21 follows it */
+    uint8_t    v32_late : 2; /* V.32bis A.2.2: 1 V.32's AC after V.22's ones, 2 its AA heard */
+    uint8_t    v23_try : 1;      /* (0.9.0) ANS_V23 is ANS_V23_OPT_EARLY's trial: V.21 follows it */
     uint16_t   ans_ms;       /* (0.9.0) the call's ms (ev.now / 8) where our answer tone began;
                                 ANS_MS_NONE before it. With v23_try, in the hole the octets
                                 above left before ev */
     callev_t   ev;         /* who began the retrains and renegotiations (v90m_get_restarts);
                                 in the holes the order above took away (16 bytes) */
+    v34loop_t  loop;       /* V.34's retrains that follow each other */
 } answer_t;
 
 /* answer_t.k56: one octet, so that answer_t keeps its size on every target */
@@ -496,6 +512,11 @@ typedef struct {
 #define ANS_V92_HAD    0x02     /* this call has had V.92 data, with this engine or before */
 #define ANS_V92_SPENT  0x04     /* PCM upstream was kept on offer after a failure (modem/ans_v90.c
                                    v92_again): not a second time, until a minute of V.92 data */
+#define ANS_V92_DRN(d) ((d) >> 8 & 0x1f)    /* bits 8 to 12: the highest PCM upstream rate (drn of
+                                   CPd, V92_UP_BPS) the call's further V.92 start-ups may take,
+                                   after one whose B1u had wrong bits at the next higher (modem/
+                                   ans_v90.c v92_lower); 0: no such limit */
+#define ANS_V92_DRN_SET(n) ((n) << 8)
 
 /* answer_t.peer0a: the caller's INFO0a of the call's first V.90 Phase 2 */
 #define ANS_PEER0A_3429  0x01u  /* bits 14 and 19: 3429 supported and allowed */
@@ -549,6 +570,11 @@ static inline int16_t ans_msg_amp(const answer_t *a) { return (int16_t)(a->cfg.l
  * than the defaults (-12 dBm0, mu-law, no I/O delay, 3200 and 3000 symbols/s);
  * after the first tick it changes nothing */
 void    answer_v90_cfg(answer_t *a, const p2d_cfg *cfg);
+/* before the first sample: answer_cfg.v90_sides; -1 when it is too late, or without V.90 */
+int  answer_v90_sides(answer_t *a, int sides);
+/* V.90's Phase 2 as the digital modem, from the next sample (V.90 9.2.1.1.1):
+ * after the 75 ms of silence that follow CJ, received or sent */
+void ans_start_p2(answer_t *a);
 /* optional, likewise (V.92, V.90 and V.34; for V.34 max_down is the ceiling of
  * what we send, max_up of what we receive): echo_delay = samples from handing a codeword to the
  * line until its echo starts to come back (a driver's buffering; see

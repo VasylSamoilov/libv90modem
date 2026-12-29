@@ -8,6 +8,326 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.42 and MNP:
+
+- Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
+  the far end has no V.42 or at once. Class 5 then works calling as well.
+- MNP: T401 is 1 s longer, for the round trip of V.42 Table A.9. It ran out
+  before an acknowledgement that a USR Courier I-Modem sends every 1.85 s.
+- V.42 and MNP with `v90m_ec_tick_modem`: a link that lives but sends nearly
+  everything again asks for a retrain (`V90M_CAUSE_EC_SILENT`), as a far end
+  that answers no polls does; that one is asked for after 2 polls (3 s) in the
+  place of 3 where the far end goes on sending frames. Simulation only.
+- That count of losses stands still while a link is idle and while either
+  end's user does not read.
+- Fixed: V.42 went on sending blocks twice for the rest of a call, with a far
+  end that answers a repeated block with REJ, once a few had been repeated.
+- Fixed: `rx_frames_bad` was 1 in many calls without any bad frame: the end of
+  the answering modem's detection pattern was read as a broken frame.
+- Fixed: MNP, except with HST, went on sending blocks again after one lost
+  block on a line with delay, at a fraction of the speed or until the link
+  dropped.
+- `v90m_ec_mem_size()` is 24 octets more, under `V90M_EC_MEM_SIZE` as before.
+
+HST:
+
+- HST: after a rate change by marks our LA was sent a second time, which asks
+  a far end that keeps V.42 A.7.3.5 a) to send its blocks again. It is now
+  repeated only after a change that stopped a channel.
+- HST on the slow channel: a block taken before that came again drew an LA
+  at once, which sent the far end back again, without end. That LA now waits
+  for the next new block, or until no block has come for the time of the
+  longest one received.
+- HST: `rx_frames_bad` counted a frame at the switch from V.22bis and at a
+  reversal, where the bits of one channel ran into those of the next.
+- HST's back channel ran at 450 bit/s with a far end that asks for 300:
+  the wrong flag of its HST parameter was read. `v90m_hst_info`'s flags: bit 2
+  is 450 bit/s, clear 300; bit 3 has no meaning.
+- HST: a key repeated at the far end came late: the frames that repeat
+  the last short data (first octet `xC`, `xD`) were dropped as broken.
+- HST's training is a Courier's in every call and at every rate:
+  1.3 s at 12000 and 14400 (it was 0.1 to 0.2 s after the first), 0.1 s at 9600
+  and below.
+- HST at 16800 bit/s, both ways, asked for on a line of about 30 dB of
+  SNR or better, only after `v90m_set_hst_16800` (new); without it nothing
+  changes. We send at it only with `V90M_OPT_HST_FWD_FULL` as well.
+  The points were read in a real modem's firmware; simulation and own answerer only.
+- HST holding the fast channel answers the far end's 100 ms tone on the
+  slow channel, a request for a training without a frame, with the training at
+  the rate in force; it is a retrain of the far end's in `v90m_get_restarts`.
+- HST's receiver took its error as higher than it was, by some 4 dB on
+  a 28 dB line at 14400: a rounding in its average. The far end is asked for
+  12000 and 14400 on lines up to 3 dB worse than before.
+
+Bell 103 to V.32terbo, V.FC and V.8:
+
+- Bell 103 alone when answering: with `V90M_OPT_NO_V8` it was accepted and
+  every call failed after the answer tone; the mark, 2225 Hz, now follows.
+  `v90m_set_legacy` with `V90M_CONN_BELL103` sends it from the first sample,
+  without 2100 Hz.
+- Bell 103, calling with only Bell offered: an answerer that sends no answer
+  tone but V.22's 2250 Hz is taken as a Bell 103 answerer, as it was already
+  after a 2100 Hz tone. The caller stayed silent and ended with "no answer
+  tone". Found in a call to a hardware modem; two calls to it since, one on
+  each law, were clean.
+- `v90m_set_legacy` with `V90M_CONN_BELL212A` also when calling, V.22 and
+  Bell 212A on offer: 1200 bit/s without V.22bis, on the Bell answer tone or
+  after 2100 Hz. It was `V90M_EINVAL`. No V.8 menu is sent: V.8 has no item
+  for Bell 212A.
+- V.22bis answering: a steady tone is no longer taken for S1. A caller that
+  has V.32 sends 1800 Hz (AA) before its S1; the line was measured on that
+  tone, read too poor for 2400 bit/s, and the call came up at 1200.
+- Fixed: calling, an answerer that sends no answer tone and starts with V.32's
+  AC or V.22's unscrambled ones is answered (V.32bis A.2.1). Before, the call
+  ended without an answer tone. Simulation and own answerer only.
+- Fixed: V.32bis answering without V.8: a caller that comes after the answer
+  tone gets V.32's AC after 3 s of V.22bis' unscrambled ones (Annex A).
+- Fixed: V.32 calling takes an R3 that names nonredundant 9600 after trellis
+  coding was offered; it hung up.
+- Fixed: the first TRN of V.32 answering lasted 3.4 s, over its maximum, on a
+  mu-law line without echo; now 1.1 s.
+- V.32 answering (`v90m_set_legacy` with `V90M_CONN_V32`,
+  `v90m_set_v32_uncoded`): the first training lasts at least 2560 symbols when
+  9600 bit/s is offered, as V.32bis's does. After 2009 symbols a hardware modem
+  that called answered with 4800 bit/s only.
+- Answering with V.32terbo on offer: the first training lasts at least 2560
+  symbols, as V.32bis's does since 0.9.1. The caller's receiver got less when
+  our echo settled early. A call connects some 0.3 s later.
+- V.22 and V.22bis go at `tx_level` 11000 at most, V.32, V.32bis and
+  V.32terbo at 9000: more clips their peaks. At 16384 V.32bis at 14400 had some
+  700 wrong bits in 80 s of a simulated call on a clean line, and now none.
+- Calling with V.FC and V.8 on offer: CM goes out as early as without V.FC.
+  It came 1.44 s later, too late for an answerer whose ANSam lasts 3.3 s,
+  and the call ended without a JM.
+- V.FC, both roles: the precoder that the far end's message asks for. Calling,
+  the message was refused (`VFCC_ERR_RECORDS`); answering, it was ignored, the
+  far end received badly and the call fell to low rates. Four calls to and
+  from a hardware modem, on both laws, ran at 28800 both ways with it.
+- V.FC, calling: S of our training 1 lasts the measured round trip and 360
+  symbols, 420 at least. It was always 420: with some 90 ms of round trip a
+  hardware modem that answered had no S left to train on after it had waited
+  for its own signal to end, and the call failed (`VFCC_ERR_NO_SEQ2`).
+- V.FC, calling: our 800 Hz turns its phase over 20 ms before it ends, as
+  hardware callers do. The answerer waits for that; on the tone's end alone a
+  hardware modem was up to 15 ms late on some calls, measured the round trip
+  wrong and started at 16800. Shown against that modem's own signal processor
+  program run offline, at 72 delays on each law; two calls with it were clean.
+- Answering with `V90M_OPT_NO_V8` and V.FC alone in `modulations` is taken;
+  it was `V90M_EINVAL`. V.FC starts from the caller's 800 Hz, not from V.8.
+- Fixed: a V.8 menu longer than 16 octets was never accepted.
+
+V.34:
+
+- **Changed:** V.34's receive rate, calling and answering, comes some 2 dB nearer
+  the line's limit: 6.7 dB and 3 dB a bit per symbol (it was 9 dB). 33600 bit/s
+  has a limit of its own, 35.6 dB (it needed 38.4): our decoder alone loses 1 in
+  5000 blocks of 1000 bits at 35.05 dB, from the errors of four calls through
+  G.711. The error is the plain mean over 1024 symbols of training, in the place
+  of one reading over 64, so that calls no longer start one rate lower by chance.
+  V.90's upstream has a mean over 256; x2's, K56flex's and the fax's limits are
+  as before.
+- V.34: a call that receives 31200 bit/s at 3429 symbols/s goes up to 33600
+  when data mode's mean error has allowed it (35.6 dB) for 5 s, 10 s after the
+  start at the earliest. Simulation only.
+- V.34: a renegotiation at 3429 symbols/s gives up 33600 bit/s only when the
+  mean of its training shows that 1 in 5000 blocks would be lost, with the
+  uncertainty of that mean counted in favour of the rate in force. Simulation
+  only.
+- V.34, calling and answering: a call whose start-up was measured in noise that
+  has gone since renegotiates to the rate the line now gives. It kept the low
+  rate for good, as only a drop of ours was followed by an up-step. The mean
+  SNR must be 3 dB over that measure for 5 s; three drops from a rate raised
+  so are the last (a grace of 1, 2 and 4 minutes).
+- V.34, calling and answering, and the upstream of a V.90 answerer: on a line
+  whose noise comes and goes the rate went up on every better stretch and down
+  again on the next worse one. After an up-step that did not hold, the line
+  must now be good for the higher rate through the whole wait before the next
+  one, 20 s and then twice as long each time, up to four minutes. Over 48 such
+  calls of 10 minutes each: V.34 238 interruptions in the place of 435, 1
+  retrain in the place of 5, the mean rate 2 % lower; V.90 376 in the place of
+  665, 12 retrains in the place of 25, the mean rate the same. Simulation only.
+- V.34, calling and answering: the receiver's equaliser trains by the symbols
+  it has seen, and not in steps at fixed ones. Through G.711 alone it has 0.2
+  to 0.3 dB less error where the receive rate is chosen at 3429 symbols/s,
+  and up to 9 dB less where pre-emphasis has left the band's edge weak.
+  Simulation only.
+- V.34, and the upstream of V.90, x2 and K56flex: the transmit pulse is 19
+  symbols long each side in the place of 10. The short one's cut tails folded
+  back into the band at 8 kHz, 45.5 dB below the signal at 3429 symbols/s,
+  where the far receiver cannot remove them; now 68 dB or more below at every
+  symbol rate.
+- V.34, and the upstream of V.90, V.92, x2 and K56flex, go at -6 dBm0
+  (`tx_level` 7903) at most. At a higher `tx_level` their peaks went over full
+  scale: V.34 back to back at 16384 connected in 12 of 16 simulated calls,
+  most at 24000 to 28800, and now in all 16 at 33600.
+- V.34 fax goes at -6 dBm0 (`tx_level` 7903) at most, as V.34 does. At a higher
+  `tx_level` the peaks of its pages went over full scale: 83 samples of one
+  page at 11000, and now none.
+- **Changed:** no V.34 data is lost where a rate renegotiation or a cleardown
+  begins: the last mapping frame before the far end's S is delivered (V.34,
+  V.90, x2 and K56flex upstream), also where the data before S looks like S. S is
+  128 symbols long, so its end tells where it began: the frames are delivered at
+  the end of S-bar, some 42 ms after S begins at 3429 symbols/s. Simulation only.
+- V.34, both roles: a first start-up whose B1 cannot be decoded is tried again
+  one step lower, as a retrain's is. It ended the call.
+- Fixed: V.34 calling told the answerer the same rate for 3200 and 3429 baud,
+  which left it no reason to take 3429: such calls stopped at 31200.
+- Fixed: V.34 answering projects in INFO1a the rate its receiver then asks for.
+- Fixed: V.34 waits 30 s for the far end's E in Phase 4 and in a rate
+  renegotiation when its INFO0 has the CME bit (11.4.2, 11.6.2), and three
+  round trips, not two, in a renegotiation the far end began.
+- Fixed: V.34 answering went on with J through the MD of a caller that
+  announces one; it is silent there (11.3.1.2.4).
+
+V.90 and V.92, calling:
+
+- Added: `v90m_set_v90_sides`: V.90 and V.92 as the analogue modem, the
+  digital modem or either, in both roles. The analogue modem could only call
+  and the digital modem only answer. The default is as before.
+- Added: `v90m_v90_transparent`: 1 when a V.90 or V.92 downstream is read from
+  the octets themselves, because the line changed none of the DIL's.
+- Every modulation but FSK and HST: a packet that the line brings twice gives
+  its data once. A doubled 30 ms packet in a V.90 downstream falls on its data
+  frames and was read as the same bits again, so a LAPM or MNP frame in it came
+  a second time with a good check sequence. Received samples and bits that both
+  repeat now reach `putbit` as ones. Simulation
+  only.
+- Calling, V.34, V.90 and x2: on a line with next to no delay (some 30 samples
+  each way or less) an answerer's INFO0 may begin before our 75 ms of silence
+  after V.8 are over. The receiver now listens in that silence (V.34
+  11.2.1.1.1); it began after it, missed INFO0a, and with one hardware modem the
+  call never connected. Simulation only.
+- Fixed: V.90 client: UINFO keeps to the maximum power that the digital modem
+  announces in INFO0d (Table 10), and the data points of CP to 3 dB above the
+  power of CPt's (8.5.2). Simulation and own answerer only.
+- Fixed: V.90 client, the receiver for sampled lines: one octet changed on the way
+  no longer ends in a retrain. On a path that is digital from end to end the
+  equaliser is designed without a feedback filter, which made one wrong
+  decision cause the next; and one symbol counts in the smoothed error only
+  up to a limit, so that the watch does not take it for a lost receiver.
+- V.90 client: a slip reported by the host that did not happen is recognised
+  at 56000 bit/s too. It was sometimes kept, and the call retrained or ended.
+- V.90 and V.92, calling, with `V90M_OPT_V90_SLIP_REPAIR`: a sample dropped or
+  repeated is also found at the highest rates. The search for it starts at
+  three decisions of 24 far off, before at six: at 56000 bit/s a slip often puts
+  fewer than six off, and the call retrained. Simulation only.
+- V.90 client reading the octets directly: samples lost or doubled on the way
+  (a packet of a VoIP path) that nobody reported cost a retrain, some 13 s
+  without data. The six places a data frame may begin at are now tried side by
+  side on HDLC's bits, and the call goes on some 0.1 s later. Data that is
+  not HDLC is left alone.
+- V.90 calling, octets read directly: a downstream of 34666 bit/s or less was
+  taken for a lost signal 0.5 s into data mode, and the call retrained until it
+  ended. The power data mode is due at now comes from TRN2d's and the two
+  designs, not from a mean that still held TRN2d's.
+- V.90, calling: Ed is also taken after an MP without the acknowledge bit
+  (9.4.2.4 asks for an MP' or Ed). After a renegotiation by a server that sends
+  one, no data was received until the next retrain. Found in a call to a
+  hardware V.90 server; the change is tried on that call's digital capture and
+  against the server's own signal processor program run offline.
+- V.90 and V.92 client: a signal free of noise no longer stops the adaptation
+  for good. The clock drifted then, and a V.92 upstream was lost.
+- V.90 and V.92 client, clocks that run together (all-digital line, less
+  than 3.8 ppm): an equaliser computed again in the course of a call is taken
+  only if it does better than the adapted one. It raised the error 4 to 8
+  times for a quarter of a second, and a rate chosen just then came out at
+  53333 or 54666 bit/s on a line that carries 56000 (28 recorded calls: 6
+  before, none now).
+- V.90 client on a line with analogue parts: about one start in ten over a
+  quiet 2 km loop missed the end of the DIL, timed out in Phase 4 twice and
+  ended in V.34. The symbol by which Ri shows itself is now fed back as it
+  came. Simulation only.
+- V.90 calling, x2 calling and V.34 fax: the 70 ms of silence before S are
+  counted on the line. S came 3 ms later than that.
+- **Changed:** a V.90 or V.92 downstream silent for 0.5 s is a retrain of the
+  calling modem, which carries the call over a gap in the line; it ended the
+  call. When nobody answers the retrain, `V90M_END_LOST` comes 8 s later than before.
+- **Changed:** a V.90 or V.92 caller chooses V.34 in INFO1a (V.90 9.2.2.1.9)
+  when no PCM rate fits the line, or INFO1d leaves it no upstream; the call
+  ended. It goes back to V.90 once the line is quieter. With V.34 among the modes only.
+- V.90 and V.92 client, V.34 chosen because the line was bad for a while: the
+  way back to V.90 is tried after 10 s of data (then 20, 40 ... 160 s) once the
+  SNR shows a better line, and after six times that without the sign when
+  V.34 is below 28800; it was a minute, and never without the sign. When V.90
+  fails there, the call goes on in V.34; it was cleared after three tries. A
+  digital modem that sends no Sd then is not asked for V.90 again, and three
+  returns without a minute of V.90 data are the last.
+- **Changed:** V.34, either role, also after a V.90 Phase 2: from the third
+  retrain within 30 s on, each retrain takes both directions one rate lower. At
+  the lowest rates the next one ends the call (`V90M_END_RETRAIN_FAILED`). Each
+  minute of data without a break allows one rate more again. Nothing ended
+  such a call before. V.34 sets no limit on repeated retrains. In calls with a
+  USR Courier I-Modem, both directions, four retrains 12 s apart ended at
+  19200; the end of the call and the way up ran in simulation only.
+- V.34 after a V.90 Phase 2: data in V.34 counts the retrains in a row afresh,
+  as in a call that began in V.34.
+- V.90 and V.92 client: a rate renegotiation of ours that finds no Rd within
+  1 s and a round trip gives way to a retrain. After samples lost or doubled
+  on the line the data frames have moved and no Rd can be found; both ends
+  then waited out their limits, 14 s without data instead of 9 s (V.90).
+- V.90 and V.92 client: once connected, a retrain or renegotiation that finds
+  no rate that fits is followed by another retrain, up to the limit of three
+  without a minute of data. The call was cleared at once, also when a fault
+  of 5 s had already gone. Simulation and own answerer only.
+- V.90 and V.92 client, V.34 answering: in a retrain, the first reversal of
+  Tone A goes 50 ms later. A far end that waits for the round trip before it
+  listens lost it, and the retrain took 2 s longer (docs/limits.md,
+  "Interpreting retrain timing").
+- Calling with V.90 or V.92: CM carries the PSTN access octet before the PCM
+  octet. In the order before, an answerer with V.FC could take the CM for
+  V.FC's calling tone, for a few menus and in about 1 call in 160 of those.
+- V.92 client: the clock measured in Phase 2 is given up for Sd's measurement
+  only when that is good enough to tell them apart. On a noisy line it was
+  replaced by a worse one, and about 1 retrain in 8 ended the call.
+  Simulation and own answerer only.
+- V.92 client with PCM upstream: when Phase 2 gave no clock, or Sd's replaced
+  it, the timing loop now runs on through the training and takes out what is
+  left of the error. It was held, and on a simulated noisy line with no clock
+  from Phase 2 the downstream was some 3000 to 10000 bit/s slower. Simulation
+  and own answerer only.
+
+V.90 and V.92, answering:
+
+- V.90 and V.92, answering as the digital side: a V.34 upstream at 3429
+  symbols/s takes 33600 bit/s at 35.6 dB, V.34's measured limit, on the plain
+  mean of the caller's training signal. It needed 38.4 dB, more than G.711 leaves
+  on most calls, and started at 31200. A renegotiation and the return after a drop
+  follow V.34's rules for 33600. x2 and K56flex (3200 symbols/s) are as before.
+  Simulation only.
+- V.92 answerer on A-law: a caller silent on a digital line arrives as a steady
+  +8, as A-law has no zero, and the echo canceller learned it as echo. PCM
+  upstream then stood 5 to 20 units off its points, and 12 of 200 starts fell
+  back to V.90; now none, and mu-law is as before. Simulation only.
+- V.92 answering: a caller whose PCM upstream arrives with a small, slowly
+  moving offset connects in V.92 at once. The upstream was refused although it
+  decoded without an error, and the call retrained to V.90. Of 200 simulated
+  calls with a longer round trip 9 did so, now none. Simulation and own caller
+  only.
+- V.92 answering, on a codec with linear samples: a caller whose timing still
+  settles between the design of its filters and its first data (by 0.02 and 0.05
+  of a sample in two captured calls to a CX93001, each the first after a restart)
+  was refused PCM upstream and trained again for V.90. The channel is now
+  measured up to that point, and the samples go through a filter that makes up
+  for the difference. A component at 4000 Hz at the start of B1u is measured on
+  its known symbols; the receiver had to find it from decisions that it made
+  wrong. A caller off the network's clock is refused as before.
+- V.92 answering: a start-up whose PCM upstream was taken at a rate too high
+  for the line, so that B1u had some wrong bits, is tried once more at a lower
+  rate. The call went on in V.90, without PCM upstream. Simulation and own
+  caller only.
+- V.92, answering, with `V90M_OPT_UP_SLIP_REPAIR`: a slip in the PCM upstream
+  that raises the decoder's error only a little is also found. The calm level
+  it is compared with is now the mean of 2 s, before of some 0.25 s: it followed
+  the raised error, and every bit after the slip was wrong. Simulation only.
+- V.92 answering with `V90M_OPT_V92_RATE_UP`: the upstream comes back after
+  every burst tried on a simulated clean line, to the rate before it or
+  1333 bit/s less. It stayed low for the rest of the call after some of
+  them, or came back up to 4000 bit/s short. The renegotiation takes some
+  0.2 s longer.
+- `v90m_mem_size()` is 2152 octets more, under `V90M_MEM_SIZE` as before.
+
 ## 0.10.6 (2026-12-28)
 
 A better choice of V.34's receive rate after a retrain, and received fax pages
