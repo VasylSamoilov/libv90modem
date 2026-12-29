@@ -25,6 +25,9 @@ V.92, answering:
 
 - On a codec with linear samples, the measurements on B1u, all in one block of
   10 ms, take fewer instructions. The results are the same bit for bit.
+- The longest block of 10 ms of a call, in which the design of the caller's
+  constellation chooses the moduli, takes a third fewer instructions. The moduli
+  are the same.
 
 ## 0.10.7 (2026-12-29)
 

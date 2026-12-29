@@ -48,14 +48,15 @@ static int mc_bit(void *user)
 static int set_rate_of(v92_dsn_t *d, int lc, uint32_t rates, int max_rate)
 {
     v92_map_t *m = &d->cpd.map;
-    v92_mod_t chk;
-    int i, drn, again;
+    uint32_t p[3];                      /* M0 .. M11 */
+    int i, drn, again, most;
     for (i = 0; i < V92_DFRAME; i++) m->M[i] = (uint8_t)((i & 3) == 3 ? lc / 2 : lc);
     if (lc < 2) return 0;
+    most = v92_mod_product(m->M, p);
     for (drn = V92_UP_NUM_RATES; drn >= 1; drn--) {
         if (!(rates & (1u << (drn - 1)))) continue;
         if (max_rate && V92_UP_BPS(drn) > max_rate) continue;
-        if (v92_mod_init(&chk, m->M, V92_UP_K(drn)) == 0) break;
+        if (V92_UP_K(drn) <= most) break;
     }
     if (drn < 1) return 0;
     m->K = (uint8_t)V92_UP_K(drn);
@@ -65,9 +66,7 @@ static int set_rate_of(v92_dsn_t *d, int lc, uint32_t rates, int max_rate)
         again = 0;
         for (i = 0; i < V92_DFRAME; i++) {
             if (m->M[i] < 2) continue;
-            m->M[i]--;
-            if (v92_mod_init(&chk, m->M, m->K) == 0) again = 1;
-            else m->M[i]++;
+            if (v92_mod_lower(p, m->M[i], m->K)) { m->M[i]--; again = 1; }
         }
     } while (again);
     m->lc[0] = (uint8_t)d->ncand;

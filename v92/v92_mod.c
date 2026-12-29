@@ -7,6 +7,7 @@
  * target, only multiplies (Horner) and compares. */
 #include <string.h>
 #include "v92_mod.h"
+#include "compiler.h"
 
 static int cmp3(const uint32_t *a, const uint32_t *b)
 {
@@ -101,6 +102,33 @@ int v92_mod_init(v92_mod_t *s, const uint8_t M[V92_DFRAME], int K)
     s->half[1] = (s->m1[1] >> 1) | (s->m1[2] << 31);
     s->half[2] = s->m1[2] >> 1;
     return 0;
+}
+
+/* the largest K with 2^K <= a, -1 for a = 0 */
+static int log2_3(const uint32_t *a)
+{
+    int i;
+    for (i = 2; i >= 0; i--) if (a[i]) return 32 * i + 31 - V90M_CLZ32(a[i]);
+    return -1;
+}
+
+int v92_mod_product(const uint8_t M[V92_DFRAME], uint32_t p[3])
+{
+    int i;
+    p[0] = 1; p[1] = p[2] = 0;
+    for (i = 0; i < V92_DFRAME; i++) (void)muladd3(p, M[i], 0);     /* 255^12 < 2^96: no carry */
+    return log2_3(p);
+}
+
+int v92_mod_lower(uint32_t p[3], unsigned m, int K)
+{
+    uint32_t q[3];
+    memcpy(q, p, sizeof q);
+    (void)divmod3(q, m);
+    sub3(q, p, q);
+    if (log2_3(q) < K) return 0;
+    memcpy(p, q, sizeof q);
+    return 1;
 }
 
 void v92_mod_reset(v92_mod_t *s)
