@@ -262,9 +262,12 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
  * The caller's encoder is designed for the channel as it was measured some
  * 3 s before B1u. A caller whose clock is still settling then sends B1u up to
  * 0.05 of a sample earlier or later, which leaves interference no correction
- * by the slope can take away near 4 kHz. The estimator therefore goes on once
- * the design is done, and a B1u that does not fit as it is received is tried
- * through a filter that turns the response of now into the one designed for.
+ * by the slope can take away near 4 kHz: the band folds there, and the response
+ * changes with the time. The estimator therefore goes on once the design is
+ * done, and B1u is also measured through a filter that turns the response of
+ * now into the one designed for. The filter stays on where B1u does not fit
+ * without it, or where it lowers the error by a step of the upstream's rate
+ * (up_measure).
  * A response still moving is a caller off the network's clock: no filter. */
 #define REFIT_EVERY  1600       /* samples between two readings of the movement */
 #define REFIT_STEADY 629        /* the movement allowed in that time: 0.0006 of a sample, 0.4 ppm */
@@ -361,8 +364,13 @@ static int32_t up_raw(const v92d_t *p, int32_t k)
 {
     const v92_refit_t *f = &p->dsn.u.refit;
     int32_t s = 1 << 13;
-    int n;
+    int n, at = k & 255;
     if (!f->on) return v92_trn_sample(&p->trn, k);
+    if (at >= V92_REFIT_REACH && at < 256 - V92_REFIT_REACH) {      /* no wrap: the same sum, faster */
+        const int16_t *a = &p->trn.rb[at + V92_REFIT_REACH], *g = f->g;
+        for (n = 2 * V92_REFIT_REACH + 1; n > 0; n--) s += (int32_t)*g++ * *a--;
+        return s >> 14;
+    }
     for (n = 0; n <= 2 * V92_REFIT_REACH; n++) s += (int32_t)f->g[n] * v92_trn_sample(&p->trn, k + V92_REFIT_REACH - n);
     return s >> 14;
 }
@@ -761,15 +769,15 @@ static int32_t settle_level(const v92d_t *p, int32_t k0)
  * more than 1/64 off, which is v92d_up_scale's to find.
  * *settle: in, the level at k0 as settle_level read it, Q8; out, as fitted
  * with the two. *alt: the component at 4000 Hz (alt_part) in the first data
- * frame, Q4. */
-static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew, int32_t *settle, int32_t *alt)
+ * frame, Q4. *err: the mean error that is left, without its sign, Q4. */
+static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew, int32_t *settle, int32_t *alt, int32_t *err)
 {
     const v92_map_t *m = &p->cpd.map;
     uint8_t ki[V92D_UP_EST];
     int32_t e[V92D_UP_EST], s[V92D_UP_EST], w[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0, a = *settle, f = 1 << 14, wm = 0;
     int64_t dy = 0, yy = 0;
     int j, pass, on = 0;
-    int32_t alternating = 0;
+    int32_t alternating = 0, left = 0;
     if (!b1u_ki(m, ki)) return -1;
     for (j = 0; j < V92D_UP_EST; j++) {
         int32_t x = up_raw(p, k0 + j);
@@ -818,10 +826,11 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew,
         int32_t pt = y + eq_error(m, i, ki[j], y);
         on += pt == v92_point(m, i, v92_slice(m, i, y));
         if (j < V92_DFRAME) alternating += (k0 + j) & 1 ? pt - y : y - pt;
+        left += y < pt ? pt - y : y - pt;
         dy += (int64_t)(y - pt) * pt; yy += (int64_t)pt * pt;
     }
     if ((dy < 0 ? -dy : dy) > yy / 64) return -1;
-    *offset = off; *skew = sk; *settle = a; *alt = alternating * 16 / V92_DFRAME;
+    *offset = off; *skew = sk; *settle = a; *alt = alternating * 16 / V92_DFRAME; *err = left * 16 / V92D_UP_EST;
     return on;
 }
 
@@ -865,9 +874,25 @@ static void up_measure(v92d_t *p, int32_t k0)
         return;
     }
     if (p->cfg.rx_linear) {
-        int32_t off = 0, skew = 0, alt = 0, settle = settle_level(p, k0);
-        int on = line_fit(p, k0, &off, &skew, &settle, &alt);
-        if (on >= V92D_UP_EST - V92D_UP_EST / 8) {
+        v92_refit_t *f = &p->dsn.u.refit;
+        int32_t off = 0, skew = 0, alt = 0, err = 0, settle = settle_level(p, k0);
+        int on = line_fit(p, k0, &off, &skew, &settle, &alt, &err), fits = on >= V92D_UP_EST - V92D_UP_EST / 8;
+        /* once more through the filter, when its samples past the last are in */
+        if (!f->on && f->steady && refit_solve(p)) {
+            f->plain = (int16_t)(!fits ? 0 : err > INT16_MAX ? INT16_MAX : err > 0 ? err : 1);
+            f->on = 1;
+            p->up_scale = 0;
+            return;
+        }
+        /* The filter costs some of the processor for the rest of the call. It
+         * is worth that where it gives a step of the upstream's rate: 1/6 bit
+         * a symbol, 1 dB, an error of 8/9 */
+        if (f->on && f->plain && (!fits || 9 * err > 8 * f->plain)) {
+            f->on = 0;
+            off = skew = alt = 0; settle = settle_level(p, k0);
+            on = line_fit(p, k0, &off, &skew, &settle, &alt, &err); fits = 1;
+        }
+        if (fits) {
             if (!p->in_reneg) p->b1u_fit = (int16_t)on;
             if (b1u_shut(p, on)) { fail(p, V92D_ERR_B1_FIT); return; }
             if (dec_init(p, &p->cpd.map) != 0) { fail(p, V92D_ERR_B1); return; }
@@ -879,13 +904,7 @@ static void up_measure(v92d_t *p, int32_t k0)
             p->b1_left = (int32_t)V92_B1U_FRAMES * p->cpd.map.K; p->b1_bad = p->b1_bad_tail = 0; p->b1_off = 0;
             return;
         }
-        /* once more through the filter, when its samples past the last are in */
-        if (!p->dsn.u.refit.on && p->dsn.u.refit.steady && refit_solve(p)) {
-            p->dsn.u.refit.on = 1;
-            p->up_scale = 0;
-            return;
-        }
-        p->dsn.u.refit.on = 0;
+        f->on = 0;
     }
     /* E[u^2] of the design's trial, linear^2 */
     c = v92d_up_scale(&p->cpd.map, &p->trn, k0,

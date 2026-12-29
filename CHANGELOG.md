@@ -347,6 +347,13 @@ V.90 and V.92, answering:
   when 9 right data frames follow its wrong ones and the other symbols lie on
   their points. A line too poor for the rate is refused as before. Checked on
   two recorded calls of a CX93001 and in simulation.
+- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
+  timing moves by some thousandths of a sample before its first data is received
+  with a smaller error. The correction by the signal's slope left interference
+  near 4000 Hz, enough at 0.008 of a sample to lose blocks on a clean line. The
+  filter for larger movements is now also used here, where it gains a step of
+  the upstream's rate. While it runs, data mode takes 5 % more instructions.
+  Checked on 18 recorded calls of a CX93001 and in simulation.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own
