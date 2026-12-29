@@ -520,7 +520,14 @@ static void rx_xid_cmd(v42lapm_t *l, const uint8_t *info, int len)
     if (parse_xid(info, len, &x) != 0) return;
     keep_peer_id(l, &x);
     if (l->state == V42LAPM_IDLE) {
-        if (comp_values_bad(&x) || v44_values_bad(&x)) { terminate(l, V42LAPM_R_NEGOTIATION); return; }
+        /* illegal values of a procedure both ends want end it (V.42 bis
+         * 5.1, V.44 7.4); V.42 bis's do not matter when V.44 is taken */
+        {
+            int p44 = x.v44_p0 >= 0 ? x.v44_p0 : 3;
+            int use44 = x.v44 && (((p44 & 1) && l->cfg.v44_rx) || ((p44 & 2) && l->cfg.v44_tx));
+            int use42 = !use44 && x.p0 > 0 && (((x.p0 & 1) && l->cfg.comp_rx) || ((x.p0 & 2) && l->cfg.comp_tx));
+            if ((use44 && v44_values_bad(&x)) || (use42 && comp_values_bad(&x))) { terminate(l, V42LAPM_R_NEGOTIATION); return; }
+        }
         /* the initiator's transmit direction is our receive direction */
         l->k_rx = choose(x.k_tx, V42_DEFAULT_K, l->cfg.k_rx);
         l->k_tx = choose(x.k_rx, V42_DEFAULT_K, l->cfg.k_tx);
@@ -596,40 +603,39 @@ static void rx_xid_cmd(v42lapm_t *l, const uint8_t *info, int len)
     l->pend |= P_XID_RESP;
 }
 
-/* the response's compression (originator): V.42 bis (5.1) or V.44 (7.4),
- * only what we proposed, in legal values, one procedure. 0, or -1 with
- * the link terminated */
+/* the response's compression (originator): V.42 bis (5.1) or V.44 (7.4). A
+ * direction we did not propose is not in force, whatever the response says of
+ * it. V.44 allows one procedure in a response (7.3 NOTE), but some answerers
+ * name both: V.44 is then in force. V.42 and V.42 bis leave this case open
+ * (README.md, reading 14). The values of a procedure not in force are not
+ * looked at. 0, or -1 with the link terminated: illegal values, a procedural
+ * error (V.42 bis 5.1) */
 static int take_comp(v42lapm_t *l, const xid_t *x)
 {
-    int want_p0 = (l->cfg.comp_tx ? 1 : 0) | (l->cfg.comp_rx ? 2 : 0);
-    if (comp_values_bad(x)) { terminate(l, V42LAPM_R_NEGOTIATION); return -1; }
+    int p0;
     l->comp_tx = l->comp_rx = 0;
-    if (x->p0 > 0) {
-        /* V.42 bis 5.1: only directions that were proposed may be granted */
-        if (x->p0 & ~want_p0) { terminate(l, V42LAPM_R_NEGOTIATION); return -1; }
-        l->comp_tx = (x->p0 & 1) != 0;
-        l->comp_rx = (x->p0 & 2) != 0;
-        /* "the lower value shall be selected ... in both DCEs" (V.42 bis
-         * 5.1; V.44 7.4 the same, v44_take): a value answered above ours
-         * is not an error, ours is taken */
-        l->comp_n2 = imin(x->p1 >= 0 ? x->p1 : 512, l->cfg.comp_p1);
-        l->comp_n7 = imin(x->p2 >= 0 ? x->p2 : 6, l->cfg.comp_p2);
-    }
     l->v44_tx = l->v44_rx = 0;
-    if (x->v44 && (x->v44_p0 < 0 || x->v44_p0 > 0)) {
-        /* the responder's transmit direction (bit 1) is our receive
-         * direction. Only what was proposed may be granted, in legal
-         * values (V.44 7.4), and one procedure only (7.3 NOTE). */
-        int p0 = x->v44_p0 >= 0 ? x->v44_p0 : 3;
-        if (((p0 & 1) && !l->cfg.v44_rx) || ((p0 & 2) && !l->cfg.v44_tx) ||
-            v44_values_bad(x) || l->comp_tx || l->comp_rx) {
-            terminate(l, V42LAPM_R_NEGOTIATION);
-            return -1;
+    if (x->v44) {
+        /* the responder's transmit direction (bit 1) is our receive direction */
+        p0 = x->v44_p0 >= 0 ? x->v44_p0 : 3;
+        l->v44_rx = (p0 & 1) && l->cfg.v44_rx;
+        l->v44_tx = (p0 & 2) && l->cfg.v44_tx;
+        if (l->v44_tx || l->v44_rx) {
+            if (v44_values_bad(x)) { terminate(l, V42LAPM_R_NEGOTIATION); return -1; }
+            v44_take(l, x, 0);
+            return 0;
         }
-        l->v44_rx = (p0 & 1) != 0;
-        l->v44_tx = (p0 & 2) != 0;
-        v44_take(l, x, 0);
     }
+    p0 = x->p0 > 0 ? x->p0 : 0;
+    l->comp_tx = (p0 & 1) && l->cfg.comp_tx;
+    l->comp_rx = (p0 & 2) && l->cfg.comp_rx;
+    if (!l->comp_tx && !l->comp_rx) return 0;
+    if (comp_values_bad(x)) { terminate(l, V42LAPM_R_NEGOTIATION); return -1; }
+    /* "the lower value shall be selected ... in both DCEs" (V.42 bis
+     * 5.1; V.44 7.4 the same, v44_take): a value answered above ours
+     * is not an error, ours is taken */
+    l->comp_n2 = imin(x->p1 >= 0 ? x->p1 : 512, l->cfg.comp_p1);
+    l->comp_n7 = imin(x->p2 >= 0 ? x->p2 : 6, l->cfg.comp_p2);
     return 0;
 }
 
@@ -675,7 +681,7 @@ static void rx_xid_resp(v42lapm_t *l, const uint8_t *info, int len)
     hi = l->cfg.n401_tx > V42_DEFAULT_N401 ? l->cfg.n401_tx : V42_DEFAULT_N401;
     l->n401_tx = clampi(x.n401_rx > 0 ? x.n401_rx : V42_DEFAULT_N401, 1, hi);
     v = x.n401_tx > 0 ? x.n401_tx : V42_DEFAULT_N401;
-    if (v > V42_MAX_N401 || comp_values_bad(&x)) { terminate(l, V42LAPM_R_NEGOTIATION); return; }
+    if (v > V42_MAX_N401) { terminate(l, V42LAPM_R_NEGOTIATION); return; }
     l->n401_rx = v;
     l->fcs32 = l->cfg.fcs32 && x.has_opt && (x.opt[2] & 0x01);
     if (take_comp(l, &x)) return;

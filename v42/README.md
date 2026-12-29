@@ -209,15 +209,21 @@ Where the text leaves something open, is unclear, or had to be completed.
     as well (V.42 Table 11c NOTE 2).
 14. 7.3 NOTE, "at most one" procedure. V.44 is preferred. The answer that
     takes V.44 leaves the V.42 bis set out altogether (rather than sending
-    it with P0 = 0). A response that grants both is a negotiation failure.
+    it with P0 = 0). A response that names both is used, with V.44 in force
+    in the directions we proposed for it, V.42 bis when there are none. V.42
+    and V.42 bis do not say which one it is. Found on the line: a Conexant
+    CX93001 names both in its response, and then sends and expects V.44 (text
+    compressed more than 2 to 1 both ways, all of it right).
     V.44 agreed in one direction only still excludes V.42 bis in the other.
 15. A command with a V.44 set and no V.42 bis set, to an end with V.44
     switched off: the answer has no user data subfield (rather than a V.44
     set with P0 = 0).
 16. 7.4, illegal values. P1 below 256, P2 outside 32 to 255 or P3 below 512
     in a command or a response ends the connection attempt
-    (`V42LAPM_R_NEGOTIATION`), as V.42 bis values out of range already did.
-    A response that grants a direction that was not proposed does the same.
+    (`V42LAPM_R_NEGOTIATION`), as V.42 bis values out of range do (its 5.1),
+    but only when the procedure would be in force: one that is not is not
+    looked at. A direction that was not proposed stays without compression,
+    whatever a response says of it.
 17. The user data subfield is parsed as PI, PL, PV triplets to the end of
     the frame. Parameters before the V.44 set identifier or under another
     identifier (the manufacturer ID of V.42 Table 11c) are passed over; a
@@ -233,7 +239,7 @@ Where the text leaves something open, is unclear, or had to be completed.
 
 ## Not verified
 
-V.44 has not been run against a real modem yet; the XID test vector is a
-recording, everything after it is this implementation against itself and
-against the worked example of the Recommendation. Readings 2, 4, 5, 6 and 12
-are the ones a real peer could contradict.
+V.44 has been run against one kind of modem, a Conexant CX93001, calling and
+answering, with 512 codewords, strings of 32 and a history of 1024. Larger
+values are this implementation against itself and against the worked example
+of the Recommendation.

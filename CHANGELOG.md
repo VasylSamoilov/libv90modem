@@ -19,6 +19,12 @@ in simulation only.
 
 V.42 and MNP:
 
+- Fixed: a calling endpoint ended the call (`V90M_EC_R_NEGOTIATION`) when the
+  answering modem named both V.42 bis and V.44 in its XID response, as a
+  Conexant CX93001 does. V.44 is then in force, V.42 bis when V.44 was not
+  asked for. The same for a direction that was not asked for, which now stays
+  without compression, and for illegal values of a procedure that is not in
+  force. Tried against that modem.
 - Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
   the far end has no V.42 or at once. Class 5 then works calling as well.
 - MNP: T401 is 1 s longer, for the round trip of V.42 Table A.9. It ran out
