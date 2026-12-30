@@ -23,19 +23,55 @@ void ecdly_restart(ecdly_t *d)
     d->last = 0; d->n = 0; d->s_pos = 0; d->s_lag = 0; d->best = 0; d->best_lag = 0;
 }
 
+/* acc[0] += sum w[i] h[i + 1], acc[1] += sum w[i] h[i], i < n */
+static V90M_INLINE_ALWAYS void corr2(const int16_t *w, const int16_t *h, int n, int64_t *acc)
+{
+    int64_t a = acc[0], b = acc[1];
+    int32_t h0, h1;
+    if (n <= 0) return;
+    h0 = *h++;
+    for (; n >= 4; n -= 4) {
+        int32_t v = *w++;
+        h1 = *h++; b += (int64_t)v * h0; a += (int64_t)v * h1; v = *w++;
+        h0 = *h++; b += (int64_t)v * h1; a += (int64_t)v * h0; v = *w++;
+        h1 = *h++; b += (int64_t)v * h0; a += (int64_t)v * h1; v = *w++;
+        h0 = *h++; b += (int64_t)v * h1; a += (int64_t)v * h0;
+    }
+    for (; n > 0; n--) {
+        int32_t v = *w++;
+        h1 = *h++; b += (int64_t)v * h0; a += (int64_t)v * h1; h0 = h1;
+    }
+    acc[0] = a; acc[1] = b;
+}
+
+static void take(ecdly_t *d, int64_t acc)
+{
+    if (acc < 0) acc = -acc;
+    if (acc > d->best && d->base + d->s_lag >= d->floor) { d->best = acc; d->best_lag = d->base + d->s_lag; }
+    d->s_lag++;
+}
+
 static int search(ecdly_t *d)
 {
-    int k, i;
-    for (k = 0; k < ECDLY_STEP && d->s_lag <= ECDLY_MAXLAG; k++, d->s_lag++) {
-        int64_t acc = 0;
+    int k;
+    /* two lags a pass, which share their loads: the older of the two reads
+     * the history one sample further back */
+    for (k = 0; k < ECDLY_STEP && d->s_lag <= ECDLY_MAXLAG; k += 2) {
+        int64_t acc[2] = { 0, 0 };
         /* window sample i was received when pos was s_pos - ECDLY_WIN + 1 + i;
          * what we sent `lag` samples before it sits lag + 1 behind that write
          * position (the sample of the same tick is stored before the canceller runs) */
-        int base = d->s_pos - ECDLY_WIN - d->base - d->s_lag;
-        for (i = 0; i < ECDLY_WIN; i++)
-            acc += (int32_t)d->win[i] * d->hist[(base + i) & (ECDLY_HIST - 1)];
-        if (acc < 0) acc = -acc;
-        if (acc > d->best && d->base + d->s_lag >= d->floor) { d->best = acc; d->best_lag = d->base + d->s_lag; }
+        int at = (d->s_pos - ECDLY_WIN - d->base - d->s_lag - 1) & (ECDLY_HIST - 1);
+        int n = ECDLY_HIST - 1 - at;            /* pairs before the history's end */
+        if (n >= ECDLY_WIN) corr2(d->win, d->hist + at, ECDLY_WIN, acc);
+        else {
+            corr2(d->win, d->hist + at, n, acc);
+            acc[1] += (int32_t)d->win[n] * d->hist[ECDLY_HIST - 1];
+            acc[0] += (int32_t)d->win[n] * d->hist[0];
+            corr2(d->win + n + 1, d->hist, ECDLY_WIN - n - 1, acc);
+        }
+        take(d, acc[0]);
+        if (d->s_lag <= ECDLY_MAXLAG) take(d, acc[1]);
     }
     if (d->s_lag <= ECDLY_MAXLAG) return 0;
     d->delay = d->best_lag > 8 ? d->best_lag - 8 : 0;

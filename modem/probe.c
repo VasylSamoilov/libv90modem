@@ -35,20 +35,30 @@ static const int16_t cos160_tab[PROBE_BLK] = {
     32363, 32540, 32665, 32741,
 };
 
+/* (a + step) mod 160, both below it: 3 m is at most 75 */
+static V90M_INLINE_ALWAYS uint8_t next_k(int a, int step)
+{
+    a += step;
+    return (uint8_t)(a >= PROBE_BLK ? a - PROBE_BLK : a);
+}
+
 V90M_HOT void probetx_init(probetx_t *p, int level)
 {
     const int16_t *cs = cos160_tab;
-    uint8_t tm[PROBE_NBIN], tn[PROBE_NBIN];             /* the tones at 0 and at 180 degrees */
+    uint8_t tm[PROBE_NBIN], tn[PROBE_NBIN];             /* the tones at 0 and at 180 degrees: 3 m */
+    uint8_t am[PROBE_NBIN] = { 0 }, an[PROBE_NBIN] = { 0 };     /* 3 m k mod 160 */
     int k, m, i, n0 = 0, n1 = 0;
     for (m = 1; m <= PROBE_NBIN; m++) {
         if (!probe_has_tone(m)) continue;
-        if (phase180(m)) tn[n1++] = (uint8_t)m; else tm[n0++] = (uint8_t)m;
+        if (phase180(m)) tn[n1++] = (uint8_t)(3 * m); else tm[n0++] = (uint8_t)(3 * m);
     }
     for (k = 0; k < PROBE_BLK; k++) {
         int32_t acc = 0;
-        /* the same sum, tone by tone: cs[(3 m k) mod 160] */
-        for (i = 0; i < n0; i++) acc += cs[(3 * tm[i] * k) % PROBE_BLK];
-        for (i = 0; i < n1; i++) acc -= cs[(3 * tn[i] * k) % PROBE_BLK];
+        /* the same sum, tone by tone: cs[(3 m k) mod 160], the index kept
+         * from sample to sample (ARMv5 has no division: some 3400 of them
+         * were half of the heaviest 10 ms of Phase 2) */
+        for (i = 0; i < n0; i++) { acc += cs[am[i]]; am[i] = next_k(am[i], tm[i]); }
+        for (i = 0; i < n1; i++) { acc -= cs[an[i]]; an[i] = next_k(an[i], tn[i]); }
         /* each tone at amplitude level * sqrt(2/21) (10113 in Q15) */
         acc = (int32_t)(((int64_t)acc * 10113) >> 15);
         p->tab[k] = (int16_t)(((int64_t)acc * level) >> 15);
