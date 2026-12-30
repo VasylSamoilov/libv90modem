@@ -50,8 +50,8 @@ length above 0 is refused the same way: `v90m_process_*` return
 
 | | |
 |---|---|
-| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 7 |
-| `const char *v90m_version(void)` | "0.10.7": the version of the library linked in (may differ from the header) |
+| `V90M_VERSION_MAJOR`, `V90M_VERSION_MINOR`, `V90M_VERSION_PATCH` | the header's version: 0, 10, 8 |
+| `const char *v90m_version(void)` | "0.10.8": the version of the library linked in (may differ from the header) |
 
 ## Error codes
 
@@ -559,7 +559,7 @@ fields read from our side:
 | `cap_ignored` | MPs asking more than `max_down_bps`, served | 0 |
 | `up_bps` | the client's upstream | our upstream |
 
-Added after 0.10.7. `int v90m_get_x2_refused(const v90m_t *m,
+Added in 0.10.8. `int v90m_get_x2_refused(const v90m_t *m,
 v90m_x2_refused *r, size_t size)`: answering, what the client's MP asked
 for when we could not serve it and ended the x2 call for that
 (`V90M_STOP_RATE` in `v90m_get_data_end` says only that it was so).
@@ -1362,8 +1362,8 @@ An alarm of the error watch or the frame watch while it looks waits for it
   same rates (`echo_tx_slip`), as we do when the data is not good again
   after the move (`echo_reneg`). At 3429 and 2743 symbols a second no lost packet
   is whole symbols: every move renegotiates.
-- the echo moved by one or two samples (a bearer's slip; since the version
-  after 0.10.7, before it counted as stayed): the canceller moves there
+- the echo moved by one or two samples (a bearer's slip; since
+  0.10.7, before it counted as stayed): the canceller moves there
   (`echo_moved`), the receiver is not put back, and the rules' resync
   trains it at the same rate. Left where it was, that echo is an error no
   training takes off: the resync's B1 failed, and the rate fell to

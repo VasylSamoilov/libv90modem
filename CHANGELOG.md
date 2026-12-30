@@ -8,13 +8,13 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
-## Unreleased
+## 0.10.8 (2026-12-30)
 
-x2:
-
-- Added: `v90m_get_x2_refused`: when an x2 call ends because we could not
-  serve what the client's MP asked for, what that was: the rate index, the
-  MD field, the pad mode and the MP's four words.
+Less work for the processor in start-ups, retrains and V.34's data mode, a V.92
+receiver that rides out short disturbances of B1u, and the answer to a fax
+caller after V.8. Programs built against 0.9.x and 0.10.x keep working: no
+struct changes size and the shared library is still `libv90modem.so.0.9`. What
+behaves differently without being asked for is marked **Changed**.
 
 Start-up:
 
@@ -24,16 +24,6 @@ Start-up:
   made without divisions and the echo delay search shares its loads between two
   delays. What is sent and the delay found are the same. V.92's heaviest 10 ms
   are in another step and stay as they were.
-
-Building:
-
-- Added: the functions that take time in V.34, V.90 and V.92 calls, answering,
-  with V.42, are marked `V90M_HOT`. It is empty, and the library's code is the
-  same as without it, unless the build defines it, for example as
-  `-DV90M_HOT='__attribute__((section(".text.v90m_hot")))'`, so that a linker
-  file can put them into a small fast memory. `make check-hot` measures
-  simulated calls and fails when such a function has no mark. The calling side
-  and the other modulations are not marked for themselves.
 
 V.34:
 
@@ -48,6 +38,80 @@ V.34:
   more on x86-64 and 24 on 32-bit ARM, under `V90M_MEM_SIZE` as before.
 - V.34 in data mode takes each sample by a shorter way, through less code. What
   is sent and received, and every event, is the same.
+- Added: V.34's optional symbol rates 2743 and 2800, 4800 to 26400 bit/s,
+  calling and answering, off by default. `v90m_set_v34_symbol_rates(m,
+  V90M_V34_SR_2743 | V90M_V34_SR_2800)` before the first sample offers them;
+  without it every call sends what it sent before. One is then taken where the
+  far modem has it too and the line probing projects more for it than for
+  2400, 3000, 3200 and 3429: on simulated lines that end between 2900 and
+  3200 Hz up to 9600 bit/s more, both directions added up. V.90's and V.92's
+  upstream is as before. Answering at 2800, with no other symbol rate allowed,
+  tried in one call with a Conexant CX93001; 2743 and calling in simulation
+  only.
+
+V.90 and V.92, answering:
+
+- Fixed: V.92 answering, on a codec with linear samples: the followers of the
+  baseline and of the component at 4000 Hz (0.10.4) could settle together with
+  every other symbol read one point off, for 0.5 to 2 s on a clean line. The
+  blocks received meanwhile were dropped. The receiver now leaves that state
+  within some 10 ms. Checked on 14 recorded calls of a CX93001.
+- **Changed**, V.92 answering: a short disturbance of the line in B1u, the 72 ms
+  before the caller's first data, no longer costs a retrain. It is passed over
+  when 9 right data frames follow its wrong ones and the other symbols lie on
+  their points. A line too poor for the rate is refused as before. Checked on
+  two recorded calls of a CX93001 and in simulation.
+- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
+  timing moves by some thousandths of a sample before its first data is received
+  with a smaller error. The correction by the signal's slope left interference
+  near 4000 Hz, enough at 0.008 of a sample to lose blocks on a clean line. The
+  filter for larger movements is now also used here, where it gains a step of
+  the upstream's rate. While it runs, data mode takes 5 % more instructions.
+  Checked on 18 recorded calls of a CX93001 and in simulation.
+- On a codec with linear samples, the measurements on B1u, all in one block of
+  10 ms, take fewer instructions. The results are the same bit for bit.
+- The longest block of 10 ms of a call, in which the design of the caller's
+  constellation chooses the moduli, takes a third fewer instructions. The moduli
+  are the same.
+- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
+  timing moves in data mode is followed within a second. The receiver took 8 s,
+  and a movement of 0.004 of a sample in 4 s cost a step of 4000 bit/s of the
+  upstream on a clean line. The filter that corrects such a movement during the
+  start-up is now also used in rate renegotiations, and in start-ups in which
+  the timing still moves. Checked on 21 recorded calls of a CX93001 and in
+  simulation.
+- **Changed**, V.92 answering, on a codec with linear samples: that filter
+  reaches further to the side where it is needed. Its 33 taps stood 16 samples
+  to each side of the symbol, which was too short for a movement of 0.02 of a
+  sample: a recorded call lost many of its frames. Their position is now chosen
+  once per start-up, retrain and renegotiation. Checked on 24 recorded calls of
+  a CX93001 and in simulation.
+
+V.90 and V.92, calling:
+
+- Fixed: `v90m_retrain` from inside `getbit` or `putbit` crashed the program,
+  or gave `putbit` zeros in the place of the rest of a frame. The retrain now
+  begins once the sample is done. Simulation and own answerer only.
+
+x2:
+
+- Added: `v90m_get_x2_refused`: when an x2 call ends because we could not
+  serve what the client's MP asked for, what that was: the rate index, the
+  MD field, the pad mode and the MP's four words.
+
+V.42 and MNP:
+
+- Fixed: a calling endpoint ended the call (`V90M_EC_R_NEGOTIATION`) when the
+  answering modem named both V.42 bis and V.44 in its XID response, as a
+  Conexant CX93001 does. V.44 is then in force, V.42 bis when V.44 was not
+  asked for. The same for a direction that was not asked for, which now stays
+  without compression, and for illegal values of a procedure that is not in
+  force. Tried against that modem.
+- Fixed: with a caller that often says its buffer is full (RNR), the payload
+  limit of our I frames stayed at half its size to the end of the call once a
+  disturbance had halved it. The clean time before the limit rises again
+  now stands still during RNR and no longer begins anew. Found in recordings
+  of calls from a Conexant CX93001.
 
 HST:
 
@@ -59,34 +123,6 @@ HST:
   could go with a number the far end had already seen. It acknowledged it and
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
-
-V.42:
-
-- Fixed: with a caller that often says its buffer is full (RNR), the payload
-  limit of our I frames stayed at half its size to the end of the call once a
-  disturbance had halved it. The clean time before the limit rises again
-  now stands still during RNR and no longer begins anew. Found in recordings
-  of calls from a Conexant CX93001.
-
-V.92, answering:
-
-- On a codec with linear samples, the measurements on B1u, all in one block of
-  10 ms, take fewer instructions. The results are the same bit for bit.
-- The longest block of 10 ms of a call, in which the design of the caller's
-  constellation chooses the moduli, takes a third fewer instructions. The moduli
-  are the same.
-- **Changed**, on a codec with linear samples: a caller whose timing moves in
-  data mode is followed within a second. The receiver took 8 s, and a movement of
-  0.004 of a sample in 4 s cost a step of 4000 bit/s of the upstream on a clean
-  line. The filter that corrects such a movement during the start-up is now also
-  used in rate renegotiations, and in start-ups in which the timing still moves.
-  Checked on 21 recorded calls of a CX93001 and in simulation.
-- **Changed**, on a codec with linear samples: that filter reaches further to
-  the side where it is needed. Its 33 taps stood 16 samples to each side of the
-  symbol, which was too short for a movement of 0.02 of a sample: a recorded call
-  lost many of its frames. Their position is now chosen once per start-up,
-  retrain and renegotiation. Checked on 24 recorded calls of a CX93001 and in
-  simulation.
 
 Fax:
 
@@ -110,18 +146,15 @@ Fax:
 - `V90MFAX_ST_BAD_RUN`: the most bad rows in a row, in a page without error
   correction. Simulation only.
 
-V.34:
+Building:
 
-- Added: V.34's optional symbol rates 2743 and 2800, 4800 to 26400 bit/s,
-  calling and answering, off by default. `v90m_set_v34_symbol_rates(m,
-  V90M_V34_SR_2743 | V90M_V34_SR_2800)` before the first sample offers them;
-  without it every call sends what it sent before. One is then taken where the
-  far modem has it too and the line probing projects more for it than for
-  2400, 3000, 3200 and 3429: on simulated lines that end between 2900 and
-  3200 Hz up to 9600 bit/s more, both directions added up. V.90's and V.92's
-  upstream is as before. Answering at 2800, with no other symbol rate allowed,
-  tried in one call with a Conexant CX93001; 2743 and calling in simulation
-  only.
+- Added: the functions that take time in V.34, V.90 and V.92 calls, answering,
+  with V.42, are marked `V90M_HOT`. It is empty, and the library's code is the
+  same as without it, unless the build defines it, for example as
+  `-DV90M_HOT='__attribute__((section(".text.v90m_hot")))'`, so that a linker
+  file can put them into a small fast memory. `make check-hot` measures
+  simulated calls and fails when such a function has no mark. The calling side
+  and the other modulations are not marked for themselves.
 
 ## 0.10.7 (2026-12-29)
 
@@ -130,16 +163,10 @@ every modulation, both roles.
 Programs built against 0.9.x and 0.10.x keep working: no struct changes size and
 the shared library is still `libv90modem.so.0.9`. What behaves differently
 without being asked for is marked **Changed**. The V.34 slip fix has been tried
-in simulation only.
+in simulation and on real calls with a USR modem.
 
 V.42 and MNP:
 
-- Fixed: a calling endpoint ended the call (`V90M_EC_R_NEGOTIATION`) when the
-  answering modem named both V.42 bis and V.44 in its XID response, as a
-  Conexant CX93001 does. V.44 is then in force, V.42 bis when V.44 was not
-  asked for. The same for a direction that was not asked for, which now stays
-  without compression, and for illegal values of a procedure that is not in
-  force. Tried against that modem.
 - Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
   the far end has no V.42 or at once. Class 5 then works calling as well.
 - MNP: T401 is 1 s longer, for the round trip of V.42 Table A.9. It ran out
@@ -325,9 +352,6 @@ V.34:
 
 V.90 and V.92, calling:
 
-- Fixed: `v90m_retrain` from inside `getbit` or `putbit` crashed the program,
-  or gave `putbit` zeros in the place of the rest of a frame. The retrain now
-  begins once the sample is done. Simulation and own answerer only.
 - Added: `v90m_set_v90_sides`: V.90 and V.92 as the analogue modem, the
   digital modem or either, in both roles. The analogue modem could only call
   and the digital modem only answer. The default is as before.
@@ -458,23 +482,6 @@ V.90 and V.92, answering:
   for the difference. A component at 4000 Hz at the start of B1u is measured on
   its known symbols; the receiver had to find it from decisions that it made
   wrong. A caller off the network's clock is refused as before.
-- Fixed: V.92 answering, on a codec with linear samples: the followers of the
-  baseline and of the component at 4000 Hz (0.10.4) could settle together with
-  every other symbol read one point off, for 0.5 to 2 s on a clean line. The
-  blocks received meanwhile were dropped. The receiver now leaves that state
-  within some 10 ms. Checked on 14 recorded calls of a CX93001.
-- **Changed**, V.92 answering: a short disturbance of the line in B1u, the 72 ms
-  before the caller's first data, no longer costs a retrain. It is passed over
-  when 9 right data frames follow its wrong ones and the other symbols lie on
-  their points. A line too poor for the rate is refused as before. Checked on
-  two recorded calls of a CX93001 and in simulation.
-- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
-  timing moves by some thousandths of a sample before its first data is received
-  with a smaller error. The correction by the signal's slope left interference
-  near 4000 Hz, enough at 0.008 of a sample to lose blocks on a clean line. The
-  filter for larger movements is now also used here, where it gains a step of
-  the upstream's rate. While it runs, data mode takes 5 % more instructions.
-  Checked on 18 recorded calls of a CX93001 and in simulation.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own
