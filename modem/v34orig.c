@@ -53,7 +53,7 @@ void v34orig_dx_cfg(const p2call_t *p2, const v34orig_cfg *cfg, const info0_t *f
      * a clean line while its MP offers 33600 (the call runs at 31200), and
      * the cap would cost those calls a step. */
     dx->max_tx_rate = cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     dx->srch = cfg->srch;
     dx->noisy_rt = (int16_t)(cfg->noisy_rt != 0);
 }
@@ -84,6 +84,25 @@ static void retrain(v34orig_t *o, int ours)
     if (o->from_v90) { o->state = V34O_RETRAIN; o->t = 0; }
     else if (o->retrains_now > V34O_MAX_RETRAINS || !o->have0a) end(o, V34O_ERR_RETRAINS);
     else { o->state = V34O_RETRAIN; o->t = 0; }
+}
+
+void v34orig_dx_done(v34orig_t *o)
+{
+    if (o->dx.state == DX_DATA) {
+        if (o->state == V34O_TRAINING) { o->connects++; o->retrains_now = 0; }
+        o->state = V34O_DATA;
+    } else if (o->dx.state == DX_RETRAIN) {
+        retrain(o, o->dx.retrain_ours);
+    } else if (o->dx.state == DX_FAILED) {
+        if (o->dx.error == DX_ERR_CLEARDOWN) end(o, V34O_ERR_CLEARDOWN);
+        else if (o->dx.error == DX_ERR_HANGUP) end(o, V34O_ERR_HANGUP);
+        /* a retrain's Phases 3 / 4 (the call has carried data): a
+         * failed retrain, as the answering side's (spec D3) */
+        else if (o->state == V34O_TRAINING && o->connects > 0) end(o, V34O_ERR_RETRAINS);
+        else end(o, o->dx.error == DX_ERR_CARRIER ? V34O_ERR_CARRIER : V34O_ERR_TRAINING);
+    } else if (o->state == V34O_DATA) {
+        o->state = V34O_RENEG;
+    }
 }
 
 /* v34orig_tick and v34orig_tick_slip: one body, each a copy of its own (as
@@ -120,21 +139,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34orig_t *o, int16_t rx, v34slip_t *sl)
     case V34O_DATA:
     case V34O_RENEG:
         out = sl ? v34dx_tick_slip(&o->dx, rx, sl) : v34dx_tick(&o->dx, rx);
-        if (o->dx.state == DX_DATA) {
-            if (o->state == V34O_TRAINING) { o->connects++; o->retrains_now = 0; }
-            o->state = V34O_DATA;
-        } else if (o->dx.state == DX_RETRAIN) {
-            retrain(o, o->dx.retrain_ours);
-        } else if (o->dx.state == DX_FAILED) {
-            if (o->dx.error == DX_ERR_CLEARDOWN) end(o, V34O_ERR_CLEARDOWN);
-            else if (o->dx.error == DX_ERR_HANGUP) end(o, V34O_ERR_HANGUP);
-            /* a retrain's Phases 3 / 4 (the call has carried data): a
-             * failed retrain, as the answering side's (spec D3) */
-            else if (o->state == V34O_TRAINING && o->connects > 0) end(o, V34O_ERR_RETRAINS);
-            else end(o, o->dx.error == DX_ERR_CARRIER ? V34O_ERR_CARRIER : V34O_ERR_TRAINING);
-        } else if (o->state == V34O_DATA) {
-            o->state = V34O_RENEG;
-        }
+        v34orig_dx_done(o);
         break;
     case V34O_RETRAIN:
         /* 11.5.1.1, 11.5.1.2: 70 ms of silence, then Tone B */

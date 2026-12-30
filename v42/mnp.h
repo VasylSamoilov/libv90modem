@@ -246,6 +246,9 @@ typedef struct {
                                     way: V(SA) then moves on without one on evidence; a Courier's,
                                     none: it stays; hst_attention). In vra's padding: the struct
                                     keeps its size on every target */
+    uint8_t ln_late;             /* HST: our last 0x2R/0x3R was done with before any LNA, V(SA) kept:
+                                    its LNA may still come, and moves V(SA) on then (ln_drop,
+                                    on_lna); 0 once another LN goes. In the same padding */
     int lna_due; uint8_t lna_nr;
     uint8_t attn_cmp;            /* HST: attn_rx is what an LN with N(SA) V(RA) - 1 is compared with
                                     (the same code a repeat, another a new attention); 0 forgotten:

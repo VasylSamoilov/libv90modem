@@ -999,6 +999,10 @@ enum {
     HST_RC_FOLLOW                     /* ... the holder's change: the forward receiver follows */
 };
 
+/* the far end's 0x2R above our ceiling (hst_pump.h above_ceiling): none yet;
+ * our own 0x2R at the ceiling on its way; carried out */
+enum { HST_TOLD_NONE, HST_TOLD_ASKED, HST_TOLD_YES };
+
 /* a channel reversal in progress (spec "Channel reversal"; Task 21) */
 enum {
     HST_REV_NONE,
@@ -1088,6 +1092,7 @@ typedef struct {
     int32_t       lvl;                /* our level now (hst_ftx, hst_btx), 0: suphst_level's */
     int32_t       own_order;          /* our own 0x2R as holder asked (fwd_ceiling), not yet carried out */
     int32_t       rc_own;             /* the change rate_fwd carries out is that one (a retrain of ours) */
+    int32_t       told;               /* HST_TOLD_*: a far end that asked 0x2R above our ceiling */
 } hst_t;
 
 #endif

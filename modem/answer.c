@@ -353,14 +353,11 @@ static int16_t tick_v8(answer_t *a, int16_t rx)
 
 const ans_scheme_t ans_v8 = { tick_v8, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0 };
 
-int16_t answer_tick(answer_t *a, int16_t rx)
+/* answer_tick's end and ans_tick_done, a copy each: answer_tick runs for
+ * every sample of every modulation */
+static V90M_INLINE_ALWAYS int16_t tick_done(answer_t *a, ans_phase was, int was_p2, int16_t tx)
 {
-    int16_t tx;
-    ans_phase was = a->phase;
-    int was_p2 = v34_phase2(a);
     int32_t budget;
-    a->t = clk_sat_inc(a->t);
-    tx = a->s->tick(a, rx);
     /* after Quick Connect's QTS: the data frame interval of the next sample
      * (8.3.6), for every Phase 3 of the call (modem/ans_v90.c) */
     if (a->v8.qc.flags & V8A_QC_GRID) a->v8.qc.grid = (uint8_t)(a->v8.qc.grid == 5 ? 0 : a->v8.qc.grid + 1);
@@ -377,6 +374,16 @@ int16_t answer_tick(answer_t *a, int16_t rx)
     return tx;
 }
 
+int16_t ans_tick_done(answer_t *a, ans_phase was, int was_p2, int16_t tx) { return tick_done(a, was, was_p2, tx); }
+
+int16_t answer_tick(answer_t *a, int16_t rx)
+{
+    ans_phase was = a->phase;
+    int was_p2 = v34_phase2(a);
+    a->t = clk_sat_inc(a->t);
+    return tick_done(a, was, was_p2, a->s->tick(a, rx));
+}
+
 void answer_v90_line(answer_t *a, int echo_delay, int max_down, int max_up)
 {
     a->echo_delay = echo_delay; a->max_down = max_down; a->max_up = max_up;
@@ -384,9 +391,15 @@ void answer_v90_line(answer_t *a, int echo_delay, int max_down, int max_up)
 
 uint8_t answer_tick_lin(answer_t *a, int16_t rx)
 {
-    int alaw = a->p2cfg.alaw;
     int16_t tx = answer_tick(a, rx);
+    return answer_octet(a, tx);
+}
+
+uint8_t answer_octet(const answer_t *a, int16_t tx)
+{
+    int alaw = a->p2cfg.alaw;
     if (a->s->pcm_out) return a->pcm;
+    if (a->s == &ans_v34) return pcm_encode_as(alaw, tx, a->v34.dx.tx_oct);
     return pcm_encode(alaw, tx);
 }
 

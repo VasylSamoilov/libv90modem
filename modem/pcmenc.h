@@ -5,8 +5,17 @@
 #define V90D_MODEM_PCMENC_H
 #include <stdint.h>
 #include "compiler.h"
+#include "../v90/v90_pcm.h"
 
 uint8_t pcm_encode(int alaw, int16_t v);
+
+/* pcm_encode(alaw, v) for a sample that is probably the level of codeword o:
+ * the same result for any o, without the search when it is. 0 is encoded in
+ * full: mu-law has two codewords for it. */
+static inline uint8_t pcm_encode_as(int alaw, int16_t v, uint8_t o)
+{
+    return v != 0 && v90_octet_linear(alaw, o) == v ? o : pcm_encode(alaw, v);
+}
 
 /* A first guess at the Ucode of a level m >= 0 (V.90 Table 1, through
  * v90_ucode_linear) from m's segment, for a search that puts it right by

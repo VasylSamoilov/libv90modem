@@ -3,6 +3,7 @@
  * descrambler out(n) = in(n) ^ in(n-a) ^ in(n-23), a = 18 (GPC) or 5 (GPA). */
 #include "test.h"
 #include "testutil.h"
+#include "v34_priv.h"
 
 int main(void)
 {
@@ -60,6 +61,32 @@ int main(void)
             if (v34_descramble(&d, v34_scramble(&s, b)) != b && i >= 23) late++;
         }
         CHECK_EQ_I(late, 0);
+    }
+    /* a frame's words against the bits, 1 to 79 of them, from any state */
+    for (int poly = 0; poly < 2; poly++) {
+        for (i = 0; i < 20000; i++) {
+            uint32_t w[V34_FRAME_WORDS] = { 0, 0, 0, 0 }, a[V34_FRAME_WORDS] = { 0, 0, 0, 0 }, b[V34_FRAME_WORDS];
+            unsigned n = 1 + tu_rand() % 79, k, pos = 0;
+            v34_scr_t s2, d2;
+            v34_scr_init(&s, poly); s.sr = tu_rand() & 0x7FFFFF; s2 = s;
+            v34_scr_init(&d, poly); d.sr = tu_rand() & 0x7FFFFF; d2 = d;
+            while (pos < n) {
+                unsigned c = 1 + tu_rand() % 32, p0 = pos;
+                uint32_t v = tu_rand();
+                if (c > n - pos) c = n - pos;
+                if (c < 32) v &= (1u << c) - 1;
+                v34_word_put(w, &pos, v, c);
+                CHECK(v34_word_get(w, &p0, c) == v);
+            }
+            memcpy(b, w, sizeof b);
+            for (k = 0; k < n; k++) a[k >> 5] |= (uint32_t)v34_scramble(&s, (int)(w[k >> 5] >> (k & 31) & 1)) << (k & 31);
+            v34_scramble_words(&s2, b, n);
+            CHECK(memcmp(a, b, sizeof a) == 0); CHECK(s.sr == s2.sr);
+            memcpy(b, w, sizeof b); memset(a, 0, sizeof a);
+            for (k = 0; k < n; k++) a[k >> 5] |= (uint32_t)v34_descramble(&d, (int)(w[k >> 5] >> (k & 31) & 1)) << (k & 31);
+            v34_descramble_words(&d2, b, n);
+            CHECK(memcmp(a, b, sizeof a) == 0); CHECK(d.sr == d2.sr);
+        }
     }
     /* the two polynomials differ */
     {

@@ -8,6 +8,33 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.34:
+
+- V.34 needs less of the processor, 1.6 to 2.6 million ARM instructions a second
+  in a build for size (-Os): divisions by a constant are products, and the
+  sample sent is encoded to G.711 once instead of twice. What is sent and
+  received is the same bit for bit.
+- Added: `v90m_set_bit_groups`: V.34 gives and takes its data by groups of up
+  to 32 bits instead of a callback for every bit, and `v90m_ec_tx_bits` and
+  `v90m_ec_rx_bits` do the same for V.42 and MNP. The bits are the same. A host
+  that does not call them sees no difference. `v90m_mem_size()` is 64 octets
+  more on x86-64 and 24 on 32-bit ARM, under `V90M_MEM_SIZE` as before.
+- V.34 in data mode takes each sample by a shorter way, through less code. What
+  is sent and received, and every event, is the same.
+
+HST:
+
+- Fixed: a caller that asked for a retrain above our 9600 limit was trained at
+  9600 without a word and could wait at its own rate, so that neither end
+  heard the other. We now say 9600 first, and a caller that asks again gets
+  the rate it asks. Tried with BinModem, not with a real modem.
+- Fixed: after a rate change of ours on the fast channel, our next request
+  could go with a number the far end had already seen. It acknowledged it and
+  did nothing: both ends then sent on the fast channel and the call ended 5 s
+  later. Tried with BinModem, not with a real modem.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to
@@ -19,6 +46,12 @@ in simulation only.
 
 V.42 and MNP:
 
+- Fixed: a calling endpoint ended the call (`V90M_EC_R_NEGOTIATION`) when the
+  answering modem named both V.42 bis and V.44 in its XID response, as a
+  Conexant CX93001 does. V.44 is then in force, V.42 bis when V.44 was not
+  asked for. The same for a direction that was not asked for, which now stays
+  without compression, and for illegal values of a procedure that is not in
+  force. Tried against that modem.
 - Added: `v90m_ec_set_mnp_call`: a calling endpoint asks for MNP itself, when
   the far end has no V.42 or at once. Class 5 then works calling as well.
 - MNP: T401 is 1 s longer, for the round trip of V.42 Table A.9. It ran out

@@ -192,5 +192,23 @@ tone_retrain: holding forward, the back channel at 300, the caller's tone below 
   the caller's receiver in data at 14400: pass
   retrains 2, reversals 0; LNs ours 0, last 0x00, the caller's last 0x00, violations 0; data 3968 to the caller, 512 to us, 0 wrong
   the data both ways intact: pass
-v90m_get_status against the getters: 953 moments, 0 off
-test_answer_hst: 382 checks, 0 failures
+far_above_told: our ceiling 9600, the caller's 0x25: our 0x24, both at 9600
+  our 0x24 sent; our trainings after its 0x25: at 9600 1, at 12000 0, the last at 9600; its receiver's code 4, state 3
+  we say 9600 (our own 0x24) before we train there: pass
+  told, one training, at 9600: pass
+  its receiver in data at our rate: pass
+  retrains 2, reversals 0; LNs ours 1, last 0x24, the caller's last 0x25, violations 0; data 60000 to the caller, 2048 to us, 0 wrong
+  the data both ways intact: pass
+far_above_insists: the same, a caller that takes no 0x2R: its second 0x25 carried out
+  our 0x24 sent; our trainings after its 0x25: at 9600 1, at 12000 1, the last at 12000; its receiver's code 5, state 3
+  we say 9600 (our own 0x24) before we train there: pass
+  asked again: our training at 12000, as asked, and we stay there: pass
+  its receiver in data at our rate: pass
+  retrains 3, reversals 0; LNs ours 1, last 0x24, the caller's last 0x25, violations 0; data 60000 to the caller, 2048 to us, 0 wrong
+  the data both ways intact: pass
+far_above_turn: the same, then the caller's turn and ours again
+  our 0x1R sent; the caller holds the back channel; the call is up
+  our 0x1R taken: the caller gives the forward channel back: pass
+  our data goes on: pass
+v90m_get_status against the getters: 1232 moments, 0 off
+test_answer_hst: 420 checks, 0 failures

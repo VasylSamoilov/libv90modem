@@ -1,0 +1,17 @@
+  data                         A 33600/33600 bit/s, retrains 0; 100822 bits up, 102076 down; short way taken at the answerer, taken at the caller
+  answerer's renegotiation     A 33600/33600 bit/s, retrains 0; 138846 bits up, 138767 down; short way taken at the answerer, taken at the caller
+  caller's renegotiation       A 33600/33600 bit/s, retrains 0; 175536 bits up, 176791 down; short way taken at the answerer, taken at the caller
+  answerer's retrain           A 33600/33600 bit/s, retrains 1; 209169 bits up, 216931 down; short way taken at the answerer, taken at the caller
+  caller's retrain             A 33600/33600 bit/s, retrains 2; 247820 bits up, 251740 down; short way taken at the answerer, taken at the caller
+  retrain from putbit          A 31200/31200 bit/s, retrains 3; 284272 bits up, 294389 down; short way taken at the answerer, taken at the caller
+  data, slip watch             A 33600/33600 bit/s, retrains 0; 100822 bits up, 102076 down; short way taken at the answerer, taken at the caller
+  answerer's renegotiation     A 33600/33600 bit/s, retrains 0; 138846 bits up, 138767 down; short way taken at the answerer, taken at the caller
+  caller's renegotiation       A 33600/33600 bit/s, retrains 0; 175536 bits up, 176791 down; short way taken at the answerer, taken at the caller
+  answerer's retrain           A 33600/33600 bit/s, retrains 1; 209169 bits up, 216931 down; short way taken at the answerer, taken at the caller
+  caller's retrain             A 33600/33600 bit/s, retrains 2; 247820 bits up, 251740 down; short way taken at the answerer, taken at the caller
+  retrain from putbit          A 31200/31200 bit/s, retrains 3; 284272 bits up, 294389 down; short way taken at the answerer, taken at the caller
+  noise                        A 31200/19200 bit/s, retrains 0; 163742 bits up, 249255 down; short way taken at the answerer, taken at the caller
+  ... and minutes without      A 33600/31200 bit/s, retrains 0; 4744990 bits up, 5237051 down; short way taken at the answerer, taken at the caller
+  after V.90's Phase 2         A 16800/12000 bit/s, retrains 2; 840540 bits up, 1176126 down; short way taken at the answerer, not taken at the caller
+  ... and its retrain          A 16800/12000 bit/s, retrains 4; 853080 bits up, 1195656 down; short way taken at the answerer, not taken at the caller
+test_v34_run: 124 checks, 0 failures

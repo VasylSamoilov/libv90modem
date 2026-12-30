@@ -413,11 +413,33 @@ static void test_negotiation(void)
         init_pair();
         v42lapm_rx_frame(&B, y, sizeof y, 0);
         CHECK_EQ_I(B.state, V42LAPM_DISCONNECTED);
-        /* a response granting a direction that was not asked for */
+        /* a response naming a direction that was not asked for: only the
+         * one that was is in force */
         setup(); ca.comp_tx = 1; ca.comp_rx = 0; init_pair();
         v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
         v42lapm_rx_frame(&A, z, sizeof z, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING); CHECK_EQ_I(A.comp_tx, 1); CHECK_EQ_I(A.comp_rx, 0);
+        /* nothing asked for: no compression, and the call goes on */
+        setup(); init_pair();
+        v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, z, sizeof z, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING); CHECK_EQ_I(A.comp_tx, 0); CHECK_EQ_I(A.comp_rx, 0);
+        /* illegal values in a response end it when the procedure is in
+         * force, and say nothing when it is not */
+        setup(); ca.comp_tx = ca.comp_rx = 1; init_pair();
+        v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, x, sizeof x, 0);
         CHECK_EQ_I(A.state, V42LAPM_DISCONNECTED); CHECK_EQ_I(A.reason, V42LAPM_R_NEGOTIATION);
+        x[13] = 0; init_pair();
+        v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, x, sizeof x, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING); CHECK_EQ_I(A.comp_tx, 0); CHECK_EQ_I(A.comp_rx, 0);
+        setup(); cb.comp_tx = cb.comp_rx = 1; init_pair();
+        v42lapm_rx_frame(&B, x, sizeof x, 0);
+        CHECK_EQ_I(B.state, V42LAPM_IDLE); CHECK_EQ_I(B.comp_tx, 0); CHECK_EQ_I(B.comp_rx, 0);
+        x[13] = 3; setup(); init_pair();
+        v42lapm_rx_frame(&B, x, sizeof x, 0);
+        CHECK_EQ_I(B.state, V42LAPM_IDLE); CHECK_EQ_I(B.comp_tx, 0); CHECK_EQ_I(B.comp_rx, 0);
     }
     /* The XID command of a Conexant CX93001 as recorded on the box
      * (2026-11-15). It gives the HDLC optional functions in three octets, as
@@ -708,6 +730,7 @@ static void test_v44_negotiation(void)
         static const uint8_t want[] = { XID_CMD_HEAD, V42BIS_SET, V44_SET(3, 2048, 1024, 255, 64, 4096, 3000) };
         static const uint8_t want44[] = { XID_CMD_HEAD, V44_SET(1, 2048, 1024, 255, 64, 4096, 3000) };
         static const uint8_t both[] = { 0x03, 0xAF, 0x82, V42BIS_SET, V44_SET(3, 512, 512, 32, 32, 1024, 1024) };
+        uint8_t bad[sizeof both];
         static const uint8_t wrong[] = { 0x03, 0xAF, 0x82, V44_SET(3, 512, 512, 32, 32, 1024, 1024) };
         static const uint8_t low[] = { 0x03, 0xAF, 0x82, V44_SET(2, 512, 100, 32, 32, 1024, 1024) };
         static const uint8_t fine[] = { 0x03, 0xAF, 0x82, V44_SET(2, 600, 700, 40, 50, 800, 900) };
@@ -718,9 +741,27 @@ static void test_v44_negotiation(void)
         n = v42lapm_tx_frame(&A, f, &fcs);
         CHECK_EQ_I(n, (int)sizeof want);
         CHECK(memcmp(f, want, sizeof want) == 0);
-        /* a response with both compression procedures in it */
+        /* a response with both compression procedures in it: V.44 */
         v42lapm_rx_frame(&A, both, sizeof both, 0);
-        CHECK_EQ_I(A.state, V42LAPM_DISCONNECTED); CHECK_EQ_I(A.reason, V42LAPM_R_NEGOTIATION);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING);
+        CHECK_EQ_I(A.v44_tx, 1); CHECK_EQ_I(A.v44_rx, 1); CHECK_EQ_I(A.comp_tx, 0); CHECK_EQ_I(A.comp_rx, 0);
+        CHECK_EQ_I(A.v44_n2_tx, 512); CHECK_EQ_I(A.v44_n7_rx, 32); CHECK_EQ_I(A.v44_n8_tx, 1024);
+        /* the same with V.42 bis values V.44 has no use for */
+        memcpy(bad, both, sizeof both); bad[3 + 13] = 0; bad[3 + 14] = 100;
+        init_pair(); v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, bad, sizeof bad, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING); CHECK_EQ_I(A.v44_tx, 1); CHECK_EQ_I(A.comp_tx, 0);
+        /* ... to a caller that asked for V.42 bis alone, or for nothing */
+        setup(); ca.comp_tx = ca.comp_rx = 1; ca.comp_p2 = 32;
+        init_pair(); v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, both, sizeof both, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING);
+        CHECK_EQ_I(A.v44_tx, 0); CHECK_EQ_I(A.v44_rx, 0); CHECK_EQ_I(A.comp_tx, 1); CHECK_EQ_I(A.comp_rx, 1);
+        setup();
+        init_pair(); v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
+        v42lapm_rx_frame(&A, both, sizeof both, 0);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING);
+        CHECK_EQ_I(A.v44_tx, 0); CHECK_EQ_I(A.v44_rx, 0); CHECK_EQ_I(A.comp_tx, 0); CHECK_EQ_I(A.comp_rx, 0);
 
         /* only our transmit direction asked for */
         setup(); a.rx = 0; v44cfg(&ca, a);
@@ -734,10 +775,10 @@ static void test_v44_negotiation(void)
         CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING);
         CHECK_EQ_I(A.v44_tx, 1); CHECK_EQ_I(A.v44_rx, 0);
         CHECK_EQ_I(A.v44_n2_tx, 700); CHECK_EQ_I(A.v44_n7_tx, 50); CHECK_EQ_I(A.v44_n8_tx, 900);
-        /* an answer granting a direction that was not asked for */
+        /* an answer naming a direction that was not asked for as well */
         init_pair(); v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
         v42lapm_rx_frame(&A, wrong, sizeof wrong, 0);
-        CHECK_EQ_I(A.state, V42LAPM_DISCONNECTED); CHECK_EQ_I(A.reason, V42LAPM_R_NEGOTIATION);
+        CHECK_EQ_I(A.state, V42LAPM_ESTABLISHING); CHECK_EQ_I(A.v44_tx, 1); CHECK_EQ_I(A.v44_rx, 0);
         /* an answer with a value below the minimum */
         init_pair(); v42lapm_start(&A); v42lapm_tx_frame(&A, f, &fcs);
         v42lapm_rx_frame(&A, low, sizeof low, 0);
