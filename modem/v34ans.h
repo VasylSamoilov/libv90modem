@@ -22,7 +22,7 @@ typedef struct {
     int io_delay;           /* samples from a sample handed out until its echo starts to
                                come back (a driver's buffering); -1 = not known: found
                                during training, up to 160 ms */
-    int sr_mask;            /* symbol rates allowed (P2N_SR_*), 0 = P2N_SR_DEFAULT (3429 too, 0.8.0) */
+    int sr_mask;            /* symbol rates allowed (P2N_SR_*), 0 = P2N_SR_DEFAULT */
     int max_rx_rate;        /* ceilings in bit/s, 0 = what the line gives */
     int max_tx_rate;
     v34dx_getbit_fn getbit; /* data to send */

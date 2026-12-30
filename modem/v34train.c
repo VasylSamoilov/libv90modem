@@ -55,8 +55,13 @@ void sdet_init(sdet_t *d, int sym_rate, int car_num, int car_den)
     int i;
     /* the side lines sit at +-sym_rate/2 from the carrier: average over a
      * whole number of their periods (20 samples: nulls every 400 Hz; 16 at
-     * 3000, every 500 Hz; 14 at 3429, every 571 Hz, its 1714 the third) */
-    d->len = sym_rate == 3000 ? 16 : sym_rate == 3429 ? 14 : 20;
+     * 3000, every 500 Hz; 14 at 3429, every 571 Hz, its 1714 the third).
+     * At 2743 and 2800 three periods are 17.5 and 17.14 samples: 18 samples,
+     * the two outer ones at the weight a that makes the response zero at
+     * w = pi sym_rate / 8000: sin(8 w) / sin(w / 2) + 2 a cos(17 w / 2) = 0,
+     * a = 0.7310 and 0.5642 */
+    d->len = sym_rate == 3000 ? 16 : sym_rate == 3429 ? 14 : sym_rate == 2743 || sym_rate == 2800 ? 18 : 20;
+    d->cut = sym_rate == 2743 ? 8816 : sym_rate == 2800 ? 14280 : 0;
     d->div = 8;
     d->ph = 0;
     d->dph = (uint32_t)((((uint64_t)v34sr_num(sym_rate) * (uint32_t)car_num) << 32)
@@ -70,17 +75,22 @@ int sdet_tick(sdet_t *d, int16_t x)
 {
     int32_t c = sintab[((d->ph >> 22) + SIN_N / 4) & SIN_MASK], s = sintab[(d->ph >> 22) & SIN_MASK];
     int16_t pr = (int16_t)((x * c) >> 15), pi = (int16_t)(-(x * s) >> 15);
-    int32_t or_, oi;
+    int32_t or_, oi, zr, zi;
     int ev = 0, old, on = 0;
 
     d->ph += d->dph;
     old = (d->mpos - d->len) & 31;
     d->sr += pr - d->mr[old]; d->si += pi - d->mi[old];
     d->mr[d->mpos] = pr; d->mi[d->mpos] = pi;
+    zr = d->sr; zi = d->si;
+    if (d->cut) {
+        old = (old + 1) & 31;           /* the oldest sample of the sum */
+        zr -= ((pr + d->mr[old]) * d->cut) >> 15; zi -= ((pi + d->mi[old]) * d->cut) >> 15;
+    }
     d->mpos = (d->mpos + 1) & 31;
 
     or_ = d->zr[(d->zpos - d->len) & 31]; oi = d->zi[(d->zpos - d->len) & 31];
-    d->zr[d->zpos] = d->sr; d->zi[d->zpos] = d->si;
+    d->zr[d->zpos] = zr; d->zi[d->zpos] = zi;
     d->zpos = (d->zpos + 1) & 31;
 
     d->pw += ((int64_t)x * x - d->pw) / 64;
@@ -90,7 +100,7 @@ int sdet_tick(sdet_t *d, int16_t x)
          * constants are shifts, not a 64-bit division every sample */
         int64_t e = d->pw * d->len * d->len;
         int64_t thr = d->div == 16 ? e / 16 : d->div == 8 ? e / 8 : e / d->div;
-        on = (int64_t)d->sr * d->sr + (int64_t)d->si * d->si > thr;
+        on = (int64_t)zr * zr + (int64_t)zi * zi > thr;
     }
 
     if (d->holdoff > 0) d->holdoff--;
@@ -102,7 +112,7 @@ int sdet_tick(sdet_t *d, int16_t x)
     }
     if (d->holdoff < 0) {
         int64_t o2 = (int64_t)or_ * or_ + (int64_t)oi * oi;
-        int64_t p = (int64_t)d->sr * or_ + (int64_t)d->si * oi;
+        int64_t p = (int64_t)zr * or_ + (int64_t)zi * oi;
         d->holdoff++;
         /* reversed, and already half-way to full amplitude the other way */
         if (p < -(o2 / 2)) { ev = 1; d->holdoff = 400; }

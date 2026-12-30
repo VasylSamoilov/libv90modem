@@ -116,10 +116,13 @@ static void send_info0a(p2ans_t *p, int ack)
     uint8_t bits[INFO_MAX_BITS];
     int n;
     memset(&i, 0, sizeof i);
-    /* Table 14: no 2743 / 2800; 3429, and our transmitter may send it,
-     * when the mask has it (bits 14 and 19, 0.8.0 F19); both carriers at
-     * 3000 and 3200; the transmitter can reduce its power; one symbol rate
-     * for both directions; up to 1664 points; internal transmit clock */
+    /* Table 14: 2743 and 2800 when the mask has them (bits 12 and 13);
+     * 3429, and our transmitter may send it, when the mask has it (bits 14
+     * and 19); both carriers at 3000 and 3200; the transmitter can reduce
+     * its power; one symbol rate for both directions; up to 1664 points;
+     * internal transmit clock */
+    i.sr2743 = (uint8_t)((p->cfg.sr_mask & P2N_SR_2743) != 0);
+    i.sr2800 = (uint8_t)((p->cfg.sr_mask & P2N_SR_2800) != 0);
     i.lo3000 = i.hi3000 = i.lo3200 = i.hi3200 = 1;
     i.sr3429 = i.allow3429 = (uint8_t)((p->cfg.sr_mask & P2N_SR_3429) != 0);
     i.pwr_reduce = 1;
@@ -184,7 +187,7 @@ static void x2_stop(p2ans_t *p)
 static int v34_marker(p2ans_t *p, int m)
 {
     int k = (m >> 1) & 7, cap = p->info0c.c1664 ? 14 : 12, top;
-    if (((m >> 4) & 7) != k || (k != 0 && k != 3 && k != 4 && k != 5) || !((p->cfg.sr_mask >> k) & 1)) return 0;
+    if (((m >> 4) & 7) != k || k > 5 || !((p->cfg.sr_mask >> k) & 1)) return 0;
     top = p2_top[k] < cap ? p2_top[k] : cap;
     p->sym_idx = k; p->sym_rate = p2_sr[k];
     p->rx_hi_carrier = p->tx_hi_carrier = k == 5 ? 0 : m & 1;       /* 3429 has one carrier */
@@ -287,7 +290,8 @@ static int band_snr(const p2ans_t *p, int fc, int s)
  * no symbol rate is left. */
 static int decide(p2ans_t *p)
 {
-    int m, k, best = -1, best_score = -1, best_fine = -1, best_hi = 0, best_snr = 0, best_rate = 0;
+    static const uint8_t order[6] = { 5, 4, 3, 0, 2, 1 };
+    int m, n, best = -1, best_score = -1, best_fine = -1, best_hi = 0, best_snr = 0, best_rate = 0;
     int cap = p->info0c.c1664 ? 14 : 12;    /* Table 16 note */
     /* a K56flex client taking it up: INFO1c's offset is its flag (cfg.k56) */
     int k56_up = p->cfg.k56 && p->info1c.freq_off == ((p->cfg.k56 & 3) == 2 ? K56_INFO1C_ALAW : K56_INFO1_FLAG);
@@ -312,13 +316,13 @@ static int decide(p2ans_t *p)
         if (lim < 0) lim = 0;
         if (p->snr[m] > lim) p->snr[m] = lim;
     }
-    for (k = 5; k >= 0; k--) {
-        int c, hi_ok[2], snr = -1, hi = 0, rate, top, fine, score;
-        if (!((p->cfg.sr_mask >> k) & 1) || (k != 0 && k != 3 && k != 4 && k != 5)) continue;
+    for (n = 0; n < 6; n++) {
+        int c, hi_ok[2], snr = -1, hi = 0, rate, top, fine, score, k = order[n], k27 = k == 1 || k == 2;
+        if (!((p->cfg.sr_mask >> k) & 1)) continue;
         /* a client taking K56flex up (INFO1c's flag): its upstream is 3200
-         * baud and nothing else (k56-facts.md "Phase 2"), so 3429 is not
-         * chosen over it, whatever the probing says (0.8.0 F19) */
-        if (k == 5 && k56_up) continue;
+         * baud and nothing else (k56-facts.md "Phase 2"), so 3429, 2800 and
+         * 2743 are not chosen over it, whatever the probing says */
+        if ((k == 5 || k27) && k56_up) continue;
         /* a K56flex retrain (P2N_K56_KEEP) whose INFO1c asks for K56flex
          * again: 3200 baud or nothing. There is no way back to V.34 from
          * there, and the first training ran at 3200 on this line; a probing
@@ -328,10 +332,11 @@ static int decide(p2ans_t *p)
         if (p->info1c.sr[k].max_rate == 0) continue;        /* "the symbol rate cannot be used" */
         /* which carriers the caller can transmit (INFO0c bits 15:18; both at
          * 2400). 3429 (one symbol rate both ways): the caller supports it
-         * and may send it (bits 14 and 19), on its one carrier (Table 2) */
-        hi_ok[0] = k == 3 ? p->info0c.lo3000 : k == 4 ? p->info0c.lo3200
-                 : k == 5 ? p->info0c.sr3429 && p->info0c.allow3429 : 1;
-        hi_ok[1] = k == 3 ? p->info0c.hi3000 : k == 4 ? p->info0c.hi3200 : k == 5 ? 0 : 1;
+         * and may send it (bits 14 and 19), on its one carrier (Table 2).
+         * 2743 and 2800: bits 12 and 13, both carriers */
+        hi_ok[0] = k == 3 ? p->info0c.lo3000 : k == 4 ? p->info0c.lo3200 : k == 1 ? p->info0c.sr2743
+                 : k == 2 ? p->info0c.sr2800 : k == 5 ? p->info0c.sr3429 && p->info0c.allow3429 : 1;
+        hi_ok[1] = k == 3 ? p->info0c.hi3000 : k == 4 ? p->info0c.hi3200 : k == 5 ? 0 : hi_ok[0];
         if (!hi_ok[0] && !hi_ok[1]) continue;
         for (c = 0; c < 2; c++) {
             int v;
@@ -348,9 +353,10 @@ static int decide(p2ans_t *p)
         if (rate < 1) rate = 1;
         /* throughput of the two directions together; on a tie the symbol
          * rate with more in hand (what the rate would be without the caps),
-         * then the higher symbol rate */
+         * then the higher symbol rate. 2743 and 2800 win no tie against the
+         * other four */
         score = rate + p->info1c.sr[k].max_rate;
-        if (score > best_score || (score == best_score && fine > best_fine)) {
+        if (score > best_score || (score == best_score && fine > best_fine && (!k27 || best == 2))) {
             best_score = score; best_fine = fine;
             best = k; best_hi = hi; best_snr = snr; best_rate = rate;
         }

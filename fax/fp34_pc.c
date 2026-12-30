@@ -1,8 +1,8 @@
 /* The primary channel of V.34's half-duplex mode: phase 3's training
  * (12.3), then blocks of data, each behind its own S, S-bar, PP and B1
  * (12.5). The signal is V.34's own, so the modulator, receiver, encoder and
- * decoder are the library's; here are the two symbol rates its duplex modems
- * do not use, and a receiver that is left and taken up again block by block:
+ * decoder are the library's; here is a receiver that is left and taken up
+ * again block by block:
  * the taps, level and clock rate found at the end of a training are kept,
  * and every block starts from them, whatever the one before ended in. */
 #include <string.h>
@@ -15,21 +15,7 @@ static const v34_cfg_t no_cfg;
 
 static int mod_init(v34mod_t *m, const fp34_line *l, int level)
 {
-    int s = p2_sr[l->sr], d = p2_car[l->sr][l->hi][0], e = p2_car[l->sr][l->hi][1], g;
-    if (s != 2743 && s != 2800) return v34mod_init(m, s, d, e, l->preemph, level, l->pwr_red);
-    /* the carriers are those of 3000 (Table 2): begin with that */
-    if (v34mod_init(m, 3000, d, e, 0, level, l->pwr_red) != 0 || l->preemph > 10) return -1;
-    m->sym_rate = s;
-    m->dph = (uint32_t)((((uint64_t)v34sr_num(s) * (uint32_t)d) << 32) / ((uint64_t)8000 * (uint32_t)v34sr_den(s) * (uint32_t)e));
-    if (s == 2743) { m->rrc = &fp34_rrc_2743[0][0]; m->a = 12; m->b = 35; }
-    else { m->rrc = &fp34_rrc_2800[0][0]; m->a = 7; m->b = 20; }
-    m->acc = m->b;
-    if (l->preemph) {
-        m->pre = s == 2743 ? fp34_pre_2743[l->preemph - 1] : fp34_pre_2800[l->preemph - 1];
-        g = s == 2743 ? fp34_pre_gain_2743[l->preemph - 1][l->hi] : fp34_pre_gain_2800[l->preemph - 1][l->hi];
-        m->gain = (int32_t)(((int64_t)m->gain * g) >> 12);
-    }
-    return 0;
+    return v34mod_init(m, p2_sr[l->sr], p2_car[l->sr][l->hi][0], p2_car[l->sr][l->hi][1], l->preemph, level, l->pwr_red);
 }
 
 unsigned fp34_ratemask(int sr, int max, int c1664)

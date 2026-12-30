@@ -70,9 +70,9 @@ typedef struct {
     int32_t  bpw;               /* qamrx_blank: the input's power in data mode */
 } qamrx_t;
 
-/* sym_rate 2400, 3000, 3200 or 3429 (24000 / 7 exactly, v34sr.h: 7 / 9 of a
- * sample a T/3 output); carrier as the ratio num/den of the symbol rate
- * (V.34 Table 2: e.g. 3/5 for 1920 Hz at 3200) */
+/* sym_rate 2400, 2743 (19200 / 7 exactly, v34sr.h: 35 / 36 of a sample a T/3
+ * output), 2800, 3000, 3200 or 3429 (24000 / 7 exactly: 7 / 9); carrier as
+ * the ratio num/den of the symbol rate (V.34 Table 2: e.g. 3/5 for 1920 Hz at 3200) */
 void qamrx_init(qamrx_t *r, int sym_rate, int car_num, int car_den);
 /* Start symbol timing: the centre of symbol 0 reaches the receiver input
  * `delay_q8` / 256 samples after the next sample fed to qamrx_tick(). Also

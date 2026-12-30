@@ -118,7 +118,7 @@ static void v34_cfg(orig_t *o, v34orig_cfg *q)
     if (o->k56_res == V8R_RES_AGREED) c.k56_off = k56c_info1c_off(o->cfg.law == 2);
     /* 3429 (0.8.0 F19) by default, not with ORIG_OPT_V34_NO_3429 (nor
      * once K56flex is agreed: p2call) */
-    c.sr_mask = (o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_2400 | P2N_SR_3000 | P2N_SR_3200 : 0;
+    c.sr_mask = (P2N_SR_DEFAULT | o->cfg.v34_sr_on) & ~((o->cfg.opts & ORIG_OPT_V34_NO_3429) ? P2N_SR_3429 : 0);
     c.srch = (o->cfg.opts & ORIG_OPT_ECHO_SEARCH) ? &o->srch : NULL;
     c.noisy_rt = (o->cfg.opts & ORIG_OPT_RETRAIN_CLEAN) != 0;     /* (0.9.0, #30) */
     *q = c;

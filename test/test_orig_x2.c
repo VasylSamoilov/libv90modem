@@ -170,7 +170,9 @@ static void data_index1(void)
  * marker: the x2 call differs by our INFO0a's samples alone. Of
  * data_index1's call for 20 s: the hash (FNV-1a) of the answerer's octets,
  * all (with ANS_MODE_V34_NO_3429) and from the end of its INFO0 state on
- * (with or without), of the caller's samples, and the frames each end got. */
+ * (with or without), of the caller's samples, and the frames each end got.
+ * With 2743 and 2800 offered by both ends (sr_on) bits 12 and 13 of both
+ * INFO0s differ as well, and nothing after them. */
 #define X3_A_ALL   0xcfe8dfd7u
 #define X3_A_AFTER 0xc1f647f5u
 #define X3_O_ALL   0x53c5d674u
@@ -180,10 +182,11 @@ static void data_index1(void)
 typedef struct { uint32_t a_all, a_after, o_all; int on; } x3h_t;
 static void fnv(uint32_t *h, unsigned v) { *h = (*h ^ v) * 16777619u; }
 
-static void x3_call(unsigned amodes, x3h_t *h)
+static void x3_call(unsigned amodes, int sr_on, x3h_t *h)
 {
     lc_reset(); LC.max_rx = 32000;
     start(X2A | amodes, X2O, 0, 0);
+    A.cfg.v34_sr_on = O.cfg.v34_sr_on = (uint8_t)sr_on;
     h->a_all = h->a_after = h->o_all = 2166136261u; h->on = 0;
     while (L.n < 8000L * 20 && O.phase != ORIG_FAILED && A.phase != ANS_FAILED) {
         step();
@@ -194,7 +197,7 @@ static void x3_call(unsigned amodes, x3h_t *h)
         fnv(&h->o_all, (uint16_t)L.up[(L.n - 1) & (DL - 1)]);
     }
     printf("  x2 call%s: A %08x after %08x, O %08x; frames caller %ld good %ld bad, answerer %ld good %ld bad;"
-           " %d down / %d up, INFO0a %s 3429\n", amodes ? " (opt-out)" : "", (unsigned)h->a_all, (unsigned)h->a_after,
+           " %d down / %d up, INFO0a %s 3429\n", amodes ? " (opt-out)" : sr_on ? " (2743 and 2800 on)" : "", (unsigned)h->a_all, (unsigned)h->a_after,
            (unsigned)h->o_all, HO.good, HO.bad, HA.good, HA.bad, O.rx_bitrate, O.bitrate,
            (A.v34.p2.cfg.sr_mask & P2N_SR_3429) ? "with" : "without");
     CHECK_EQ_I(O.modulation, ORIG_MOD_X2); CHECK_EQ_I(A.modulation, ANS_MOD_X2);
@@ -203,18 +206,21 @@ static void x3_call(unsigned amodes, x3h_t *h)
     CHECK_EQ_I(O.rx_bitrate, 32000); CHECK_EQ_I(O.bitrate, 28800);
     CHECK_EQ_I(HO.bad, 0); CHECK_EQ_I(HA.bad, 0);
     CHECK_EQ_I(HO.good, X3_GOOD_O); CHECK_EQ_I(HA.good, X3_GOOD_A);
-    CHECK_EQ_I(h->o_all, X3_O_ALL);
+    CHECK_EQ_I(h->o_all == X3_O_ALL, !sr_on);
 }
 
 static void info0a_3429(void)
 {
     x3h_t h;
-    x3_call(0, &h);
+    x3_call(0, 0, &h);
     CHECK((A.v34.p2.cfg.sr_mask & P2N_SR_3429) != 0);
     CHECK(h.a_all != X3_A_ALL); CHECK_EQ_I(h.a_after, X3_A_AFTER);
-    x3_call(ANS_MODE_V34_NO_3429, &h);
+    x3_call(ANS_MODE_V34_NO_3429, 0, &h);
     CHECK_EQ_I(A.v34.p2.cfg.sr_mask & P2N_SR_3429, 0);
     CHECK_EQ_I(h.a_all, X3_A_ALL); CHECK_EQ_I(h.a_after, X3_A_AFTER);
+    x3_call(0, P2N_SR_27XX, &h);
+    CHECK_EQ_I(A.v34.p2.cfg.sr_mask & P2N_SR_27XX, P2N_SR_27XX);
+    CHECK(h.a_all != X3_A_ALL); CHECK_EQ_I(h.a_after, X3_A_AFTER);
 }
 
 static void fall_forward(void)

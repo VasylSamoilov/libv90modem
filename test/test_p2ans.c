@@ -611,11 +611,13 @@ int main(void)
          * which does not exist. */
         {
             static const struct { int body, sr, hi; } v[] = {
-                { 0x36, 3000, 0 }, { 0x49, 3200, 1 }, { 0x48, 3200, 0 }, { 0x01, 2400, 1 }, { 0x5a, 3429, 0 }, { 0x5b, 3429, 0 } };
+                { 0x36, 3000, 0 }, { 0x49, 3200, 1 }, { 0x48, 3200, 0 }, { 0x01, 2400, 1 }, { 0x5a, 3429, 0 }, { 0x5b, 3429, 0 },
+                { 0x13, 2743, 1 }, { 0x24, 2800, 0 } };
             int j;
             s.mk_at = 170; s.mk_bad = 0; s.mk_nofill = 0; s.seconds = 4; ac.x2 = 1; g_slot = 0;
             for (j = 0; j < (int)(sizeof v / sizeof v[0]); j++) {
                 s.mk_body = v[j].body;
+                if (v[j].sr == 2743 || v[j].sr == 2800) ac.sr_mask = P2N_SR_DEFAULT | P2N_SR_27XX;
                 run(&s, &r, &ac, &cc);
                 printf("  p2ans marker %02x: state %d, %d baud, %s carrier, %.0f ms after L1 began\n", (unsigned)v[j].body,
                        (int)r.a.state, r.a.sym_rate, r.a.rx_hi_carrier ? "high" : "low", (r.a_done_at - r.l1_at) / 8.0);
@@ -628,7 +630,9 @@ int main(void)
             ac.sr_mask = P2N_SR_2400 | P2N_SR_3200; s.mk_body = 0x36;
             run(&s, &r, &ac, &cc);
             CHECK(r.a_done_at < 0 || r.a.sym_rate != 3000);
-            ac.sr_mask = 0;
+            ac.sr_mask = 0; s.mk_body = 0x24;
+            run(&s, &r, &ac, &cc);
+            CHECK(r.a_done_at < 0 || r.a.sym_rate != 2800);
         }
         /* the 800 ms after the end of L1 count to the start of the marker
          * frame (its lead-in), not to its end: one that begins just inside

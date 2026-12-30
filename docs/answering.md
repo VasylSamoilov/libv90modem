@@ -117,7 +117,8 @@ first: below, "K56flex".) The menu decides:
   marker names a V.34 symbol rate; any other caller still gets V.34, but
   sees an x2 server's JM (carrier inverted after each JM) and INFO0a, not
   the ones it would get without x2. That INFO0a offers 3429 as it does
-  without x2 (from 0.8.2), so such a caller may train at 3429; the
+  without x2 (from 0.8.2), so such a caller may train at 3429 (likewise
+  2743 and 2800 when the program has turned them on); the
   Courier's x2 server test reads its bits 23 and 24, and the I-modem's
   own INFO0a has the 3429 bits set too. Not yet tried on a live non-x2
   V.34 call.

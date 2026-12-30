@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Tables for modem/v34mod.c (pure Python, no numpy):
-#  - root-raised-cosine pulse, polyphase, for 2400 / 3000 / 3200 / 3429 symbols/s
-#    at 8 kHz (3429 is 24000 / 7 exactly, V.34 Table 1: 7 / 3 samples a symbol)
+#  - root-raised-cosine pulse, polyphase, for V.34 Table 1's symbol rates at 8 kHz
+#    (3429 is 24000 / 7 exactly, 7 / 3 samples a symbol; 2743 is 19200 / 7)
 #  - the ten pre-emphasis filters of V.34 Figures 1 and 2 / Tables 3 and 4 as
 #    linear-phase FIRs at 8 kHz, per symbol rate (the templates are functions
 #    of f / S), and the gain that keeps the transmit power for each carrier.
@@ -13,10 +13,11 @@ ALPHA = 0.10        # excess bandwidth: flat over carrier +- 0.45 S (V.34 5.4)
 # where no equaliser can remove it. G.711's rounding error is at the least
 # 38 dB below a V.34 signal; the folded energy is held 30 dB below that error
 FOLD_DB = 38 + 30
-RATES = [(2400, 3, 10), (3000, 3, 8), (3200, 2, 5), (3429, 3, 7)]     # S, and S / 8000 = a / b
-EXACT = {3429: 24000 / 7}   # the symbol rate itself where the tables' name rounds it
+RATES = [(2400, 3, 10), (2743, 12, 35), (2800, 7, 20), (3000, 3, 8), (3200, 2, 5), (3429, 3, 7)]   # S, and S / 8000 = a / b
+EXACT = {2743: 19200 / 7, 3429: 24000 / 7}  # the symbol rate itself where the tables' name rounds it
 # Table 2; at 3429 one carrier, 4/7 (1959 Hz), in both columns
-CARRIERS = {2400: [(2, 3), (3, 4)], 3000: [(3, 5), (2, 3)], 3200: [(4, 7), (3, 5)], 3429: [(4, 7), (4, 7)]}
+CARRIERS = {2400: [(2, 3), (3, 4)], 2743: [(3, 5), (2, 3)], 2800: [(3, 5), (2, 3)], 3000: [(3, 5), (2, 3)],
+            3200: [(4, 7), (3, 5)], 3429: [(4, 7), (4, 7)]}
 NPRE = 25           # pre-emphasis FIR taps (odd)
 
 def rrc(t, a):

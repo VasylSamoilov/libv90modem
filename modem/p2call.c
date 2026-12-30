@@ -29,17 +29,20 @@ static void fail(p2call_t *p, int why)
 }
 
 /* Table 14: what this modem can do, as p2ans says it: 3000 and 3200 on
- * either carrier, no 2743 / 2800, power reduction, one symbol rate for
- * both directions, up to 1664 points, internal transmit clock. 3429, and
- * that our transmitter may send it (bits 14 and 19), when the mask has it:
- * in V.34's INFO0c (0.8.0 F19), and in V.90's INFO0a (0.9.0), where they
- * let the digital modem's INFO1d project the upstream at 3429 (Table 9) */
+ * either carrier, power reduction, one symbol rate for both directions, up
+ * to 1664 points, internal transmit clock. 2743 and 2800 (bits 12 and 13)
+ * when the mask has them, which V.90's has not. 3429, and that our
+ * transmitter may send it (bits 14 and 19), when the mask has it: in V.34's
+ * INFO0c, and in V.90's INFO0a, where they let the digital modem's INFO1d
+ * project the upstream at 3429 (Table 9) */
 static void send_info0(p2call_t *p, int ack, int v92)
 {
     info0_t i;
     uint8_t bits[INFO_MAX_BITS];
     int n;
     memset(&i, 0, sizeof i);
+    i.sr2743 = (uint8_t)((p->cfg.sr_mask & P2N_SR_2743) != 0);
+    i.sr2800 = (uint8_t)((p->cfg.sr_mask & P2N_SR_2800) != 0);
     i.lo3000 = i.hi3000 = i.lo3200 = i.hi3200 = 1;
     i.sr3429 = i.allow3429 = (uint8_t)((p->cfg.sr_mask & P2N_SR_3429) != 0);
     i.pwr_reduce = 1;
@@ -59,11 +62,11 @@ static void common_init(p2call_t *p, const p2call_cfg *cfg)
     memset(p, 0, sizeof *p);
     p->cfg = *cfg;
     if (!p->cfg.sr_mask) p->cfg.sr_mask = P2N_SR_DEFAULT;
-    /* K56flex agreed (k56_off): no 3429 (0.8.0 F19). Its upstream is 3200
-     * baud and nothing else (k56-facts.md "Phase 2"), and a server that
-     * flags INFO1a for it chooses 3200 from the INFO0c it was seen with:
-     * that INFO0c stays as it was, bits 14 and 19 0 */
-    if (cfg->k56_off) p->cfg.sr_mask &= ~P2N_SR_3429;
+    /* K56flex agreed (k56_off): no 2743, 2800 or 3429, INFO0c's bits 12 to
+     * 14 and 19 are 0. Its upstream is 3200 baud and nothing else
+     * (k56-facts.md "Phase 2"), and servers that flag INFO1a for it are
+     * known to choose 3200 with such an INFO0c */
+    if (cfg->k56_off) p->cfg.sr_mask &= ~(P2N_SR_27XX | P2N_SR_3429);
     p->state = P2L_INFO0; p->error = P2L_OK;
     dpsktx_init(&p->tx, DPSK_FC_B, cfg->level, 0);
     dpskrx_init(&p->rx, DPSK_FC_A);
@@ -139,17 +142,18 @@ static int fine_rate(const p2call_t *p, int k, int snr)
 
 /* Symbol rate k at r dB less power: the carrier the answerer shall use and,
  * with filters != 0, its pre-emphasis filter; returns the SNR so projected,
- * or -1 when k "cannot be used": a rate we do not implement or do not
- * allow, or one the answerer cannot send at all (INFO0a bits 15:18; both
- * carriers at 2400; 3429 when it supports it and may send it, bits 14 and
- * 19, on its one carrier). */
+ * or -1 when k "cannot be used": a rate we do not allow, or one the
+ * answerer cannot send at all (INFO0a bits 15:18; both carriers at 2400,
+ * and at 2743 and 2800 with bits 12 and 13; 3429 when it supports it and
+ * may send it, bits 14 and 19, on its one carrier). */
 static int choose(const p2call_t *p, int k, int r, const int *share, int filters, int *hi, int *pre)
 {
     int c, idx, ok[2], cs[2] = { -1, -1 }, cp[2] = { 0, 0 }, f = floor_db10(p, r);
     int mask = p->cfg.sr_mask ? p->cfg.sr_mask : P2N_SR_DEFAULT;
-    if ((k != 0 && k != 3 && k != 4 && k != 5) || !((mask >> k) & 1)) return -1;
-    ok[0] = k == 3 ? p->info0a.lo3000 : k == 4 ? p->info0a.lo3200 : k == 5 ? p->info0a.sr3429 && p->info0a.allow3429 : 1;
-    ok[1] = k == 3 ? p->info0a.hi3000 : k == 4 ? p->info0a.hi3200 : k == 5 ? 0 : 1;
+    if (!((mask >> k) & 1)) return -1;
+    ok[0] = k == 3 ? p->info0a.lo3000 : k == 4 ? p->info0a.lo3200 : k == 1 ? p->info0a.sr2743 : k == 2 ? p->info0a.sr2800
+          : k == 5 ? p->info0a.sr3429 && p->info0a.allow3429 : 1;
+    ok[1] = k == 3 ? p->info0a.hi3000 : k == 4 ? p->info0a.hi3200 : k == 5 ? 0 : ok[0];
     if (!ok[0] && !ok[1]) return -1;
     for (c = 0; c < 2; c++) {
         int none;
@@ -172,18 +176,18 @@ static int choose(const p2call_t *p, int k, int r, const int *share, int filters
 void p2call_decide(p2call_t *p)
 {
     info1c_t o;
-    int r, a, k, hi, pre, best = -1, best_r = 0, rmax = p->info0a.pwr_reduce ? 7 : 0;
+    int r, a, k, hi, pre, best = -1, best_r = 0, rmax = p->info0a.pwr_reduce ? 7 : 0, most = 0;
     int share[PROBE_NBIN + 1];
     band_shares(p->rx_level, share);
     memset(&o, 0, sizeof o);
     o.freq_off = p->info1c.freq_off;
     /* bits 12:14: the power reduction that gives our receiver most, over
-     * the symbol rates on their carriers (none unless it gains; none if the
-     * answerer cannot reduce) */
+     * the symbol rates but 2743 and 2800 on their carriers (none unless it
+     * gains; none if the answerer cannot reduce) */
     for (r = 0; r <= rmax; r++) {
         int total = 0;
         for (k = 0; k < 6; k++) {
-            int v = choose(p, k, r, share, 0, &hi, &pre);
+            int v = (P2N_SR_27XX >> k) & 1 ? -1 : choose(p, k, r, share, 0, &hi, &pre);
             if (v >= 0) total += fine_rate(p, k, v);
         }
         if (total > best) { best = total; best_r = r; }
@@ -196,13 +200,14 @@ void p2call_decide(p2call_t *p)
         o.sr[k].hi_carrier = (uint8_t)hi;
         o.sr[k].preemph = (uint8_t)pre;
         o.sr[k].max_rate = (uint8_t)(fine_rate(p, k, v) >> 4);
+        if (!((P2N_SR_27XX >> k) & 1) && o.sr[k].max_rate > most) most = o.sr[k].max_rate;
     }
     /* bits 15:17: how much more our receiver stands without a projected
-     * rate falling */
+     * rate falling (2743's and 2800's only where they are the highest) */
     for (a = 0; rmax > 0 && a < 7; a++) {
         int same = 1;
         for (k = 0; k < 6 && same; k++) {
-            if (!o.sr[k].max_rate) continue;
+            if (!o.sr[k].max_rate || ((P2N_SR_27XX >> k) & 1 && o.sr[k].max_rate <= most)) continue;
             same = fine_rate(p, k, band(p->snr, p->rx_level, k, o.sr[k].hi_carrier, o.sr[k].preemph, best_r + a + 1,
                                         floor_db10(p, best_r + a + 1), share)) >> 4 == o.sr[k].max_rate;
         }
@@ -248,8 +253,7 @@ static int take_info1a(p2call_t *p)
 {
     const info1a_t *i = &p->info1a;
     int k = i->down_sr;                     /* bits 37:39: call -> answer */
-    if (i->v90 || i->up_sr != i->down_sr || (k != 0 && k != 3 && k != 4 && k != 5)
-        || !((p->cfg.sr_mask >> k) & 1) || p->info1c.sr[k].max_rate == 0) return -1;
+    if (i->v90 || i->up_sr != i->down_sr || k > 5 || !((p->cfg.sr_mask >> k) & 1) || p->info1c.sr[k].max_rate == 0) return -1;
     p->sym_idx = k; p->sym_rate = p2_sr[k];
     p->tx_hi_carrier = i->hi_carrier;
     p->tx_preemph = i->preemph > 10 ? 0 : i->preemph;

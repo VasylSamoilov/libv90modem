@@ -1111,7 +1111,7 @@ int main(void)
         P.a.state = DX_DATA;
         CHECK_EQ_I(v34dx_init(&P.a, &a), 0); CHECK_EQ_I(P.a.far_precoded, 0);
         /* a configuration that does not exist */
-        mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.sym_rate = 2743;
+        mkcfg(&a, &c, 4, 1, 0, &CLEAN); a.sym_rate = 2600;
         CHECK_EQ_I(v34dx_init(&P.a, &a), -1); CHECK_EQ_I(P.a.error, DX_ERR_CFG);
     }
 

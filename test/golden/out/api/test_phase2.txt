@@ -19,4 +19,4 @@ V.92 (PCM upstream) between two of ours
   mode 2 short 0 exchanged 0; INFO0d 0x12eca0fc (14 1 19 1 25 1 40 1), INFO0a 0x06084 (14 1 19 1 25 1)
   INFO1d (rate carrier filter): 0/0/0 0/0/0 0/0/0 11/1/0 12/1/0 13/0/0; table 17 1 pcm_up 1; tilt 0 (valid 1), gate -30, force 0
   INFO1a up_sr 6 (8000) carrier 0 filter 0 rate 0, down_sr 6; up 38666 down 56000; MP 0 0x0000, CP 0 0x0000
-phase2: 158 checks, 0 failures
+phase2: 162 checks, 0 failures

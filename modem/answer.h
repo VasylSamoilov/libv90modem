@@ -267,7 +267,7 @@ typedef enum {
 #define ANS_MODE_HST_XID 0x10000000u
 /* with V8_MOD_V34: V.34 without 3429 symbols a second, as before 0.8.0
  * (V90M_OPT_V34_NO_3429, 0.8.0 F19): our INFO0a says neither 3429 nor that
- * we may send it, and Phase 2 chooses among 2400, 3000 and 3200. V.90's
+ * we may send it, and Phase 2 chooses among the others. V.90's
  * and V.92's V.34 upstream likewise (0.9.0): our INFO0d's bit 40 is 0 and
  * INFO1d projects nothing for 3429, as before 0.9.0 */
 #define ANS_MODE_V34_NO_3429 0x80000000u
@@ -354,6 +354,7 @@ typedef struct {
                                 0.9.0: it was an int, and v8_opts took the room) */
     uint8_t       v90_sides;  /* what JM offers V.90 as (V8_PCM_ANALOG, V8_PCM_DIGITAL); 0 = digital */
     uint8_t       v34_precode; /* DX_PRECODE_*: V.34's precoding when the caller asks for it */
+    uint8_t       v34_sr_on; /* P2N_SR_2743, P2N_SR_2800: V.34 offers that symbol rate too */
     int16_t       qc_level_db10; /* Quick Connect's ANSpcm level asked for (qc_lm_at), 0.1 dBm0;
                                 0: -15 dBm0, or the nearest to tx_dbm0 when that is lower.
                                 (The last two octets of the int max_tx_code was: answer_t

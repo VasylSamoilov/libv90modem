@@ -37,13 +37,18 @@
 #include "info.h"
 
 #define P2N_SR_2400 (1 << 0)    /* symbol rate indices of INFO1: 0 = 2400 ... 5 = 3429 */
+#define P2N_SR_2743 (1 << 1)    /* 19200 / 7 */
+#define P2N_SR_2800 (1 << 2)
 #define P2N_SR_3000 (1 << 3)
 #define P2N_SR_3200 (1 << 4)
 #define P2N_SR_3429 (1 << 5)    /* 24000 / 7 (0.8.0 F19): one carrier, 4/7 (1959 Hz) */
-/* sr_mask 0: these four, 3429 among them (0.8.0 F19; before it 2400, 3000
- * and 3200). Without P2N_SR_3429 in the mask our INFO0 says neither 3429
- * nor that we may send it (bits 14 and 19 0), as before 0.8.0 */
+/* sr_mask 0: these four. Without P2N_SR_3429 in the mask our INFO0 says
+ * neither 3429 nor that we may send it (bits 14 and 19 0) */
 #define P2N_SR_DEFAULT (P2N_SR_2400 | P2N_SR_3000 | P2N_SR_3200 | P2N_SR_3429)
+/* V.34 Table 1's other two, offered (INFO0 bits 12 and 13) only with their
+ * bits in the mask, and chosen only where they carry more than every other
+ * symbol rate that both ends have */
+#define P2N_SR_27XX (P2N_SR_2743 | P2N_SR_2800)
 #define P2N_K56_KEEP 4          /* p2ans_cfg.k56: a K56flex retrain (ans_k56rt) */
 
 typedef struct {
@@ -146,8 +151,8 @@ typedef struct {
     int         snr[PROBE_NBIN + 1];        /* per 150 Hz bin, 0.1 dB */
     int         rx_level[PROBE_NBIN + 1];
     /* ---- the outcome, valid in P2N_DONE ---- */
-    int         sym_idx;            /* symbol rate index for both directions: 0, 3, 4 or 5 */
-    int         sym_rate;           /* 2400, 3000, 3200 or 3429 */
+    int         sym_idx;            /* symbol rate index for both directions: 0..5 */
+    int         sym_rate;           /* 2400, 2743, 2800, 3000, 3200 or 3429 */
     int         rx_hi_carrier;      /* call -> answer carrier (our choice, INFO1a bit 25) */
     int         rx_snr_db10;        /* projected receiver SNR at that symbol rate, 0.1 dB */
     int         tx_hi_carrier;      /* answer -> call: what INFO1c asked for */

@@ -19,6 +19,8 @@
   p2ans marker 01: state 12, 2400 baud, high carrier, 243 ms after L1 began
   p2ans marker 5a: state 12, 3429 baud, low carrier, 243 ms after L1 began
   p2ans marker 5b: state 12, 3429 baud, low carrier, 243 ms after L1 began
+  p2ans marker 13: state 12, 2743 baud, high carrier, 243 ms after L1 began
+  p2ans marker 24: state 12, 2800 baud, low carrier, 243 ms after L1 began
   p2ans x2 marker sent 945 ms after L1 began: state 14
   p2ans x2 marker sent 965 ms after L1 began: state 4
   p2ans x2 marker in a retrain: state 4, the same samples as without x2
@@ -42,4 +44,4 @@
   K5 rev_echo -12 dB 60 ms: state 12, REPLY 1, our reversal at 1801 (heard one + 203)
   K5 rev_ratio: Tone B on at 1/4 of its power: REPLY not entered (0.0 ms after its reversal at our input); states 1 / 3 at 3.000 s
   K5 rev_ratio: Tone B on at 1/9 of its power: REPLY entered (35.9 ms after its reversal at our input); states 0 / 11 at 3.000 s
-p2ans: 513 checks, 0 failures
+p2ans: 526 checks, 0 failures

@@ -225,7 +225,8 @@ static void set_mp_limits(v34dx_t *p, int measure)
          * the data be better now */
         if (p->data_n1 && p->line_n > p->data_n1) {
             int from = p->line_n > top ? top : p->line_n;
-            int most = p->cfg.sym_rate == 2400 ? 9 : p->cfg.sym_rate == 3000 ? 12 : p->cfg.sym_rate == 3200 ? 13 : 14;
+            int most = p->cfg.sym_rate == 2400 ? 9 : p->cfg.sym_rate == 3000 ? 12 : p->cfg.sym_rate == 3200 ? 13
+                     : p->cfg.sym_rate == 3429 ? 14 : 11;
             if (from > most) from = most;       /* (the symbol rate's highest) */
             if (from > (p->up_flags >> 4)) p->up_flags = (uint8_t)((from << 4) | (p->up_flags & 0x0F) | DX_UP_DROPPED);
             p->line_n = p->data_n1;
