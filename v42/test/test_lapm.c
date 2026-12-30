@@ -1621,6 +1621,188 @@ static void test_break(void)
     CHECK(B.violations >= 1);
 }
 
+/* A destructive break received, and what the far end numbered before it
+ * had our BRKACK. V.42 (Table 4, 8.13) leaves open when the sender of the
+ * BRK begins its numbers again: `at_ack` 0, as it sends the BRK (we do), 1,
+ * with the BRKACK, as a USR Courier seems to (its RR 19 ms behind its BRK
+ * carried the old N(R), and ended the call). Each way takes `delay` ms, in
+ * order. The far end of at_ack 1 is A with the BRK made here: A goes on
+ * with its old numbers until the BRKACK arrives, and resets there */
+#define PIPE 4000
+typedef struct { int due, len; uint8_t f[V42HDLC_MAX_PAYLOAD + 8]; } pipe_ent;
+static struct { pipe_ent e[PIPE]; int head, tail; } pa, pb;     /* to B, to A */
+static void put(int to_b, const uint8_t *f, int len, int due)
+{
+    pipe_ent *e = to_b ? &pa.e[pa.head++ % PIPE] : &pb.e[pb.head++ % PIPE];
+    e->due = due; e->len = len; memcpy(e->f, f, (size_t)len);
+}
+static int brk_out, acks_lost;
+static void slow_ms(int delay, int at_ack)
+{
+    static const uint8_t brk[] = { 0x03, 0x03, 0x40, 0xC0 };
+    uint8_t f[V42HDLC_MAX_PAYLOAD + 8];
+    int n, x = 0;
+    /* 8.13.3.4: the BRK again while its BRKACK does not come */
+    if (at_ack && brk_out > 0 && --brk_out == 0) { put(1, brk, sizeof brk, now_ms + delay); brk_out = ca.t401_ms; }
+    if ((n = next_frame(&A, &ab, f, &x)) > 0) put(1, f, n, now_ms + delay);
+    if ((n = next_frame(&B, &ba, f, &x)) > 0) {
+        if (n == 3 && f[1] == 0x03 && f[2] == 0xE0 && acks_lost > 0) acks_lost--;
+        else put(0, f, n, now_ms + delay);
+    }
+    while (pa.tail < pa.head && pa.e[pa.tail % PIPE].due <= now_ms) {
+        pipe_ent *e = &pa.e[pa.tail++ % PIPE];
+        v42lapm_rx_frame(&B, e->f, e->len, 0); sink(&B, &ab);
+    }
+    while (pb.tail < pb.head && pb.e[pb.tail % PIPE].due <= now_ms) {
+        pipe_ent *e = &pb.e[pb.tail++ % PIPE];
+        if (brk_out > 0) {
+            if (e->len != 3 || e->f[1] != 0x03) continue;       /* Table 4: discarded until the BRKACK */
+            /* the BRKACK: now A resets, by its own break, whose BRK stays here */
+            CHECK_EQ_I(v42lapm_send_break(&A, V42_BRK_DESTRUCTIVE_EXPEDITED, 0), 0);
+            CHECK_EQ_I(v42lapm_tx_frame(&A, f, &x), 4);
+            brk_out = 0;
+        }
+        v42lapm_rx_frame(&A, e->f, e->len, 0); sink(&A, &ba);
+    }
+    v42lapm_tick(&A, 1); v42lapm_tick(&B, 1);
+    now_ms++;
+}
+
+static void break_case(int delay, int at_ack, int lost)
+{
+    int i, t0, opt, blen;
+    setup();
+    CHECK(connect_pair());
+    memset(&pa, 0, sizeof pa); memset(&pb, 0, sizeof pb);
+    brk_out = 0; acks_lost = 0;
+    flow_reset(&ab, 3000, 50); flow_reset(&ba, 3000, 50);
+    for (i = 0; i < 40 + 3 * delay; i++) slow_ms(delay, at_ack);
+    acks_lost = lost;
+    ab.len = ab.pos; ba.len = ba.pos;           /* data not yet transmitted is dropped, both ways */
+    if (at_ack) brk_out = 1;
+    else CHECK_EQ_I(v42lapm_send_break(&A, V42_BRK_DESTRUCTIVE_EXPEDITED, 0), 0);
+    /* until B has the BRK; then new data at once, both ways */
+    for (i = 0; i <= 2 * delay + 5 && B.resets == 0; i++) slow_ms(delay, at_ack);
+    CHECK_EQ_I(B.resets, 1);
+    flow_reset(&ba, 4000, 50);
+    if (at_ack) {
+        /* the old numbers: an RR and an I frame, behind the BRK */
+        uint8_t f[4] = { 0x01, 0x01, (uint8_t)(A.vr << 1), 'x' };
+        CHECK(A.vr != 0);
+        f[0] = 0x01; put(1, f, 3, now_ms + delay);
+        f[0] = 0x03; f[1] = (uint8_t)(A.vs << 1); put(1, f, 4, now_ms + delay);
+    }
+    for (i = 0; i < 40000 && (at_ack ? brk_out > 0 : A.brk_tx != 0); i++) slow_ms(delay, at_ack);
+    flow_reset(&ab, 4000, 50);
+    t0 = now_ms;
+    while (now_ms - t0 < 30000 && !(ab.ngot == ab.len && ba.ngot == ba.len)) slow_ms(delay, at_ack);
+    CHECK(A.state == V42LAPM_CONNECTED && B.state == V42LAPM_CONNECTED);
+    CHECK_EQ_I(B.reason, 0);
+    CHECK(flows_ok());
+    CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1);
+    CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
+    /* no loss but the BRKACK's: nothing goes twice */
+    if (!lost) { CHECK_EQ_I(B.tx_i_retx, 0); CHECK_EQ_I(B.tx_rej, 0); CHECK_EQ_I(A.tx_rej, 0); }
+}
+
+static void test_break_numbers(void)
+{
+    static const int delays[] = { 1, 18, 60, 250 };
+    static const uint8_t brk[] = { 0x03, 0x03, 0x40, 0xC0 };
+    uint8_t f[V42HDLC_MAX_PAYLOAD + 8], d[4] = { 1, 2, 3, 4 };
+    int i, k, nr, x = 0;
+
+    for (i = 0; i < 4; i++) for (k = 0; k < 2; k++) { break_case(delays[i], k, 0); break_case(delays[i], k, 2); }
+
+    /* every old N(R) in each frame that carries one, before the poll's
+     * answer: none ends the link, and none, however small, acknowledges
+     * the data waiting here */
+    for (k = 0; k < 5; k++) for (nr = 0; nr < 128; nr++) {
+        static const uint8_t ctl[5] = { 0x01, 0x05, 0x09, 0x20, 0x00 };         /* RR, RNR, REJ, I N(S) 16, I N(S) 0 */
+        setup();
+        CHECK(connect_pair());
+        v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ k < 3 ? 0x01 : 0x03, ctl[k], (uint8_t)(nr << 1), 'x' }, k < 3 ? 3 : 4, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        CHECK_EQ_I(v42lapm_can_send(&B), 0);
+        CHECK_EQ_I(B.va, 0);
+        CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 3);                             /* the BRKACK, then the poll */
+        CHECK(f[0] == 0x03 && f[1] == 0x03 && f[2] == 0xE0);
+        CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 3);
+        CHECK(f[0] == 0x01 && f[1] == 0x01 && (f[2] & 1) == 1);
+        CHECK_EQ_I(B.tx_rej, 0);
+        /* its answer: data goes, from N(S) 0 */
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x01 }, 3, 0);
+        CHECK_EQ_I(B.timer_rec, 0);
+        CHECK_EQ_I(v42lapm_send(&B, d, 4), 0);
+        do { x = v42lapm_tx_frame(&B, f, &i); } while (x == 3);
+        CHECK(x == 7 && f[1] == 0x00);
+        /* and from there an invalid N(R) ends the link as ever (8.5.2) */
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x3C }, 3, 0);
+        CHECK_EQ_I(B.reason, V42LAPM_R_PROTOCOL);
+    }
+
+    /* the answer to a poll of ours from before the BRK, still on its way
+     * (F = 1): with an old N(R) the wait goes on. With N(R) 0 it ends early,
+     * and nothing old but N(R) 0 can follow: we had sent no I frame since
+     * that poll */
+    for (nr = 0; nr < 128; nr++) for (k = 0; k < 2; k++) {
+        setup();
+        CHECK(connect_pair());
+        v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+        if (k) while (v42lapm_tx_frame(&B, f, &x) > 0) { }      /* the BRKACK and the new poll gone, or not */
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, (uint8_t)(nr << 1 | 1) }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        CHECK_EQ_I(B.timer_rec != 0, nr != 0);
+        CHECK_EQ_I(v42lapm_can_send(&B) > 0, nr == 0);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, (uint8_t)(nr << 1) }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x01 }, 3, 0);      /* the new poll's */
+        CHECK_EQ_I(v42lapm_send(&B, d, 4), 0);
+        do { x = v42lapm_tx_frame(&B, f, &i); } while (x == 3);
+        CHECK(x == 7 && f[1] == 0x00);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+    }
+
+    /* a second destructive BRK while the first one's poll is out, or not
+     * yet sent: both are taken, the wait begins again, and an old N(R)
+     * still ends nothing */
+    for (k = 0; k < 2; k++) {
+        int opt, blen, acks = 0, polls = 0;
+        setup();
+        CHECK(connect_pair());
+        v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+        if (k) while (v42lapm_tx_frame(&B, f, &x) > 0) { }
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x03, 0x03, 0xC0, 0xC0 }, 4, 0);
+        CHECK_EQ_I(B.resets, 2);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x3C }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        CHECK_EQ_I(v42lapm_can_send(&B), 0);
+        while ((i = v42lapm_tx_frame(&B, f, &x)) > 0) {
+            if (f[1] == 0x03) { acks++; CHECK_EQ_I(f[2], 0x60); CHECK_EQ_I(polls, 0); }        /* N(RB) 0: the second's */
+            else { polls++; CHECK(i == 3 && f[1] == 0x01 && f[2] == 0x01); }
+        }
+        CHECK_EQ_I(acks, 1); CHECK_EQ_I(polls, 1);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x01 }, 3, 0);
+        CHECK_EQ_I(v42lapm_send(&B, d, 4), 0);
+        CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 7);
+        CHECK_EQ_I(f[1], 0x00);
+        CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1);
+        CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
+    }
+
+    /* a far end that never begins again: N400 polls, then the end */
+    setup(); cb.n400 = 3;
+    CHECK(connect_pair());
+    v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+    for (i = 0; i < 20000 && B.state == V42LAPM_CONNECTED; i++) {
+        x = v42lapm_tx_frame(&B, f, &k);
+        if (x == 3 && f[1] == 0x01 && (f[2] & 1)) v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x3D }, 3, 0);
+        v42lapm_tick(&B, 1);
+    }
+    CHECK_EQ_I(B.reason, V42LAPM_R_N400);
+}
+
 static void test_t403(void)
 {
     /* 8.12: with T403 in use an idle link is polled and stays up */
@@ -1903,6 +2085,7 @@ int main(void)
     test_release();
     test_protocol_errors();
     test_break();
+    test_break_numbers();
     test_t403();
     test_fcs32();
     test_stress();

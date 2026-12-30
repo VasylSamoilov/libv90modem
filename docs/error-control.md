@@ -344,7 +344,11 @@ one of `V90M_BRK_NONDESTRUCTIVE_INSEQ`, `V90M_BRK_NONDESTRUCTIVE_EXPEDITED`,
 the break is on its way, `V90M_ESTATE` when error control is not up or a
 break of ours is still pending. `v90m_ec_get_break` returns 1 with `*opt`
 and `*len10ms` when a break came, in its place among the octets read, else
-0.
+0. After a destructive break from the far end nothing of ours goes until it
+has answered a poll that follows our BRKACK (one round trip): V.42 does not
+say whether it numbers its frames from 0 as it sends the break or when it has
+the BRKACK, and until that answer a frame with an old N(R) is dropped, not
+taken for a protocol error.
 
 **MNP** (V.42, 1996 Annex A) is off by default. Set `cfg.mnp.enable = 1`
 on the answerer to accept a caller's link request (LR) in start-stop

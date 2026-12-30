@@ -128,7 +128,9 @@ typedef struct {
     int slot_head;           /* slot of frame V(A) */
     v42lapm_slot_t win[V42_MAX_K];
 
-    int peer_busy, own_busy, timer_rec;
+    int peer_busy, own_busy;
+    int timer_rec;           /* 1 timer recovery (8.4.8); 2 the same, begun by a
+                                destructive break received (rx_ui) */
     uint8_t busy_discard;
     uint8_t rej_exc;         /* REJs sent for V(R), at most 2 */
     uint8_t rej_ofs;         /* rej_exc: the last out-of-sequence N(S),
