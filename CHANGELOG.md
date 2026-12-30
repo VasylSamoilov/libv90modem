@@ -17,6 +17,13 @@ V.92, answering:
   a renegotiation of ours. We now go on with SUVd after 16008 T, and the CPd
   follows when its design is done.
 
+V.90, answering:
+
+- Fixed: the upstream rate our first MP names could come out one step too low,
+  depending on where the end of TRN2d fell between two centring updates of the
+  equaliser. The training now spreads these updates over the symbols, as data
+  mode does.
+
 Building:
 
 - `V90M_HOT` marks the functions that take time in two more kinds of call: x2,

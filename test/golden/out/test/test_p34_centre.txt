@@ -1,0 +1,18 @@
+  TRN2d ends  219 symbols after a centring update: SNR 40.3 dB, MP 31200 bit/s
+  TRN2d ends  281 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  346 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  411 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  473 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  538 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  603 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  665 symbols after a centring update: SNR 39.1 dB, MP 31200 bit/s
+  TRN2d ends  730 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  795 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  857 symbols after a centring update: SNR 39.1 dB, MP 31200 bit/s
+  TRN2d ends  922 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  987 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends   25 symbols after a centring update: SNR 40.3 dB, MP 31200 bit/s
+  TRN2d ends   90 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  TRN2d ends  155 symbols after a centring update: SNR 39.7 dB, MP 31200 bit/s
+  the readings lie within 1.2 dB
+p34_centre: 49 checks, 0 failures

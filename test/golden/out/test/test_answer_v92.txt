@@ -8,7 +8,7 @@
   our cleardown, the caller deaf to us: over after 3500 ms, end 4, retrain 0
   V.92 start-up without the caller's Ru: V.90 data mode at 15.98 s, 1 retrain(s)
   V.90 after the failed V.92 start-up          V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 35.6 dB, rtd 2
-  and after a retrain of that call             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
+  and after a retrain of that call             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
   V.92 caller, PCM upstream off                V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 3
   V.90 caller, V.92 not enabled                V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 3
   V.90 caller, V.92 enabled here               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 3
@@ -63,7 +63,7 @@ CPus in the caller's rate renegotiation
   one step lower: data again after 1.58 s, 49333 bit/s down (50666 before), 36000 up; 1 renegotiation(s), 0 retrain(s)
   CPus                                         V.92: 49333 bit/s down, 36000 bit/s up; 148000 / 108000 bits, 0 / 0 bad; SNR 45.9 dB, rtd 3
   a CPus with too high a rate: a retrain       V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 45.8 dB, rtd 2
-  a CPus in a start-up: V.90                   V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 35.3 dB, rtd 2
+  a CPus in a start-up: V.90                   V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 35.6 dB, rtd 2
 the caller's Tone A in place of Ru
   our retrain after the caller's begins: in place of Ru 140 and 140 ms, in data mode 139 and 140 ms
 one more V.92 start-up after a failed renegotiation
@@ -78,7 +78,7 @@ one more V.92 start-up after one that failed
   40 ms lost late in it                        V.92: 50666 bit/s down, 34666 bit/s up; 152000 / 104000 bits, 0 / 0 bad; SNR 47.3 dB, rtd 2
   a renegotiation, then its start-up: V.90     V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
   no PCM upstream any more: V.90 data 21.3 s after our retrain, 3 retrains
-  no PCM upstream any more: V.90               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.1 dB, rtd 2
+  no PCM upstream any more: V.90               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
   the third retrain in a row: V.90             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
 B1u with wrong bits
   8 samples lost in the middle of B1u: V.92    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.2 dB, rtd 3

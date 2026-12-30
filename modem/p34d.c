@@ -383,8 +383,8 @@ V90M_HOT static void rx_symbol(p34d_t *p, v34slip_t *sl)
         const int nb = p->up.tdem.nbits;
         int k;
         unsigned bits = nb == 4 ? v34up_dec16(&p->up, 0)
-                      : sl ? v34slip_dec4(sl, &p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING)
-                           : v34up_dec4(&p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING);
+                      : sl ? v34slip_dec4(sl, &p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING | QRX_GLIDE)
+                           : v34up_dec4(&p->up, QRX_EQ | QRX_CARRIER | QRX_TIMING | QRX_GLIDE);
         for (k = 0; k < nb && p->rxmode == RX_SEQ; k++) seq_bit(p, (int)((bits >> k) & 1), k & 1);
         break;
     }

@@ -1,3 +1,3 @@
-  SNR 24 +- 6 dB in 20 s: renegotiations 7, retrains 0, mean rate 11561 bit/s
+  SNR 24 +- 6 dB in 20 s: renegotiations 7, retrains 0, mean rate 11563 bit/s
   SNR 30 +- 6 dB in 20 s: renegotiations 5, retrains 0, mean rate 17067 bit/s
 up_swing: 12 checks, 0 failures
