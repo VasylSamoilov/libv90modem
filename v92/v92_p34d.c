@@ -330,42 +330,63 @@ static void refit_end(v92d_t *p)
 }
 
 /* The filter g: g convolved with the estimate now is the design's response,
- * by least squares over g's taps. 1: g is set. */
+ * by least squares over g's taps. The error near 4 kHz has a long tail, before
+ * or after the symbol's sample, depending on the line and on how the response
+ * moved. The taps are therefore solved for in each of refit_ahead's positions,
+ * and the one that leaves the least error is taken. 1: g is set. */
+enum { AHEAD_MIN = 4, AHEAD_MAX = 28 };
+static const uint8_t refit_ahead[] = { 16, AHEAD_MIN, AHEAD_MAX };
 static int refit_solve(v92d_t *p)
 {
-    enum { N = 2 * V92_REFIT_REACH + 1 };
+    enum { N = V92_REFIT_NTAP, NB = AHEAD_MAX - AHEAD_MIN + N };
     v92_refit_t *f = &p->dsn.u.refit;
-    int64_t c[N], b[N];
+    int64_t c[N], b[NB], best = 0;
     int32_t h[V92_CH_NTAP], d[V92_CH_NTAP];     /* the estimate now, and the design's less it */
-    int32_t r[2 * N - 1], x[N];                 /* r: h's autocorrelation, lag 0 at N - 1 */
-    int i, j, n, sh = 0;
+    int32_t r[2 * N - 1], x[N], inv;            /* r: h's autocorrelation, lag 0 at N - 1 */
+    int i, j, n, sh = 0, at, set = 0;
     for (j = 0; j < V92_CH_NTAP; j++) { h[j] = v92_trn_h(&p->trn, j); d[j] = p->dsn.cfg.h[j] - h[j]; }
     for (n = 0; n < N; n++) {
         const int32_t *u = h, *v = h + n;
         int64_t s = 0;
-        int at = n - V92_REFIT_REACH;
         for (j = V92_CH_NTAP - n; j > 0; j--) s += (int64_t)*u++ * *v++;
         c[n] = s;
-        u = d; v = h; s = 0;
+    }
+    for (n = 0; n < NB; n++) {          /* the tap for the sample n - AHEAD_MAX before the symbol's own */
+        const int32_t *u = d, *v = h;
+        int64_t s = 0;
+        at = n - AHEAD_MAX;
         if (at > 0) u += at; else v -= at;
         for (j = V92_CH_NTAP - (at > 0 ? at : -at); j > 0; j--) s += (int64_t)*u++ * *v++;
         b[n] = s;
-        x[n] = 0;
     }
     while (c[0] >> sh >= (int64_t)1 << 30) sh++;
-    for (n = 0; n < N; n++) { r[N - 1 + n] = r[N - 1 - n] = (int32_t)(c[n] >> sh); b[n] >>= sh; }
-    if (r[N - 1] < 1 << 16) return 0;
-    for (i = 0; i < REFIT_SWEEPS; i++)
-        for (n = 0; n < N; n++) {               /* x: g less the unit pulse, Q20 */
+    for (n = 0; n < N; n++) r[N - 1 + n] = r[N - 1 - n] = (int32_t)(c[n] >> sh);
+    for (n = 0; n < NB; n++) b[n] >>= sh;
+    if (r[N - 1] < 1 << 28) return 0;   /* 30 dB weaker than a caller on a usual line */
+    inv = (int32_t)(((int64_t)1 << 58) / r[N - 1]);     /* 2^28 to 2^30 */
+    for (at = 0; at < (int)sizeof refit_ahead; at++) {
+        const int64_t *bp = &b[AHEAD_MAX - refit_ahead[at]];
+        int64_t less = 0;               /* by so much the filter lowers the squared error */
+        memset(x, 0, sizeof x);
+        for (i = n = 0; i < REFIT_SWEEPS * N; i++) {    /* x: g less the unit pulse, Q20 */
             const int32_t *rp = &r[N - 1 - n], *xp = x;
             int64_t s = 0;
             for (j = N; j > 0; j--) s += (int64_t)*rp++ * *xp++;
-            x[n] += (int32_t)((b[n] * (1 << 20) - s) / r[N - 1]);
-            if (x[n] > 1 << 18 || x[n] < -(1 << 18)) return 0;
+            s = bp[n] - (s >> 20);
+            if (s > r[N - 1] || s < -r[N - 1]) break;
+            x[n] += (int32_t)((s * inv) >> 38);
+            if (x[n] > 1 << 18 || x[n] < -(1 << 18)) break;
+            if (++n == N) n = 0;
         }
-    for (n = 0; n < N; n++) f->g[n] = (int16_t)((x[n] + 32) >> 6);
-    f->g[V92_REFIT_REACH] += 1 << 14;
-    return 1;
+        if (i < REFIT_SWEEPS * N) continue;
+        for (n = 0; n < N; n++) less += bp[n] * x[n];
+        if (set && less <= best) continue;
+        best = less; set = 1;
+        f->ahead = refit_ahead[at];
+        for (n = 0; n < N; n++) f->g[n] = (int16_t)((x[n] + 32) >> 6);
+        f->g[f->ahead] += 1 << 14;
+    }
+    return set;
 }
 
 /* the received sample k, through the filter when it is on */
@@ -375,12 +396,12 @@ static int32_t up_raw(const v92d_t *p, int32_t k)
     int32_t s = 1 << 13;
     int n, at = k & 255;
     if (!f->on) return v92_trn_sample(&p->trn, k);
-    if (at >= V92_REFIT_REACH && at < 256 - V92_REFIT_REACH) {      /* no wrap: the same sum, faster */
-        const int16_t *a = &p->trn.rb[at + V92_REFIT_REACH], *g = f->g;
-        for (n = 2 * V92_REFIT_REACH + 1; n > 0; n--) s += (int32_t)*g++ * *a--;
+    if (at >= V92_REFIT_NTAP - 1 - f->ahead && at < 256 - f->ahead) {      /* no wrap: the same sum, faster */
+        const int16_t *a = &p->trn.rb[at + f->ahead], *g = f->g;
+        for (n = V92_REFIT_NTAP; n > 0; n--) s += (int32_t)*g++ * *a--;
         return s >> 14;
     }
-    for (n = 0; n <= 2 * V92_REFIT_REACH; n++) s += (int32_t)f->g[n] * v92_trn_sample(&p->trn, k + V92_REFIT_REACH - n);
+    for (n = 0; n < V92_REFIT_NTAP; n++) s += (int32_t)f->g[n] * v92_trn_sample(&p->trn, k + f->ahead - n);
     return s >> 14;
 }
 
@@ -914,16 +935,21 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew,
     return on;
 }
 
-/* symbols of B1u to have before up_measure: line_fit reads past the last */
+/* symbols of B1u to have before up_measure: line_fit reads past the last. The
+ * second measurement, through the filter, comes one symbol after the first at
+ * the earliest */
 static int up_wait(const v92d_t *p)
 {
-    return V92D_UP_EST + (p->dsn.u.refit.on ? V92_REFIT_REACH : p->cfg.rx_linear ? SLOPE_REACH : 0);
+    const v92_refit_t *f = &p->dsn.u.refit;
+    if (f->on) return V92D_UP_EST + (f->ahead > SLOPE_REACH ? f->ahead : SLOPE_REACH + 1);
+    return V92D_UP_EST + (p->cfg.rx_linear ? SLOPE_REACH : 0);
 }
 
 /* the samples the decoder's input needs past its own */
 static int up_reach(const v92d_t *p)
 {
-    if (p->dsn.u.refit.on) return V92_REFIT_REACH;
+    const v92_refit_t *f = &p->dsn.u.refit;
+    if (f->on) return f->ahead > SLOPE_REACH ? f->ahead : SLOPE_REACH;
     return !p->up_equalized && p->eq.up_skew ? SLOPE_REACH : 0;
 }
 

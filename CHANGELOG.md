@@ -56,6 +56,12 @@ V.92, answering:
   line. The filter that corrects such a movement during the start-up is now also
   used in rate renegotiations, and in start-ups in which the timing still moves.
   Checked on 21 recorded calls of a CX93001 and in simulation.
+- **Changed**, on a codec with linear samples: that filter reaches further to
+  the side where it is needed. Its 33 taps stood 16 samples to each side of the
+  symbol, which was too short for a movement of 0.02 of a sample: a recorded call
+  lost many of its frames. Their position is now chosen once per start-up,
+  retrain and renegotiation. Checked on 24 recorded calls of a CX93001 and in
+  simulation.
 
 Fax:
 

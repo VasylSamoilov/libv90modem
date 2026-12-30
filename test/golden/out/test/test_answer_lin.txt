@@ -20,19 +20,23 @@
   the line settling from  -400 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from  -700 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from -1000 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by  0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 16.0 after
-  the caller's timing moves by -0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.5, 15.4 after
+  the caller's timing moves by  0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.6 after
+  the caller's timing moves by -0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.1, 15.1 after
   the caller's timing moves by  0.0500 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 41333 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.8, 14.9 after
   the caller's timing moves by -0.0500 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.6, 15.0 after
-  the caller's timing moves by  0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.1 after
-  the caller's timing moves by -0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.4 after
-  the caller's timing moves by  0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.6, 15.6 after
-  the caller's timing moves by -0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.5 after
-  the caller's timing moves by  0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.6 after
-  the caller's timing moves by -0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.0 after
+  the caller's timing moves by  0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.3, 15.2 after
+  the caller's timing moves by -0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.2, 15.5 after
+  the caller's timing moves by  0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.6, 15.5 after
+  the caller's timing moves by -0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.2, 15.4 after
+  the caller's timing moves by  0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.5, 15.6 after
+  the caller's timing moves by -0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.2 after
   the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock  1 ppm off: fit 87 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
   the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock -1 ppm off: fit 82 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
   the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock  5 ppm off: fit 81 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
+  steep codec edge, symbols 0.55 of a sample late, the timing moves by  0.02 after the design: filter  4 samples ahead, retrains 0, 40000 bit/s up, 0 bad bits, error squared 61.0, 12.6 after a renegotiation
+  steep codec edge, symbols 0.55 of a sample late, the timing moves by -0.02 after the design: filter  4 samples ahead, retrains 0, 40000 bit/s up, 0 bad bits, error squared 22.6, 12.4 after a renegotiation
+  steep codec edge, symbols 0.75 of a sample late, the timing moves by  0.02 after the design: filter 28 samples ahead, retrains 0, 38666 bit/s up, 0 bad bits, error squared 40.1, 13.9 after a renegotiation
+  steep codec edge, symbols 0.80 of a sample late, the timing moves by -0.02 after the design: filter 28 samples ahead, retrains 0, 38666 bit/s up, 0 bad bits, error squared 49.6, 12.9 after a renegotiation
   the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock  1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
@@ -51,10 +55,16 @@
   the caller's timing moves by -0.004 of a sample in  1 s of data mode: followed  0.0030, error squared up to 21.5, 20.0 after a renegotiation, 42666 bit/s up, 0 bad bits
   the caller's timing moves by  0.004 of a sample in 16 s of data mode: followed -0.0029, error squared up to 22.8, 20.4 after a renegotiation, 42666 bit/s up, 0 bad bits
   the caller's timing moves by -0.004 of a sample in 16 s of data mode: followed  0.0030, error squared up to 22.1, 15.9 after a renegotiation, 42666 bit/s up, 0 bad bits
-  the caller's timing moves by  0.004 of a sample in  0 s of data mode: followed -0.0029, error squared up to 29.0, 15.5 after a renegotiation, 42666 bit/s up, 0 bad bits
+  the caller's timing moves by  0.004 of a sample in  0 s of data mode: followed -0.0029, error squared up to 29.0, 15.4 after a renegotiation, 42666 bit/s up, 0 bad bits
   the caller's timing moves by -0.004 of a sample in  0 s of data mode: followed  0.0030, error squared up to 28.8, 15.3 after a renegotiation, 42666 bit/s up, 0 bad bits
   the caller's timing moves by  0.008 of a sample in  4 s of data mode: followed -0.0058, error squared up to 42.6, 17.1 after a renegotiation, 42666 bit/s up, 0 bad bits
   the caller's timing moves by -0.008 of a sample in  4 s of data mode: followed  0.0059, error squared up to 43.8, 16.8 after a renegotiation, 42666 bit/s up, 0 bad bits
+  steep codec edge, symbols 0.60 of a sample late, the timing moves by  0.006 in 4 s of data mode: error squared 18.1 after a renegotiation, filter  4 samples ahead, 0 bad bits
+  steep codec edge, symbols 0.60 of a sample late, the timing moves by -0.006 in 4 s of data mode: error squared 17.0 after a renegotiation, filter  4 samples ahead, 0 bad bits
+  steep codec edge, symbols 0.75 of a sample late, the timing moves by  0.006 in 4 s of data mode: error squared 18.7 after a renegotiation, filter 28 samples ahead, 0 bad bits
+  steep codec edge, symbols 0.75 of a sample late, the timing moves by -0.006 in 4 s of data mode: error squared 19.9 after a renegotiation, filter 28 samples ahead, 0 bad bits
+  steep codec edge, symbols 0.55 of a sample late, a retrain, the timing moves by 0.02 after its design: modulation 7, retrains 1, 40000 bit/s up, error squared 56.9, filter  4 samples ahead, 0 bad bits
+  steep codec edge, symbols 0.75 of a sample late, a retrain, the timing moves by 0.02 after its design: modulation 7, retrains 1, 38666 bit/s up, error squared 39.3, filter 28 samples ahead, 0 bad bits
   data 0.004 of a sample late,    5 ms of noise, RMS 12000: the offset followed moves by 0.0000 at most, 0.0000 after it
   data 0.004 of a sample late,   50 ms of noise, RMS 6000: the offset followed moves by 0.0000 at most, 0.0000 after it
   data 0.004 of a sample late,  200 ms of noise, RMS 5000: the offset followed moves by 0.0000 at most, 0.0000 after it
@@ -141,4 +151,4 @@
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 2924 checks, 0 failures
+answer_lin: 2986 checks, 0 failures

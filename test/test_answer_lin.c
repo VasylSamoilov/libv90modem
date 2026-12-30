@@ -111,9 +111,12 @@ static res_t v34_call(int lin)
  * 1405 RMS; PCM upstream with unit symbols at 1400 RMS. Line noise: -70 dBFS
  * (10 RMS) on sim/channel, 3 RMS on sim/v92chan. */
 static double b1u_late, b1u_offset, b1u_settle, up_ppm;
+static int up_shape;                                        /* v92chan line shape */
+static double up_phase;                                     /* the caller's symbols come this part of a sample late in the whole call */
 static double up_moves; static long up_moves_n;             /* the caller's timing moves so far in so many samples after the design's start */
 static int cpds_lost;                                       /* the caller misses so many CPds: more time from the design to B1u */
 static int up_first, up_filter;                             /* pcm_call: the first upstream rate, and whether the filter of v92_p34d.c was on */
+static int up_ahead;                                        /* pcm_call: its position */
 static uint32_t up_e2, up_e2_after;                         /* pcm_call: the decisions' mean squared error in the first data mode and after the renegotiation, Q4 */
 static uint8_t last_tx;                                     /* pcm_call: the answerer's last octet */
 static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
@@ -126,13 +129,13 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
     memset(&cc, 0, sizeof cc);
     cc.v92 = 1; cc.pcm_up = pcm_up; cc.lapm = 1; cc.rx_linear = lin;
     cc.echo_gain = 0.08; cc.echo_gain_pcm = 0.158; cc.echo_delay = 21; cc.level = ECHO_RMS; cc.up_level = 1400; cc.us_noise_dbfs = -70;
-    cc.b1u_late = b1u_late; cc.b1u_offset = b1u_offset; cc.b1u_settle = b1u_settle; cc.up_ppm = up_ppm;
+    cc.b1u_late = b1u_late; cc.b1u_offset = b1u_offset; cc.b1u_settle = b1u_settle; cc.up_ppm = up_ppm; cc.up_late = up_phase; cc.shape = up_shape;
     cc.getbit = p_get; cc.putbit = p_put; cc.user = &UC;
     v92call_init(&C, &cc);
     for (t = 0; t < 8000L * 60; t++) {
         if (cpds_lost && A.retrains == 0 && moved < up_moves_n && (moved || A.u.v92.dsn_state == 1)) {
             if (!moved) C.va.cfg.drop_cpd = cpds_lost;
-            C.cfg.up_late = up_moves * (double)++moved / (double)up_moves_n;
+            C.cfg.up_late = up_phase + up_moves * (double)++moved / (double)up_moves_n;
         }
         atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
         if ((A.connected && !A.retraining && v92call_data(&C) && answer_moving(&A)) || A.phase == ANS_FAILED) break;
@@ -143,6 +146,7 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
     }
     up_e2 = A.modulation == ANS_MOD_V92 ? A.u.v92.acc.dn.e2 : 0; up_e2_after = 0;
     up_first = A.rx_bitrate; up_filter = A.modulation == ANS_MOD_V92 && A.u.v92.dsn.u.refit.on;
+    up_ahead = up_filter ? A.u.v92.dsn.u.refit.ahead : -1;
     if (cpds_lost && A.modulation == ANS_MOD_V92) {         /* and a rate renegotiation, begun by the caller */
         CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
         for (t = 0; t < 8000L * 10; t++) {
@@ -192,7 +196,7 @@ static res_t moving_call(double late, double s, uint32_t *top, uint32_t *after, 
     *top = 0;
     UA.n = UA.bad = 0;
     for (t = 0; t < n + 8000L * 2; t++) {
-        C.cfg.up_late = late * (t < n ? (double)t / (double)n : 1);
+        C.cfg.up_late = up_phase + late * (t < n ? (double)t / (double)n : 1);
         atx = a_octet(&A, v92call_tick_lin(&C, atx));
         if (A.u.v92.acc.dn.e2 > *top) *top = A.u.v92.acc.dn.e2;
     }
@@ -207,6 +211,32 @@ static res_t moving_call(double late, double s, uint32_t *top, uint32_t *after, 
     *after = A.u.v92.acc.dn.e2;
     r.ok = r.ok && A.u.v92.renegs == 1 && A.retrains == 0;
     r.up = A.rx_bitrate; r.bad = bad + (UA.bad > 7 ? UA.bad : 0);   /* (the predictor takes 7 bits to lock) */
+    return r;
+}
+
+/* a V.92 call that the caller retrains; the caller's timing moves by late
+ * (samples) in the 1 s after the start of the retrain's design. *e2: the
+ * decisions' squared error after it, Q4 */
+static res_t retrained_call(double late, uint32_t *e2)
+{
+    res_t r;
+    uint8_t atx;
+    long t, moved = 0, data = 0;
+    up_moves = 0; cpds_lost = 0;
+    r = pcm_call(1, 1, 0);
+    atx = last_tx;
+    v92call_retrain(&C);
+    for (t = 0; t < 8000L * 40 && data < 8000L * 4; t++) {
+        if (A.retraining && moved < 8000 && (moved || (A.phase == ANS_P3X && A.u.v92.dsn_state == 1))) {
+            if (!moved) C.va.cfg.drop_cpd = 6;
+            C.cfg.up_late = up_phase + late * (double)++moved / 8000;
+        }
+        atx = a_octet(&A, v92call_tick_lin(&C, atx));
+        if (moved && A.connected && !A.retraining && v92call_data(&C)) { if (data++ == 8000L * 2) UA.n = UA.bad = 0; }
+    }
+    *e2 = A.modulation == ANS_MOD_V92 ? A.u.v92.acc.dn.e2 : 0;
+    r.ok = r.ok && data > 0 && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 1 && UA.n > A.rx_bitrate;
+    r.up = A.rx_bitrate; r.bad = UA.bad > 7 ? UA.bad : 0;       /* (the predictor takes 7 bits to lock) */
     return r;
 }
 
@@ -609,6 +639,23 @@ int main(void)
                  * the slope alone leaves 53 */
                 CHECK_EQ_I(up_filter, 1); CHECK(up_e2 <= e2 + e2 / 8); CHECK(up_e2_after <= e2 + e2 / 8);
             }
+            /* the same behind a codec with a steep edge: the error near 4 kHz has a
+             * tail before or after the symbol, by the phase of the caller's symbols,
+             * and the filter has to reach to that side */
+            {
+                static const struct { double phase, by; int ahead, most; } st[] = {
+                    { 0.55, 0.02, 4, 100 }, { 0.55, -0.02, 4, 45 }, { 0.75, 0.02, 28, 80 }, { 0.8, -0.02, 28, 90 } };
+                up_ppm = 0; up_shape = 3; up_moves_n = 8000;
+                for (i = 0; i < sizeof st / sizeof st[0]; i++) {
+                    up_phase = st[i].phase; up_moves = st[i].by;
+                    l = pcm_call(1, 1, 0);
+                    printf("  steep codec edge, symbols %.2f of a sample late, the timing moves by %5.2f after the design: filter %2d samples ahead, retrains %ld, %d bit/s up, %ld bad bits, error squared %.1f, %.1f after a renegotiation\n",
+                           up_phase, up_moves, up_ahead, (long)A.retrains, up_first, l.bad, up_e2 / 16.0, up_e2_after / 16.0);
+                    CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK_EQ_I(up_ahead, st[i].ahead);
+                    CHECK(up_e2 <= (uint32_t)st[i].most * 16); CHECK(up_e2_after <= 16 * 16);
+                }
+                up_shape = 0; up_phase = 0;
+            }
             up_moves = up_ppm = 0; cpds_lost = 0;
         }
         /* a slow clock error looks like a small constant one over the few
@@ -656,6 +703,34 @@ int main(void)
             CHECK(d[i].late == 0 ? fabs(skew) < 0.0002 : skew * d[i].late < 0 && fabs(skew) > 0.6 * fabs(d[i].late));
             CHECK(top <= still + still * fabs(d[i].late) / 0.004); CHECK(after <= still + still / 2);
         }
+    }
+
+    /* the same behind a codec with a steep edge: the renegotiation's filter has
+     * to reach to the side of the error's tail too */
+    {
+        static const struct { double phase, late; int ahead, most; } d[] = {
+            { 0.6, 0.006, 4, 20 }, { 0.6, -0.006, 4, 20 }, { 0.75, 0.006, 28, 22 }, { 0.75, -0.006, 28, 22 } };
+        uint32_t top, after;
+        double skew;
+        unsigned i;
+        up_shape = 3;
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            const v92_refit_t *f = &A.u.v92.dsn.u.refit;
+            up_phase = d[i].phase;
+            l = moving_call(d[i].late, 4, &top, &after, &skew);
+            printf("  steep codec edge, symbols %.2f of a sample late, the timing moves by %6.3f in 4 s of data mode: error squared %.1f after a renegotiation, filter %2d samples ahead, %ld bad bits\n",
+                   up_phase, d[i].late, after / 16.0, f->on ? f->ahead : -1, l.bad);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK(f->on); CHECK_EQ_I(f->ahead, d[i].ahead); CHECK(after <= (uint32_t)d[i].most * 16);
+        }
+        for (i = 0; i < 2; i++) {
+            const v92_refit_t *f = &A.u.v92.dsn.u.refit;
+            up_phase = i ? 0.75 : 0.55;
+            l = retrained_call(0.02, &after);
+            printf("  steep codec edge, symbols %.2f of a sample late, a retrain, the timing moves by 0.02 after its design: modulation %d, retrains %ld, %d bit/s up, error squared %.1f, filter %2d samples ahead, %ld bad bits\n",
+                   up_phase, A.modulation, (long)A.retrains, l.up, after / 16.0, l.ok && f->on ? f->ahead : -1, l.bad);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0); CHECK(f->on); CHECK_EQ_I(f->ahead, i ? 28 : 4); CHECK(after <= 100 * 16);
+        }
+        up_shape = 0; up_phase = 0;
     }
 
     /* what is no movement of the caller's timing does not move the follower */
