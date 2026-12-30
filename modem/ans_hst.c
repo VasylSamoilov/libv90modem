@@ -114,6 +114,7 @@
  * are the XID's; la_seen preset) and the backstop counts from the commit.
  * The switch counts no retrain. */
 #include <string.h>
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "suphst.h"
 
@@ -297,7 +298,7 @@ static int16_t tick_xid(answer_t *a, int16_t rx)
     return tx;
 }
 
-static int16_t tick(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick(answer_t *a, int16_t rx)
 {
     return a->phase == ANS_HST_WAIT ? tick_wait(a, rx) : tick_hst(a, rx);
 }

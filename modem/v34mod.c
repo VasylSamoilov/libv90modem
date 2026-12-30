@@ -1,5 +1,6 @@
 /* V.34 QAM modulator. See v34mod.h. */
 #include <string.h>
+#include "compiler.h"
 #include "v34mod.h"
 #include "v34sr.h"
 #include "clock.h"
@@ -50,7 +51,7 @@ int v34mod_init(v34mod_t *m, int sym_rate, int car_num, int car_den, int preemph
 
 int v34mod_due(const v34mod_t *m) { return m->acc >= m->b; }
 
-void v34mod_put(v34mod_t *m, int32_t re, int32_t im)
+V90M_HOT void v34mod_put(v34mod_t *m, int32_t re, int32_t im)
 {
     if (re > 16383) re = 16383;
     if (re < -16383) re = -16383;
@@ -62,7 +63,7 @@ void v34mod_put(v34mod_t *m, int32_t re, int32_t im)
     m->nsym = clk_sat_inc(m->nsym);
 }
 
-int16_t v34mod_tick(v34mod_t *m)
+V90M_HOT int16_t v34mod_tick(v34mod_t *m)
 {
     const int16_t *g;
     const int32_t *h;

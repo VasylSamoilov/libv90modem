@@ -1,3 +1,4 @@
+#include "compiler.h"
 #include "ansam.h"
 #include "sintab.h"
 
@@ -21,7 +22,7 @@ void ansam_init(ansam_t *a, int fs, int16_t amp, int reversals)
  * envelope is 1.0 exactly (ANS has no modulation, V.25) */
 void ansam_plain(ansam_t *a) { a->dam = 0; a->aph = 0; }
 
-int ansam_run(ansam_t *a, int16_t *out, int nsamp)
+V90M_HOT int ansam_run(ansam_t *a, int16_t *out, int nsamp)
 {
     int i;
     for (i = 0; i < nsamp; i++) {

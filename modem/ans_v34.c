@@ -3,6 +3,7 @@
  * Phase 2 whose INFO1a selected V.34 (v34.from_v90: its retrains are
  * V.90's, ANS_RETRAIN). V.34's Phase 2 ends in the x2 and K56flex
  * start-ups too. */
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "clock.h"
 
@@ -100,7 +101,7 @@ static void loop_up(answer_t *a)
 }
 
 /* after the engine's sample, tx what it sends */
-static int16_t engine_done(answer_t *a, int16_t tx)
+V90M_HOT static int16_t engine_done(answer_t *a, int16_t tx)
 {
     if (a->loop.rx | a->loop.tx) loop_up(a);
     if (a->v34.from_v90) {
@@ -146,9 +147,9 @@ static int16_t engine_done(answer_t *a, int16_t tx)
     return tx;
 }
 
-static int16_t tick(answer_t *a, int16_t rx) { return engine_done(a, v34ans_tick_slip(&a->v34, rx, slip_watch(a))); }
+V90M_HOT static int16_t tick(answer_t *a, int16_t rx) { return engine_done(a, v34ans_tick_slip(&a->v34, rx, slip_watch(a))); }
 
-int ans_v34_steady(const answer_t *a)
+V90M_HOT int ans_v34_steady(const answer_t *a)
 {
     const v34dx_t *d = &a->v34.dx;
     return a->s == &ans_v34 && a->v34.state == V34A_DATA && d->state == DX_DATA
@@ -157,7 +158,7 @@ int ans_v34_steady(const answer_t *a)
            && (a->v34.from_v90 || a->v34.retrains == a->retrains) && !(a->v8.qc.flags & V8A_QC_GRID);
 }
 
-int ans_v34_run(answer_t *a, int16_t rx, int16_t *tx)
+V90M_HOT int ans_v34_run(answer_t *a, int16_t rx, int16_t *tx)
 {
     v34dx_t *d = &a->v34.dx;
     v34slip_t *sl = slip_watch(a);

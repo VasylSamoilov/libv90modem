@@ -1,4 +1,5 @@
 /* What the Phase 2 exchanges share (p2d, p2ans, p2call). See p2common.h. */
+#include "compiler.h"
 #include "p2common.h"
 
 const int16_t p2_sr[6] = { 2400, 2743, 2800, 3000, 3200, 3429 };
@@ -7,7 +8,7 @@ const int8_t p2_car[6][2][2] = {
     { {3, 5}, {2, 3} }, { {4, 7}, {3, 5} }, { {4, 7}, {4, 7} } };
 const int8_t p2_top[6] = { 9, 11, 11, 12, 13, 14 };
 
-int tone_under_probe(proberx_t *prx, int *tone_blocks, int16_t x, int m)
+V90M_HOT int tone_under_probe(proberx_t *prx, int *tone_blocks, int16_t x, int m)
 {
     proberx_tick(prx, x);
     if (prx->n != 0) return *tone_blocks >= 2;
@@ -18,7 +19,7 @@ int tone_under_probe(proberx_t *prx, int *tone_blocks, int16_t x, int m)
     return *tone_blocks >= 2;
 }
 
-uint32_t db10_lin(int d)
+V90M_HOT uint32_t db10_lin(int d)
 {
     static const uint16_t frac[9] = { 32768, 35734, 38968, 42495, 46341, 50535, 55109, 60097, 65535 };
     int32_t e = d * 2177;                   /* log2 in Q16: 0.0332193 * 65536 */
@@ -29,7 +30,7 @@ uint32_t db10_lin(int d)
     return n >= 15 ? m << (n - 15) : m >> (15 - n);
 }
 
-uint32_t lin_q16(int d)
+V90M_HOT uint32_t lin_q16(int d)
 {
     static const uint16_t frac[9] = { 32768, 35734, 38968, 42495, 46341, 50535, 55109, 60097, 65535 };
     int32_t e = (int32_t)d * 2177 + ((int32_t)32 << 16);    /* log2 in Q16, offset by 32 */
@@ -52,7 +53,7 @@ int template_db10(int idx, int f, int s)
     return beta + gamma * (x - 800) / 400;
 }
 
-void band_shares(const int *rx_level, int *share)
+V90M_HOT void band_shares(const int *rx_level, int *share)
 {
     int m;
     int64_t ptot = 0;
@@ -68,7 +69,7 @@ void band_shares(const int *rx_level, int *share)
  * 4 kHz), the lower; the filter tilts both alike, the transmit power
  * staying the same. The carrier is Table 2's d / e of the symbol rate,
  * truncated (as v34_carrier gives it). */
-int band_reach(const int *snr, const int *rx_level, int k, int c, int idx, int r, int f_db10, const int *share,
+V90M_HOT int band_reach(const int *snr, const int *rx_level, int k, int c, int idx, int r, int f_db10, const int *share,
                int reach)
 {
     int s = p2_sr[k], fc = s * p2_car[k][c ? 1 : 0][0] / p2_car[k][c ? 1 : 0][1];

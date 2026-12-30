@@ -268,7 +268,7 @@ static int dec_pending(const v42ec_t *e)
 
 int v42ec__enc_idle(const v42ec_t *e) { return !e->enc_dirty && !enc_pending(e); }
 
-size_t v42ec__fill(v42ec_t *e, uint8_t *info, size_t room)
+V90M_HOT size_t v42ec__fill(v42ec_t *e, uint8_t *info, size_t room)
 {
     size_t n = 0, limit = e->txr.len;
     if (e->phase.watch.limit && room > e->phase.watch.limit) room = e->phase.watch.limit;
@@ -639,7 +639,7 @@ static void hst_tx_after(v42ec_t *e, hst_link_t *L)
  * (ep_seen), or whose ring read count is behind the last one polled, is a
  * new call's: the endpoint starts again. */
 /* linked, and the modem has not decided against HST: link_poll has work */
-static int link_live(const v42ec_t *e) { return e->link_get && !e->link_none; }
+V90M_HOT static int link_live(const v42ec_t *e) { return e->link_get && !e->link_none; }
 
 /* link_poll on a live link: the per-bit callers have tested link_live */
 /* link_poll_live, the modem not (or no longer) in ANS_HST: the XID state,
@@ -750,7 +750,7 @@ static void feed_lapm(v42ec_t *e)
 
 /* before a line bit, when the originator still waits for its first frame
  * or the transmitter could take the next one */
-static void hdlc_next(v42ec_t *e)
+V90M_HOT static void hdlc_next(v42ec_t *e)
 {
     if (e->orig_wait > 0 && (--e->orig_wait == 0 || e->hrx.flag_run >= FLAGS_SEEN)) {
         e->orig_wait = 0;
@@ -774,7 +774,7 @@ static V90M_NOINLINE int late_adp(v42ec_t *e)
     return v42det_tx_bit(&e->det_tx);
 }
 
-static int hdlc_bit(v42ec_t *e)
+V90M_HOT static int hdlc_bit(v42ec_t *e)
 {
     if (e->orig_wait > 0 || v42hdlc_tx_need_frame(&e->htx)) {
         if (e->odp_late == ODP_LATE_ADP) return late_adp(e);
@@ -785,7 +785,7 @@ static int hdlc_bit(v42ec_t *e)
 
 /* v42ec_tx_bit, every case; also v42ec_tx_octets', so that it is not
  * folded into v42ec_tx_bit's fast path (which then needs no frame) */
-static int tx_bit_full(v42ec_t *e)
+V90M_HOT static int tx_bit_full(v42ec_t *e)
 {
     hst_link_t *L = NULL;
     if (link_live(e)) {
@@ -841,7 +841,7 @@ static int tx_bit_full(v42ec_t *e)
  * (establishing, connected, releasing, the last UA or DM), unlinked or not
  * an HST call. The protocol is tested first: on an HST call it is MNP, and
  * the test fails at once (HST holding pays one compare, not the rest). */
-int v42ec_tx_bit(v42ec_t *e)
+V90M_HOT int v42ec_tx_bit(v42ec_t *e)
 {
     if (e->protocol != V42EC_PROTO_MNP && e->hdlc_tx_on && !link_live(e)) {
         e->tx_seen = 1;
@@ -853,7 +853,7 @@ int v42ec_tx_bit(v42ec_t *e)
 /* Whole groups while v42ec_tx_bit's fast path holds and no frame is asked
  * for; every other bit is v42ec_tx_bit's, and what it changed is tested
  * again after it. */
-uint32_t v42ec_tx_bits(v42ec_t *e, int n)
+V90M_HOT uint32_t v42ec_tx_bits(v42ec_t *e, int n)
 {
     uint32_t w = 0, x;
     int k = 0;
@@ -892,7 +892,7 @@ static int fallback_lr(const mnp2_rx_t *h)
         && (lr.framing == 2 || lr.framing == 3) && lr.k > 0 && lr.n401 > 0;
 }
 
-static void async_char(v42ec_t *e, int c)
+V90M_HOT static void async_char(v42ec_t *e, int c)
 {
     uint8_t ch = (uint8_t)c;
     if (c == V42ASYNC_FRAMING) { e->async_framing++; e->adp_strip = 0; return; }
@@ -924,7 +924,7 @@ static void rx_lapm_frame(v42ec_t *e, int r)
 
 /* one line bit into the receive path: the line's (v42ec_rx_bit; poll 1,
  * the ring's bits first) or the pre-connect ring's (link_poll; poll 0) */
-static void rx_line(v42ec_t *e, int bit, int poll)
+V90M_HOT static void rx_line(v42ec_t *e, int bit, int poll)
 {
     int r;
 
@@ -1023,7 +1023,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
  * v42hdlc_rx_bit takes inline and which ends no frame (it returns 0). The
  * protocol first, as in v42ec_tx_bit. (Connected, no ODP is watched for:
  * LAPM's first frame ended that, odp_late.) */
-void v42ec_rx_bit(v42ec_t *e, int bit)
+V90M_HOT void v42ec_rx_bit(v42ec_t *e, int bit)
 {
     if (e->protocol != V42EC_PROTO_MNP && e->hrx.ones < 5 && !link_live(e)
         && e->state == V42EC_CONNECTED) {
@@ -1036,7 +1036,7 @@ void v42ec_rx_bit(v42ec_t *e, int bit)
 /* Whole groups while LAPM is connected, unlinked or not an HST call; every
  * other bit is v42ec_rx_bit's. A frame can change any of this: it is tested
  * again after each. */
-void v42ec_rx_bits(v42ec_t *e, uint32_t w, int n)
+V90M_HOT void v42ec_rx_bits(v42ec_t *e, uint32_t w, int n)
 {
     int k = 0;
     while (k < n) {
@@ -1282,7 +1282,7 @@ void v42ec_retrain_asked(v42ec_t *e, int begun)
     if (begun && e->protocol == V42EC_PROTO_MNP) memset(e->l.mnp.again_n, 0, sizeof e->l.mnp.again_n);
 }
 
-void v42ec_tick(v42ec_t *e, unsigned ms)
+V90M_HOT void v42ec_tick(v42ec_t *e, unsigned ms)
 {
     int ls;
     hst_link_t *L = link_poll(e, &ls, ms);

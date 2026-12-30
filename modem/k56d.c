@@ -13,6 +13,7 @@
 #else
 #define TR(...) ((void)0)
 #endif
+#include "compiler.h"
 #include "k56d.h"
 #include "k56tab.h"
 #include "clock.h"
@@ -195,7 +196,7 @@ static void on_mp(k56d_t *d, const v34_mp_t *m)
 
 /* ---- upstream data mode ---- */
 
-static void put_data(void *user, int bit)
+V90M_HOT static void put_data(void *user, int bit)
 {
     k56d_t *d = (k56d_t *)user;
     if (d->up.rx_ready && d->cfg.putbit) d->cfg.putbit(d->cfg.user, bit);
@@ -271,7 +272,7 @@ static void seq_try(k56d_t *d)
     if (v34_mp_parse(d->fbuf, d->fn, &m) > 0) { d->fn = 0; on_mp(d, &m); }
 }
 
-static void seq_bit(k56d_t *d, int bit)
+V90M_HOT static void seq_bit(k56d_t *d, int bit)
 {
     if (d->fn > 0 && d->fn < K56D_FBUF) d->fbuf[d->fn++] = (uint8_t)bit;
     /* A type-1 MP (V.34's, with precoding coefficients) is tried as soon as
@@ -572,7 +573,7 @@ static void ec_schedule(k56d_t *d, int16_t rxs)
 
 /* the client's S: PP(0) is centred 16.5 symbols after the S / S-bar
  * boundary, and the event came SDET_DELAY samples after it (as x2d) */
-static void wait_s(k56d_t *d, int16_t x)
+V90M_HOT static void wait_s(k56d_t *d, int16_t x)
 {
     int ev;
     (void)qamrx_tick(&d->up.rx, x);             /* input level for the AGC */

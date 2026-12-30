@@ -25,6 +25,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "../modem/compiler.h"
 
 #define V34_Q    7
 #define V34_ONE  (1 << V34_Q)
@@ -83,7 +84,7 @@ static inline int v34_descramble(v34_scr_t *s, int bit)
  * from sr, and where the middle tap (5) falls inside them, o[p] = c[p] ^
  * o[p + tap] is solved by o ^= o >> tap, o ^= o >> 2 tap, ... (the x^-23
  * tap is always older than the n bits). */
-static inline unsigned v34_scramble_n(v34_scr_t *s, unsigned bits, int n)
+V90M_HOT static inline unsigned v34_scramble_n(v34_scr_t *s, unsigned bits, int n)
 {
     uint32_t m = ((uint32_t)1 << n) - 1, y = s->sr << n;
     uint32_t o = ((uint32_t)bits ^ (y >> s->tap) ^ (y >> 23)) & m;

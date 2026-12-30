@@ -1,5 +1,6 @@
 /* V.92 digital modem: Ru / Su detector and training receiver. See v92_rx.h. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92_rx.h"
 
 /* ---- Ru / Su detector ----------------------------------------------------
@@ -21,7 +22,7 @@
 void v92_p6_init(v92_p6_t *d) { memset(d, 0, sizeof *d); }
 
 /* su is a constant in each caller, so that Ru's data mode pays nothing for Su */
-static inline int p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms, int su)
+V90M_HOT static inline int p6_tick(v92_p6_t *d, int16_t x, int32_t floor_rms, int su)
 {
 #define X(k) ((int64_t)d->x[(d->pos - (k)) & 63])     /* int64: 2 x(n) x(n-6) at full scale passes int32 */
     int64_t fl = (int64_t)floor_rms * floor_rms * 2;
@@ -110,7 +111,7 @@ static int find_cursor(v92_trn_t *t)
 static int run_of(int32_t m, int j) { int n = (m & 255) + 1; return n < j ? n : j; }
 
 /* sum of (h >> 8) s over n taps, s downwards; h += es s over them */
-static int64_t est_sum(const int64_t *h, const int16_t *s, int n)
+V90M_HOT static int64_t est_sum(const int64_t *h, const int16_t *s, int n)
 {
     int64_t acc = 0;
     for (; n >= 4; n -= 4, h += 4, s -= 4) {
@@ -120,7 +121,7 @@ static int64_t est_sum(const int64_t *h, const int16_t *s, int n)
     for (; n > 0; n--) acc += (int64_t)(int32_t)(*h++ >> 8) * *s--;
     return acc;
 }
-static void est_step(int64_t *h, const int16_t *s, int n, int32_t es)
+V90M_HOT static void est_step(int64_t *h, const int16_t *s, int n, int32_t es)
 {
     for (; n >= 4; n -= 4, h += 4, s -= 4) {
         h[0] += (int64_t)es * s[0];  h[1] += (int64_t)es * s[-1];
@@ -160,7 +161,7 @@ static void estimate(v92_trn_t *t, int32_t ke)
  * receiver started that late) to the estimate's last; if the best is
  * outside the cursor's range (V92_TRN_CUR_LO..HI), the symbols are numbered
  * afresh so it falls on V92_TRN_ALIGN_TAP. Within the range nothing changes. */
-static void align(v92_trn_t *t)
+V90M_HOT static void align(v92_trn_t *t)
 {
     static const int lo = V92_CH_LEAD - (V92_CH_NTAP - 1), hi = V92_TRN_ALIGN_LATE;
     int8_t s[V92_TRN_ALIGN_K1 + V92_TRN_ALIGN_LATE];
@@ -196,7 +197,7 @@ static void align(v92_trn_t *t)
     t->mref += sh;
 }
 
-int v92_trn_tick(v92_trn_t *t, int16_t r)
+V90M_HOT int v92_trn_tick(v92_trn_t *t, int16_t r)
 {
     int32_t k = t->k++, ke = k - V92_TRN_DL, m, y, d, e;
     int64_t acc;
@@ -249,7 +250,7 @@ int v92_trn_tick(v92_trn_t *t, int16_t r)
     return 1;
 }
 
-void v92_trn_resume(v92_trn_t *t, int32_t m_t)
+V90M_HOT void v92_trn_resume(v92_trn_t *t, int32_t m_t)
 {
     int i;
     /* Ru-bar is the 24 symbols before m_t, Ru the 384 before that; both

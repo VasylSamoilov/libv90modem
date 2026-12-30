@@ -9,9 +9,10 @@
  * test/test_pcm.c checks all 128 rows against the printed table. The linear
  * column is v90_ucode_linear, inline in v90_pcm.h; an octet's linear value
  * is read from v90_pcm_tab.c, this form tabulated. */
+#include "../modem/compiler.h"
 #include "v90_pcm.h"
 
-uint8_t v90_pcm_octet(int alaw, unsigned ucode, int positive)
+V90M_HOT uint8_t v90_pcm_octet(int alaw, unsigned ucode, int positive)
 {
     uint8_t o;
     ucode &= 0x7F;

@@ -57,7 +57,7 @@ static const int8_t nb_sub[8][2] = {
  * Exact: (1) walk towards the origin (the points of smallest norm are
  * inside if any point is) until a point inside is found; (2) improve it
  * greedily; (3) scan every lattice point that could still be closer. */
-static int nearest_inside(const v34_params_t *p, int re, int im, int *px, int *py,
+V90M_HOT static int nearest_inside(const v34_params_t *p, int re, int im, int *px, int *py,
                           int step, int checker)
 {
     const int8_t (*nb)[2] = checker ? nb_sub : nb_all;
@@ -261,7 +261,7 @@ uint32_t v34_slice_class(const v34_params_t *p, int re, int im, unsigned l,
 
 /* The decoder's version: the four nearest lattice points share two
  * candidate columns (x = 1 and x = -1 modulo 4) and two candidate rows. */
-void v34_slice_classes(const v34_params_t *p, int re, int im, uint32_t m[4],
+V90M_HOT void v34_slice_classes(const v34_params_t *p, int re, int im, uint32_t m[4],
                        int16_t pt[4][2])
 {
     int lim = (p->ymax + 4) * V34_ONE, xc[2], yc[2], k;
@@ -331,7 +331,7 @@ static void slice_any(const v34_params_t *p, int re, int im, int *px, int *py)
     *px = x; *py = y;
 }
 
-v34_pt_t v34_slice(const v34_params_t *p, v34_pt_t r)
+V90M_HOT v34_pt_t v34_slice(const v34_params_t *p, v34_pt_t r)
 {
     v34_pt_t o;
     int x, y, lim = ((p->ymax > 45 ? 45 : p->ymax) + 4) * V34_ONE, re, im;
@@ -349,7 +349,7 @@ v34_pt_t v34_slice(const v34_params_t *p, v34_pt_t r)
 
 /* ---- initialisation -------------------------------------------------- */
 
-void v34_rx_init(v34_rx_t *rx, const v34_params_t *p, v34_putbit_fn put,
+V90M_HOT void v34_rx_init(v34_rx_t *rx, const v34_params_t *p, v34_putbit_fn put,
                  void *user)
 {
     unsigned s, y, t, used, s1, s2, keys[16];
@@ -491,7 +491,7 @@ static void rx_frame(v34_rx_t *rx)
 
 /* One decided 2D point y (integer units), 2D symbol number n: undo the
  * precoder and the mapper. Returns the rotation, stores ring and Q. */
-static unsigned rx_point(v34_rx_t *rx, const int16_t y[2], unsigned slot)
+V90M_HOT static unsigned rx_point(v34_rx_t *rx, const int16_t y[2], unsigned slot)
 {
     const v34_params_t *p = rx->p;
     int ur = y[0], ui = y[1];
@@ -551,7 +551,7 @@ static void rx_decided(v34_rx_t *rx, const int16_t y1[2], const int16_t y2[2])
 
 /* decide the oldest undecided 4D symbol by tracing back from state s of
  * the step in hist slot idx, depth steps after it (1: that step itself) */
-static void rx_decide(v34_rx_t *rx, unsigned s, unsigned idx, unsigned depth)
+V90M_HOT static void rx_decide(v34_rx_t *rx, unsigned s, unsigned idx, unsigned depth)
 {
     unsigned pair;
     const v34_vstep_t *st;
@@ -694,7 +694,7 @@ static void frame_watch(v34_rx_t *rx, const uint32_t *bm, unsigned pos)
     }
 }
 
-static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
+V90M_HOT static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
 {
     const v34_params_t *p = rx->p;
     v34_vstep_t *st = &rx->hist[rx->head];
@@ -758,7 +758,7 @@ static void rx_trellis_step(v34_rx_t *rx, const uint32_t *m2)
 }
 
 /* one whitened symbol r ~ y(n), Q7 */
-static void rx_symbol(v34_rx_t *rx, int re, int im)
+V90M_HOT static void rx_symbol(v34_rx_t *rx, int re, int im)
 {
     v34_vstep_t *st = &rx->hist[rx->head];
     uint32_t m2[8];
@@ -801,7 +801,7 @@ static int16_t sat16(int32_t v)
     return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 }
 
-void v34_rx_put(v34_rx_t *rx, v34_pt_t xhat, v34_pt_t *tent)
+V90M_HOT void v34_rx_put(v34_rx_t *rx, v34_pt_t xhat, v34_pt_t *tent)
 {
     const v34_params_t *p = rx->p;
     int32_t re = xhat.re, im = xhat.im;
@@ -917,7 +917,7 @@ int v34_rx_s_begins(const v34_rx_t *rx)
                   (int64_t)a[0] * b[0] + (int64_t)a[1] * b[1]);
 }
 
-unsigned v34_rx_s_run(const v34_rx_t *rx)
+V90M_HOT unsigned v34_rx_s_run(const v34_rx_t *rx)
 {
     unsigned pend = 2u * (unsigned)(rx->nsteps - rx->nout) + rx->k, i, run = 0;
     int32_t a[2], b[2];
@@ -958,7 +958,7 @@ unsigned v34_rx_s_run(const v34_rx_t *rx)
 
 /* the 2D metrics of the input i symbols before the newest, as rx_symbol()
  * had them (v34_rx_put()'s whitening done again from the inputs kept) */
-static void metrics_back(const v34_rx_t *rx, unsigned i, uint32_t m[8])
+V90M_HOT static void metrics_back(const v34_rx_t *rx, unsigned i, uint32_t m[8])
 {
     const v34_params_t *p = rx->p;
     const int16_t *x = xd_back(rx, i);
@@ -987,7 +987,7 @@ static void metrics_back(const v34_rx_t *rx, unsigned i, uint32_t m[8])
  * metrics m taken again from the inputs kept; idx is the last of them. Returns
  * the state it ends in; *last is the largest cost of one of its last 4 steps,
  * *rest the cost of those before */
-static unsigned best_before(const v34_rx_t *rx, unsigned idx, unsigned c, uint32_t m[][8],
+V90M_HOT static unsigned best_before(const v34_rx_t *rx, unsigned idx, unsigned c, uint32_t m[][8],
                             uint32_t *last, uint64_t *rest)
 {
     uint64_t best = UINT64_MAX;

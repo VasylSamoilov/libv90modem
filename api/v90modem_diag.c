@@ -3,6 +3,7 @@
  * the modulation chosen after each sample, the cause of the end from the
  * engine that ran last, the deepest that has a number. */
 #pragma GCC visibility push(default)
+#include "../modem/compiler.h"
 #include "../include/v90modem.h"
 #pragma GCC visibility pop
 #include "v90modem_diag.h"
@@ -182,7 +183,7 @@ const char *v90m_basis_name(v90m_basis b)
 /* V.8's choice (JM), as the modems go on with it (answer.c tick_v8,
  * orig.c ORIG_V8): V90M_CONN_NONE where nothing follows. The V.22 item is
  * V.22 and V.22bis: V.22bis until the connection says which. */
-static uint8_t v8_choice(int sel, unsigned modes)
+V90M_HOT static uint8_t v8_choice(int sel, unsigned modes)
 {
     if (sel == V8_SEL_V90) return (modes & ANS_MODE_V90) ? V90M_CONN_V90 : V90M_CONN_NONE;
     switch (sel) {
@@ -223,7 +224,7 @@ static int qc_taken(const answer_t *a)
 
 /* the modulation the answering modem's start-up is on, and why; sel: the
  * one chosen, as diag_track_answer has it */
-void neg_track_answer(neg_track_t *t, const answer_t *a, uint8_t sel)
+V90M_HOT void neg_track_answer(neg_track_t *t, const answer_t *a, uint8_t sel)
 {
     uint8_t on = t->trying, why = t->basis;
     uint8_t got = !a->used_v8 ? V90M_BASIS_HEARD : qc_taken(a) ? V90M_BASIS_QC : V90M_BASIS_V8;
@@ -293,7 +294,7 @@ void neg_track_orig(neg_track_t *t, const orig_t *o, uint8_t sel)
     t->flags = (uint8_t)((o->v8.jm_seen ? DG_NEG_MENU : 0) | (o->used_v8 ? DG_NEG_V8 : 0));
 }
 
-void diag_track_answer(diag_track_t *t, const answer_t *a)
+V90M_HOT void diag_track_answer(diag_track_t *t, const answer_t *a)
 {
     uint8_t ph = t->phase, sel = t->sel;
     switch (a->phase) {

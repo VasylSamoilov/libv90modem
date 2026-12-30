@@ -302,7 +302,7 @@ static int tx_begin_data(v34dx_t *p)
     return 0;
 }
 
-static void tx_symbol(v34dx_t *p, int32_t *re, int32_t *im)
+V90M_HOT static void tx_symbol(v34dx_t *p, int32_t *re, int32_t *im)
 {
     v34_pt_t pt;
     int32_t g = 16384;
@@ -434,7 +434,7 @@ static void seq_try(v34dx_t *p)
     if (v34_mp_parse(p->fbuf, p->fn, &m) > 0) { p->fn = 0; on_mp(p, &m); }
 }
 
-static void seq_bit(v34dx_t *p, int bit)
+V90M_HOT static void seq_bit(v34dx_t *p, int bit)
 {
     p->jsr = (uint16_t)((p->jsr >> 1) | (bit << 15)); p->jbits++;
     if (p->seq_j) {
@@ -473,7 +473,7 @@ static void seq_bit(v34dx_t *p, int bit)
 
 /* ---- data mode, receive ---- */
 
-static void put_data(void *user, int bit)
+V90M_HOT static void put_data(void *user, int bit)
 {
     v34dx_t *p = (v34dx_t *)user;
     if (p->up.rx_ready && p->cfg.putbit) p->cfg.putbit(p->cfg.user, bit);
@@ -564,7 +564,7 @@ static int32_t far_from(const v34dx_t *p)
     return from > trn ? from : trn;
 }
 
-static void ec_schedule(v34dx_t *p, int16_t rxs, int16_t x)
+V90M_HOT static void ec_schedule(v34dx_t *p, int16_t rxs, int16_t x)
 {
     int32_t n = ++p->trn_t, from = EC_SETTLE;
     int measure = p->cfg.echo_delay < 0;
@@ -640,7 +640,7 @@ static int slip_mode(const v34dx_t *p)
 }
 
 /* silent or sending J: 1 when the S-to-S-bar transition before PP has come */
-static int wait_s(v34dx_t *p, int16_t x)
+V90M_HOT static int wait_s(v34dx_t *p, int16_t x)
 {
     (void)qamrx_tick(&p->up.rx, x);
     if (p->md_wait > 0) {
@@ -921,7 +921,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34dx_t *p, int16_t rxs, v34slip_t *sl)
     return y;
 }
 
-int16_t v34dx_tick(v34dx_t *p, int16_t rxs) { return tick(p, rxs, NULL); }
+V90M_HOT int16_t v34dx_tick(v34dx_t *p, int16_t rxs) { return tick(p, rxs, NULL); }
 int16_t v34dx_tick_slip(v34dx_t *p, int16_t rxs, v34slip_t *sl) { return tick(p, rxs, sl); }
 
 int v34dx_renegotiate(v34dx_t *p, int max_rx_rate)

@@ -27,7 +27,7 @@ int v34_tx_in_b1(const v34_tx_t *tx)
     return tx->pos < 8 ? tx->b1_buf : tx->b1;
 }
 
-void v34_scramble_words(v34_scr_t *s, uint32_t *w, unsigned n)
+V90M_HOT void v34_scramble_words(v34_scr_t *s, uint32_t *w, unsigned n)
 {
     uint32_t h = V90M_BITREV32(s->sr) >> 9;
     unsigned tap = s->tap, k, c;
@@ -71,7 +71,7 @@ static int16_t sat16(int32_t v)
 }
 
 /* 9.6.2 item 4) for one symbol, then items 1) to 3) for the next one */
-static void tx_precode(v34_tx_t *tx, int ur, int ui, v34_pt_t *x, v34_pt_t *y)
+V90M_HOT static void tx_precode(v34_tx_t *tx, int ur, int ui, v34_pt_t *x, v34_pt_t *y)
 {
     int32_t yr = ur + tx->cn[0], yi = ui + tx->cn[1];          /* (9-30) */
     int32_t xr = yr * V34_ONE - tx->pn[0];                     /* (9-31) */
@@ -164,7 +164,7 @@ static void tx_frame(v34_tx_t *tx)
     }
 }
 
-void v34_tx_symbol(v34_tx_t *tx, v34_pt_t *x, v34_pt_t *y)
+V90M_HOT void v34_tx_symbol(v34_tx_t *tx, v34_pt_t *x, v34_pt_t *y)
 {
     if (tx->pos >= 8) {
         tx->b1_buf = tx->b1;

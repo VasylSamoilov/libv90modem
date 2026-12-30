@@ -85,6 +85,8 @@
 #   make cost-x2-v42     x2 data mode with our V.42 (none, V.42 bis, V.44; 32000 and 56000)
 #   make cost-check      every cost-* count against test/golden/costs.txt, +1 % allowed
 #                        (tools/cost-check.sh: per phase; COUNTER=qemu|qprof, A5=)
+#   make check-hot       are the functions that take time marked V90M_HOT (armv5 under qemu;
+#                        tools/hot-check.sh: A5=, HOT_CFLAGS=, HOT_ONE=, HOT_ALL=)
 #   make test-interop    against spandsp (SPANDSP=its install prefix), host only
 #   make test-x2-courier an emulated USR Courier calls our answerer (COURIER_EMU=courier-emu
 #                        checkout, PAD=0|3|6, MODS=x2, STRICT_RENEG=1, RETRAIN=1, X2_W1=<hex>;
@@ -782,6 +784,10 @@ verify-phase:
 .PHONY: cost-check
 cost-check:
 	@tools/cost-check.sh check
+# V90M_HOT's marks against measured calls (modem/compiler.h)
+.PHONY: check-hot
+check-hot:
+	@JOBS=$(or $(JOBS),4) tools/hot-check.sh $(BUILD)/hot
 # the recordings kept out of the tree (test/fixtures/extra.txt, README.md):
 # replayed when test/fixtures/extra/ (or the directory V90M_FIXTURE_DIR
 # names) has them, skipped when it does not; not part of check

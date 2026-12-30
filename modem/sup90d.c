@@ -10,6 +10,7 @@
 #ifdef P34D_XID_TRACE
 #include <stdio.h>
 #endif
+#include "compiler.h"
 #include "sup90.h"
 #include "p34di.h"
 
@@ -210,7 +211,7 @@ static void noisy_watch(p34d_t *p)
 }
 
 /* A data-mode symbol's event (the watches are off during a renegotiation) */
-void sup90d_rules(p34d_t *p, int ev, int32_t inrow)
+V90M_HOT void sup90d_rules(p34d_t *p, int ev, int32_t inrow)
 {
     /* (the training watch: any event is a moment the line is not clean) */
     if (ev != V34UP_NONE && (p->noisy_fl & SUP_NF_ON)) p->noisy_at = (uint16_t)(p->now >> 13);

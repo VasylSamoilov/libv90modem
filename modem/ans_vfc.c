@@ -11,6 +11,7 @@
  * again, its rate the caller's new E; one that does not complete ends the
  * call ANS_END_RETRAIN_FAILED, as does a fourth in a row. We never ask for
  * one, and never change the rate ourselves. */
+#include "compiler.h"
 #include "ans_scheme.h"
 
 /* the caller's retrain requests: three in a row at most, one forgotten a
@@ -41,7 +42,7 @@ void ans_start_vfc(answer_t *a)
     ans_step_at(a, ANS_MOD_VFC, a->ev.now);      /* its scheme runs on this sample (answer.c tick_v8) */
 }
 
-static int16_t tick(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick(answer_t *a, int16_t rx)
 {
     vfc_ans_t *v = &a->u.vfc;
     int16_t tx = vfc_ans_tick(v, rx);

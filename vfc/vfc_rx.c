@@ -4,6 +4,7 @@
  * decisions of the start-up, and data mode's decoder at the rate's points:
  * the slicer, a Viterbi decoder on the 32-state trellis, the differential
  * decoder, the inverse shell mapper and the data descrambler. */
+#include "../modem/compiler.h"
 #include "vfc_priv.h"
 #include "../modem/probe.h"
 
@@ -237,7 +238,7 @@ static unsigned nearest(const vfc_rx_t *r, int32_t X, int32_t Y, const uint32_t 
 /* one decided point into the back end: V's difference gives the two
  * trellis bits; the pair its ring and Q bits; a frame's rings the shell
  * bits; all through the descrambler in the order of spec 7.1 */
-static void decided(vfc_rx_t *r, unsigned lab)
+V90M_HOT static void decided(vfc_rx_t *r, unsigned lab)
 {
     unsigned v = vfc_coset_v(lab & 7u), d = r->have_v ? (v - r->v) & 3u : 0u;
     r->v = (uint8_t)v; r->have_v = 1;
@@ -267,7 +268,7 @@ static void decided(vfc_rx_t *r, unsigned lab)
 
 /* one point into the decoder; returns the hard decision's label (the
  * loops' tentative decision) */
-static unsigned put(vfc_rx_t *r, int32_t X, int32_t Y)
+V90M_HOT static unsigned put(vfc_rx_t *r, int32_t X, int32_t Y)
 {
     uint32_t bm[8], nm[32], best_m = UINT32_MAX;
     uint16_t *bl = r->vbl[r->head];

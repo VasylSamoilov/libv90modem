@@ -2,6 +2,7 @@
  * comments refer to V.42 (03/2002) unless they say V.42 bis. */
 #include <limits.h>
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v42_lapm.h"
 #include "mnp_frame.h"
 #include "v42_util.h"
@@ -312,7 +313,7 @@ static void parse_user(const uint8_t *p, int len, xid_t *x)
     }
 }
 
-static int parse_xid(const uint8_t *info, int len, xid_t *x)
+V90M_HOT static int parse_xid(const uint8_t *info, int len, xid_t *x)
 {
     int pos = 1;
 
@@ -1078,13 +1079,13 @@ static int sup(v42lapm_t *l, uint8_t *f, uint8_t addr, int pf)
     return 3;
 }
 
-static int i_allowed(const v42lapm_t *l)
+V90M_HOT static int i_allowed(const v42lapm_t *l)
 {
     return l->state == V42LAPM_CONNECTED && !l->timer_rec && !l->peer_busy &&
            MOD(l->vs - l->va) < l->k_tx;
 }
 
-int v42lapm_tx_frame(v42lapm_t *l, uint8_t *f, int *fcs32)
+V90M_HOT int v42lapm_tx_frame(v42lapm_t *l, uint8_t *f, int *fcs32)
 {
     *fcs32 = l->tx_fcs32;
     if (l->pend & P_UA) {
@@ -1202,7 +1203,7 @@ int v42lapm_tx_frame(v42lapm_t *l, uint8_t *f, int *fcs32)
     return 0;
 }
 
-int v42lapm_can_send(const v42lapm_t *l)
+V90M_HOT int v42lapm_can_send(const v42lapm_t *l)
 {
     if (!i_allowed(l) || l->vs != l->vq || l->brk_tx != 0 || l->again == AGAIN_HOLD) return 0;
     return l->n401_tx;

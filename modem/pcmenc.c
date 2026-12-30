@@ -2,7 +2,7 @@
 #include "compiler.h"
 #include "../v90/v90_pcm.h"
 
-uint8_t pcm_encode(int alaw, int16_t v)
+V90M_HOT uint8_t pcm_encode(int alaw, int16_t v)
 {
     /* the largest Ucode whose level is at most |v| (0 if none), then the
      * nearer of it and the next (the lower on a tie). The levels rise with

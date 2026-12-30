@@ -4,6 +4,7 @@
  * preceded by a start bit 0, the last word being the CRC, then fill. The CRC
  * (10.1.2.3.2) runs over the information bits only: not the frame sync, not
  * the start bits, not the fill. It is the register of modem/info.c. */
+#include "compiler.h"
 #include "v34mp.h"
 #include "info.h"
 
@@ -85,7 +86,7 @@ int v34_mp_build_k56(const v34_mp_t *mp, uint8_t *bits)
     return n;
 }
 
-int v34_mp_parse(const uint8_t *bits, int n, v34_mp_t *mp)
+V90M_HOT int v34_mp_parse(const uint8_t *bits, int n, v34_mp_t *mp)
 {
     uint16_t w[MAX_WORDS];
     int i, k, nw, need;

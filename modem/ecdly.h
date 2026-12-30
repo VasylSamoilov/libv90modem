@@ -29,6 +29,7 @@
 #ifndef V90D_MODEM_ECDLY_H
 #define V90D_MODEM_ECDLY_H
 #include <stdint.h>
+#include "compiler.h"
 
 #define ECDLY_HIST   4096   /* history of what we sent, a power of two */
 #define ECDLY_MAXLAG 1280   /* longest echo delay the search covers: 160 ms */
@@ -73,7 +74,7 @@ void ecdly_restart(ecdly_t *d);
  * now; ecdly_ref() for the canceller (what was sent `delay` + back samples
  * ago); ecdly_next(). */
 static inline void    ecdly_put(ecdly_t *d, int16_t y) { d->hist[d->pos] = y; }
-static inline int16_t ecdly_ref(const ecdly_t *d, int back) { return d->hist[(d->pos - d->delay - back) & (ECDLY_HIST - 1)]; }
+V90M_HOT static inline int16_t ecdly_ref(const ecdly_t *d, int back) { return d->hist[(d->pos - d->delay - back) & (ECDLY_HIST - 1)]; }
 static inline void    ecdly_next(ecdly_t *d) { d->pos = (d->pos + 1) & (ECDLY_HIST - 1); }
 
 /* The measurement, once per sample after ecdly_next(), k counting from 1

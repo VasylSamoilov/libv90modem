@@ -1,6 +1,7 @@
 /* See x2c.h. Written from docs/history/x2-facts.md and the clean-room spec;
  * no code of D-Modem, courier-emu or cryan209. */
 #include <string.h>
+#include "compiler.h"
 #include "x2c.h"
 #include "p2ans.h"
 #include "clock.h"
@@ -178,7 +179,7 @@ static void start_up_data(x2c_t *c)
     ugo(c, U_DATA);
 }
 
-static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
+V90M_HOT static void tx_symbol(x2c_t *c, int32_t *re, int32_t *im)
 {
     v34_pt_t pt;
     int32_t g = 16384;

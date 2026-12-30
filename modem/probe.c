@@ -1,8 +1,9 @@
 /* L1 / L2 line probing: generator and block-DFT analyser. See probe.h. */
+#include "compiler.h"
 #include "probe.h"
 #include "fixmath.h"
 
-int probe_has_tone(int m)
+V90M_HOT int probe_has_tone(int m)
 {
     return m >= 1 && m <= PROBE_NBIN && m != 6 && m != 8 && m != 12 && m != 16;
 }
@@ -34,7 +35,7 @@ static const int16_t cos160_tab[PROBE_BLK] = {
     32363, 32540, 32665, 32741,
 };
 
-void probetx_init(probetx_t *p, int level)
+V90M_HOT void probetx_init(probetx_t *p, int level)
 {
     const int16_t *cs = cos160_tab;
     uint8_t tm[PROBE_NBIN], tn[PROBE_NBIN];             /* the tones at 0 and at 180 degrees */
@@ -55,7 +56,7 @@ void probetx_init(probetx_t *p, int level)
     p->pos = 0;
 }
 
-int16_t probetx_tick(probetx_t *p, int l1)
+V90M_HOT int16_t probetx_tick(probetx_t *p, int l1)
 {
     int32_t v = p->tab[p->pos];
     if (++p->pos == PROBE_BLK) p->pos = 0;
@@ -80,7 +81,7 @@ void proberx_init(proberx_t *r)
  * (sample k of the block meets cos and sin of 2 pi 3 m k / 160: the same sums,
  * in the same order, as over the whole block at its end, which took some
  * 80000 ARM instructions in one tick) */
-void proberx_tick(proberx_t *r, int16_t x)
+V90M_HOT void proberx_tick(proberx_t *r, int16_t x)
 {
     const int16_t *cs = cos160_tab;
     int m, k = r->n, step = 3 * k, idx = 0;
@@ -112,7 +113,7 @@ void proberx_tick(proberx_t *r, int16_t x)
  * With c = sum X[k] conj(X[k-1]) over K-1 block pairs, the signal is |c|/(K-1)
  * and sum |X[k] - e^(j theta) X[k-1]|^2 = 2 sum|X|^2 - |X first|^2 - |X last|^2
  * - 2|c| is 2(K-1) times the noise, whatever the frequency offset theta. */
-static void powers(const proberx_t *r, int m, int64_t *sig, int64_t *noise)
+V90M_HOT static void powers(const proberx_t *r, int m, int64_t *sig, int64_t *noise)
 {
     int64_t a = r->cr[m] < 0 ? -r->cr[m] : r->cr[m], b = r->ci[m] < 0 ? -r->ci[m] : r->ci[m];
     /* |c| without overflow: scale down to 31 bits first */
@@ -191,7 +192,7 @@ int proberx_freq_off(const proberx_t *r)
 }
 
 /* log2(v) in Q8 */
-static int32_t log2q8(int64_t v)
+V90M_HOT static int32_t log2q8(int64_t v)
 {
     static const uint16_t tab[17] = { 0, 22, 44, 63, 82, 100, 118, 134, 150, 165, 179, 193,
                                       207, 220, 232, 244, 256 };
@@ -234,7 +235,7 @@ int probe_db10_32(uint32_t num, uint32_t den)
     return probe_db10_q8(probe_log2q8_32(num) - probe_log2q8_32(den));
 }
 
-int probe_db10(int64_t num, int64_t den)
+V90M_HOT int probe_db10(int64_t num, int64_t den)
 {
     /* 10 log10(2) = 3.0103 dB per octave -> 30.103 tenths; / 256 for Q8 */
     return (int)(((int64_t)(log2q8(num) - log2q8(den)) * 30103) / 256000);

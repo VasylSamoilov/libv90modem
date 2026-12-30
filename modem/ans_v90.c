@@ -4,6 +4,7 @@
  * upstream (ans_v92: ANS_P3X, ANS_V92), and the hand-off to V.34 when the
  * caller's INFO1a selects it. */
 #include <string.h>
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "../v90/v90_pcm.h"
 
@@ -178,7 +179,7 @@ static void start_v34_call(answer_t *a)
 
 /* ---- ans_p2: ANS_P2, ANS_RETRAIN ---- */
 
-static int16_t tick_p2(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick_p2(answer_t *a, int16_t rx)
 {
     int16_t tx;
     if (a->phase == ANS_RETRAIN) {
@@ -244,7 +245,7 @@ static int other_symbol_rate(answer_t *a)
     return 1;
 }
 
-static int16_t tick_v90(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick_v90(answer_t *a, int16_t rx)
 {
     int16_t tx;
     /* (0.9.0, #68) the upstream slip watch (answer.h u.slip): not in a
@@ -284,7 +285,7 @@ static int v90_retrain(answer_t *a)
 {
     return a->phase == ANS_V90 && !ans_rt_full(a, &ans_rt_v90) ? p34d_retrain(&a->p34) : -1;
 }
-static int v90_moving(const answer_t *a) { return a->phase == ANS_V90 ? a->p34.tx_ready && a->p34.up.rx_ready : 1; }
+V90M_HOT static int v90_moving(const answer_t *a) { return a->phase == ANS_V90 ? a->p34.tx_ready && a->p34.up.rx_ready : 1; }
 static int v90_snr_den(const answer_t *a, int64_t *num, int64_t *den)
 {
     *num = 65536; *den = a->p34.up.rx.mse;          /* |e|^2 / |d|^2 in Q16 */
@@ -328,7 +329,7 @@ static int v92_lower(answer_t *a, const v92d_t *m)
     return 1;
 }
 
-static int16_t tick_v92(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick_v92(answer_t *a, int16_t rx)
 {
     v92d_t *m = &a->u.v92;
     int16_t tx;
@@ -405,8 +406,8 @@ static int v92_retrain(answer_t *a)
 {
     return a->phase == ANS_V92 && !ans_rt_full(a, &ans_rt_v90) ? v92d_retrain(&a->u.v92) : -1;
 }
-static int v92_moving(const answer_t *a) { return a->phase == ANS_V92 ? a->u.v92.tx_ready && a->u.v92.rx_ready : 1; }
-static int v92_snr_den(const answer_t *a, int64_t *num, int64_t *den)
+V90M_HOT static int v92_moving(const answer_t *a) { return a->phase == ANS_V92 ? a->u.v92.tx_ready && a->u.v92.rx_ready : 1; }
+V90M_HOT static int v92_snr_den(const answer_t *a, int64_t *num, int64_t *den)
 {
     /* the decoder's noise estimate against the mean square of the points
      * of CPd, over the six constellation frame intervals; only while that

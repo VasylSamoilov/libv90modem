@@ -10,6 +10,15 @@
  *   V90M_CLZ32(x)     the number of leading zero bits of x, x != 0
  *   V90M_BITREV32(x)  x with its 32 bits in the reverse order (plain C)
  *
+ *   V90M_HOT          marks the functions that take time: the ones that run
+ *                     more than a little in some 10 ms of a call. Empty, so it
+ *                     changes nothing, unless the build defines it, for a
+ *                     processor with a small fast memory, e.g. as
+ *                       __attribute__((section(".text.v90m_hot")))
+ *                     and its linker file places that section. make check-hot
+ *                     measures calls and fails for a function that should
+ *                     have the mark and does not (tools/hot-check.sh)
+ *
  * -DV90M_NO_BUILTINS takes the fallback everywhere (the tests build both). */
 #ifndef V90M_COMPILER_H
 #define V90M_COMPILER_H
@@ -30,6 +39,10 @@
 #define V90M_INLINE_ALWAYS __forceinline
 #else
 #define V90M_INLINE_ALWAYS inline
+#endif
+
+#ifndef V90M_HOT
+#define V90M_HOT
 #endif
 
 /* leading zeros of x, 0 to 31; x must not be 0 */

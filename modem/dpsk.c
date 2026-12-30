@@ -1,4 +1,5 @@
 /* Phase 2 tone / INFO DPSK modem. See dpsk.h. */
+#include "compiler.h"
 #include "dpsk.h"
 #include "sintab.h"
 #include "fixmath.h"
@@ -14,7 +15,7 @@ static uint32_t f2inc(int f)
 
 /* ---------------- transmitter ---------------- */
 
-void dpsktx_init(dpsktx_t *t, int fc, int level, int guard)
+V90M_HOT void dpsktx_init(dpsktx_t *t, int fc, int level, int guard)
 {
     int p, u;
     /* step response of the pulse driven by a unit impulse train, normalised
@@ -62,7 +63,7 @@ void dpsktx_on(dpsktx_t *t)      { if (t->cur == 0) set_level(t, 1, 0); }
 void dpsktx_off(dpsktx_t *t)     { set_level(t, 0, 0); t->nbits = t->bitpos = 0; }
 void dpsktx_reverse(dpsktx_t *t) { if (t->cur) set_level(t, -t->cur, 0); }
 
-void dpsktx_send(dpsktx_t *t, const uint8_t *bits, int n)
+V90M_HOT void dpsktx_send(dpsktx_t *t, const uint8_t *bits, int n)
 {
     int k;
     if (n > (int)sizeof t->bits) n = (int)sizeof t->bits;
@@ -78,7 +79,7 @@ void dpsktx_send(dpsktx_t *t, const uint8_t *bits, int n)
 
 int dpsktx_busy(const dpsktx_t *t) { return t->nbits - t->bitpos; }
 
-int16_t dpsktx_tick(dpsktx_t *t)
+V90M_HOT int16_t dpsktx_tick(dpsktx_t *t)
 {
     int32_t b = t->base, out;
     int k, j;
@@ -172,7 +173,7 @@ int dpskrx_level(const dpskrx_t *r)
 
 /* a clean frame of payload length len that ended lag bits before hunter
  * h's last bit? */
-static int frame_ends(dpskrx_t *r, int h, int len, int lag)
+V90M_HOT static int frame_ends(dpskrx_t *r, int h, int len, int lag)
 {
     const uint8_t *hs = r->hunt[h].hist;
     int start = r->hunt[h].pos - (8 + len) - lag, k;
@@ -207,7 +208,7 @@ static int hunt_bit(dpskrx_t *r, int h, int bit)
     return frame_ends(r, h, r->expect2, r->expect > r->expect2 ? r->expect - r->expect2 + 1 : 0);
 }
 
-int dpskrx_tick(dpskrx_t *r, int16_t x)
+V90M_HOT int dpskrx_tick(dpskrx_t *r, int16_t x)
 {
     int64_t ar = 0, ai = 0, p, e;
     int32_t br, bi, c, s, zr, zi, or_, oi;

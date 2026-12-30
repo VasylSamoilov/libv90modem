@@ -18,6 +18,7 @@
  *                        turns it into six octets.
  */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v90_tx.h"
 #include "v90_pcm.h"
 
@@ -128,7 +129,7 @@ static int uses_data_map(int sig)
 
 /* ---- front ----------------------------------------------------------------- */
 
-static void seq_load(v90tx_t *t, const uint8_t *bits, int n)
+V90M_HOT static void seq_load(v90tx_t *t, const uint8_t *bits, int n)
 {
     int i;
     memset(t->seq, 0, sizeof t->seq);
@@ -226,7 +227,7 @@ static void begin_unit(v90tx_t *t)
     }
 }
 
-static void build_frame(v90tx_t *t, v90tx_frame_t *q)
+V90M_HOT static void build_frame(v90tx_t *t, v90tx_frame_t *q)
 {
     v90tx_front_t *f = &t->front;
     uint8_t flags = 0;
@@ -414,7 +415,7 @@ static void emit_head(v90tx_t *t)
 }
 
 /* move on to the next data frame */
-static void advance(v90tx_t *t)
+V90M_HOT static void advance(v90tx_t *t)
 {
     int need;
     if (t->qn > 0) {
@@ -490,7 +491,7 @@ int v90tx_set_xseq(v90tx_t *t, int which, const uint8_t *packed, int nbits)
     return 0;
 }
 
-void v90_pack_bits(const uint8_t *bits, int n, uint8_t *packed)
+V90M_HOT void v90_pack_bits(const uint8_t *bits, int n, uint8_t *packed)
 {
     int i;
     memset(packed, 0, (size_t)((n + 7) / 8));
@@ -550,7 +551,7 @@ int v90tx_align(v90tx_t *t, int phase)
     return 0;
 }
 
-uint8_t v90tx_tick(v90tx_t *t)
+V90M_HOT uint8_t v90tx_tick(v90tx_t *t)
 {
     const v90tx_frame_t *q;
     uint8_t o;

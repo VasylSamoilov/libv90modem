@@ -1,5 +1,6 @@
 /* Single tone watch. See tonedet.h. */
 #include <string.h>
+#include "compiler.h"
 #include "tonedet.h"
 #include "sintab.h"
 
@@ -18,7 +19,7 @@ void tonedet_less_init(tonedet_less_t *l)
  * leaves the run as it is. (tonedet_tick keeps its own copy, as before
  * 0.8.0: x2 and K56flex run it every sample in data mode, and a shared
  * out-of-line body cost x2 0.07 % there) */
-static int tick(tonedet_t *t, int16_t x, int keep, int require_guard)
+V90M_HOT static int tick(tonedet_t *t, int16_t x, int keep, int require_guard)
 {
     int32_t c = sintab[((t->ph >> 22) + SIN_N / 4) & SIN_MASK], s = sintab[(t->ph >> 22) & SIN_MASK];
     t->ph += t->dph;
@@ -57,7 +58,7 @@ int tonedet_tick_guarded(tonedet_t *t, int16_t x)
     return tick(t, x, 0, 1);
 }
 
-int tonedet_tick(tonedet_t *t, int16_t x)
+V90M_HOT int tonedet_tick(tonedet_t *t, int16_t x)
 {
     int32_t c = sintab[((t->ph >> 22) + SIN_N / 4) & SIN_MASK], s = sintab[(t->ph >> 22) & SIN_MASK];
     t->ph += t->dph;

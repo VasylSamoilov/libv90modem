@@ -94,7 +94,7 @@ static const uint32_t fcs32_tab[256] = {
     0xB40BBE37u, 0xC30C8EA1u, 0x5A05DF1Bu, 0x2D02EF8Du
 };
 
-uint16_t v42_fcs16(uint16_t fcs, const uint8_t *data, size_t len)
+V90M_HOT uint16_t v42_fcs16(uint16_t fcs, const uint8_t *data, size_t len)
 {
     size_t i;
     for (i = 0; i < len; i++)
@@ -156,7 +156,7 @@ static void tx_raw(v42hdlc_tx_t *t, uint8_t octet)
     t->cur = octet; t->nbits = 8; t->raw = 1; t->ones = 0;
 }
 
-int v42hdlc_tx_bit_full(v42hdlc_tx_t *t)
+V90M_HOT int v42hdlc_tx_bit_full(v42hdlc_tx_t *t)
 {
     int bit;
 
@@ -204,7 +204,7 @@ int v42hdlc_tx_bit_full(v42hdlc_tx_t *t)
  * number of bits up to and including the fifth one of the first run of five,
  * 0 when there is none. last_ones: the length of the run of ones that the
  * last bit ends. */
-static inline int five_ones(uint32_t x)
+V90M_HOT static inline int five_ones(uint32_t x)
 {
     x &= x >> 1; x &= x >> 2; x &= x >> 1;
     return x ? 36 - V90M_CLZ32(x & (0u - x)) : 0;
@@ -215,7 +215,7 @@ static inline int last_ones(uint32_t x, int len)
     return V90M_CLZ32(~(x << (32 - len)));
 }
 
-int v42hdlc_tx_bits(v42hdlc_tx_t *t, uint32_t *w, int n)
+V90M_HOT int v42hdlc_tx_bits(v42hdlc_tx_t *t, uint32_t *w, int n)
 {
     uint32_t out = 0;
     int k = 0;
@@ -377,7 +377,7 @@ void v42hdlc_rx_cut(v42hdlc_rx_t *r)
     rx_restart(r);
 }
 
-int v42hdlc_rx_bit_full(v42hdlc_rx_t *r, int bit)
+V90M_HOT int v42hdlc_rx_bit_full(v42hdlc_rx_t *r, int bit)
 {
     if (bit & 1) {
         if (r->ones < 7) r->ones++;
@@ -420,7 +420,7 @@ static inline void collect_bits(v42hdlc_rx_t *r, uint32_t x, int m)
     r->nbits = nb;
 }
 
-int v42hdlc_rx_bits(v42hdlc_rx_t *r, uint32_t w, int n, int *used)
+V90M_HOT int v42hdlc_rx_bits(v42hdlc_rx_t *r, uint32_t w, int n, int *used)
 {
     int k = 0;
 

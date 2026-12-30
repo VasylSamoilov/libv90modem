@@ -4,9 +4,10 @@
  * division: the nonlinear encoder's Phi (v34_nl_phi_q16, int64 by
  * energy_q8) when cfg->nonlinear is set. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v34_priv.h"
 
-int v34_map_params(unsigned S, unsigned R, int expanded, v34_map_t *out)
+V90M_HOT int v34_map_params(unsigned S, unsigned R, int expanded, v34_map_t *out)
 {
     unsigned J, P, maxr, minr = 4800, N, b, r, K, q, M, Mx, cnt, i, swp;
     uint64_t pw, lim;
@@ -73,7 +74,7 @@ int v34_map_params(unsigned S, unsigned R, int expanded, v34_map_t *out)
  * two, 2^lg). Complete shells are counted exactly; the words of the last,
  * partly used shell are taken as a uniform sample of that shell. Result in
  * units^2 * 256. */
-static uint32_t shell_energy_q8(const v34_params_t *p, unsigned lg,
+V90M_HOT static uint32_t shell_energy_q8(const v34_params_t *p, unsigned lg,
                                 const uint32_t *esum)
 {
     unsigned M = p->map.M, q = p->map.q, A, m, i, k, s;
@@ -119,7 +120,7 @@ static uint32_t shell_energy_q8(const v34_params_t *p, unsigned lg,
     return (uint32_t)((acc >> lg) >> 8);
 }
 
-int v34_params_init(v34_params_t *p, const v34_cfg_t *cfg)
+V90M_HOT int v34_params_init(v34_params_t *p, const v34_cfg_t *cfg)
 {
     unsigned M, i, n, rot, maxc = 0;
     uint32_t esum[V34_MAX_M];

@@ -1,11 +1,12 @@
 /* V.34 clause 7 scrambler. See v90_scr.h: the scrambler of v34.h, its
  * register kept here (bit 0 the previous bit, x^-k is bit k-1). */
+#include "../modem/compiler.h"
 #include "v90_scr.h"
 #include "v34.h"
 
 void v90_scr_init(v90_scr_t *s) { s->reg = 0; }
 
-static int scr(v90_scr_t *s, int bit, int poly, int descramble)
+V90M_HOT static int scr(v90_scr_t *s, int bit, int poly, int descramble)
 {
     v34_scr_t t;
     int out;
@@ -18,13 +19,13 @@ static int scr(v90_scr_t *s, int bit, int poly, int descramble)
 
 int v90_scramble_gpc(v90_scr_t *s, int bit)   { return scr(s, bit, V34_GPC, 0); }
 int v90_descramble_gpc(v90_scr_t *s, int bit) { return scr(s, bit, V34_GPC, 1); }
-int v90_scramble_gpa(v90_scr_t *s, int bit)   { return scr(s, bit, V34_GPA, 0); }
+V90M_HOT int v90_scramble_gpa(v90_scr_t *s, int bit)   { return scr(s, bit, V34_GPA, 0); }
 int v90_descramble_gpa(v90_scr_t *s, int bit) { return scr(s, bit, V34_GPA, 1); }
 
 /* eight bits at a time through v34_scramble_n / v34_descramble_n.
  * Whole octets are packed and unpacked without a loop: 1.1 % of cost-v92a
  * (ARMv5, 34666 bit/s up) */
-static void scr_bits(v90_scr_t *s, uint8_t *bits, int n, int poly, int descramble)
+V90M_HOT static void scr_bits(v90_scr_t *s, uint8_t *bits, int n, int poly, int descramble)
 {
     v34_scr_t t;
     v34_scr_init(&t, poly);

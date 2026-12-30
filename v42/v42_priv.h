@@ -6,6 +6,7 @@
 #ifndef V90D_V42_PRIV_H
 #define V90D_V42_PRIV_H
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v42.h"
 
 /* MNP: the longest LT information that fits an HDLC frame of v42_hdlc.h
@@ -22,7 +23,7 @@ static inline void v42ec__watch_start(v42ec_t *e)
 static inline void ring_reset(v42ec_ring_t *r) { r->head = r->len = 0; }
 static inline size_t ring_free(const v42ec_ring_t *r) { return r->size - r->len; }
 
-static inline size_t ring_put(v42ec_ring_t *r, const uint8_t *p, size_t n)
+V90M_HOT static inline size_t ring_put(v42ec_ring_t *r, const uint8_t *p, size_t n)
 {
     size_t i, w;
     if (n > ring_free(r)) n = ring_free(r);

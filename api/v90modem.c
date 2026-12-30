@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 #pragma GCC visibility push(default)
+#include "../modem/compiler.h"
 #include "../include/v90modem.h"
 #pragma GCC visibility pop
 #include "v90modem_priv.h"
@@ -325,10 +326,10 @@ static uint8_t v23_opts_of(const v90m_cfg *cfg)
 /* the host's bits, by way of the modem: ones for bits read a second time from a copy of
  * earlier signal, so that no frame ends in it */
 static int user_getbit(void *p) { v90m_t *m = p; return m->cfg.getbit(m->cfg.user); }
-static void user_putbit(void *p, int bit) { v90m_t *m = p; m->cfg.putbit(m->cfg.user, linecopy_bit(&m->copy, bit)); }
+V90M_HOT static void user_putbit(void *p, int bit) { v90m_t *m = p; m->cfg.putbit(m->cfg.user, linecopy_bit(&m->copy, bit)); }
 
 /* V.34's bits, by groups, whichever callbacks the host has */
-static uint32_t user_getbits(void *p, int n)
+V90M_HOT static uint32_t user_getbits(void *p, int n)
 {
     v90m_t *m = p;
     uint32_t w = 0;
@@ -338,7 +339,7 @@ static uint32_t user_getbits(void *p, int n)
     return w;
 }
 
-static void user_putbits(void *p, uint32_t w, int n)
+V90M_HOT static void user_putbits(void *p, uint32_t w, int n)
 {
     v90m_t *m = p;
     int i;
@@ -362,7 +363,7 @@ static const v34_groups_t user_groups = { user_getbits, user_putbits };
 
 /* a block of received samples for the search. Not in FSK, whose steady tones
  * repeat, nor in HST, whose back channel is FSK */
-static V90M_NOINLINE void copy_search(v90m_t *m)
+V90M_HOT static V90M_NOINLINE void copy_search(v90m_t *m)
 {
     int c = m->was_mod;
     linecopy_search(&m->copy, c == V90M_CONN_V21 || c == V90M_CONN_V23 || c == V90M_CONN_BELL103
@@ -702,7 +703,7 @@ static int rx_of(const v90m_t *m, int orig)
     return m->u.a.rx_bitrate > 0 ? m->u.a.rx_bitrate : m->u.a.bitrate;
 }
 
-static v90m_end end_of(const v90m_t *m)
+V90M_HOT static v90m_end end_of(const v90m_t *m)
 {
     if (ENGINE_ORIG(m)) {
         switch (m->u.o.phase == ORIG_FAILED ? m->u.o.end : ORIG_END_NONE) {
@@ -834,7 +835,7 @@ static void sup_measure(v90m_t *m, int orig, int moving, uint32_t n)
 
 /* the diagnostics after a sample that did not end the call */
 static uint8_t iphase_of(const v90m_t *m, int orig) { return (uint8_t)(orig ? orig_phase_now(&m->u.o) : m->u.a.phase); }
-static void diag_track(v90m_t *m, int orig)
+V90M_HOT static void diag_track(v90m_t *m, int orig)
 {
     if (orig) {
         diag_track_orig(&m->diag, &m->u.o);
@@ -848,7 +849,7 @@ static void diag_track(v90m_t *m, int orig)
 /* the diagnostics after a sample, and V90M_EV_NEGOTIATION where the host
  * asked for it and something it reports changed before data mode (reached:
  * data_reached as it was before this sample) */
-static inline void track(v90m_t *m, int orig, int reached)
+V90M_HOT static inline void track(v90m_t *m, int orig, int reached)
 {
     diag_track_t was;
     neg_track_t on;
@@ -933,7 +934,7 @@ int v90m_spec_attach(v90m_t *m, v90m_spec_t *rx, v90m_spec_t *tx)
     do { if ((m)->spec_rx || (m)->spec_tx) spec_block(m, t0, (i) < (n) ? (i) + 1 : (n), rx16, rx8, tx16, tx8); } while (0)
 
 /* after each sample: only reads the modem, on the side orig says */
-static inline void after(v90m_t *m, int orig)
+V90M_HOT static inline void after(v90m_t *m, int orig)
 {
     int moving, reached, rx, connected = connected_of(m, orig), failed = failed_of(m, orig);
     callev_t *ev = orig ? &m->u.o.ev : &m->u.a.ev;
@@ -1239,7 +1240,7 @@ static void norate_check(v90m_t *m)
     dec_tell(m);
 }
 
-static int block_end(v90m_t *m, size_t i, size_t n, uint8_t *tx8, int16_t *tx16)
+V90M_HOT static int block_end(v90m_t *m, size_t i, size_t n, uint8_t *tx8, int16_t *tx16)
 {
     if (!m->dead) {
         int ticked = 0;
@@ -1282,7 +1283,7 @@ static void line_fill_tick(v90m_t *m)
 }
 
 /* a process call begins (block_end ends it): V90M_OK, or why not */
-static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
+V90M_HOT static int enter(v90m_t *m, const void *rx, const void *tx, size_t n)
 {
     if (!m || (n && (!rx || !tx))) return V90M_EINVAL;
     if (m->busy) return V90M_ESTATE;        /* from a callback of its own: this sample is not done */
@@ -1313,7 +1314,7 @@ static int v34_steady(const v90m_t *m)
  * on, up to and including the one at which anything changes. rx16 or rx8 and
  * tx16 or tx8 as the host has them, the others NULL. Returns how many were
  * taken; when a callback destroyed the modem, the ones before that sample */
-static size_t run_v34(v90m_t *m, const int16_t *rx16, const uint8_t *rx8, int16_t *tx16, uint8_t *tx8, size_t n)
+V90M_HOT static size_t run_v34(v90m_t *m, const int16_t *rx16, const uint8_t *rx8, int16_t *tx16, uint8_t *tx8, size_t n)
 {
     int orig = ENGINE_ORIG(m), alaw = m->cfg.alaw != 0, on = 1;
     callev_t *ev = orig ? &m->u.o.ev : &m->u.a.ev;
@@ -1359,7 +1360,7 @@ static size_t run_v34(v90m_t *m, const int16_t *rx16, const uint8_t *rx8, int16_
         if (!(m)->dead && (m)->swap) { swap_engine(m); i++; } \
     }
 
-int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
+V90M_HOT int v90m_process_g711(v90m_t *m, const uint8_t *rx, uint8_t *tx, size_t n)
 {
     size_t i;
     int alaw = m && m->cfg.alaw != 0;
@@ -1556,7 +1557,7 @@ int v90m_line_hint(v90m_t *m, int32_t approx_delta, uint32_t at_sample)
     return V90M_OK;
 }
 
-void v90m_get_state(const v90m_t *m, v90m_state *st)
+V90M_HOT void v90m_get_state(const v90m_t *m, v90m_state *st)
 {
     int orig;
     if (!m || !st) return;

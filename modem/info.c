@@ -7,6 +7,7 @@
  * bit-reversed arrangement, and "output starting with bit 0" then sends the
  * remainder so that a receiver running the same register over information +
  * CRC ends at zero. */
+#include "compiler.h"
 #include "info.h"
 #include "../v90/v90_seq.h"     /* v90_crc: the one copy of the register */
 
@@ -21,13 +22,13 @@ int info_check(const uint8_t *payload, int npayload)
 typedef struct { uint8_t *b; int n; } wr_t;
 typedef struct { const uint8_t *b; int n; } rd_t;
 
-static void put(wr_t *w, unsigned v, int nbits)
+V90M_HOT static void put(wr_t *w, unsigned v, int nbits)
 {
     int k;
     for (k = 0; k < nbits; k++) w->b[w->n++] = (uint8_t)((v >> k) & 1);
 }
 
-static unsigned get(rd_t *r, int nbits)
+V90M_HOT static unsigned get(rd_t *r, int nbits)
 {
     unsigned v = 0; int k;
     for (k = 0; k < nbits; k++) v |= (unsigned)(r->b[r->n++] & 1) << k;

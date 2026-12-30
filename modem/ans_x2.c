@@ -3,6 +3,7 @@
  * answers the client's retrain and runs ours (spec X1): each one begun is
  * counted here, and a call that ends in one is a retrain that failed. */
 #include <string.h>
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "../v90/v90_pcm.h"
 
@@ -27,7 +28,7 @@ void ans_start_x2(answer_t *a)
     if (x2d_init(&a->u.x2, &c) != 0) ans_fail(a, ANS_END_X2_FAILED);
 }
 
-static int16_t tick(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick(answer_t *a, int16_t rx)
 {
     x2d_t *d = &a->u.x2;
     int16_t tx;

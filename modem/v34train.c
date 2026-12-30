@@ -1,4 +1,5 @@
 /* V.34 Phase 3 training references and S detector. See v34train.h. */
+#include "compiler.h"
 #include "v34train.h"
 #include "v34sr.h"
 #include "qamrx.h"
@@ -42,7 +43,7 @@ void v34_sbar(int n, int32_t *re, int32_t *im)
 
 void v34trn_init(v34trn_t *t, int poly) { v34scr_init(&t->scr, poly); }
 
-void v34trn_next(v34trn_t *t, int32_t *re, int32_t *im)
+V90M_HOT void v34trn_next(v34trn_t *t, int32_t *re, int32_t *im)
 {
     int i1 = v34scr_put(&t->scr, 1), i2 = v34scr_put(&t->scr, 1);
     v34_rot4(2 * i2 + i1, re, im);
@@ -71,7 +72,7 @@ void sdet_init(sdet_t *d, int sym_rate, int car_num, int car_den)
     d->sr = d->si = 0; d->pw = 0; d->present = 0; d->holdoff = 0;
 }
 
-int sdet_tick(sdet_t *d, int16_t x)
+V90M_HOT int sdet_tick(sdet_t *d, int16_t x)
 {
     int32_t c = sintab[((d->ph >> 22) + SIN_N / 4) & SIN_MASK], s = sintab[(d->ph >> 22) & SIN_MASK];
     int16_t pr = (int16_t)((x * c) >> 15), pi = (int16_t)(-(x * s) >> 15);
@@ -121,7 +122,7 @@ int sdet_tick(sdet_t *d, int16_t x)
 }
 
 /* ---- re-acquisition on a later S ---- */
-uint32_t v34_angle(int32_t re, int32_t im)
+V90M_HOT uint32_t v34_angle(int32_t re, int32_t im)
 {
     /* first octant: atan(z) in turns ~ z (1/8 + 0.04345 (1 - z)), within 0.1 deg */
     int64_t ar = re < 0 ? -(int64_t)re : re, ai = im < 0 ? -(int64_t)im : im, z, t;
@@ -170,7 +171,7 @@ void sres_resume(sres_t *s)
     s->state = SRES_TIME; s->cnt = 0; s->neg = 0; s->sr = s->si = 0; s->en = 0;
 }
 
-int sres_symbol(sres_t *s, qamrx_t *r)
+V90M_HOT int sres_symbol(sres_t *s, qamrx_t *r)
 {
     int32_t zr = r->zr, zi = r->zi, dr, di;
     int64_t e, m;

@@ -7,7 +7,7 @@
 #include "compiler.h"
 #include "pcmenc.h"
 
-uint32_t v92_dsn_qvar(int alaw, int32_t a)
+V90M_HOT uint32_t v92_dsn_qvar(int alaw, int32_t a)
 {
     int32_t st;
     unsigned u;
@@ -35,7 +35,7 @@ void v92_dsn_start(v92_dsn_t *d, const v92_dsn_cfg *cfg)
     d->rng = 0x1234567u;
 }
 
-static int mc_bit(void *user)
+V90M_HOT static int mc_bit(void *user)
 {
     v92_dsn_t *d = (v92_dsn_t *)user;
     d->rng = d->rng * 1664525u + 1013904223u;
@@ -45,7 +45,7 @@ static int mc_bit(void *user)
 /* Moduli and K for a base modulus of lc (M3 = lc / 2), at the highest of
  * the rates (Ja's bits) under max_rate (0: no limit) that they carry; every
  * candidate point is in the constellation. Returns K (0 if none fits). */
-static int set_rate_of(v92_dsn_t *d, int lc, uint32_t rates, int max_rate)
+V90M_HOT static int set_rate_of(v92_dsn_t *d, int lc, uint32_t rates, int max_rate)
 {
     v92_map_t *m = &d->cpd.map;
     uint32_t p[3];                      /* M0 .. M11 */
@@ -96,7 +96,7 @@ static int least_lc(v92_dsn_t *d, int lc)
 }
 
 /* num / den * 2^q for 0 <= num, 0 < den, without losing the top bits */
-static int64_t ratio(int64_t num, int64_t den, int q)
+V90M_HOT static int64_t ratio(int64_t num, int64_t den, int q)
 {
     int sh = 0;
     if (den <= 0 || num <= 0) return 0;
@@ -115,7 +115,7 @@ static int fits32(int64_t v) { return v >= -(int64_t)2147483647 - 1 && v <= 2147
 #define DIVERGED(d) do { (d)->st = ST_FAIL; return V92_DSN_ERR_CHANNEL; } while (0)
 
 /* sum a b, Q24 * Q24 -> Q40 */
-static int64_t dot(const int32_t *a, const int32_t *b, int n)
+V90M_HOT static int64_t dot(const int32_t *a, const int32_t *b, int n)
 {
     int64_t acc = 0;
     int j;
@@ -134,7 +134,7 @@ static int64_t mac_up(const int32_t *a, const int32_t *b, int n)
     for (; n > 0; n--) acc += (int64_t)*a++ * *b++;
     return acc;
 }
-static int64_t mac_down(const int32_t *a, const int32_t *b, int n)
+V90M_HOT static int64_t mac_down(const int32_t *a, const int32_t *b, int n)
 {
     int64_t acc = 0;
     for (; n >= 4; n -= 4, a += 4, b -= 4) {
@@ -147,7 +147,7 @@ static int64_t mac_down(const int32_t *a, const int32_t *b, int n)
 
 /* What the taps of g outside the cursor and the feedback make of the x(n)
  * so far (x: linear * 2^V92_XQ; n: its number). Linear. */
-static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
+V90M_HOT static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
 {
     int64_t acc = 0;
     while (j < end) {
@@ -158,7 +158,7 @@ static int64_t isi_run(const v92_dsn_t *d, int n, int j, int end)
     }
     return acc;
 }
-static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
+V90M_HOT static int64_t isi_sample(v92_dsn_t *d, int32_t x, int n)
 {
     int D = -d->s0, ng = V92_CH_NTAP + d->lz2 - 1;
     int64_t acc;
@@ -181,7 +181,7 @@ uint32_t v92_dsn_left(const v92_dsn_t *d)
     return s > UINT32_MAX ? UINT32_MAX : (uint32_t)s;
 }
 
-int v92_dsn_step(v92_dsn_t *d)
+V90M_HOT int v92_dsn_step(v92_dsn_t *d)
 {
     const v92_dsn_cfg *c = &d->cfg;
     v92_filt_t *f = &d->cpd.filt;

@@ -1,5 +1,6 @@
 /* V.92 training signal mappings. See v92_sig.h. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92_sig.h"
 
 /* x * c / 2^30, rounded to nearest, half away from zero */
@@ -38,7 +39,7 @@ static int sgn_descramble(v92_sgn_t *s, int bit)
     return s->gpc ? v90_descramble_gpc(&s->scr, bit) : v90_descramble_gpa(&s->scr, bit);
 }
 
-int v92_sgn_tx_trn(v92_sgn_t *s)
+V90M_HOT int v92_sgn_tx_trn(v92_sgn_t *s)
 {
     s->last = (uint8_t)sgn_scramble(s, 1);
     return s->last;
@@ -56,7 +57,7 @@ int v92_sgn_rx_trn(v92_sgn_t *s, int sbit)
     return sgn_descramble(s, s->last);
 }
 
-int v92_sgn_rx_bit(v92_sgn_t *s, int sbit)
+V90M_HOT int v92_sgn_rx_bit(v92_sgn_t *s, int sbit)
 {
     int d = (sbit ^ s->last) & 1;
     s->last = (uint8_t)(sbit & 1);
@@ -65,7 +66,7 @@ int v92_sgn_rx_bit(v92_sgn_t *s, int sbit)
 
 /* ---- Ru and Su ----------------------------------------------------------- */
 
-int v92_ru_sbit(unsigned n, int bar)
+V90M_HOT int v92_ru_sbit(unsigned n, int bar)
 {
     return (n % 6 >= 3) ^ (bar != 0);
 }
@@ -112,7 +113,7 @@ int v92_ml_tx(v92_ml_t *s, const uint8_t *bits)
     return sign ? -level : level;
 }
 
-void v92_ml_rx(v92_ml_t *s, int level, uint8_t *bits)
+V90M_HOT void v92_ml_rx(v92_ml_t *s, int level, uint8_t *bits)
 {
     int b[3] = { 0, 0, 0 }, k, nb = s->nbits, sign = level < 0, mag, nmag = 1 << (nb - 1);
     mag = ((sign ? -level : level) - 1) / 2;
@@ -130,12 +131,12 @@ void v92_ml_rx(v92_ml_t *s, int level, uint8_t *bits)
     for (k = 0; k < nb; k++) bits[k] = (uint8_t)v90_descramble_gpa(&s->scr, b[k]);
 }
 
-int32_t v92_trn2u_level(int level, int pt8, int32_t lu)
+V90M_HOT int32_t v92_trn2u_level(int level, int pt8, int32_t lu)
 {
     return mul_q30(level * lu, pt8 ? Q30_INV_SQRT_21 : Q30_INV_SQRT_5);
 }
 
-int v92_trn2u_slice(int32_t r, int pt8, int32_t lu)
+V90M_HOT int v92_trn2u_slice(int32_t r, int pt8, int32_t lu)
 {
     int max = pt8 ? 7 : 3, lev = 1, t;
     int32_t a = r < 0 ? (r == INT32_MIN ? INT32_MAX : -r) : r;

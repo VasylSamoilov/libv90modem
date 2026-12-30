@@ -12,6 +12,7 @@
 #else
 #define TR(...) ((void)0)
 #endif
+#include "compiler.h"
 #include "x2d.h"
 #include "clock.h"
 #include "x2rec.h"
@@ -183,7 +184,7 @@ static void on_mp(x2d_t *d, const uint16_t *w)
 
 /* ---- upstream data mode ---- */
 
-static void put_data(void *user, int bit)
+V90M_HOT static void put_data(void *user, int bit)
 {
     x2d_t *d = (x2d_t *)user;
     /* from B1 on (as p34d), while our start segment may still be going down */
@@ -225,7 +226,7 @@ static void j_bit(x2d_t *d, int bit)
 }
 
 /* Phase 4: records (17 ones, a zero, ...) and E (20 ones) */
-static void seq_bit(x2d_t *d, int bit)
+V90M_HOT static void seq_bit(x2d_t *d, int bit)
 {
     int aligned_e = 0;
     /* A CRC-checked MP' fixes E's exact position. Only here can one

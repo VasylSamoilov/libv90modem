@@ -1,4 +1,5 @@
 /* The shared V.34 upstream receiver. See v34up.h. */
+#include "compiler.h"
 #include "v34up.h"
 #include "v34sr.h"
 
@@ -24,7 +25,7 @@ void v34up_sync_pp(v34up_t *u, const sdet_t *sd, int sym_rate)
  * held for two of its settling times; then the step falls as the symbols seen
  * grow, half for twice as many, down to that of data mode */
 #define EDGE_Q10 300            /* 1.5 g */
-static int start_shift(const qamrx_t *r)
+V90M_HOT static int start_shift(const qamrx_t *r)
 {
     int64_t p = ((r->pw * r->gain) >> 8) * r->gain >> 8;
     int64_t seen = ((r->nsym < 1 << 16 ? r->nsym : 1 << 16) * p * EDGE_Q10) >> 10;
@@ -33,7 +34,7 @@ static int start_shift(const qamrx_t *r)
     return shift;
 }
 
-int v34up_known(v34up_t *u, int n_trn, unsigned flags)
+V90M_HOT int v34up_known(v34up_t *u, int n_trn, unsigned flags)
 {
     qamrx_t *r = &u->rx;
     int32_t dr, di;
@@ -45,7 +46,7 @@ int v34up_known(v34up_t *u, int n_trn, unsigned flags)
 }
 
 /* a reading for v34up_trn_mse, each 64 symbols */
-static inline void trn_read(v34up_t *u)
+V90M_HOT static inline void trn_read(v34up_t *u)
 {
     u->trn_sum += (int64_t)u->rx.er * u->rx.er + (int64_t)u->rx.ei * u->rx.ei;
     if (u->trn_n % 64 == 63) {
@@ -80,7 +81,7 @@ int v34up_data_mean_db10(const v34up_t *u)
     return u->mse_m <= 0 ? 0 : probe_db10((int64_t)65536 << 8, u->mse_m + 128);
 }
 
-unsigned v34up_dec4(v34up_t *u, unsigned upd_flags)
+V90M_HOT unsigned v34up_dec4(v34up_t *u, unsigned upd_flags)
 {
     qamrx_t *r = &u->rx;
     v34_pt_t pt;
@@ -272,7 +273,7 @@ static inline int hit_held(v34up_t *u)
     return 1;
 }
 
-static inline int data_sym(v34up_t *u, int watch_dead, int watch_slow, int coast)
+V90M_HOT static inline int data_sym(v34up_t *u, int watch_dead, int watch_slow, int coast)
 {
     qamrx_t *r = &u->rx;
     v34_pt_t in, tent, sent;
@@ -315,7 +316,7 @@ static int line_there(const qamrx_t *r)
     return r->pw * 16 >= rms * rms;
 }
 
-int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
+V90M_HOT int v34up_watch(v34up_t *u, int watch_dead, int watch_slow)
 {
     const qamrx_t *r = &u->rx;
     /* No signal: a hole, or the far end gone. The error of deciding silence
@@ -411,7 +412,7 @@ void v34up_s_sym(v34up_t *u, int end)
     u->rx_ready = 0;
 }
 
-int v34up_ec_schedule(ec_t *ec, ecdly_t *ecd, int measure, int diff, int16_t rxs,
+V90M_HOT int v34up_ec_schedule(ec_t *ec, ecdly_t *ecd, int measure, int diff, int16_t rxs,
                       int32_t n, int32_t *from, int32_t fast, int mu_fast)
 {
     if (measure) {

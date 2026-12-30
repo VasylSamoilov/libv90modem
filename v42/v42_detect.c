@@ -1,5 +1,6 @@
 /* V.42 detection phase patterns and start-stop framing (V.42 7.2.1). */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v42_detect.h"
 
 /* ------------------------------------------------ start-stop characters */
@@ -10,7 +11,7 @@ void v42async_rx_init(v42async_rx_t *r)
     memset(r, 0, sizeof *r);
 }
 
-static int rx_bit(v42async_rx_t *r, int bit, int allow_deleted_stop)
+V90M_HOT static int rx_bit(v42async_rx_t *r, int bit, int allow_deleted_stop)
 {
     bit &= 1;
     switch (r->state) {
@@ -61,7 +62,7 @@ static int rx_bit(v42async_rx_t *r, int bit, int allow_deleted_stop)
     return V42ASYNC_NONE;
 }
 
-int v42async_rx_bit(v42async_rx_t *r, int bit)
+V90M_HOT int v42async_rx_bit(v42async_rx_t *r, int bit)
 {
     return rx_bit(r, bit, 0);
 }
@@ -115,12 +116,12 @@ void v42det_tx_init(v42det_tx_t *t, int pattern, int gap)
     }
 }
 
-int v42det_tx_boundary(const v42det_tx_t *t)
+V90M_HOT int v42det_tx_boundary(const v42det_tx_t *t)
 {
     return t->which == 0 && t->pos == 0;
 }
 
-int v42det_tx_bit(v42det_tx_t *t)
+V90M_HOT int v42det_tx_bit(v42det_tx_t *t)
 {
     int bit, p = t->pos;
 
@@ -156,7 +157,7 @@ int v42det_odp_pending(const v42det_rx_t *d)
            d->rx.gap <= 22 && d->rx.ones <= 22 && odp_pair(d->hist);
 }
 
-int v42det_rx_bit(v42det_rx_t *d, int bit)
+V90M_HOT int v42det_rx_bit(v42det_rx_t *d, int bit)
 {
     int c = v42async_rx_bit(&d->rx, bit);
     const uint8_t *h = d->hist;

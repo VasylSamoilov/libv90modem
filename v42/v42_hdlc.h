@@ -8,6 +8,7 @@
 #define V90D_V42_HDLC_H
 #include <stddef.h>
 #include <stdint.h>
+#include "../modem/compiler.h"
 
 /* Largest information field any frame may carry (compile-time ceiling for
  * the negotiable N401, V.42 9.2.3; the default N401 is 128). */
@@ -49,7 +50,7 @@ typedef struct {
 void v42hdlc_tx_init(v42hdlc_tx_t *t);
 /* True when no frame is loaded and the next bit would start a new flag; this
  * is the moment to load the next frame so it follows the flag directly. */
-static inline int v42hdlc_tx_need_frame(const v42hdlc_tx_t *t)
+V90M_HOT static inline int v42hdlc_tx_need_frame(const v42hdlc_tx_t *t)
 {
     return t->len == 0 && !t->in_frame && t->nbits == 0;
 }
@@ -68,7 +69,7 @@ void v42hdlc_tx_abort(v42hdlc_tx_t *t);
  * octet, a flag, a zero inserted, an abort) is v42hdlc_tx_bit_full's, which
  * is the whole of it. */
 int  v42hdlc_tx_bit_full(v42hdlc_tx_t *t);
-static inline int v42hdlc_tx_bit(v42hdlc_tx_t *t)
+V90M_HOT static inline int v42hdlc_tx_bit(v42hdlc_tx_t *t)
 {
     int bit;
     if (t->abort_req || t->nbits == 0 || t->ones == 5) return v42hdlc_tx_bit_full(t);
@@ -166,7 +167,7 @@ static inline void v42hdlc_rx_collect(v42hdlc_rx_t *r, int bit)
     }
 }
 
-static inline int v42hdlc_rx_bit(v42hdlc_rx_t *r, int bit)
+V90M_HOT static inline int v42hdlc_rx_bit(v42hdlc_rx_t *r, int bit)
 {
     int ones = r->ones;
     if (ones >= 5) return v42hdlc_rx_bit_full(r, bit);

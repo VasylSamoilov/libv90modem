@@ -7,6 +7,7 @@
  * and MP' are V.34's type 0 (modem/v34mp), J is V.34's (v34_j16), the
  * scrambler V.34's GPA (v90/v90_scr). */
 #include <string.h>
+#include "compiler.h"
 #include "k56tx.h"
 #include "clock.h"
 #include "k56tab.h"
@@ -46,7 +47,7 @@ static int32_t sil2_len(const k56tx_t *t, int32_t n)
     return r ? l + GRID - r : l;
 }
 
-static void enter(k56tx_t *t, int seg)
+V90M_HOT static void enter(k56tx_t *t, int seg)
 {
     t->seg = (uint8_t)seg;
     t->n = 0;
@@ -207,7 +208,7 @@ void k56tx_data(k56tx_t *t, int rate, int pad, uint8_t rbs,
 }
 
 /* one training bit through the scrambler, into the history */
-static int scr(k56tx_t *t, int bit)
+V90M_HOT static int scr(k56tx_t *t, int bit)
 {
     int b = v90_scramble_gpa(&t->scr, bit);
     t->hist = t->hist << 1 | (uint32_t)b;
