@@ -224,14 +224,15 @@ compiler and its flags; the counts are in
 `make check-hot` (`tools/hot-check.sh`) asks another question: is every
 function that takes time marked `V90M_HOT` (`modem/compiler.h`), for a host
 that puts those functions in a small fast memory? It replays simulated
-V.34, V.90 and V.92 calls into the answerer, each with a retrain and a
-renegotiation, and V.42 with its data flowing, and looks at each function's
+V.34, V.90, V.92 and x2 calls into the answerer and a V.34 call of our own
+into the caller, each with a retrain and a renegotiation, and V.42 with its
+data flowing, and looks at each function's
 worst block of 10 ms, since each block has to be done before the next. It
 fails when a function without the mark takes more than 2000 instructions of
 some block (`HOT_ONE`), or all of them together more than 15000
 (`HOT_ALL`). It builds with `-Os` (`HOT_CFLAGS`), as v90d does for its box.
-The calling side and the other modulations are not covered: nothing says
-whether their functions need the mark.
+Calling in anything but V.34 and the other modulations are not covered:
+nothing says whether their functions need the mark.
 
 `costs.txt` holds only for the compiler it was recorded with. `since REF`
 (a tag or commit; default the last `v*` tag) needs no stored counts: it

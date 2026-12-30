@@ -15,6 +15,12 @@
  *   v34   caller V.34, V.32bis, V.22bis, V.21 (no PCM): test/line34.h's
  *         "real" line (mu-law codec at the answerer, -100 ppm, 1 Hz shifts)
  *   v21   caller V.21 only, the same line
+ *   x2    an x2 client (sim/x2call.h) on a digital line, the answerer with
+ *         x2 (bench_hot -x; not for v90m-replay)
+ *   v34o  the other side: the library's caller through the public API, with
+ *         the modulations of v34, is the modem recorded, on v34's line with
+ *         the two ends changed over, and the library answers (bench_hot -o;
+ *         not for v90m-replay)
  *
  * ec after v34 or v21: V.42 on both sides from their connection on, the
  * caller's as the originator and the answerer's as v90m-replay runs it (so
@@ -36,6 +42,7 @@
 #include "v90modem_priv.h"
 #include "../test/v90link.h"
 #include "../test/line34.h"
+#include "../sim/x2call.h"
 
 static const double LOOP_MILD[3] = { 0.1, 0.8, 0.1 };
 
@@ -82,11 +89,11 @@ static void aec_step(void)
 }
 
 /* the answerer as v90m-replay sets it up (tools/v90m_replay.c, configure) */
-static v90m_t *make_answerer(int v92)
+static v90m_t *make_answerer(int v92, int x2)
 {
     v90m_cfg c; int err;
     v90m_cfg_default(&c);
-    c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | (v92 ? V90M_MOD_V92 : 0);
+    c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | (v92 ? V90M_MOD_V92 : 0) | (x2 ? V90M_MOD_X2 : 0);
     c.tx_level = 3963;                  /* -12 dBm0: level_rms(-12) there */
     c.max_down_bps = 56000;
     c.max_up_bps = v92 ? 48000 : 33600;
@@ -97,6 +104,30 @@ static v90m_t *make_answerer(int v92)
     c.getbit = ones; c.putbit = drop;
     return v90m_create(&c, &err);
 }
+
+/* v34o: the caller recorded, and the answerer it calls */
+static v90m_t *make_caller(void)
+{
+    v90m_cfg c; int err;
+    v90m_cfg_default(&c);
+    c.role = V90M_ROLE_ORIGINATE;
+    c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34;
+    c.tx_level = 3963;
+    c.echo_delay = -1;
+    c.getbit = ones; c.putbit = drop;
+    return v90m_create(&c, &err);
+}
+static v90m_t *far_end;
+static int far_get(void *u) { (void)u; return 1; }
+static void far_put(void *u, int b) { (void)u; (void)b; }
+static int16_t ftick(void *u, int16_t rx)
+{
+    int16_t y;
+    (void)u;
+    v90m_process_linear(far_end, &rx, &y, 1);
+    return y;
+}
+static x2call_t XC;
 
 /* the network side of test/v90link.h: one codeword heard, one sent */
 static uint8_t dig(void *u, uint8_t in)
@@ -142,22 +173,23 @@ int main(int argc, char **argv)
 {
     const char *kind;
     long data_at = -1, end = 8000L * 40;
-    int pcm;
-    if (argc < 3) { fprintf(stderr, "usage: rec_orig v92|v90|v34|v21 OUT [ec] [rt]\n"); return 2; }
+    int pcm, x2, v34o;
+    if (argc < 3) { fprintf(stderr, "usage: rec_orig v92|v90|v34|v21|x2|v34o OUT [ec] [rt]\n"); return 2; }
     kind = argv[1];
     if (!strcmp(argv[argc - 1], "rt")) { rt = 1; argc--; end = 8000L * 60; }
     pcm = !strcmp(kind, "v92") || !strcmp(kind, "v90");
-    if (!pcm && strcmp(kind, "v34") && strcmp(kind, "v21")) { fprintf(stderr, "rec_orig: unknown kind %s\n", kind); return 2; }
+    x2 = !strcmp(kind, "x2"); v34o = !strcmp(kind, "v34o");
+    if (!pcm && !x2 && !v34o && strcmp(kind, "v34") && strcmp(kind, "v21")) { fprintf(stderr, "rec_orig: unknown kind %s\n", kind); return 2; }
     if (argc > 3) {
         v90m_ec_cfg c; int err;
-        if (pcm || strcmp(argv[3], "ec")) { fprintf(stderr, "rec_orig: \"ec\" after v34 or v21 only\n"); return 2; }
+        if (pcm || x2 || v34o || strcmp(argv[3], "ec")) { fprintf(stderr, "rec_orig: \"ec\" after v34 or v21 only\n"); return 2; }
         v90m_ec_cfg_default(&c, 0); aec = v90m_ec_create(&c, &err);
         v90m_ec_cfg_default(&c, 1); cec = v90m_ec_create(&c, &err);
         if (!aec || !cec) { fprintf(stderr, "rec_orig: no V.42 endpoint\n"); return 1; }
     }
     out = fopen(argv[2], "wb");
     if (!out) { perror(argv[2]); return 1; }
-    ans = make_answerer(!strcmp(kind, "v92"));
+    ans = v34o ? make_caller() : make_answerer(!strcmp(kind, "v92"), x2);
     if (!ans) { fprintf(stderr, "rec_orig: no answerer\n"); return 1; }
     /* a second before the call is answered, as v90d's recordings have: the
      * replay takes for the answer tone the first sound after 200 ms of
@@ -193,6 +225,46 @@ int main(int argc, char **argv)
                l->org.modulation == ORIG_MOD_V92 ? "V.92" : l->org.modulation == ORIG_MOD_V90 ? "V.90" : "other",
                ran90 ? (int)l->org.e.v90.state : 0, ran90 ? l->org.e.v90.error : 0,
                data_at / 8000.0, l->org.rx_bitrate, l->org.bitrate);
+    } else if (x2) {
+        /* test/api/test_x2.c's line: 37 samples down, 41 up, half the level */
+        static uint8_t down[64]; static int16_t up[64];
+        x2call_cfg xc; long n; uint8_t rx = 0xFF; v90m_state st;
+        memset(&xc, 0, sizeof xc);
+        xc.max_index = 8; xc.up_mask = 0x1FFE;      /* what a USR Courier asks for */
+        xc.level = 3000; xc.getbit = far_get; xc.putbit = far_put;
+        x2call_init(&XC, &xc);
+        memset(down, 0x7F, sizeof down);
+        for (n = 0; nrec < end && rt != 4; n++) {
+            down[n & 63] = dig(NULL, rx);
+            up[n & 63] = x2call_tick(&XC, down[(n - 37) & 63]);
+            rx = v90m_g711_encode(0, (int16_t)(up[(n - 41) & 63] / 2));
+            v90m_get_state(ans, &st);
+            if (data_at < 0 && st.connected && st.moving) { data_at = nrec - 8000; if (!rt) end = nrec + 16000; }
+        }
+        v90m_get_state(ans, &st);
+        printf("rec_orig x2: %ld samples, modulation %d, data mode at %.3f s, %d / %d bit/s down / up\n", nrec,
+               (int)st.modulation, data_at / 8000.0, st.tx_bps, st.rx_bps);
+    } else if (v34o) {
+        line34_cfg lc; v90m_cfg c; v90m_state st; int err;
+        memset(&lc, 0, sizeof lc);
+        lc.law = 1; lc.d_ca = 160; lc.d_ac = 160; lc.gain = 0.5; lc.echo_a = 0.3; lc.echo_c = 0.3;
+        lc.noise = 15.0; lc.ppm = -100; lc.foff_ca = 1.0; lc.foff_ac = -1.0; lc.loop = LOOP_MILD; lc.nloop = 3;
+        line34_init(&L34, &lc);
+        v90m_cfg_default(&c);
+        c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34;
+        c.tx_level = 3000; c.echo_delay = -1;
+        c.getbit = far_get; c.putbit = far_put;
+        far_end = v90m_create(&c, &err);
+        if (!far_end) { fprintf(stderr, "rec_orig: no answerer\n"); return 1; }
+        while (nrec < end && rt != 4) {
+            (void)line34_step(&L34, atick, NULL, ftick, NULL);
+            v90m_get_state(ans, &st);
+            if (data_at < 0 && st.connected && st.moving) { data_at = nrec - 8000; if (!rt) end = nrec + 16000; }
+        }
+        v90m_get_state(ans, &st);
+        v90m_destroy(far_end);
+        printf("rec_orig v34o: %ld samples, modulation %d, data mode at %.3f s, %d / %d bit/s sent / received\n", nrec,
+               (int)st.modulation, data_at / 8000.0, st.tx_bps, st.rx_bps);
     } else {
         line34_cfg lc; orig_cfg oc;
         memset(&lc, 0, sizeof lc);

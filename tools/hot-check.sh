@@ -23,8 +23,9 @@
 # marked code's size; and the marked functions that no replay ran or that
 # never took HOT_FEW, which may not need the mark.
 #
-# NOT COVERED: the calling side, and every modulation but V.34, V.90 and V.92
-# with the V.8 and V.42 of such a call. Their functions are not judged.
+# NOT COVERED: the calling side of every modulation but V.34, and answering
+# every modulation but V.34, V.90, V.92 and x2 with the V.8 and V.42 of such a
+# call. Their functions are not judged.
 #
 #   A5=<armv5 arm-linux-gcc>   default ../toolchains/armv5-eabi--uclibc--*
 #   HOT_CFLAGS=...             the library's flags (default: v90d's for the box)
@@ -63,7 +64,7 @@ B=$W/bench_hot
 end=$(awk '{ print "0x" $1 " 0x" $2 }' "$W/range"); lo= hi=
 [ -z "$end" ] || { lo=$(printf %08x "${end% *}"); hi=$(printf %08x $((${end% *} + ${end#* }))); }
 awk -v lo="$lo" -v hi="$hi" 'FNR == NR { lib[$1] = 1; next }
-     $1 != last { k = (lo != "" && $1 "" >= lo && $1 "" < hi) ? "H" : ($2 in lib) ? "U" : "O"; print $1, k, $2; last = $1 }' "$W/lib" "$W/all" > "$W/syms"
+     $1 "" != last "" { k = (lo != "" && $1 "" >= lo && $1 "" < hi) ? "H" : ($2 in lib) ? "U" : "O"; print $1, k, $2; last = $1 }' "$W/lib" "$W/all" > "$W/syms"
 mark=$(awk '$2 == "bench_hot_mark" { print $1 }' "$W/all")
 [ -n "$mark" ] || { echo "hot-check: no bench_hot_mark in $B"; exit 1; }
 
@@ -73,7 +74,7 @@ replay() {
     { "$QEMU" -d in_asm,exec,nochain -D /dev/fd/3 "$B" "$@" 3>&1 > "$W/$n.out" 2> "$W/$n.err"; echo $? > "$W/$n.rc"; } \
     | "$W/host/qprof" "$mark" -peak -syms "$W/syms" -per "$W/$n.per" > "$W/$n.peak" || echo 1 > "$W/$n.rc"
 }
-CALLS="v34 v34-ec v90 v92"
+CALLS="v34 v34-ec v34o v90 v92 x2"
 for c in $CALLS; do
     case $c in v34-ec) set -- v34 "$W/$c.rec" ec rt ;; *) set -- $c "$W/$c.rec" rt ;; esac
     "$W/host/rec_orig" "$@" > "$W/$c.rec.log" || { cat "$W/$c.rec.log"; echo "hot-check: no recording of $c"; exit 1; } &
@@ -85,6 +86,8 @@ replay v34 "$W/v34.rec" &
 replay v34-ec -e -g "$W/v34-ec.rec" &
 replay v90 "$W/v90.rec" &
 replay v92 -9 "$W/v92.rec" &
+replay v34o -o "$W/v34o.rec" &
+replay x2 -x "$W/x2.rec" &
 ( for c in 0 1 2; do replay v42-$c -4 $c; done ) &
 wait
 ALL="$CALLS v42-0 v42-1 v42-2"
@@ -128,6 +131,6 @@ awk -v one="$HOT_ONE" '$2 == "U" && $1 > one { printf "  %s takes %d instruction
 m=$(for c in $ALL; do sed -n "s/^kind U \([0-9]*\) \([0-9]*\)/\1 $c, block \2/p" "$W/$c.peak"; done | sort -rn | head -1)
 echo "  all together: at most ${m:-0}"
 [ "${m%% *}" -le "$HOT_ALL" ] 2>/dev/null || [ -z "$m" ] || { echo "  that is over $HOT_ALL"; bad=1; }
-echo "== not covered: the calling side; V.21, V.22, V.23, V.32, V.FC, Bell, HST, x2, K56flex; MNP"
+echo "== not covered: calling but for V.34; V.21, V.22, V.23, V.32, V.FC, Bell, HST, K56flex; MNP"
 [ $bad = 0 ] && echo "hot-check: passed" || echo "hot-check: FAILED"
 exit $bad

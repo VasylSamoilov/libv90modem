@@ -180,7 +180,7 @@ static const uint8_t sub_res[8] = {     /* v34_subset_rep[s]: (ra mod 8) / 2 | (
     1 | 0 << 2, 0 | 1 << 2, 3 | 0 << 2, 0 | 3 << 2,
     3 | 2 << 2, 2 | 3 << 2, 1 | 2 << 2, 2 | 1 << 2 };
 
-void v34_slice_subsets(const v34_params_t *p, int re, int im, uint32_t m[8],
+V90M_HOT void v34_slice_subsets(const v34_params_t *p, int re, int im, uint32_t m[8],
                        int16_t pt[8][2])
 {
     int lim = (p->ymax + 4) * V34_ONE, av[4], bv[4], k, x, y;
@@ -587,7 +587,7 @@ typedef char v34_pred_row_check[sizeof(((v34_rx_t *)0)->pred[0]) == 32 ? 1 : -1]
  * sum and its state in 32 bits): else 0 with nothing written, and v34_acs
  * does the step (a start, with states not yet reached; a subset without a
  * point). Otherwise 1, v34_acs's results, its return value in *bestp. */
-static V90M_NOINLINE int acs64(const uint32_t *pm, const uint32_t *bm, const uint8_t *pp,
+V90M_HOT static V90M_NOINLINE int acs64(const uint32_t *pm, const uint32_t *bm, const uint8_t *pp,
                                uint32_t *npm, uint8_t *prev, uint8_t *lab, unsigned *bsp, uint32_t *bestp)
 {
     uint32_t pk[64], qb[32][4], any = 0, best = UINT32_MAX;
