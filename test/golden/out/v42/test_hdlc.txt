@@ -2,4 +2,5 @@
   a Courier's LNA after the LT it cut, tail_id 0x00: dropped (bad FCS)
   a Courier's LNA after the LT it cut, tail_id 0x07: taken
   random bad frames, 07 four octets from the end: 0 of 20000 taken
-test_hdlc: 4398 checks, 0 failures
+groups: 10711 frames, 3203 discarded, 1494 aborted
+test_hdlc: 13297771 checks, 0 failures

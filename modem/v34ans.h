@@ -28,6 +28,8 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    const v34_groups_t *groups;     /* the same bits by groups, used in their place, with user;
+                                       NULL: bit by bit */
     int x2;                 /* offer x2 in Phase 2 (p2ans_cfg.x2): V.8 made our JM x2's */
     uint8_t k56;            /* K56flex was agreed in V.8bis (answer_t.k56, ANS_K56_AGREED): Phase 2
                                (p2ans_cfg.k56) may flag INFO1a, first and in a retrain */
@@ -88,6 +90,10 @@ void    v34ans_init(v34ans_t *a, const v34ans_cfg *cfg);
 int16_t v34ans_tick(v34ans_t *a, int16_t rx);
 /* (0.9.0, #68) with the receiver's slip watch in sl, or NULL (v34dx_tick_slip) */
 int16_t v34ans_tick_slip(v34ans_t *a, int16_t rx, v34slip_t *sl);
+/* what v34ans_tick does once dx has had its sample: the state that follows
+ * from dx's. For a caller that ran dx itself in data mode; nothing to do
+ * while dx stays in DX_DATA at the same rates */
+void    v34ans_dx_done(v34ans_t *a);
 /* data signalling rates in bit/s, 0 before data mode: tx = answer -> call */
 int     v34ans_tx_rate(const v34ans_t *a);
 int     v34ans_rx_rate(const v34ans_t *a);

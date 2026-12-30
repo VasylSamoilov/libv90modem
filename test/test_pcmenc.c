@@ -30,5 +30,23 @@ int main(void)
         CHECK_EQ_I(v90_octet_linear(alaw, pcm_encode(alaw, 32767)), alaw ? 32256 : 32124);
         CHECK_EQ_I(v90_octet_linear(alaw, pcm_encode(alaw, -32768)), alaw ? -32256 : -32124);
     }
+    /* pcm_encode_as is pcm_encode whichever codeword it is given: every
+     * sample with the codewords about its own, and every codeword with its
+     * own level and those next to it */
+    for (alaw = 0; alaw <= 1; alaw++) {
+        long bad = 0;
+        for (v = -32768; v <= 32767; v++) {
+            uint8_t e = pcm_encode(alaw, (int16_t)v);
+            for (o = 0; o < 8; o++) if (pcm_encode_as(alaw, (int16_t)v, (uint8_t)(e ^ (1 << o))) != e) bad++;
+            if (pcm_encode_as(alaw, (int16_t)v, e) != e) bad++;
+            if (pcm_encode_as(alaw, (int16_t)v, 0x7F) != e || pcm_encode_as(alaw, (int16_t)v, 0) != e) bad++;
+        }
+        for (o = 0; o < 256; o++)
+            for (v = -1; v <= 1; v++) {
+                int16_t s = (int16_t)(v90_octet_linear(alaw, (uint8_t)o) + v);
+                if (pcm_encode_as(alaw, s, (uint8_t)o) != pcm_encode(alaw, s)) bad++;
+            }
+        CHECK_EQ_I(bad, 0);
+    }
     T_REPORT("pcmenc");
 }

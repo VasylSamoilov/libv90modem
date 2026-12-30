@@ -33,8 +33,9 @@ NULL: every function checks the object it is given (and the struct that
 `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`, `v90m_get_data_end`,
 `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
 NULL a function returning `int` returns `V90M_EINVAL`, one returning
-`size_t` or `unsigned long` 0, a `void` one does nothing. Except the four
-called for every bit, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
+`size_t` or `unsigned long` 0, a `void` one does nothing. Except those
+called for the line's bits, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
+`v90m_ec_tx_bits`, `v90m_ec_rx_bits`,
 `v90m_async_getbit` and `v90m_async_putbit`: their object must not be
 NULL. The three that read as yes or no give for NULL the answer that ends
 a wait on them: `v90m_ec_tx_idle` 1 (nothing is owed), `v90m_ec_tx_busy`
@@ -74,6 +75,8 @@ Negative returns.
 | `v90m_t *v90m_init(void *mem, size_t len, const v90m_cfg *cfg, int *err)` | the modem in memory of the caller's, at least `v90m_mem_size()` octets, aligned for any type; nothing is allocated, and `v90m_destroy()` frees no memory but still ends the call and releases any linked HST endpoint. Errors as `v90m_create`, and `V90M_EINVAL` for mem NULL or misaligned, `V90M_ENOMEM` for len too small |
 | `int v90m_set_legacy(v90m_t *m, v90m_conn mode)` | Before the first sample select `V90M_CONN_V22` with only `V90M_MOD_V22`, or `V90M_CONN_V32` with only `V90M_MOD_V32BIS`. `V90M_CONN_BELL212A` needs both V.22 and Bell 212A enabled: the answerer sends the Bell tone at once, the caller takes Bell 212A or V.22 at 1200 bit/s, whichever tone it hears, and sends no V.8 menu. `V90M_CONN_BELL103` needs only Bell 103 enabled: the answerer sends its 2225 Hz mark at once. Returns `V90M_OK` on success, `V90M_EINVAL` for NULL or an incompatible offer, or `V90M_ESTATE` after startup. Reset clears the selection. |
 | `int v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode)` | Answering, before the first sample: what V.34 does when the caller's MP asks us to precode. `V90M_V34_PRECODING_ON` (the default, and what V.34 asks): with the caller's coefficients, at every rate. `V90M_V34_PRECODING_OFF`: the coefficients are ignored, which V.34 does not allow; for a caller that fails with precoding. `V90M_V34_PRECODING_28800`: as ON, but at 3429 baud such a caller is sent 28800 bit/s at most for the whole call (rule `precode_cap`), for the Trust Communicator 28K8 of #133. `V90M_OK`; `V90M_EINVAL` for NULL, a calling modem or another value; `V90M_ESTATE` after start-up. Reset restores ON |
+| `int v90m_set_bit_groups(v90m_t *m, v90m_getbits_fn getbits, v90m_putbits_fn putbits)` | (`V90M_HAS_BIT_GROUPS`) V.34 data by groups of 1 to 32 bits, which costs less than a call for every bit: `uint32_t getbits(void *user, int n)` in the place of `getbit`, `void putbits(void *user, uint32_t bits, int n)` in the place of `putbit`, the first bit in time in bit 0, with `cfg.user`. Every other modulation goes on with `cfg.getbit` and `cfg.putbit`. The lengths of the groups carry no meaning. Either may be NULL: bit by bit. At any time, also from a callback. `V90M_OK`, or `V90M_EINVAL` for NULL. Reset takes both away |
+
 | `int v90m_set_v34_symbol_rates(v90m_t *m, unsigned on)` | Either role, before the first sample: V.34's optional symbol rates 2743 and 2800 (V.34 Table 1; 4800 to 26400 bit/s, Table 8), both off as created. `on`: `V90M_V34_SR_2743` (1), `V90M_V34_SR_2800` (2), either or both; 0 turns both off. Our INFO0 then says those rates (Table 14 bits 12 and 13), and Phase 2 takes one where the far modem has it too and the probing projects more for it than for 2400, 3000, 3200 and 3429: a line that ends between some 2900 and 3200 Hz. V.90's, V.92's, x2's and K56flex's V.34 upstream is never at them. `V90M_OK`; `V90M_EINVAL` for NULL, other bits, or without `V90M_MOD_V34`; `V90M_ESTATE` after start-up. Reset turns both off. Answering at 2800 was tried in one call with a real modem, 2743 and calling in simulation only ([limits.md](limits.md)). `V90M_HAS_V34_SYMBOL_RATES` says the header has it |
 | `int v90m_reset(v90m_t *m, const v90m_cfg *cfg)` | back to the start of a new call (the line went off-hook), same memory, the role and everything else from cfg. `V90M_OK`; or `V90M_EINVAL` (m or cfg NULL, a value out of range), `V90M_ENOTSUP`, or `V90M_ESTATE` (from a callback of m's), the modem left as it was |
 | `void v90m_destroy(v90m_t *m)` | NULL is fine; from a callback it takes effect at the end of the sample under way (above) |
@@ -314,6 +317,7 @@ specification was to hand to tell its caller from V.22's: docs/limits.md).
 | `V90M_END_X2_FAILED` | answering (appended): the client took up x2 (its marker came) and the x2 start-up, or a rate change of the client's, did not complete |
 | `V90M_END_K56_FAILED` | answering (appended): K56flex was agreed and went past the point of no return (our INFO1a flagged), and the start-up, a rate renegotiation or a retrain of the client's did not complete, or the client retrained a third time in a row |
 | `V90M_END_HST_FAILED` | (appended) calling (0.9.0): our switch to HST after our DM not in data within 5 s (`ORIG_ERR_HST_LINK`); answering: an HST call had no MNP link within its limit, 15 s after HST began (a host that did not clear down when the endpoint gave up, `V90M_EC_R_NO_EC`) |
+| `V90M_END_FAX` | (appended) answering, after `v90m_set_fax_answer`: V.8 is done and the caller sends a fax ([below](#a-caller-that-sends-a-fax)). The line stays up, for T.30 |
 
 On an HST call in data mode no call stays up without the far modem's
 signal for more than 12 s (`V90M_END_LOST`); the far modem's MNP LD ends
@@ -2528,6 +2532,8 @@ is `V90M_EINVAL` from create, init and reset. `v90m_ec_cfg` grew in 0.7.0
 | `int v90m_ec_set_mnp5(v90m_ec_t *e, int enable)` | (`V90M_HAS_MNP5`) an ordinary MNP link, answering or after `v90m_ec_set_mnp_call`, may take class 5: after each create, init or reset and before the first bits ([mnp5.md](mnp5.md)). `V90M_OK`; `V90M_EINVAL` for e NULL, `enable` not 0..1, `mnp.enable` 0, or 1 with `V90M_COMP_NEVER`; `V90M_ESTATE` once the negotiation has begun |
 | `int v90m_ec_tx_bit(v90m_ec_t *e)` | from the modem's getbit |
 | `void v90m_ec_rx_bit(v90m_ec_t *e, int bit)` | from the modem's putbit |
+| `uint32_t v90m_ec_tx_bits(v90m_ec_t *e, int n)` | (`V90M_HAS_BIT_GROUPS`) from the getbits of `v90m_set_bit_groups`: the same as n calls of `v90m_ec_tx_bit`, 1 to 32, the first bit in bit 0 and zeros above the n. Any other n: 0, and nothing happens. Calls for one bit and for groups may be mixed |
+| `void v90m_ec_rx_bits(v90m_ec_t *e, uint32_t bits, int n)` | (`V90M_HAS_BIT_GROUPS`) from its putbits: the same as n calls of `v90m_ec_rx_bit` |
 | `void v90m_ec_tick(v90m_ec_t *e, unsigned ms)` | timers |
 | `int v90m_ec_tick_modem(v90m_ec_t *e, v90m_t *m, unsigned ms)` | the same, with the endpoint's modem at hand, in the place of `v90m_ec_tick` (a linked endpoint's does it by itself): V.FC's gain trial, and (0.9.7) a retrain when the far end leaves 3 LAPM polls in a row unanswered (docs/error-control.md, "A far end that stops answering"). `V90M_EINVAL` for a NULL or the other role's modem, `V90M_ESTATE` from a callback of `m`'s or for another modem than the linked one |
 | `void v90m_ec_line_stopped(v90m_ec_t *e)` | on `V90M_EV_DATA_STOPPED`: the falling edge of `v90m_state.moving` (1 to 0), within the sample it happens (from the event callback, or a `v90m_get_state` after each sample). Notes the frame in flight and begins no new frame until the line is back; every timer but a release's is held meanwhile (T400, the establishment's, a connected link's), so an endpoint whose modem ends while stopped (`V90M_EV_ENDED`) stays in its state: call `v90m_ec_abort` then. Optional, but without it a retrain counts against those timers |
@@ -2661,6 +2667,31 @@ the rates which end sends PCM. `max_down_bps` stays what this end sends and
 `max_up_bps` what it receives. V.42's originator and answerer stay with the
 call's direction. Only a modem on a digital connection should offer to be the
 digital modem.
+
+### A caller that sends a fax
+
+Fax machines with V.34 answer the answer tone with V.8, as modems do, and
+their CM has the call function "transmit facsimile". By default such a caller
+is told that nothing is common, and the call ends in `V90M_END_NO_COMMON`.
+With `V90M_HAS_FAX_ANSWER`, `v90m_set_fax_answer(m, modulations)` after
+creation or each reset, before processing samples, has it answered as T.30's
+Appendix VII asks of a fax machine without V.34: the JM has the fax call
+function and those of `V90M_FAX_V27TER`, `V90M_FAX_V29` and `V90M_FAX_V17`
+that the caller has too, and goes on until its CJ. The call then ends in
+`V90M_END_FAX`. The line stays up, and the program goes on with T.30:
+
+```c
+if (st.end == V90M_END_FAX) {
+    cfg.reserved[V90MFAX_CFG_AFTER_V8] = 600 - v90m_fax_since(m);   /* 75 ms */
+    f = v90mfax_create(&cfg, &err);     /* from the next sample on */
+}
+```
+
+`v90m_fax_since` counts the samples that the modem has sent since the last one
+of the JM. If the fax's first sample goes out later than the modem's next one
+would have, subtract that delay too. The value must stay above 0. A fax
+machine without V.8 is not found this way: it sends CNG, 1100 Hz, which the
+program has to listen for itself.
 
 ### Optional MNP5
 

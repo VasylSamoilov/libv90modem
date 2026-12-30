@@ -770,8 +770,15 @@ int main(int argc, char **argv)
         run(&s, &o); report(&s, &o); check_good(&s, &o);
         CHECK_EQ_I(d.b1_bad_tail, 0);
 
-        base(&s, "27b B1u errors just outside the startup window", 1, 0, 3, 0);
-        s.b1u_zero_frame = 4;
+        /* after the first frames, wrong bits are passed over with nine right
+         * frames after them: up to frame 39 of the 48 */
+        base(&s, "27b B1u errors with nine right frames after them", 1, 0, 3, 0);
+        s.b1u_zero_frame = 39;
+        run(&s, &o); report(&s, &o); check_good(&s, &o);
+        CHECK_EQ_I(d.b1_bad_tail, 12); CHECK_EQ_I(d.b1_first, 38); CHECK_EQ_I(d.b1_last, 38);
+
+        base(&s, "27k B1u errors with eight right frames after them", 1, 0, 3, 0);
+        s.b1u_zero_frame = 40;
         run(&s, &o); report(&s, &o);
         CHECK_EQ_I(o.error, V92D_ERR_B1);
         CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 12);
@@ -783,8 +790,15 @@ int main(int argc, char **argv)
         CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 0);
         CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
 
-        base(&s, "27d B1u errors after that during rate renegotiation", 1, 0, 3, 0);
-        s.b1u_zero_frame = 4; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
+        base(&s, "27d nine right frames after them, renegotiation", 1, 0, 3, 0);
+        s.b1u_zero_frame = 39; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
+        run(&s, &o); report(&s, &o);
+        CHECK_EQ_I(o.state, V92D_DATA); CHECK_EQ_I(o.error, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(o.retrain_at, -1);
+        CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 12);
+        CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
+
+        base(&s, "27l eight right frames after them, renegotiation", 1, 0, 3, 0);
+        s.b1u_zero_frame = 40; s.b1u_zero_reneg = 1; s.a_reneg_ms = 5000;
         run(&s, &o); report(&s, &o);
         CHECK(o.d_data_at >= 0); CHECK_EQ_I(o.error, V92D_ERR_B1);
         CHECK_EQ_I(d.b1_bad, 12); CHECK_EQ_I(d.b1_bad_tail, 12);

@@ -162,7 +162,10 @@ not yet against a real modem.
   caller), `V90M_END_RETRAIN_FAILED` (V.90, V.92, V.34, x2: a retrain
   failed, or one more was due past the limit, below),
   `V90M_END_X2_FAILED` (x2, below), `V90M_END_K56_FAILED` (K56flex,
-  below). The code is the same as the calling role's for the same event.
+  below), `V90M_END_FAX` (the caller sends a fax, V.8 is done and the line
+  stays up: only after `v90m_set_fax_answer`, see
+  [api.md](api.md#a-caller-that-sends-a-fax)). The code is the same as the
+  calling role's for the same event.
   `V90M_END_NO_ANSWER_TONE` and `V90M_END_NO_JM` are the calling role's
   only. A caller whose V.8 sends CM but never CJ after our JM is served
   anyway: JM stops after 5 s (V.8 8.2.3 leaves its length open) and the

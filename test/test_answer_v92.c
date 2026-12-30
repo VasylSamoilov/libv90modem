@@ -405,25 +405,26 @@ static int startup_fault(int at, int ms)
     return to_data(60000);
 }
 
-/* to the middle of the next start-up's B1u and n samples of silence there,
- * until that start-up has ended. The rate of that B1u in *up */
-static void b1u_hole(int n, int *up)
+/* to the next start-up's B1u with fewer than `left` of its data frames to be
+ * decoded (the decoder is 104 symbols behind the line) and n samples of
+ * silence there, until that start-up has ended. The rate of that B1u in *up */
+static void b1u_hole(int n, int left, int *up)
 {
     const v92d_t *m = &A.u.v92;
     long end = now + 8000L * 30;
     while ((A.phase != ANS_P3X || m->state != V92D_ED) && A.phase != ANS_FAILED && now < end) run(1);
     CHECK_EQ_I(A.phase, ANS_P3X);
     while (A.phase == ANS_P3X && now < end
-           && !(m->b1_left > 0 && m->b1_left < V92_B1U_FRAMES * (int32_t)m->cpd.map.K / 2)) run(1);
+           && !(m->b1_left > 0 && m->b1_left < left * (int32_t)m->cpd.map.K)) run(1);
     *up = m->up_rate;
     hole_at = now; hole_n = n; run(n); hole_n = 0;
     while (A.phase == ANS_P3X && now < end) run(1);
 }
 
 /* ... and on to data mode or the call's end. Returns to_data's */
-static int b1u_fault(int n, int *up)
+static int b1u_fault(int n, int left, int *up)
 {
-    b1u_hole(n, up);
+    b1u_hole(n, left, up);
     return to_data(60000);
 }
 
@@ -1074,30 +1075,36 @@ int main(void)
 #endif
     }
 
-    /* ---- a first start-up whose B1u has some wrong bits: PCM upstream is
-     * tried once more, at a lower rate; many wrong bits, or some in the
-     * second one too, and it is V.90 ---- */
+    /* ---- a first start-up whose B1u has some wrong bits: with enough right
+     * frames after them it is accepted. With too few, PCM upstream is tried
+     * once more, at a lower rate; many wrong bits, or some in the second one
+     * too, and it is V.90 ---- */
     printf("B1u with wrong bits\n");
     {
         int up, up2;
         scen(&s, V92, 0, 1, 1);
         s.noise = 40;
         start(&s);
-        CHECK_EQ_I(b1u_fault(8, &up), 1);
+        CHECK_EQ_I(b1u_fault(8, 24, &up), 1);
+        CHECK_EQ_I(A.retrains, 0); CHECK_EQ_I(A.rx_bitrate, up);
+        CHECK(A.u.v92.b1_bad_tail > 8);
+        data_ok("8 samples lost in the middle of B1u: V.92", ANS_MOD_V92);
+        start(&s);
+        CHECK_EQ_I(b1u_fault(8, 15, &up), 1);
         CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 1);
         CHECK(A.rx_bitrate < up);
-        data_ok("8 samples lost in B1u: V.92, a lower rate", ANS_MOD_V92);
+        data_ok("8 samples lost near its end: V.92, a lower rate", ANS_MOD_V92);
         printf("    B1u at %d bit/s, then %d\n", up, A.rx_bitrate);
         start(&s);
-        CHECK_EQ_I(b1u_fault(160, &up), 1);
+        CHECK_EQ_I(b1u_fault(160, 24, &up), 1);
         CHECK_EQ_I(A.retrains, 1); CHECK_EQ_I(A.pcm_up, 0);
         data_ok("160 samples lost in B1u: V.90", ANS_MOD_V90);
         start(&s);
-        b1u_hole(8, &up);
-        CHECK_EQ_I(b1u_fault(8, &up2), 1);
+        b1u_hole(8, 15, &up);
+        CHECK_EQ_I(b1u_fault(8, 15, &up2), 1);
         CHECK(up2 < up);
         CHECK_EQ_I(A.retrains, 2); CHECK_EQ_I(A.pcm_up, 0);
-        data_ok("8 samples lost in B1u twice: V.90", ANS_MOD_V90);
+        data_ok("8 samples lost near its end twice: V.90", ANS_MOD_V90);
     }
 
     T_REPORT("answer_v92");

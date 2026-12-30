@@ -247,9 +247,63 @@ done:
     v90m_ec_destroy(tx); v90m_ec_destroy(rx);
 }
 
+/* a supervisory frame of the peer (type 1 RR, 5 RNR) that acknowledges nothing new */
+static void peer_says(v90m_ec_t *e, int origin, int is_cmd, uint8_t type)
+{
+    v42lapm_t *l = &v90m__ec(e)->l.lapm;
+    uint8_t f[3] = { (uint8_t)(!origin == !!is_cmd ? 3 : 1), type, (uint8_t)(2 * l->va) };
+    v42lapm_rx_frame(l, f, 3, l->fcs32);
+}
+
+/* One outage halves the limit. From then on the peer says RNR and 60 ms later
+ * RR, every 400 ms, and loses no frame, or with held set it is busy once for
+ * ten seconds. The clean time goes on after a short RNR; the time of the RNR
+ * itself is not counted. */
+static void link_rnr(int origin, int held)
+{
+    v90m_ec_cfg cfg;
+    v90m_ec_t *tx, *rx;
+    v90m_link_status s;
+    int ms, i, err;
+    size_t sent = 0, got = 0;
+    static uint8_t src[60000], dst[60000];
+    uint32_t seed = 128;
+    for (i = 0; i < (int)sizeof src; i++) { seed = seed * 1664525u + 1013904223u; src[i] = (uint8_t)(seed >> 24); }
+    v90m_ec_cfg_default(&cfg, origin);
+    cfg.lapm.t401_ms = 700;
+    tx = v90m_ec_create(&cfg, &err);
+    v90m_ec_cfg_default(&cfg, !origin);
+    rx = v90m_ec_create(&cfg, &err);
+    CHECK(tx && rx);
+    if (!tx || !rx) goto done;
+    for (ms = 0; ms < 40000; ms++) {
+        if (ms >= 2000 && sent < sizeof src)
+            sent += v90m_ec_write(tx, src + sent, sizeof src - sent);
+        if (held ? ms >= 5000 && ms < 15000 : ms >= 4000 && ms % 400 == 0) peer_says(tx, origin, 0, 5);
+        if (held ? ms == 15000 : ms >= 4000 && ms % 400 == 60) peer_says(tx, origin, 1, 1);
+        for (i = 0; i < 24; i++) {
+            int b = v90m_ec_tx_bit(tx);
+            v90m_ec_rx_bit(rx, ms >= 2000 && ms < 3650 ? 1 : b);
+            v90m_ec_rx_bit(tx, v90m_ec_tx_bit(rx));
+        }
+        v90m_ec_tick(tx, 1); v90m_ec_tick(rx, 1);
+        if (got < sizeof dst) got += v90m_ec_read(rx, dst + got, sizeof dst - got);
+        (void)v90m_ec_get_link_status(tx, &s);
+        if (ms == 4900 || (held && ms == 15500)) CHECK_EQ_I(s.limit, 64);
+        if (!held && ms == 12000) CHECK_EQ_I(s.limit, 128);
+    }
+    printf("link rnr role %d%s: limit %d, cuts %u, raises %u, bytes %d\n", origin, held ? ", ten seconds on end" : "",
+           s.limit, s.cuts, s.raises, (int)got);
+    CHECK_EQ_I(s.cuts, 1); CHECK_EQ_I(s.raises, 2); CHECK_EQ_I(s.limit, 128);
+    CHECK(got == sizeof src && !memcmp(src, dst, sizeof src));
+done:
+    v90m_ec_destroy(tx); v90m_ec_destroy(rx);
+}
+
 int main(void)
 {
     link_loss(0); link_loss(1);
+    link_rnr(0, 0); link_rnr(1, 0); link_rnr(0, 1);
     db32();
     call("v34", V90M_MOD_V34, V90M_CONN_V34, RUNGS_V34_SRCH, 1, RUNGS_V34_SRCH, 1);
     call("v90", V90M_MOD_V90 | V90M_MOD_V34, V90M_CONN_V90, RUNGS_V34, 1, RUNGS_V34, 0);

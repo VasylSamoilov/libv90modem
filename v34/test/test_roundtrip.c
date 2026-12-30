@@ -7,6 +7,7 @@
 static v34_params_t p;
 static v34_tx_t tx;
 static v34_rx_t rx;
+static int by_groups;       /* data in and out by groups of bits, no bit call allowed */
 
 /* returns bit errors; checks the bookkeeping on the way */
 static unsigned long run(unsigned S, unsigned R, int trellis, int expanded, int poly,
@@ -26,6 +27,7 @@ static unsigned long run(unsigned S, unsigned R, int trellis, int expanded, int 
     tu_pair_init(&src, &sink, 0xA5A5F00Du ^ (S * 31 + R));
     v34_tx_init(&tx, &p, tu_getbit, &src);
     v34_rx_init(&rx, &p, tu_putbit, &sink);
+    if (by_groups) { tx.get = NULL; tx.getn = tu_getbits; rx.put = NULL; rx.putn = tu_putbits; }
     nsym = (unsigned long)frames * 8 * p.map.P;
     for (n = 0; n < nsym; n++) {
         v34_pt_t x, t;
@@ -84,6 +86,17 @@ int main(void)
     CHECK_EQ_I(run(3200, 26400, V34_TRELLIS_16, 1, V34_GPC, 16, 0, NULL), 0);
     CHECK_EQ_I(run(3200, 26400, V34_TRELLIS_16, 1, V34_GPA, 16, 1, NULL), 0);
     CHECK_EQ_I(run(3000, 4800, V34_TRELLIS_16, 0, V34_GPA, 16, 1, NULL), 0);
+
+    /* data by groups of bits */
+    by_groups = 1; cases = 0; errs_total = 0;
+    for (s = 0; s < 6; s++)
+        for (R = tu_min_rate(tu_srates[s]); R <= tu_max_rate(tu_srates[s]); R += 2400) {
+            errs_total += run(tu_srates[s], R, V34_TRELLIS_16, (R / 2400) & 1, (R / 4800) & 1 ? V34_GPA : V34_GPC, 16, 0, NULL);
+            cases++;
+        }
+    CHECK_EQ_I(errs_total, 0);
+    printf("  round trip by groups of bits: %u cases, %lu bit errors\n", cases, errs_total);
+    by_groups = 0;
 
     /* nominal energy (params.energy_q8, from the shell mapper's ring
      * statistics) against the energy actually produced with random data */

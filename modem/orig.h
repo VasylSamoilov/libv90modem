@@ -259,6 +259,7 @@ typedef struct {
     v22_getbit_fn getbit;
     v22_putbit_fn putbit;
     void         *user;
+    const v34_groups_t *groups;     /* V.34: the same bits by groups (v34dx_cfg.groups), or NULL */
     /* the same bits without the way through the watch for repeated packets
      * (linecopy.h): for an engine that keeps copy itself. copy NULL: none */
     v22_getbit_fn host_getbit;
@@ -425,6 +426,10 @@ int16_t orig_tick(orig_t *o, int16_t rx);
 static inline int16_t orig_tick_octet(orig_t *o, int16_t rx, uint8_t octet) { o->oct = octet + 1; return orig_tick(o, rx); }
 /* 1 while user data moves both ways: connected and not retraining */
 int     orig_moving(const orig_t *o);
+/* V.34 in data mode, the usual sample by a shorter way: as ans_v34_steady
+ * and ans_v34_run (modem/answer.h), for orig_tick */
+int     orig_v34_steady(const orig_t *o);
+int     orig_v34_run(orig_t *o, int16_t rx, int16_t *tx);
 /* the host's fill (v90m_line_gap) in the sample given next (1) or not (0):
  * the V.90 / V.92 downstream's fill watch (v90arx_fill_host); the other
  * receivers ride a fill out by themselves */

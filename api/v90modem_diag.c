@@ -482,7 +482,7 @@ static int after_p2_err(const answer_t *a)
 int diag_err_answer(const answer_t *a, const diag_track_t *t)
 {
     int e;
-    if (a->phase != ANS_FAILED) return 0;
+    if (a->phase != ANS_FAILED || a->end == ANS_END_FAX) return 0;
     switch (t->iphase) {
     case ANS_V8:
         return C(DG_V8, a->end == ANS_END_NO_COMMON ? V8_ERR_NO_COMMON : V8_ERR_NO_CM);

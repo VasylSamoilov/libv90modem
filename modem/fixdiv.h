@@ -12,7 +12,15 @@
  *                        division when |n| < 2^32, divlu when |n| / d fits
  *                        32 bits, C's division otherwise (audit 2, CPU-P1)
  *
- * Both give C's quotient for every input in their domain. */
+ *   div3_u32, div6_u32, div120_u32
+ *                        u / 3, u / 6 and u / 120: one 32 by 32 bit product
+ *                        with 2^33 / 3 or 2^38 / 120 rounded up. Written out,
+ *                        as a compiler asked for small code calls the
+ *                        division routine for a constant too
+ *   mod3_s32(m)          m modulo 3, 0 to 2 for a negative m too, for
+ *                        m >= -3 2^29
+ *
+ * All give the exact quotient or remainder for every input in their domain. */
 #ifndef V90M_FIXDIV_H
 #define V90M_FIXDIV_H
 
@@ -56,6 +64,16 @@ static inline int64_t div_s64_u32(int64_t n, uint32_t d)
     if (n >= 0) return (int64_t)q;
     /* -q without converting a q of 2^63 (n = INT64_MIN, d = 1) to int64_t */
     return q ? -(int64_t)(q - 1) - 1 : 0;
+}
+
+static inline uint32_t div3_u32(uint32_t u)   { return (uint32_t)(((uint64_t)u * 0xAAAAAAABu) >> 33); }
+static inline uint32_t div6_u32(uint32_t u)   { return (uint32_t)(((uint64_t)u * 0xAAAAAAABu) >> 34); }
+static inline uint32_t div120_u32(uint32_t u) { return (uint32_t)(((uint64_t)u * 0x88888889u) >> 38); }
+
+static inline int mod3_s32(int32_t m)
+{
+    uint32_t u = (uint32_t)m + 0x60000000u;     /* 3 2^29 */
+    return (int)(u - 3 * div3_u32(u));
 }
 
 #endif

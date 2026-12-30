@@ -10,6 +10,20 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+V.34:
+
+- V.34 needs less of the processor, 1.6 to 2.6 million ARM instructions a second
+  in a build for size (-Os): divisions by a constant are products, and the
+  sample sent is encoded to G.711 once instead of twice. What is sent and
+  received is the same bit for bit.
+- Added: `v90m_set_bit_groups`: V.34 gives and takes its data by groups of up
+  to 32 bits instead of a callback for every bit, and `v90m_ec_tx_bits` and
+  `v90m_ec_rx_bits` do the same for V.42 and MNP. The bits are the same. A host
+  that does not call them sees no difference. `v90m_mem_size()` is 64 octets
+  more on x86-64 and 24 on 32-bit ARM, under `V90M_MEM_SIZE` as before.
+- V.34 in data mode takes each sample by a shorter way, through less code. What
+  is sent and received, and every event, is the same.
+
 HST:
 
 - Fixed: a caller that asked for a retrain above our 9600 limit was trained at
@@ -20,6 +34,44 @@ HST:
   could go with a number the far end had already seen. It acknowledged it and
   did nothing: both ends then sent on the fast channel and the call ended 5 s
   later. Tried with BinModem, not with a real modem.
+
+V.42:
+
+- Fixed: with a caller that often says its buffer is full (RNR), the payload
+  limit of our I frames stayed at half its size to the end of the call once a
+  disturbance had halved it. The clean time before the limit rises again
+  now stands still during RNR and no longer begins anew. Found in recordings
+  of calls from a Conexant CX93001.
+
+V.92, answering:
+
+- On a codec with linear samples, the measurements on B1u, all in one block of
+  10 ms, take fewer instructions. The results are the same bit for bit.
+- The longest block of 10 ms of a call, in which the design of the caller's
+  constellation chooses the moduli, takes a third fewer instructions. The moduli
+  are the same.
+
+Fax:
+
+- `v90m_set_fax_answer`: answering, a caller whose V.8 says that it sends a
+  fax gets a fax machine's JM until its CJ, as T.30 asks, and the call ends
+  with the new `V90M_END_FAX`; the program goes on with T.30 on the same line.
+  `v90m_fax_since` counts the samples since the JM, for the 75 ms before DIS.
+  Off by default: such a call ends in `V90M_END_NO_COMMON` as before.
+  Simulation only.
+- `V90MFAX_CFG_AFTER_V8`: the called side begins with DIS after so many samples
+  of silence, for a call whose V.8 the modem library has answered. Simulation
+  only.
+- `V90MFAX_CFG_HOLD` and `v90mfax_answer`: the first CFR and the answer to each
+  page wait for the program, which can also give another one (MCF, RTN, RTP).
+  For programs that receive for somebody else, as a modem with fax commands
+  does. Without error correction only. Simulation only.
+- `V90MFAX_CFG_HOLD` when calling: the first DCS and what follows each page
+  wait for `v90mfax_answer` too, and a refused page is the program's to repeat.
+  `V90MFAX_PAGE_MAX_RATE` limits the rate from a page on. Tried with a Conexant
+  CX93001 that receives, one and three pages at 14400.
+- `V90MFAX_ST_BAD_RUN`: the most bad rows in a row, in a page without error
+  correction. Simulation only.
 
 V.34:
 
@@ -369,6 +421,23 @@ V.90 and V.92, answering:
   for the difference. A component at 4000 Hz at the start of B1u is measured on
   its known symbols; the receiver had to find it from decisions that it made
   wrong. A caller off the network's clock is refused as before.
+- Fixed: V.92 answering, on a codec with linear samples: the followers of the
+  baseline and of the component at 4000 Hz (0.10.4) could settle together with
+  every other symbol read one point off, for 0.5 to 2 s on a clean line. The
+  blocks received meanwhile were dropped. The receiver now leaves that state
+  within some 10 ms. Checked on 14 recorded calls of a CX93001.
+- **Changed**, V.92 answering: a short disturbance of the line in B1u, the 72 ms
+  before the caller's first data, no longer costs a retrain. It is passed over
+  when 9 right data frames follow its wrong ones and the other symbols lie on
+  their points. A line too poor for the rate is refused as before. Checked on
+  two recorded calls of a CX93001 and in simulation.
+- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
+  timing moves by some thousandths of a sample before its first data is received
+  with a smaller error. The correction by the signal's slope left interference
+  near 4000 Hz, enough at 0.008 of a sample to lose blocks on a clean line. The
+  filter for larger movements is now also used here, where it gains a step of
+  the upstream's rate. While it runs, data mode takes 5 % more instructions.
+  Checked on 18 recorded calls of a CX93001 and in simulation.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own

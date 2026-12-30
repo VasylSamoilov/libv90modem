@@ -20,9 +20,10 @@
  *
  * Data: the modem is a synchronous bit pump. Once connected, it calls getbit
  * for every bit it transmits and putbit for every bit it receives, from
- * inside v90m_process_*(), at the moment the bit is needed or decided. V.42
+ * inside v90m_process_*(), at the moment the bit is needed or decided (in
+ * V.34 by groups, if asked: v90m_set_bit_groups). V.42
  * (below) or a start-stop framer sits on that pump. Callbacks (getbit,
- * putbit, on_event) are only ever made from inside v90m_process_*() on the
+ * putbit, those for groups, on_event) are only ever made from inside v90m_process_*() on the
  * calling thread.
  *
  * What a callback may do to the modem that calls it: v90m_retrain,
@@ -51,9 +52,9 @@
  * 1 (nothing is owed), v90m_ec_tx_busy and v90m_ec_get_break 0. A NULL buffer with a length above 0 is refused the same way:
  * v90m_process_* return V90M_EINVAL, the write and read functions 0 (nothing
  * moved), and v90m_ec_get_break with opt or len10ms NULL returns 0 and keeps
- * the break. Except the four called for every bit, v90m_ec_tx_bit,
- * v90m_ec_rx_bit, v90m_async_getbit and v90m_async_putbit: their object must
- * not be NULL. */
+ * the break. Except those called for the line's bits, v90m_ec_tx_bit,
+ * v90m_ec_rx_bit, v90m_ec_tx_bits, v90m_ec_rx_bits, v90m_async_getbit and
+ * v90m_async_putbit: their object must not be NULL. */
 #ifndef V90MODEM_H
 #define V90MODEM_H
 
@@ -812,6 +813,11 @@ typedef enum {
 
 typedef int  (*v90m_getbit_fn)(void *user);             /* next bit to send, 0 or 1 */
 typedef void (*v90m_putbit_fn)(void *user, int bit);    /* a bit received */
+/* n (1 .. 32) of them at once, the first in time in bit 0; bits above the n
+ * are ignored in what getbits returns and 0 in what putbits is given
+ * (v90m_set_bit_groups) */
+typedef uint32_t (*v90m_getbits_fn)(void *user, int n);
+typedef void (*v90m_putbits_fn)(void *user, uint32_t bits, int n);
 
 /* State changes, reported from inside v90m_process_*() right after the sample
  * at which they happened, before the next one is processed. */
@@ -977,6 +983,27 @@ int      v90m_set_v90_sides(v90m_t *m, int sides);
 #define V90M_HAS_HST_16800 1
 int      v90m_set_hst_16800(v90m_t *m, int on);
 
+/* Answering: a caller whose V.8 says that it sends a fax (a CM with the call
+ * function "transmit facsimile from call terminal") is answered as by a fax
+ * machine without V.34 (T.30 6.1.3 and Appendix VII): the JM has the fax call
+ * function and those of `modulations` that the CM has as well, and goes on
+ * until CJ. The modem's part of the call is then over, V90M_END_FAX, also
+ * when the CJ never came: it sends silence, and the program goes on with
+ * T.30, 75 ms after the JM and without CED (libv90mfax:
+ * V90MFAX_CFG_AFTER_V8). modulations: V90M_FAX_* added up, V90M_FAX_V27TER
+ * among them; 0, as created: such a caller is told that nothing is common,
+ * and the call ends V90M_END_NO_COMMON.
+ * V90M_EINVAL for any other value and when calling; else errors and reset as
+ * v90m_set_hst_16800. Without effect with V90M_OPT_NO_V8. */
+#define V90M_HAS_FAX_ANSWER 1
+#define V90M_FAX_V27TER 1
+#define V90M_FAX_V29    2
+#define V90M_FAX_V17    4
+int      v90m_set_fax_answer(v90m_t *m, int modulations);
+/* After V90M_END_FAX: the samples sent since the last one of the JM. -1 for
+ * any other call and for a NULL m */
+int      v90m_fax_since(const v90m_t *m);
+
 /* Answering, before the first sample: what V.34 does when the caller's MP
  * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).
  *   ON     the default and what V.34 asks: the caller's coefficients are
@@ -997,6 +1024,17 @@ typedef enum {
     V90M_V34_PRECODING_28800
 } v90m_v34_precoding;
 int      v90m_set_v34_precoding(v90m_t *m, v90m_v34_precoding mode);
+
+/* V.34 data by groups of bits, which costs less than a call for every bit.
+ * Where one is set, V.34 calls it in the place of cfg.getbit or cfg.putbit,
+ * with the same user pointer and the same bits in the same order; every
+ * other modulation goes on calling cfg.getbit and cfg.putbit, so a host
+ * keeps both. The groups' lengths follow V.34's mapping frames and carry no
+ * meaning. A callback may do what getbit and putbit may; the bits of its
+ * group count as moved. Either may be NULL: bit by bit. Any time, from a
+ * callback too. V90M_OK, or V90M_EINVAL for NULL. Reset takes both away. */
+#define V90M_HAS_BIT_GROUPS 1
+int      v90m_set_bit_groups(v90m_t *m, v90m_getbits_fn getbits, v90m_putbits_fn putbits);
 
 /* V.34's optional symbol rates 2743 and 2800 (V.34 Table 1; 4800 to 26400
  * bit/s, Table 8), either role, before the first sample. Both are off as
@@ -1142,10 +1180,13 @@ typedef enum {
                                    the start-up, or a rate change or retrain of the
                                    client's, did not complete, or the client retrained
                                    a third time in a row */
-    V90M_END_HST_FAILED         /* (appended) calling: our switch to HST after our DM
+    V90M_END_HST_FAILED,        /* (appended) calling: our switch to HST after our DM
                                    not in data within 5 s. Answering: an HST call had no MNP link
                                    within its limit (a host that did not clear down
                                    when the endpoint gave up) */
+    V90M_END_FAX                /* (appended) answering, after v90m_set_fax_answer: V.8 is
+                                   done and the caller sends a fax. The line stays up:
+                                   the program goes on with T.30 */
 } v90m_end;
 
 /* Cheap; fine to read after every sample. Also after the end: end says why. */
@@ -2679,6 +2720,12 @@ void        v90m_ec_destroy(v90m_ec_t *e);           /* NULL is fine */
 
 int         v90m_ec_tx_bit(v90m_ec_t *e);               /* from the modem's getbit */
 void        v90m_ec_rx_bit(v90m_ec_t *e, int bit);      /* from the modem's putbit */
+/* The same as n calls of them (1 .. 32, else nothing happens and tx gives
+ * 0), from the callbacks of v90m_set_bit_groups: the first bit in time in
+ * bit 0, zeros above the n in what tx gives, ignored there by rx. Calls for
+ * one bit and for groups may be mixed. (V90M_HAS_BIT_GROUPS) */
+uint32_t    v90m_ec_tx_bits(v90m_ec_t *e, int n);
+void        v90m_ec_rx_bits(v90m_ec_t *e, uint32_t bits, int n);
 /* The endpoint watches LAPM and MNP automatically in either role.
  * limit is the current payload ceiling for new frames. It never changes
  * the negotiated N401 or retransmissions. Counts are per connection. */

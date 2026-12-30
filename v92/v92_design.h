@@ -117,7 +117,8 @@ typedef struct {
     int32_t  moved, was;        /* how far the response has moved in time since the design, 2^-20
                                    of a sample, at the last two readings */
     uint32_t at;                /* sample of the last reading */
-    int32_t  readings;
+    int16_t  readings;
+    int16_t  plain;             /* line_fit's mean error of B1u without g, Q4; 0: no fit without it */
     uint8_t  kept;              /* the estimate of the design is below */
     int32_t  nest;              /* v92_trn_t's nest, res and h at the design */
     uint32_t res;

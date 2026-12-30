@@ -68,6 +68,9 @@ enum {
     CAR_CMD,                    /* only a command may come, DCS among them */
     CAR_DONE                    /* a whole page: its post-message command */
 };
+enum { HELD_NO, HELD_CFR, HELD_PAGE, HELD_NEXT };      /* the last: sending, what comes next */
+/* sending, after an answer to a page: the next page, a DCS before it, the far end's DIS before that */
+enum { NEXT_PAGE, NEXT_TRAIN, NEXT_PHASE_B };
 #define EV_SENT  1
 #define EV_FRAME 2
 #define EV_LOST  4              /* the page's signal ended */
@@ -79,6 +82,7 @@ enum {
 
 static void listen(t30_t *s, int wait);
 static void send_cmd(t30_t *s);
+static void go_on(t30_t *s, int next);
 
 /* a before b, the clock's wrap (149 hours) aside */
 static int reached(uint32_t now, uint32_t t) { return (int32_t)(now - t) >= 0; }
@@ -515,6 +519,8 @@ static void start_job(t30_t *s)
         break;
     case J_RESP:
         n = 0;
+        /* the answer may have waited: REPEAT_MS counts from its end */
+        if (s->cfg.hold) s->cmd_t = s->now;
         if (s->resp == F_PPR)           /* A.4.4: 1 for a frame that is not there */
             for (; n < 32; n++) f[n] = (uint8_t)~s->map[n];
         if (s->resp == F_PPR && s->nframes < 256) {
@@ -850,21 +856,10 @@ static int judge_page(t30_t *s)
     return resp;
 }
 
-static void post_message(t30_t *s, int q)
+/* A page is judged, and resp is the answer to its command q. heard: something
+ * of the page came */
+static void answer_page(t30_t *s, int q, int resp, int heard)
 {
-    int resp, heard = s->open;
-    uint32_t since = s->now - s->cmd_t;
-    if (!s->have_dcs || s->ecm) return;     /* 5.3.6.1.6 note 1 */
-    s->cmd_t = s->now;
-    /* Our response was lost and the command comes again. A page that never
-     * reached us looks the same after an MPS, but takes longer */
-    if (!s->open && s->carrier != CAR_BROKEN && s->lastq_ok && s->lastq == q &&
-        (q != F_MPS || since < MS(REPEAT_MS))) {
-        tell(s, T30_LOG_REPEAT, 0, q, NULL, 0, 0);
-        respond(s, s->resp, s->next);
-        return;
-    }
-    resp = judge_page(s);
     if (resp == F_RTP && q == F_EOP) resp = F_MCF;      /* there is no next page */
     s->lastq = (uint8_t)q;
     s->lastq_ok = 1;
@@ -880,6 +875,71 @@ static void post_message(t30_t *s, int q)
         if (q == F_EOP || s->owed != OWED_REFUSED) s->owed = OWED_UNHEARD;
     }
     respond(s, resp, resp == F_MCF && q == F_MPS ? CAR_NONE : CAR_CMD);
+}
+
+/* The page's answer waits for t30_answer. The page does not count as
+ * confirmed yet, and only a command may come: the same again, a DCS or DCN */
+static void hold_page(t30_t *s, int q, int resp)
+{
+    int quiet = s->carrier == CAR_DONE;     /* the page's receiver is off already */
+    if (s->told) s->pages--;
+    s->told = 0;
+    s->held = HELD_PAGE;
+    s->let = 0;
+    s->hq = (uint8_t)q;
+    s->hresp = (uint8_t)resp;
+    s->lastq_ok = s->eom = s->done = s->rejected = 0;
+    s->carrier = CAR_CMD;
+    if (!quiet) listen(s, W_CMD);
+}
+
+/* t30_answer has spoken, and the line is free for the answer: a command that
+ * comes again ends first. FRAME_MS: nobody said that its signal went */
+static void let_go(t30_t *s)
+{
+    static const uint8_t say[4] = { 0, F_MCF, F_RTN, F_RTP };
+    int resp;
+    if (s->st != ST_LISTEN || s->stop || (s->sig && s->now - s->let_t < MS(FRAME_MS))) return;
+    if (s->held == HELD_NEXT) {
+        s->held = HELD_NO;
+        s->let = 0;
+        go_on(s, s->hq);
+        return;
+    }
+    if (s->held == HELD_CFR) {
+        s->held = HELD_NO;
+        respond(s, F_CFR, CAR_NONE);
+        return;
+    }
+    resp = s->let > 1 ? say[s->let - 1] : s->hresp;
+    s->held = HELD_NO;
+    if (resp != F_RTN) {
+        s->pages++;
+        s->told = 1;
+        s->progress = s->now;
+        s->losses = 0;
+    }
+    answer_page(s, s->hq, resp, 1);
+}
+
+static void post_message(t30_t *s, int q)
+{
+    int resp, heard = s->open;
+    uint32_t since = s->now - s->cmd_t;
+    if (!s->have_dcs || s->ecm) return;     /* 5.3.6.1.6 note 1 */
+    if (s->held) { tell(s, T30_LOG_REPEAT, 0, q, NULL, 0, 0); return; }
+    s->cmd_t = s->now;
+    /* Our response was lost and the command comes again. A page that never
+     * reached us looks the same after an MPS, but takes longer */
+    if (!s->open && s->carrier != CAR_BROKEN && s->lastq_ok && s->lastq == q &&
+        (q != F_MPS || since < MS(REPEAT_MS))) {
+        tell(s, T30_LOG_REPEAT, 0, q, NULL, 0, 0);
+        respond(s, s->resp, s->next);
+        return;
+    }
+    resp = judge_page(s);
+    if (s->cfg.hold && heard && !s->stop) hold_page(s, q, resp);
+    else answer_page(s, q, resp, heard);
 }
 
 static void new_block(t30_t *s)
@@ -1005,7 +1065,9 @@ static void got_dcs(t30_t *s, const uint8_t *fif, int n)
     /* before anything of a page came: our answer was not heard */
     if (s->have_dcs && (!s->resp || (s->resp == F_CFR && s->carrier == CAR_NONE)))
         tell(s, T30_LOG_REPEAT, 0, F_DCS, NULL, 0, 0);
-    if (s->open) s->owed = OWED_LEFT;
+    /* a page whose answer still waits was never confirmed either */
+    if (s->open || s->held == HELD_PAGE) s->owed = OWED_LEFT;
+    s->held = HELD_NO;
     close_page(s, 0, s->ecm ? -1 : 0, 0);       /* a page that the sender left */
     if (!t30_get_dcs(fif, n, &s->cfg, &p, &mode, &ecm, &is64)) {
         hang(s, T30_INCOMPATIBLE);
@@ -1038,6 +1100,13 @@ static void judge_tcf(t30_t *s)
     int ok = (s->cfg.modes >> s->mode & 1u) && s->zmax >= (uint32_t)t30_rate(s->mode);
     int rate = t30_rate(s->mode);
     tell(s, T30_LOG_TCF, 0, 0, NULL, 0, rate ? (int)(s->zmax * 10u / ((unsigned)rate / 100u)) : 0);
+    if (ok && s->cfg.hold && !s->cfr_free && !s->stop) {
+        s->held = HELD_CFR;
+        s->let = 0;
+        s->carrier = CAR_CMD;
+        listen(s, W_CMD);
+        return;
+    }
     respond(s, ok ? F_CFR : F_FTT, ok ? CAR_NONE : CAR_CMD);
 }
 
@@ -1066,6 +1135,7 @@ static void command(t30_t *s, int fcf, const uint8_t *fif, int n)
         if (s->ecm && s->lastq_ok) respond(s, s->resp, s->next);
         return;
     case F_CRP:
+        if (s->held) return;            /* there is no answer yet to say again */
         if (!s->have_dcs) {
             if (!reached(s->now, s->phase_end)) go_after(s, J_DIS);
             return;
@@ -1078,18 +1148,40 @@ static void command(t30_t *s, int fcf, const uint8_t *fif, int n)
 
 /* ------------------------------------------------------------ sending */
 
+static int lower(t30_t *s, int by)
+{
+    int r = s->rate34 - by;
+    if (s->rate34 <= 2400) return 0;
+    s->rate34 = (uint16_t)(r < 2400 ? 2400 : r);
+    s->pump.v34(s->pump.user, T30_V34_RATES, s->rate34);
+    return 1;
+}
+
+static int fall_back(t30_t *s)
+{
+    int m;
+    if (s->sg) return lower(s, s->rate34 > 14400 ? 4800 : 2400);
+    m = t30_slower(t30_dis_modes(s->fdis) & s->cfg.modes, s->mode);
+    if (m == FP_NONE) return 0;
+    s->mode = (uint8_t)m;
+    s->low_tries = 0;
+    return 1;
+}
+
 /* the DCS for the page and mode in force */
 static void make_dcs(t30_t *s)
 {
+    while (!s->sg && s->page.max_rate && t30_rate(s->mode) > s->page.max_rate && fall_back(s)) ;
     s->dcs_n = (uint8_t)t30_put_dcs(s->dcs, &s->page, s->mode, s->ecm, s->is64, s->fdis, s->fdis_n);
 }
 
 /* How a page is best sent. Without ECM MH goes before MR when the program has
- * it: an error in MR runs on into the next rows and is noticed less often */
+ * it: an error in MR runs on into the next rows and is noticed less often. With
+ * cfg.hold the choice is the program's */
 static int best_form(const t30_t *s, const t30_page *p, t30_page *w)
 {
     if (!t30_fit(&s->cfg, p, s->fdis, s->fdis_n, s->ecm, s->no, w)) return 0;
-    if (!s->ecm && w->coding == T4_MR && (s->cfg.codings & ~(unsigned)s->no) >> T4_MH & 1u) w->coding = T4_MH;
+    if (!s->ecm && !s->cfg.hold && w->coding == T4_MR && (s->cfg.codings & ~(unsigned)s->no) >> T4_MH & 1u) w->coding = T4_MH;
     return 1;
 }
 
@@ -1167,6 +1259,14 @@ static void start_dcs(t30_t *s)
     send_cmd(s);
 }
 
+/* cfg.hold: what comes next waits for t30_answer, and the far end is listened to */
+static void hold_next(t30_t *s, int next)
+{
+    s->held = HELD_NEXT;
+    s->hq = (uint8_t)next;
+    s->wait = W_REDIS;
+}
+
 static void got_dis(t30_t *s, const uint8_t *fif, int n)
 {
     unsigned modes;
@@ -1187,28 +1287,9 @@ static void got_dis(t30_t *s, const uint8_t *fif, int n)
     s->is64 = s->ecm && t30_bit(fif, n, 7);
     if (s->sg) s->mode = FP_V27_2400;   /* note 33: bits 11 to 14 of the DCS are 0 */
     else if (!(modes >> s->mode & 1u)) s->mode = (uint8_t)t30_slower(modes, FP_NONE);
+    if (s->held || (s->cfg.hold && !s->page.width)) { hold_next(s, NEXT_TRAIN); return; }
     if (!s->page.width && !take_page(s)) { hang(s, T30_OK); return; }
     start_dcs(s);
-}
-
-static int lower(t30_t *s, int by)
-{
-    int r = s->rate34 - by;
-    if (s->rate34 <= 2400) return 0;
-    s->rate34 = (uint16_t)(r < 2400 ? 2400 : r);
-    s->pump.v34(s->pump.user, T30_V34_RATES, s->rate34);
-    return 1;
-}
-
-static int fall_back(t30_t *s)
-{
-    int m;
-    if (s->sg) return lower(s, s->rate34 > 14400 ? 4800 : 2400);
-    m = t30_slower(t30_dis_modes(s->fdis) & s->cfg.modes, s->mode);
-    if (m == FP_NONE) return 0;
-    s->mode = (uint8_t)m;
-    s->low_tries = 0;
-    return 1;
 }
 
 /* MPS, EOM or EOP: is there a page after this one, and is the DCS its own? */
@@ -1245,19 +1326,12 @@ static void phase_b(t30_t *s)
     else go(s, J_LISTEN, DEAF_MS);
 }
 
-enum { NEXT_PAGE, NEXT_TRAIN, NEXT_PHASE_B };
-
-/* the page is confirmed */
-static void page_good(t30_t *s, int next)
+static void go_on(t30_t *s, int next)
 {
     uint8_t f[T30_FIF_MAX], n = s->dcs_n;
-    s->pages++;
-    s->pc++;
-    s->progress = s->now;
-    s->losses = 0;
-    if (s->q == F_EOP) { hang(s, T30_OK); return; }
-    if (!take_page(s)) { hang(s, T30_PAGE_LOST); return; }      /* peek_page had one, and the far end was told */
-    if (s->q == F_EOM || next == NEXT_PHASE_B) { phase_b(s); return; }
+    /* after another page: peek_page had one, and the far end was told */
+    if (!take_page(s)) { hang(s, n ? T30_PAGE_LOST : T30_OK); return; }
+    if (next == NEXT_PHASE_B) { phase_b(s); return; }
     if (next == NEXT_TRAIN) { start_dcs(s); return; }
     memcpy(f, s->dcs, sizeof f);
     if (!fit_page(s)) { hang(s, T30_INCOMPATIBLE); return; }
@@ -1266,9 +1340,27 @@ static void page_good(t30_t *s, int next)
     else go_after(s, J_PAGE);
 }
 
-/* the page was refused: once more from its beginning, slower */
+/* the page is confirmed */
+static void page_good(t30_t *s, int next)
+{
+    s->pages++;
+    s->pc++;
+    s->progress = s->now;
+    s->losses = 0;
+    if (s->q == F_EOP) { hang(s, T30_OK); return; }
+    if (s->q == F_EOM) next = NEXT_PHASE_B;
+    if (s->cfg.hold) hold_next(s, next); else go_on(s, next);
+}
+
+/* the page was refused: once more from its beginning, slower. With cfg.hold
+ * the program says what comes, and how often */
 static void page_bad(t30_t *s, int next)
 {
+    if (s->cfg.hold) {
+        fall_back(s);
+        hold_next(s, s->q == F_EOM ? NEXT_PHASE_B : next);
+        return;
+    }
     if (++s->page_tries >= PAGE_TRIES || !s->cfg.rewind) { hang(s, T30_PAGE_REJECTED); return; }
     s->cfg.rewind(s->cfg.user);
     fresh_page(s);
@@ -1576,6 +1668,12 @@ static void timeout(t30_t *s)
             start_v34(s, 0);
             return;
         }
+        if (s->cfg.after_v8) {
+            s->phase_end = s->now + MS(T1_MS);
+            go(s, J_DIS, 0);
+            s->at = s->now + (uint32_t)s->cfg.after_v8;
+            return;
+        }
         if (!s->cfg.calling) { go(s, J_CED, ANSWER_MS); return; }
         s->phase_end = s->now + MS(T0_MS);
         /* fall through */
@@ -1598,6 +1696,7 @@ static void timeout(t30_t *s)
     default: return;
     }
     if (s->sg && !s->ccup && s->pst == FP_RX_WAIT) { finish(s, gone(s)); return; }
+    if (s->held == HELD_NEXT) { listen(s, W_REDIS); return; }
     switch (s->wait) {
     case W_DIS:
         if (reached(s->now, s->phase_end)) { hang(s, s->heard ? T30_NOT_FAX : T30_NO_ANSWER); return; }
@@ -1610,6 +1709,7 @@ static void timeout(t30_t *s)
     default: break;
     }
     if (s->pst == FP_RX_TRAIN || s->pst == FP_RX_DATA) { page_over(s, s->pst == FP_RX_TRAIN); return; }
+    if (s->held) { listen(s, W_CMD); return; }  /* it is we who are late */
     if (crp_due(s)) { s->crps++; go(s, J_CRP, 0); return; }
     if (!s->have_dcs || s->eom) {
         /* R of Figure 5-2b: DIS until T1, and again after EOM */
@@ -1680,6 +1780,7 @@ void t30_tick(t30_t *s)
     }
     if (s->ev) events(s);
     if (s->vev) v34_events(s);
+    if (s->let && s->held) let_go(s);
     if (s->sg && s->rcp_seen == 1 && s->pst == FP_RX_DATA && s->st == ST_LISTEN) {
         s->rcp_seen = 2;                /* what follows is no data */
         s->pump.v34(s->pump.user, T30_V34_CONTROL, 0);
@@ -1698,6 +1799,8 @@ int t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump)
     if (!cfg->calling != !cfg->sending) return -1;      /* polling: stage 4 */
     if (cfg->sending && (!cfg->next_page || !cfg->read)) return -1;
     if (cfg->v34 && (!pump->v34 || !cfg->ecm)) return -1;
+    if (cfg->after_v8 && (cfg->sending || cfg->v34 || cfg->after_v8 < 0)) return -1;
+    if (cfg->hold && cfg->ecm) return -1;
     if (cfg->nsf_len < 0 || cfg->nsf_len > (int)sizeof cfg->nsf) return -1;
     s->cfg = *cfg;
     s->cfg.id[20] = 0;
@@ -1713,6 +1816,21 @@ int t30_init(t30_t *s, const t30_cfg *cfg, const t30_pump *pump)
 }
 
 void t30_stop(t30_t *s) { if (s->st != ST_END && !s->stop) s->stop = 1; }
+int t30_answer(t30_t *s, int verdict)
+{
+    if (!s->cfg.hold || s->st == ST_END || s->stop || verdict < T30_OWN || verdict > T30_RTP) return -1;
+    if (s->held >= HELD_PAGE) {
+        if (s->let || (s->cfg.sending && verdict != T30_OWN)) return -1;
+    } else if (s->cfg.sending) return -1;
+    else {
+        if (verdict != T30_OWN || s->cfr_free) return -1;
+        s->cfr_free = 1;
+        if (!s->held) return 0;
+    }
+    s->let = (uint8_t)(verdict + 1);
+    s->let_t = s->now;
+    return 0;
+}
 t30_end t30_ended(const t30_t *s) { return (t30_end)s->end; }
 int  t30_bitrate(const t30_t *s) { return s->sg ? s->rate34 : t30_rate(s->mode); }
 int  t30_ecm(const t30_t *s) { return s->ecm; }
@@ -1733,6 +1851,8 @@ long t30_rows(const t30_t *s, long *bad)
     *bad = on ? t4_dec_bad(&s->u.dec) : 0;
     return on ? t4_dec_rows(&s->u.dec) : 0;
 }
+
+long t30_bad_run(const t30_t *s) { return s->cfg.sending || s->ecm ? 0 : t4_dec_bad_run(&s->u.dec); }
 
 size_t t30_block(const t30_t *s, const uint8_t **data)
 {

@@ -316,7 +316,7 @@ calling side.
 ## Memory and CPU
 
 One modem, either role, takes `v90m_mem_size()` octets, at most
-`V90M_MEM_SIZE` (108 KiB) on every platform: 110160 on x86-64, 109672 on i386, 109856 on
+`V90M_MEM_SIZE` (108 KiB) on every platform: 110272 on x86-64, 109744 on i386, 109896 on
 32-bit ARM (0.7.7: 106320, 105860 and 106016). The answering side's state sets it; the calling side's, whose
 modulations after V.8 share memory, is some 52 KiB, so making the calling
 side smaller no longer lowers `v90m_mem_size()`. A V.42 endpoint takes at

@@ -4,6 +4,7 @@
  * V.90's, ANS_RETRAIN). V.34's Phase 2 ends in the x2 and K56flex
  * start-ups too. */
 #include "ans_scheme.h"
+#include "clock.h"
 
 void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
 {
@@ -11,7 +12,7 @@ void ans_v34_cfg(const answer_t *a, v34ans_cfg *c)
     c->law = a->p2cfg.alaw ? 2 : 1;
     c->io_delay = a->echo_delay;
     c->max_tx_rate = v34loop_cap(a->max_down, a->loop.tx); c->max_rx_rate = v34loop_cap(a->max_up, a->loop.rx);
-    c->getbit = a->cfg.getbit; c->putbit = a->cfg.putbit; c->user = a->cfg.user;
+    c->getbit = a->cfg.getbit; c->putbit = a->cfg.putbit; c->user = a->cfg.user; c->groups = a->cfg.groups;
     /* (2: A-law x2, INFO0a bit 21 as well: spec X4) */
     c->x2 = v8ans_x2(&a->v8) ? (a->p2cfg.alaw ? 2 : 1) : 0;
     /* 3429 (0.8.0 F19) by default, x2 offered or not (0.8.2: p2ans), not
@@ -77,6 +78,15 @@ static int loop_retrain(answer_t *a)
     return 0;
 }
 
+/* a sample of data in V.34 after a V.90 Phase 2: the retrains in a row
+ * counted afresh, as in a call that began in V.34 (the calling side:
+ * back_to_v90) */
+static void data_moves(answer_t *a)
+{
+    if (a->rt_recent > 1) a->rt_recent = 1;
+    ans_rt_data_tick(a, &ans_rt_v90);
+}
+
 /* data has moved for a minute since the ceilings went down: one rate more */
 static void loop_up(answer_t *a)
 {
@@ -89,21 +99,16 @@ static void loop_up(answer_t *a)
     v34dx_set_ceilings(&v->dx, v->cfg.max_rx_rate, tx);
 }
 
-static int16_t tick(answer_t *a, int16_t rx)
+/* after the engine's sample, tx what it sends */
+static int16_t engine_done(answer_t *a, int16_t tx)
 {
-    int16_t tx = v34ans_tick_slip(&a->v34, rx, slip_watch(a));
     if (a->loop.rx | a->loop.tx) loop_up(a);
     if (a->v34.from_v90) {
         /* the caller chose V.34 in INFO1a: a retrain is Phase 2 of V.90
          * again, whoever began it (V.90 9.2.1.1.8), with the silence and
          * the limit of the V.90 retrain */
         if (a->v34.state == V34A_RETRAIN) { if (!loop_retrain(a)) ans_v90_retrain(a, a->v34.dx.retrain_ours); return 0; }
-        if (a->v34.state == V34A_DATA) {
-            /* data in V.34: the retrains in a row counted afresh, as in a
-             * call that began in V.34 (the calling side: back_to_v90) */
-            if (a->rt_recent > 1) a->rt_recent = 1;
-            ans_rt_data_tick(a, &ans_rt_v90);
-        }
+        if (a->v34.state == V34A_DATA) data_moves(a);
     }
     if (a->v34.state == V34A_X2) {           /* the client's x2 marker */
         ans_start_x2(a);
@@ -139,6 +144,34 @@ static int16_t tick(answer_t *a, int16_t rx)
         if (a->v34.state == V34A_RETRAIN && loop_retrain(a)) return 0;
     }
     return tx;
+}
+
+static int16_t tick(answer_t *a, int16_t rx) { return engine_done(a, v34ans_tick_slip(&a->v34, rx, slip_watch(a))); }
+
+int ans_v34_steady(const answer_t *a)
+{
+    const v34dx_t *d = &a->v34.dx;
+    return a->s == &ans_v34 && a->v34.state == V34A_DATA && d->state == DX_DATA
+           && a->connected && !a->retraining && a->modulation == ANS_MOD_V34
+           && d->tx_rate == a->bitrate && d->rx_rate == a->rx_bitrate
+           && (a->v34.from_v90 || a->v34.retrains == a->retrains) && !(a->v8.qc.flags & V8A_QC_GRID);
+}
+
+int ans_v34_run(answer_t *a, int16_t rx, int16_t *tx)
+{
+    v34dx_t *d = &a->v34.dx;
+    v34slip_t *sl = slip_watch(a);
+    a->t = clk_sat_inc(a->t);
+    *tx = sl ? v34dx_tick_slip(d, rx, sl) : v34dx_tick(d, rx);
+    if (d->state == DX_DATA && d->tx_rate == a->bitrate && d->rx_rate == a->rx_bitrate) {
+        if (a->loop.rx | a->loop.tx) loop_up(a);
+        if (a->v34.from_v90) data_moves(a);
+        a->t_phase = clk_sat_inc(a->t_phase);
+        return 1;
+    }
+    v34ans_dx_done(&a->v34);
+    *tx = ans_tick_done(a, ANS_V34, 0, engine_done(a, *tx));
+    return 0;
 }
 
 static int cleardown(answer_t *a) { return v34ans_cleardown(&a->v34); }

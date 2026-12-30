@@ -1,0 +1,13 @@
+fax_call: from the modem's V.8 to the last page
+  a Super G3 caller: 26 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+  without error correction: 9 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+  a Super G3 caller: 28 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+  a Super G3 caller: 35 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+fax_call: the program answers
+  at once: 21 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+  5 s late: 21 samples since the JM, DIS after 602, ended 0/0, 2/2 pages
+  refused: ended 0/12, 2/2 pages
+  sending, 0 ms late: ended 0/0, 2 pages at 9600 bit/s
+  sending, 4000 ms late: ended 0/0, 2 pages at 9600 bit/s
+fax_call: what is taken
+test_fax_call: 150 checks, 0 failures

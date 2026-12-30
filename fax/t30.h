@@ -72,6 +72,7 @@ typedef struct {
     int length_mm;              /* 297 (A4), 364 (B4), 0 unlimited */
     unsigned kind;              /* T30_K_* */
     int again;                  /* page_begin only: T30_NEXT and on */
+    int max_rate;               /* next_page only: sent at so many bit/s at most, or at the slowest rate; 0: any */
 } t30_page;
 /* which page it is that begins */
 #define T30_NEXT    0           /* the next one */
@@ -96,6 +97,10 @@ typedef struct {
     unsigned resolutions;               /* T30_RES_* */
     int      min_scan_ms;               /* receiving without ECM: 0, 5, 10, 20, 40 */
     int      v34;                       /* 1: V.8 and V.34 are tried (Annex F); with ecm only */
+    int      after_v8;                  /* receiving: not 0: no CED, and DIS begins after so many samples */
+    int      hold;                      /* without ECM, 1: t30_answer lets go, receiving the call's first CFR and
+                                         * the answer to each page; sending the first DCS and what follows the
+                                         * answer to a page. next_page is asked only then */
     char     id[21];                    /* TSI / CSI: digits, +, space; "" none */
     uint8_t  nsf[32]; int nsf_len;      /* 0: none is sent. T.35's country code first */
     void    *user;
@@ -174,6 +179,11 @@ void t30_v34_event(t30_t *s, t30_v34_ev what, int arg);
 void t30_rx_ci(t30_t *s);
 
 void t30_stop(t30_t *s);                     /* our side ends the call: DCN */
+/* With hold, not from inside a callback. The first CFR, also in advance:
+ * T30_OWN. A page that page_end has told of: T30_OWN, or T30_MCF, _RTN, _RTP
+ * in the place of our own answer. Sending: T30_OWN. 0, or -1: nothing waits for it */
+enum { T30_OWN, T30_MCF, T30_RTN, T30_RTP };
+int  t30_answer(t30_t *s, int verdict);
 t30_end t30_ended(const t30_t *s);
 /* for a status: the rate in use, ECM, the far end's id, pages confirmed */
 int  t30_bitrate(const t30_t *s);
@@ -187,6 +197,8 @@ int t30_phase(const t30_t *s);
 size_t t30_block(const t30_t *s, const uint8_t **data);
 /* receiving without ECM: the rows of the page under way so far; 0 none is */
 long t30_rows(const t30_t *s, long *bad);
+/* and the most bad ones in a row, kept until the next page begins */
+long t30_bad_run(const t30_t *s);
 
 #include "t30_priv.h"
 #endif

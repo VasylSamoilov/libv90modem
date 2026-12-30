@@ -46,6 +46,8 @@ One endpoint on the bit pump of a connected modem:
 ```
 getbit  -> v90m_ec_tx_bit(ec)          every bit the modem sends
 putbit  -> v90m_ec_rx_bit(ec, bit)     every bit the modem receives
+getbits -> v90m_ec_tx_bits(ec, n)      V.34's bits by groups instead, where
+putbits -> v90m_ec_rx_bits(ec, w, n)   v90m_set_bit_groups has set them
 every ms   v90m_ec_tick_modem(ec, m, ms)
                                        timers (T400, T401, T403; MNP's T401, T402, T404)
 octets     v90m_ec_write / v90m_ec_read
@@ -439,7 +441,9 @@ whole window again counts once. LAPM also looks for two valid RR command
 polls with no intervening progress in either direction after recent traffic.
 Events must be at least 400 ms apart within a window of three T401 periods
 plus 500 ms, with a minimum window of 3.5 s. Busy indications, zero credit,
-HST attention holds and line stops interrupt the observation.
+HST attention holds and line stops interrupt the observation. After the
+peer's RNR (V.42 8.4.6) the clean time counted for a raise, below, goes on
+where it stood; after the others it begins again.
 
 HST uses its own training after two T401 periods without an ACK.
 The supervisor reports HST stalls and leaves frame sizes alone so the

@@ -55,7 +55,7 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
      * again) */
     dx->max_tx_rate = cfg->tx_cap ? v34_tx_ceiling(cfg->max_tx_rate, p2->info1c.sr[p2->sym_idx].max_rate)
                                   : cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     dx->srch = cfg->srch;
     dx->noisy_rt = cfg->noisy_rt;
 }
@@ -64,6 +64,29 @@ void v34ans_dx_cfg(const p2ans_t *p2, const v34ans_cfg *cfg, v34dx_cfg *dx)
 static void p2_retrains(v34ans_t *a)
 {
     a->retrains += a->p2.retrains; a->retrains_ours += a->p2.retrains;
+}
+
+void v34ans_dx_done(v34ans_t *a)
+{
+    if (a->dx.state == DX_DATA) {
+        if (a->state != V34A_DATA) {        /* data mode begins: the MP agreed */
+            if (a->state == V34A_TRAINING) { a->connects++; a->retrains_now = 0; }
+            a->far_ask = (uint8_t)(a->from_v90 ? a->dx.far_mp.max_ca : a->dx.far_mp.max_ac);
+        }
+        a->state = V34A_DATA;
+    } else if (a->dx.state == DX_RETRAIN) {
+        a->retrains++; a->retrains_now++;
+        if (a->dx.retrain_ours) a->retrains_ours++;
+        if (a->from_v90) { a->state = V34A_RETRAIN; a->t = 0; }     /* the owner's Phase 2 */
+        else if (a->retrains_now > V34A_MAX_RETRAINS || !a->have0c) end(a, V34A_ERR_RETRAINS);
+        else { a->state = V34A_RETRAIN; a->t = 0; }
+    } else if (a->dx.state == DX_FAILED) {
+        end(a, a->dx.error == DX_ERR_CLEARDOWN ? V34A_ERR_CLEARDOWN
+             : a->dx.error == DX_ERR_HANGUP ? V34A_ERR_HANGUP
+             : a->dx.error == DX_ERR_CARRIER ? V34A_ERR_CARRIER : V34A_ERR_TRAINING);
+    } else if (a->state == V34A_DATA) {
+        a->state = V34A_RENEG;
+    }
 }
 
 /* v34ans_tick and v34ans_tick_slip: one body, each a copy of its own (as
@@ -95,25 +118,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34ans_t *a, int16_t rx, v34slip_t *sl)
     case V34A_DATA:
     case V34A_RENEG:
         out = sl ? v34dx_tick_slip(&a->dx, rx, sl) : v34dx_tick(&a->dx, rx);
-        if (a->dx.state == DX_DATA) {
-            if (a->state != V34A_DATA) {        /* data mode begins: the MP agreed */
-                if (a->state == V34A_TRAINING) { a->connects++; a->retrains_now = 0; }
-                a->far_ask = (uint8_t)(a->from_v90 ? a->dx.far_mp.max_ca : a->dx.far_mp.max_ac);
-            }
-            a->state = V34A_DATA;
-        } else if (a->dx.state == DX_RETRAIN) {
-            a->retrains++; a->retrains_now++;
-            if (a->dx.retrain_ours) a->retrains_ours++;
-            if (a->from_v90) { a->state = V34A_RETRAIN; a->t = 0; }     /* the owner's Phase 2 */
-            else if (a->retrains_now > V34A_MAX_RETRAINS || !a->have0c) end(a, V34A_ERR_RETRAINS);
-            else { a->state = V34A_RETRAIN; a->t = 0; }
-        } else if (a->dx.state == DX_FAILED) {
-            end(a, a->dx.error == DX_ERR_CLEARDOWN ? V34A_ERR_CLEARDOWN
-                 : a->dx.error == DX_ERR_HANGUP ? V34A_ERR_HANGUP
-                 : a->dx.error == DX_ERR_CARRIER ? V34A_ERR_CARRIER : V34A_ERR_TRAINING);
-        } else if (a->state == V34A_DATA) {
-            a->state = V34A_RENEG;
-        }
+        v34ans_dx_done(a);
         break;
     case V34A_RETRAIN:
         if (a->from_v90) break;
@@ -175,7 +180,7 @@ int v34_call_cfg_from_v90(const info1a_t *i, int rx_hi_carrier, int c1664, int r
     /* with tx_cap, bits 30:33 of Table 11/V.90: the caller's projection
      * for digital -> analogue, our transmitter */
     dx->max_tx_rate = cfg->tx_cap ? v34_tx_ceiling(cfg->max_tx_rate, i->max_rate) : cfg->max_tx_rate;
-    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user;
+    dx->getbit = cfg->getbit; dx->putbit = cfg->putbit; dx->user = cfg->user; dx->groups = cfg->groups;
     return 0;
 }
 

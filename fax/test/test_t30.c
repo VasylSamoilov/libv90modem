@@ -807,7 +807,7 @@ static void test_bits(void)
             { F_RNR, "0110111" }, { F_ERR, "0111000" }, { F_CTC, "1001000" }, { F_CTR, "0100011" }, { F_FTT, "0100010" },
             { F_CRP, "1011000" }, { F_TSI, "1000010" }, { F_CFR, "0100001" }, { F_MCF, "0110001" }, { F_DCN, "1011111" } };
         uint8_t dis[3] = { 0, 0, 0 }, d[T30_FIF_MAX];
-        t30_page p = { 1728, 8031, 3850, T4_MH, 297, 0, 0 }, q;
+        t30_page p = { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 }, q;
         t30_cfg c = base_cfg(0);
         unsigned k;
         int m, e, x, n, w;
@@ -971,7 +971,7 @@ static void test_pages(void)
 static uint8_t raw_doc[70000]; static int raw_n, raw_pos, raw_pages;
 static int raw_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 };
     (void)u;
     if (!w && raw_pages-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1400,7 +1400,7 @@ static void h_finish(int secs, int why, const char *name)
 
 static int h_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 };
     int *left = u;
     if (!w && (*left)-- <= 0) return 0;
     *p = w ? *w : q; raw_pos = 0;
@@ -1408,7 +1408,7 @@ static int h_next(void *u, t30_page *p, const t30_page *w)
 }
 static int h_peek(void *u, t30_page *p)
 {
-    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
+    static const t30_page q = { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 };
     if (*(int *)u <= 0) return 0;
     *p = q;
     return 1;
@@ -1897,6 +1897,265 @@ static void test_receiver(void)
             h_cmd(F_DCS, bad[i], 4); h_finish(10, T30_INCOMPATIBLE, "a DCS we cannot do");
         }
     }
+}
+
+/* ---- the program answers (t30_cfg.hold), and a call that V.8 began */
+static const uint8_t hold_dcs[3] = { 0, 0x06, 0x70 };
+static void h_tcf(int good)
+{
+    int i;
+    memset(H.bits, 0, 14400); H.nbits = 14400;
+    if (!good) for (i = 0; i < 14400; i += 4800) H.bits[i] = 1;
+    h_signal();
+}
+/* what it has sent since the last time, with nothing else on the line; 0 nothing */
+static int h_sent(int ms) { int f; h_run(ms); f = H.fcf; H.fcf = 0; return f; }
+static void h_hold(void)
+{
+    t30_cfg c = base_cfg(0);
+    c.page_begin = h_begin; c.write = h_write; c.page_end = h_end; c.ended = NULL; c.ecm = 0; c.hold = 1;
+    h_init(&c);
+    CHECK(h_until(F_DIS, 10), "hold: DIS");
+}
+/* through phase B, the CFR let go in advance; then a page of 100 rows, nbad of
+ * them bad, and q */
+static void h_hold_page(int nbad, int q)
+{
+    int i, k, eol = 0, zeros = 0;
+    h_rows(100, 1);
+    for (i = 0; i < H.nbits; i++) {
+        if (!H.bits[i]) { zeros++; continue; }
+        if (zeros >= 11 && eol++ >= 40 && eol <= 40 + nbad) for (k = 2; k < 12; k++) H.bits[i + k] = 1;
+        zeros = 0;
+    }
+    h_signal();
+    h_cmd(q, NULL, 0);
+}
+static void h_held_page(int nbad, int q)
+{
+    h_hold();
+    CHECK(t30_answer(H.s, T30_OWN) == 0, "CFR in advance");
+    h_cmd(F_DCS, hold_dcs, 3); h_tcf(1);
+    CHECK(h_sent(2500) == F_CFR, "CFR in advance: sent");
+    h_hold_page(nbad, q);
+    CHECK(H.got_any == 1 && H.bad == nbad && t30_bad_run(H.s) == nbad, "page_end %d, %ld bad, run %ld", H.got_any, H.bad, t30_bad_run(H.s));
+    CHECK(h_sent(2000) == 0, "the page waits");
+}
+static void test_hold(void)
+{
+    static const struct { int bad, q, verdict, sent, good, pages, why; } r[] = {
+        { 0, F_EOP, T30_OWN, F_MCF, 1, 1, T30_OK }, { 0, F_EOP, T30_MCF, F_MCF, 1, 1, T30_OK },
+        { 0, F_EOP, T30_RTN, F_RTN, 1, 0, T30_PAGE_REJECTED }, { 20, F_EOP, T30_OWN, F_RTN, 0, 0, T30_PAGE_REJECTED },
+        { 20, F_EOP, T30_MCF, F_MCF, 0, 1, T30_OK }, { 0, F_MPS, T30_RTP, F_RTP, 1, 1, T30_FAR_DISCONNECT },
+        { 3, F_MPS, T30_OWN, F_RTP, 1, 1, T30_FAR_DISCONNECT }, { 3, F_MPS, T30_MCF, F_MCF, 1, 1, T30_FAR_DISCONNECT },
+        { 20, F_MPS, T30_RTP, F_RTP, 0, 1, T30_FAR_DISCONNECT } };
+    unsigned i;
+    int k;
+    t30_cfg c;
+
+    /* the first CFR: repeated DCS and TCF are heard and not answered */
+    h_hold();
+    for (k = 0; k < 3; k++) {
+        h_cmd(F_DCS, hold_dcs, 3); h_tcf(1);
+        CHECK(h_sent(k == 2 ? 30000 : 1000) == 0 && t30_ended(H.s) == T30_RUNNING, "CFR waits, %d", k);
+    }
+    CHECK(t30_answer(H.s, T30_MCF) < 0, "no page waits");
+    CHECK(t30_answer(H.s, T30_OWN) == 0 && h_sent(2500) == F_CFR, "CFR let go");
+    CHECK(t30_answer(H.s, T30_OWN) < 0, "let go already");
+    /* let go while the DCS is on the line again: after the TCF that follows it */
+    for (k = 0; k < 2; k++) {
+        h_hold();
+        h_cmd(F_DCS, hold_dcs, 3); h_tcf(1); h_run(1000);
+        h_say(F_DCS | 0x80, hold_dcs, 3); while (H.pos < H.nbits / 2) h_tick();
+        CHECK(t30_answer(H.s, T30_OWN) == 0, "CFR during DCS"); (void)news();
+        while (H.pos < H.nbits) h_tick();
+        h_tcf(k);
+        TOLD(k ? "<C1 <again41 <tcf:1500" : "<C1 <again41 <tcf:499", "during DCS and TCF");
+        CHECK(h_sent(2500) == (k ? F_CFR : F_FTT), "after TCF, good %d", k);
+    }
+    /* a bad training is not held, and does not use the release up */
+    h_hold();
+    h_cmd(F_DCS, hold_dcs, 3); h_tcf(0); CHECK(h_sent(2500) == F_FTT, "FTT");
+    h_cmd(F_DCS, hold_dcs, 3); h_tcf(1); CHECK(h_sent(2500) == 0, "CFR waits after FTT");
+    CHECK(t30_answer(H.s, T30_OWN) == 0 && h_sent(2500) == F_CFR, "CFR after FTT");
+    h_cmd(F_DCS, hold_dcs, 3); h_tcf(1); CHECK(h_sent(2500) == F_CFR, "a later CFR is not held");
+
+    /* each verdict on pages good and bad; the page's command comes twice more */
+    for (i = 0; i < sizeof r / sizeof r[0]; i++) {
+        h_held_page(r[i].bad, r[i].q);
+        h_cmd(r[i].q, NULL, 0); CHECK(h_sent(1500) == 0, "%u: again, not answered", i);
+        h_cmd(r[i].q, NULL, 0); CHECK(h_sent(100) == 0, "%u: and again", i);
+        CHECK(H.got_any == 1 && H.got_good == r[i].good && t30_pages(H.s) == 0, "%u: page_end %d, good %d, pages %d", i, H.got_any, H.got_good, t30_pages(H.s));
+        CHECK(t30_answer(H.s, T30_RTP + 1) < 0 && t30_answer(H.s, -1) < 0, "%u: no verdict", i);
+        CHECK(t30_answer(H.s, r[i].verdict) == 0, "%u: let go", i);
+        CHECK(t30_answer(H.s, r[i].verdict) < 0, "%u: only once", i);
+        CHECK(h_sent(2500) == r[i].sent, "%u: answered", i);
+        /* the answer was lost: said again, not asked for again */
+        h_cmd(r[i].q, NULL, 0);
+        CHECK(h_sent(2500) == r[i].sent && H.got_any == 1, "%u: answered again", i);
+        CHECK(t30_pages(H.s) == r[i].pages, "%u: pages %d", i, t30_pages(H.s));
+        h_cmd(F_DCN, NULL, 0); h_finish(3, r[i].why, "hold: DCN");
+    }
+
+    /* let go while the command is on the line again: once it is over; that
+     * answer lost too, the command after it is still the same one */
+    h_held_page(0, F_MPS);
+    h_say(F_MPS | 0x80, NULL, 0); while (H.pos < H.nbits / 2) h_tick();
+    CHECK(t30_answer(H.s, T30_OWN) == 0, "during MPS");
+    while (H.pos < H.nbits) { h_tick(); CHECK(H.what != T30_LINE_SEND, "over the MPS"); }
+    CHECK(h_sent(2500) == F_MCF, "after MPS");
+    h_run(1000); h_cmd(F_MPS, NULL, 0);
+    CHECK(h_sent(2500) == F_MCF && H.got_any == 1, "MPS after a lost MCF");
+
+    /* refused at the end, sent once more: the training is answered, the page
+     * is the same one, and waits like the first */
+    h_held_page(0, F_EOP);
+    CHECK(t30_answer(H.s, T30_RTN) == 0 && h_sent(2500) == F_RTN, "RTN");
+    h_cmd(F_DCS, hold_dcs, 3); h_tcf(1); CHECK(h_sent(2500) == F_CFR, "CFR after RTN");
+    h_hold_page(0, F_EOP);
+    CHECK(H.begun == 2 && H.again[1] == T30_AGAIN && h_sent(1500) == 0, "the page again: %d", H.again[1]);
+    CHECK(t30_answer(H.s, T30_OWN) == 0 && h_sent(2500) == F_MCF && t30_pages(H.s) == 1, "the page again, taken");
+    h_cmd(F_DCN, NULL, 0); h_finish(3, T30_OK, "hold: DCN after the page came again");
+
+    /* nothing more is heard for a while */
+    h_held_page(0, F_EOP);
+    CHECK(h_sent(60000) == 0 && t30_ended(H.s) == T30_RUNNING, "a minute");
+    CHECK(t30_answer(H.s, T30_OWN) == 0 && h_sent(2500) == F_MCF, "after a minute");
+    /* the far end hangs up, or goes on with a DCS */
+    h_held_page(0, F_EOP);
+    h_cmd(F_DCN, NULL, 0); h_finish(3, T30_FAR_DISCONNECT, "DCN while held");
+    CHECK(t30_answer(H.s, T30_OWN) < 0 && t30_pages(H.s) == 0, "after the end");
+    h_held_page(0, F_MPS);
+    h_cmd(F_DCS, hold_dcs, 3); CHECK(t30_answer(H.s, T30_OWN) < 0, "a DCS while held");
+    h_tcf(1); CHECK(h_sent(2500) == F_CFR, "CFR to it");
+    /* we end the call */
+    h_held_page(0, F_EOP);
+    t30_stop(H.s); CHECK(t30_answer(H.s, T30_OWN) < 0, "stopped");
+    h_finish(10, T30_OUR_STOP, "stop while held"); CHECK(H.fcf == F_DCN && t30_pages(H.s) == 0, "DCN of ours");
+    /* EOP without a page: nobody was told of one, and nobody is asked */
+    h_hold(); t30_answer(H.s, T30_OWN); h_cmd(F_DCS, hold_dcs, 3); h_tcf(1); h_run(2500); H.fcf = 0;
+    h_cmd(F_EOP, NULL, 0); CHECK(h_sent(2500) == F_RTN && !H.got_any, "no page");
+
+    /* not asked for; and what cannot be had */
+    h_receiver(0, hold_dcs, 3); CHECK(t30_answer(H.s, T30_OWN) < 0, "without hold");
+    c = base_cfg(0); c.hold = 1; { t30_pump p = { NULL, h_line, NULL }; CHECK(t30_init(H.s, &c, &p) < 0, "hold with ECM"); }
+    c = h_sender(1); c.hold = 1; { t30_pump p = { NULL, h_line, NULL }; CHECK(t30_init(H.s, &c, &p) < 0, "hold with ECM, sending"); }
+    c = h_sender(1); c.after_v8 = 1; { t30_pump p = { NULL, h_line, NULL }; CHECK(t30_init(H.s, &c, &p) < 0, "after V.8, sending"); }
+
+    /* after V.8: DIS at the sample asked for, no tone, and T1 as ever */
+    for (k = 1; k <= 8000; k = k * 20 + 1) {
+        c = base_cfg(0); c.ended = NULL; c.after_v8 = k;
+        h_init(&c); (void)news();
+        while (H.what != T30_LINE_SEND && H.now < 16000) h_tick();
+        CHECK(H.now == k + 1, "DIS after %ld samples, not %d", H.now - 1, k);
+        CHECK(h_until(F_DIS, 10), "after V.8: DIS"); TOLD(">02 >01", "after V.8");
+    }
+    h_finish(60, T30_NOT_FAX, "after V.8: nobody there");
+    CHECK(H.now > 8000L * 30 && H.now < 8000L * 45, "T1: %ld s", H.now / 8000);
+}
+
+/* ---- the sender waits for the program: hold when calling */
+static struct { t30_page page, want; int asked, wanted, left, more; } hs;
+static int hs_next(void *u, t30_page *p, const t30_page *w)
+{
+    (void)u; raw_pos = 0;
+    if (w) { hs.wanted++; hs.want = *p = *w; return 1; }
+    if (!hs.left) return 0;
+    hs.left--; hs.asked++; *p = hs.page;
+    return 1;
+}
+static int hs_peek(void *u, t30_page *p) { (void)u; *p = hs.page; if (hs.more == F_EOM) p->width = -1; return hs.more != F_EOP; }
+static void h_send_held(const uint8_t *dis, int coding, int max_rate)
+{
+    t30_cfg c = h_sender(1);
+    memset(&hs, 0, sizeof hs);
+    hs.page.width = 1728; hs.page.xres = 8031; hs.page.yres = 7700; hs.page.coding = coding; hs.page.max_rate = max_rate;
+    hs.left = 9; hs.more = F_MPS;
+    c.next_page = hs_next; c.peek_page = hs_peek; c.rewind = NULL; c.ecm = 0; c.hold = 1;
+    h_init(&c);
+    while (H.now < 8000 * 5) h_tick();
+    H.fcf = 0;
+    h_cmd(F_DIS, dis, 3);
+}
+static int h_dcs(void) { long e = H.now + 3000 * 8L; while (H.now < e && H.fcf != F_DCS) h_tick(); return H.fcf == F_DCS; }
+#define GO(name) CHECK(t30_answer(H.s, T30_OWN) == 0, "%s: let go", name)
+/* the training answered, the page out, its command and the answer to it */
+static void h_page_out(int trained, int q, int answer)
+{
+    if (trained) { CHECK(h_until(-1, 20), "TCF"); h_cmd(F_CFR, NULL, 0); }
+    CHECK(h_until(q, 60), "a page and %02x", q);
+    h_cmd(answer, NULL, 0);
+}
+static void test_hold_sending(void)
+{
+    static const uint8_t mr[3] = { 0x00, 0xEE, 0x70 }, std[3] = { 0x00, 0x2E, 0x70 }, none[3] = { 0, 0, 0 };
+    int i;
+
+    /* the first DCS waits, for the newest DIS; the pages after it */
+    h_send_held(mr, T4_MR, 0);
+    CHECK(h_sent(8000) == 0 && !hs.asked, "the DCS waits");
+    h_cmd(F_DIS, std, 3); CHECK(h_sent(60000) == 0 && t30_ended(H.s) == T30_RUNNING, "and after a second DIS, a minute");
+    h_cmd(F_DIS, mr, 3); CHECK(h_sent(1000) == 0, "and a third");
+    CHECK(t30_answer(H.s, T30_MCF) < 0, "nothing of ours to judge");
+    GO("DCS"); CHECK(t30_answer(H.s, T30_OWN) < 0, "only once");
+    CHECK(h_dcs() && hs.asked == 1, "DCS, asked %d", hs.asked);
+    CHECK((H.last[4] & 0xC0) == 0xC0 && !hs.wanted && t30_bitrate(H.s) == 14400, "MR and fine stay: %02x", H.last[4]);
+    CHECK(t30_answer(H.s, T30_OWN) < 0, "nothing waits in the training");
+    h_page_out(1, F_MPS, F_MCF);
+    CHECK(h_sent(5000) == 0 && hs.asked == 1 && t30_pages(H.s) == 1, "the page after MCF waits: %d, %d", hs.asked, t30_pages(H.s));
+    GO("after MCF"); CHECK(h_sent(400) == -1 && hs.asked == 2, "the page, and no DCS");
+    h_page_out(0, F_MPS, F_RTP);
+    CHECK(h_sent(5000) == 0 && t30_pages(H.s) == 2, "RTP waits");
+    GO("after RTP"); CHECK(h_dcs(), "DCS after RTP");
+    hs.more = F_EOP;
+    h_page_out(1, F_EOP, F_MCF); h_finish(10, T30_OK, "after the last MCF nothing waits"); CHECK(t30_pages(H.s) == 3, "pages %d", t30_pages(H.s));
+    CHECK(t30_answer(H.s, T30_OWN) < 0, "after the end");
+
+    /* refused pages: what comes next is the program's matter, as often as it likes */
+    h_send_held(mr, T4_MH, 0); GO("RTN"); hs.more = F_EOP;
+    for (i = 0; i < 5; i++) {
+        h_page_out(1, F_EOP, i & 1 ? F_PIN : F_RTN);
+        CHECK(h_sent(5000) == 0 && t30_ended(H.s) == T30_RUNNING && t30_pages(H.s) == 0, "RTN waits, %d", i);
+        GO("after RTN");
+    }
+    h_page_out(1, F_EOP, F_RTN);
+    CHECK(t30_bitrate(H.s) == 2400 && hs.asked == 6, "slower each time: %d, asked %d", t30_bitrate(H.s), hs.asked);
+    t30_stop(H.s); h_finish(10, T30_OUR_STOP, "a stop while the page waits"); CHECK(H.fcf == F_DCN, "DCN");
+
+    /* another document: DIS first or the program first */
+    for (i = 0; i < 3; i++) {
+        h_send_held(mr, T4_MR, 0); GO("EOM"); hs.more = F_EOM;
+        h_page_out(1, F_EOM, F_MCF);
+        if (i == 0) h_run(1500);
+        hs.page.yres = 3850;
+        if (i == 0) { GO("before DIS"); CHECK(h_sent(1500) == 0, "DIS is waited for"); }
+        if (i == 2) {
+            h_say(F_DIS, mr, 3); while (H.pos < H.nbits / 2) h_tick();
+            GO("in DIS"); while (H.pos < H.nbits) { h_tick(); CHECK(H.what != T30_LINE_SEND, "over the DIS"); }
+        } else h_cmd(F_DIS, mr, 3);
+        if (i == 1) { CHECK(h_sent(4000) == 0, "the DCS waits after EOM"); GO("after DIS"); }
+        CHECK(h_dcs() && (H.last[4] & 0xC0) == 0x80 && hs.asked == 2, "%d: the new page's DCS: %02x", i, H.last[4]);
+    }
+    /* no DIS comes: on after T3 all the same */
+    h_send_held(mr, T4_MR, 0); GO("EOM"); hs.more = F_EOM; h_page_out(1, F_EOM, F_MCF); GO("no DIS"); CHECK(h_sent(12000) == F_DCS, "DCS without DIS");
+
+    /* the far end goes, or cannot receive any more */
+    h_send_held(mr, T4_MR, 0); h_cmd(F_DCN, NULL, 0); h_finish(3, T30_FAR_DISCONNECT, "DCN before the DCS");
+    CHECK(t30_answer(H.s, T30_OWN) < 0, "after DCN");
+    h_send_held(mr, T4_MR, 0); GO("DCN"); h_page_out(1, F_MPS, F_MCF); h_cmd(F_DCN, NULL, 0); h_finish(3, T30_FAR_DISCONNECT, "DCN between pages"); CHECK(t30_pages(H.s) == 1, "the page stays confirmed");
+    h_send_held(none, T4_MR, 0); h_finish(10, T30_INCOMPATIBLE, "cannot receive");
+    /* the program has no page after all */
+    h_send_held(mr, T4_MR, 0); hs.left = 0; GO("no page"); h_finish(10, T30_OK, "no page"); CHECK(H.fcf == F_DCN, "DCN");
+
+    /* what the far end cannot take is asked for in another form */
+    h_send_held(std, T4_MR, 0); GO("less"); CHECK(h_dcs() && hs.wanted == 1 && hs.want.coding == T4_MH && hs.want.yres == 3850 && !(H.last[4] & 0xC0), "MH, standard: %02x", H.last[4]);
+
+    /* a page's highest rate; a later one does not raise it again */
+    h_send_held(mr, T4_MR, 9600); GO("9600"); CHECK(h_dcs() && t30_bitrate(H.s) == 9600, "%d bit/s", t30_bitrate(H.s));
+    h_page_out(1, F_MPS, F_MCF); hs.page.max_rate = 4800; GO("4800");
+    CHECK(h_dcs() && t30_bitrate(H.s) == 4800, "a new training for %d bit/s", t30_bitrate(H.s));
+    h_page_out(1, F_MPS, F_MCF); hs.page.max_rate = 14400; GO("14400"); CHECK(h_sent(400) == -1 && t30_bitrate(H.s) == 4800, "still %d bit/s", t30_bitrate(H.s));
+    h_send_held(mr, T4_MR, 1000); GO("1000"); CHECK(h_dcs() && t30_bitrate(H.s) == 2400, "the slowest: %d bit/s", t30_bitrate(H.s));
 }
 
 /* ---- what the receiver tells of a call */
@@ -3184,7 +3443,7 @@ static void test_ask(void)
     printf("  %ld pages against a DIS: %ld had no way, asked %d times at most\n", calls, none, most);
     /* and one of them to its end: JBIG, B4, to who has JBIG and A4 only */
     for (k = 0; k < 2; k++) {
-        static const t30_page q = { 2048, 8031, 7700, T30_JBIG, 297, 0, 0 };
+        static const t30_page q = { 2048, 8031, 7700, T30_JBIG, 297, 0, 0, 0 };
         uint8_t d[10] = { 0, 0x2E, 0xF0, 0x84, 0x80, 0x80, 0x80, 0x80, 0x80, 0x20 };
         h_init(&c);
         A.doc = q; A.takes = k ? ASK_MH : ASK_NONE; A.asked = 0;
@@ -3589,7 +3848,7 @@ static void z_act(void)
 static t30_page z_page;
 static int z_next(void *u, t30_page *p, const t30_page *w)
 {
-    static const t30_page mh = { 1728, 8031, 3850, T4_MH, 297, 0, 0 };
+    static const t30_page mh = { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 };
     int *left = u;
     if (w && rn(8) == 0) return 0;
     if (!w && (*left)-- <= 0) return 0;
@@ -3607,7 +3866,7 @@ static int z_next(void *u, t30_page *p, const t30_page *w)
 
 static void test_hostile(int calls)
 {
-    static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0, 0 }, 30, 6, 20 } };
+    static const page_t pages[2] = { { { 1728, 8031, 3850, T4_MH, 297, 0, 0, 0 }, 30, 5, 20 }, { { 1728, 8031, 3850, T4_MR, 297, 0, 0, 0 }, 30, 6, 20 } };
     t30_t *s = malloc(sizeof *s);
     int n, i, ends[13] = { 0 };
     long worst = 0;
@@ -3859,6 +4118,8 @@ static void run_case(int k)
         test_missed();
         test_fallback();
         test_told();
+        test_hold();
+        test_hold_sending();
         test_caps();
         break;
     case 2: test_loss(); break;
