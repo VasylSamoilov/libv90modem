@@ -32,7 +32,7 @@ void v92chan_init(v92chan_t *c, const v92chan_cfg *cfg)
 {
     const double fs = 8000.0 * V92CH_OS;
     bq_t s[8];
-    int ns = 0, i, k, n = V92CH_LEN * V92CH_OS;
+    int ns = 0, i, k, n = V92CH_LEN * V92CH_OS, far;
     double lp = 0, e = 0, alpha, mix;
 
     memset(c, 0, sizeof *c);
@@ -44,11 +44,13 @@ void v92chan_init(v92chan_t *c, const v92chan_cfg *cfg)
     bq_set(&s[ns++], 0, 3550, 0.7071, fs);
     bq_set(&s[ns++], 0, 3550, 1.9319, fs);
     bq_set(&s[ns++], 1, 140, 0.7071, fs);
-    if (cfg->shape >= 1) bq_set(&s[ns++], 1, 260, 0.6, fs);         /* transformers */
-    if (cfg->shape >= 2) bq_set(&s[ns++], 0, 2900, 1.6, fs);        /* a bump and early roll-off */
+    if (cfg->shape == 3) bq_set(&s[ns++], 0, 3900, 6, fs);          /* a codec's steep edge */
+    else if (cfg->shape >= 1) bq_set(&s[ns++], 1, 260, 0.6, fs);         /* transformers */
+    if (cfg->shape == 2) bq_set(&s[ns++], 0, 2900, 1.6, fs);        /* a bump and early roll-off */
+    far = cfg->shape == 1 || cfg->shape == 2;
     /* the line: a first order roll-off mixed with the direct path */
-    alpha = 1 - exp(-2 * M_PI * (cfg->shape ? 1500.0 : 3000.0) / fs);
-    mix = cfg->shape ? 0.7 : 0.3;
+    alpha = 1 - exp(-2 * M_PI * (far ? 1500.0 : 3000.0) / fs);
+    mix = far ? 0.7 : 0.3;
     for (i = 0; i <= n; i++) {
         double x = i == 0 ? (double)V92CH_OS : 0.0;
         lp += alpha * (x - lp);

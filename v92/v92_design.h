@@ -109,9 +109,13 @@
 /* What the receiver keeps from a finished design to B1u and through data
  * mode (v92_p34d.c): the caller's samples back to the response the design
  * was made for. */
-#define V92_REFIT_REACH 16      /* the filter reads so many samples each side */
+#define V92_REFIT_NTAP 33       /* taps of the filter */
 typedef struct {
-    int16_t  g[2 * V92_REFIT_REACH + 1];    /* Q14 */
+    int64_t  ee;                /* data mode, SKEW_BLK symbols: sum of the error squared (skew_follow) */
+    int64_t  run_es, run_ss, run_ee;    /* ... over up to SKEW_RUN such blocks: the sums of error * slope,
+                                   of the slope squared, of the error squared */
+    int32_t  runs;              /* ... blocks in them */
+    int16_t  g[V92_REFIT_NTAP]; /* Q14 */
     uint8_t  on;                /* the received samples go through g */
     uint8_t  steady;            /* the response had stopped moving when the training ended */
     int32_t  moved, was;        /* how far the response has moved in time since the design, 2^-20
@@ -120,6 +124,7 @@ typedef struct {
     int16_t  readings;
     int16_t  plain;             /* line_fit's mean error of B1u without g, Q4; 0: no fit without it */
     uint8_t  kept;              /* the estimate of the design is below */
+    uint8_t  ahead;             /* g reads so many samples past the symbol's own, and the rest before it */
     int32_t  nest;              /* v92_trn_t's nest, res and h at the design */
     uint32_t res;
     int64_t  h[V92_CH_NTAP];
