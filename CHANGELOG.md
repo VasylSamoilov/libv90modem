@@ -10,6 +10,16 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+Error control (V.42):
+
+- Fixed: a call could end with `V90M_EC_R_PROTOCOL` when the far end sent a
+  destructive break. Both ends then number their frames from 0 again, and a
+  frame it had sent before it knew of our acknowledgement still had an old
+  number, which we took for a protocol error. A USR Courier ended a V.34 call
+  so on our bench. Such a frame is now dropped, and our data waits for the
+  answer to a poll sent behind the acknowledgement: one round trip after such a
+  break. Tried in simulation, not yet with a real modem.
+
 V.92, answering:
 
 - Fixed: in a rate renegotiation TRN2d could last longer than the 16008 T that

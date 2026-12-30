@@ -103,6 +103,7 @@ void v42lapm_init(v42lapm_t *l, int originator, const v42lapm_cfg_t *cfg)
 }
 
 #define AGAIN_HOLD 5          /* l->again: see go_back */
+#define REC_BREAK 2           /* l->timer_rec: see rx_ui */
 
 /* ----------------------------------------------------------------- timers */
 static void t401_start(v42lapm_t *l)
@@ -699,7 +700,10 @@ static int process_nr(v42lapm_t *l, uint8_t nr, int from_i)
 
     /* The valid range is taken up to the newest frame built rather than
      * V(S): after a go-back V(S) is behind frames the peer may yet
-     * acknowledge. */
+     * acknowledge. After a destructive break received (REC_BREAK) an
+     * invalid one was sent before the far end began again: it says
+     * nothing, and the frame is dropped. */
+    if (d > span && l->timer_rec == REC_BREAK) { l->stale++; return -1; }
     if (d > span) { terminate(l, V42LAPM_R_PROTOCOL); return -1; }
     if (d > 0) {
         if (MOD(l->vs - l->va) < d) l->vs = nr;
@@ -822,7 +826,8 @@ static void rx_i(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
          * one repeat, and everything came twice from then on (0.9.9) */
         /* (of at most 63: past that a window's repeats and the frames after a
          * loss share their numbers, and the loss is what needs the REJ) */
-        if (MOD(l->vr - ns) <= imin(l->k_rx, 63)) l->pend |= P_ACK;
+        if (l->timer_rec == REC_BREAK) { }      /* perhaps from before the break: nothing is missing yet */
+        else if (MOD(l->vr - ns) <= imin(l->k_rx, 63)) l->pend |= P_ACK;
         else {
             /* the numbers after the gap going back, or standing still, say
              * the peer went back over it and V(R) was lost again: a new
@@ -923,8 +928,19 @@ static void rx_ui(v42lapm_t *l, const uint8_t *f, int len, int is_cmd)
             l->brk_rx_len = len >= 5 ? f[4] : 0;
             if (l->brk_rx_opt & 0x80) {             /* Table 5: destructive */
                 data_reset(l);
-                t401_stop(l);
                 l->resets++;
+                /* V.42 does not say when the far end's own numbers begin
+                 * again: as it sends the BRK (we do), or with our BRKACK,
+                 * and until then its frames carry the old ones. A USR
+                 * Courier's RR did, 19 ms behind its BRK, and the call
+                 * ended on an invalid N(R) (0.10.8). So a poll follows the
+                 * BRKACK, as in timer recovery: its answer is of after the
+                 * BRKACK, whichever the far end does. No I frame of ours
+                 * goes before it, so that no N(R) but 0 is valid and an old
+                 * one, however small, acknowledges nothing */
+                l->timer_rec = REC_BREAK; l->unheard = 0;
+                l->pend |= P_POLL;
+                t401_start(l);
             }
         }
         l->brkack_f = (f[1] & U_PF) ? 1 : 0;
@@ -1160,7 +1176,7 @@ V90M_HOT int v42lapm_tx_frame(v42lapm_t *l, uint8_t *f, int *fcs32)
         l->pend &= ~P_RESP_F1;
         return sup(l, f, rsp_addr(l), 1);
     }
-    if (l->pend & P_POLL) {
+    if ((l->pend & P_POLL) && !(l->pend & P_BRKACK)) {       /* the BRKACK first: rx_ui */
         l->pend &= ~P_POLL;
         l->tx_polls++;
         return sup(l, f, cmd_addr(l), 1);
