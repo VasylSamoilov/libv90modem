@@ -17,6 +17,7 @@
  *   - its retrain marker 0x4d: V90M_END_RETRAIN_FAILED, data_end
  *     "retrain_failed" in a retrain's Phase 2. */
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include <stdint.h>
 #include "v90modem.h"
@@ -56,7 +57,7 @@ static void test_before(void)
 }
 
 typedef struct {
-    v90m_state s; v90m_x2 x; v90m_restarts r; v90m_data_end e;
+    v90m_state s; v90m_x2 x; v90m_restarts r; v90m_data_end e; v90m_x2_refused no;
     long data_at, rt_at, back_at, end_at;
 } call_t;
 
@@ -100,6 +101,7 @@ static void x2_api_call(const x2call_cfg *xc_in, unsigned opts, int secs, long c
         }
     }
     v90m_get_state(m, &o->s); v90m_get_x2(m, &o->x); v90m_get_restarts(m, &o->r); v90m_get_data_end(m, &o->e);
+    CHECK_EQ_I(v90m_get_x2_refused(m, &o->no, sizeof o->no), (int)sizeof o->no);
     v90m_destroy(m);
 }
 
@@ -183,9 +185,49 @@ static void test_calls(void)
     CHECK_EQ_I(o.e.retrain_phase, V90M_PHASE_PHASE2);
 }
 
+/* v90m_get_x2_refused: what the MP asked for that ended the call */
+static void test_refused(void)
+{
+    static const struct { int pad, index, md, why; const char *what; } no[] = {
+        { 0, 0, 0, 1, "index 0" }, { 0, 1, 6, 2, "MD 6" }, { 3, 1, 0, 3, "pad mode 3" }, { 0, 1, 0, 0, "served" } };
+    x2call_cfg xc; call_t o; v90m_x2_refused r; v90m_cfg c; v90m_t *m;
+    int i, j, err;
+    for (i = 0; i < 4; i++) {
+        memset(&xc, 0, sizeof xc);
+        xc.max_index = no[i].index; xc.up_mask = 0x03FE; xc.pad_mode = no[i].pad; xc.md = no[i].md;
+        x2_api_call(&xc, 0, 20, 8000L * 18, &o);
+        printf("  its MP, %s: end %d, why %d index %d md %d pad %d words %04X %04X %04X %04X\n", no[i].what, (int)o.s.end,
+               o.no.why, o.no.index, o.no.md, o.no.pad_mode, o.no.mp[0], o.no.mp[1], o.no.mp[2], o.no.mp[3]);
+        CHECK_EQ_I(o.no.why, no[i].why);
+        CHECK(o.x.marker == 0x4d);
+        if (!no[i].why) {
+            CHECK(o.data_at > 0); CHECK_EQ_I(o.no.index, 0); CHECK_EQ_I(o.no.md, 0);
+            for (j = 0; j < 4; j++) CHECK_EQ_I((int)o.no.mp[j], 0);
+            continue;
+        }
+        CHECK(o.data_at < 0); CHECK(o.end_at > 0); CHECK_EQ_I(o.x.asked_index, 0);
+        CHECK_EQ_I(o.no.index, no[i].index); CHECK_EQ_I(o.no.pad_mode, no[i].pad);
+        CHECK_EQ_I(o.no.md, no[i].md ? no[i].md : 5);
+        CHECK_EQ_I((int)(o.no.mp[0] >> 2 & 15), no[i].index);
+    }
+    v90m_cfg_default(&c);
+    m = v90m_create(&c, &err);
+    CHECK(m != NULL);
+    if (!m) return;
+    CHECK_EQ_I(v90m_get_x2_refused(NULL, &r, sizeof r), V90M_EINVAL);
+    CHECK_EQ_I(v90m_get_x2_refused(m, NULL, sizeof r), V90M_EINVAL);
+    CHECK_EQ_I(v90m_get_x2_refused(m, &r, sizeof r.size - 1), V90M_EINVAL);
+    memset(&r, 0x55, sizeof r);
+    CHECK_EQ_I(v90m_get_x2_refused(m, &r, sizeof r), (int)sizeof r); CHECK_EQ_I(r.why, 0); CHECK_EQ_I((int)r.mp[3], 0);
+    memset(&r, 0x55, sizeof r);
+    CHECK_EQ_I(v90m_get_x2_refused(m, &r, offsetof(v90m_x2_refused, index)), (int)sizeof r); CHECK_EQ_I(r.index, 0x55555555);
+    v90m_destroy(m);
+}
+
 int main(void)
 {
     test_before();
     test_calls();
+    test_refused();
     T_REPORT("api_x2");
 }

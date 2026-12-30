@@ -29,7 +29,7 @@
  * What a callback may do to the modem that calls it: v90m_retrain,
  * v90m_renegotiate, v90m_cleardown, v90m_get_state, v90m_get_stats, v90m_get_diag,
  * v90m_get_v34_cap, v90m_get_restarts, v90m_get_k56, v90m_get_qc,
- * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
+ * v90m_get_data_end, v90m_get_negotiation, v90m_get_x2, v90m_get_x2_refused, v90m_get_status, v90m_get_phase2, v90m_get_mp_snr,
  * v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step, v90m_get_decision, v90m_get_conn, v90m_link_report, v90m_spec_attach to detach (both NULL)
  * (and anything on another object: every v90m_ec_*, v90m_async_* and v90m_spec_* function).
  * v90m_reset and v90m_process_* return V90M_ESTATE and change nothing: the
@@ -46,7 +46,7 @@
  * NULL: every function checks the object it is given (and the struct that
  * v90m_get_state, v90m_get_stats, v90m_get_diag, v90m_get_v34_cap,
  * v90m_get_restarts, v90m_get_k56, v90m_get_qc, v90m_get_data_end,
- * v90m_get_negotiation, v90m_get_x2, v90m_get_status, v90m_get_phase2, v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
+ * v90m_get_negotiation, v90m_get_x2, v90m_get_x2_refused, v90m_get_status, v90m_get_phase2, v90m_get_echo, v90m_get_vfc, v90m_get_vfc_start, v90m_get_v32_start, v90m_get_step and v90m_ec_get_status fill): with NULL a function returning int returns V90M_EINVAL, one
  * returning size_t or unsigned long 0, a void one does nothing; the three that
  * read as yes or no give the answer that ends a wait on them: v90m_ec_tx_idle
  * 1 (nothing is owed), v90m_ec_tx_busy and v90m_ec_get_break 0. A NULL buffer with a length above 0 is refused the same way:
@@ -1549,6 +1549,25 @@ typedef struct {
                                    in a retrain, the last one); 0 none */
 } v90m_x2;
 void     v90m_get_x2(const v90m_t *m, v90m_x2 *x);
+
+/* x2, answering (added after 0.10.7): what the client's MP asked for when we
+ * could not serve it and ended the x2 call for that. The end alone says that
+ * it was refused, not what was asked. Kept after the end until v90m_reset.
+ * Versioned by size as v90m_get_echo is: give sizeof(v90m_x2_refused);
+ * returns the library's own sizeof. Calling, and with nothing refused, why
+ * is 0 and so is the rest. NULL m or r, or a size under sizeof(size_t):
+ * V90M_EINVAL. */
+typedef struct {
+    size_t     size;        /* octets filled (set by v90m_get_x2_refused) */
+    int        why;         /* 0 nothing refused; 1 the rate index: none, or one we have
+                               no levels for; 2 the MD field is not ours; 3 the pad mode;
+                               4 no upstream rate that we receive */
+    int        index;       /* the MP's fields: the rate index it asked for, 0..15 */
+    int        md;          /* ... its MD (we have 5) */
+    int        pad_mode;    /* ... the pad it reports, 0..15 (we have 0..2) */
+    unsigned   mp[4];       /* the MP's four words of 16 bits, as received */
+} v90m_x2_refused;
+int      v90m_get_x2_refused(const v90m_t *m, v90m_x2_refused *r, size_t size);
 
 /* V.92 Quick Connect, answering (added in 0.7.4): the caller's QC1a heard
  * during our answer tone (V.92 8.2.1, Table 2) and what came of it: short
