@@ -1742,6 +1742,55 @@ static void test_break_numbers(void)
         CHECK_EQ_I(B.reason, V42LAPM_R_PROTOCOL);
     }
 
+    /* the answer to a poll of ours from before the BRK, still on its way
+     * (F = 1): with an old N(R) the wait goes on. With N(R) 0 it ends early,
+     * and nothing old but N(R) 0 can follow: we had sent no I frame since
+     * that poll */
+    for (nr = 0; nr < 128; nr++) for (k = 0; k < 2; k++) {
+        setup();
+        CHECK(connect_pair());
+        v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+        if (k) while (v42lapm_tx_frame(&B, f, &x) > 0) { }      /* the BRKACK and the new poll gone, or not */
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, (uint8_t)(nr << 1 | 1) }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        CHECK_EQ_I(B.timer_rec != 0, nr != 0);
+        CHECK_EQ_I(v42lapm_can_send(&B) > 0, nr == 0);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, (uint8_t)(nr << 1) }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x01 }, 3, 0);      /* the new poll's */
+        CHECK_EQ_I(v42lapm_send(&B, d, 4), 0);
+        do { x = v42lapm_tx_frame(&B, f, &i); } while (x == 3);
+        CHECK(x == 7 && f[1] == 0x00);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+    }
+
+    /* a second destructive BRK while the first one's poll is out, or not
+     * yet sent: both are taken, the wait begins again, and an old N(R)
+     * still ends nothing */
+    for (k = 0; k < 2; k++) {
+        int opt, blen, acks = 0, polls = 0;
+        setup();
+        CHECK(connect_pair());
+        v42lapm_rx_frame(&B, brk, sizeof brk, 0);
+        if (k) while (v42lapm_tx_frame(&B, f, &x) > 0) { }
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x03, 0x03, 0xC0, 0xC0 }, 4, 0);
+        CHECK_EQ_I(B.resets, 2);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x3C }, 3, 0);
+        CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
+        CHECK_EQ_I(v42lapm_can_send(&B), 0);
+        while ((i = v42lapm_tx_frame(&B, f, &x)) > 0) {
+            if (f[1] == 0x03) { acks++; CHECK_EQ_I(f[2], 0x60); CHECK_EQ_I(polls, 0); }        /* N(RB) 0: the second's */
+            else { polls++; CHECK(i == 3 && f[1] == 0x01 && f[2] == 0x01); }
+        }
+        CHECK_EQ_I(acks, 1); CHECK_EQ_I(polls, 1);
+        v42lapm_rx_frame(&B, (const uint8_t[]){ 0x01, 0x01, 0x01 }, 3, 0);
+        CHECK_EQ_I(v42lapm_send(&B, d, 4), 0);
+        CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 7);
+        CHECK_EQ_I(f[1], 0x00);
+        CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1);
+        CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
+    }
+
     /* a far end that never begins again: N400 polls, then the end */
     setup(); cb.n400 = 3;
     CHECK(connect_pair());
