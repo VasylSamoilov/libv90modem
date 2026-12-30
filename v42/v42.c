@@ -1072,6 +1072,7 @@ static void watch_reduce(v42watch_t *w)
 /* Link feedback is independent of the modulation and of the local SNR.
  * Count retry episodes, not frames in a go-back burst. Only change the
  * size of NEW frames: retransmissions retain their sequence and bytes. */
+enum { WATCH_BLOCKED = 1, WATCH_PEER_BUSY };   /* v42watch_t.blocked: the second for the peer's RNR alone */
 static void watch_tick(v42ec_t *e, unsigned ms)
 {
     v42watch_t *w = &e->phase.watch;
@@ -1090,7 +1091,7 @@ static void watch_tick(v42ec_t *e, unsigned ms)
         const v42lapm_t *l = &e->l.lapm;
         ack = l->va; next_rx = l->vr; rr = l->rr_polls;
         outstanding = l->vh != l->va;
-        blocked = l->peer_busy || l->own_busy || l->state != V42LAPM_CONNECTED;
+        blocked = l->own_busy || l->state != V42LAPM_CONNECTED ? WATCH_BLOCKED : l->peer_busy ? WATCH_PEER_BUSY : 0;
         recoveries = (unsigned)l->no_progress;
         timeouts = (uint32_t)l->t401_expiries;
         normal = (unsigned)l->n401_tx; timer = (unsigned)l->cfg.t401_ms;
@@ -1107,10 +1108,15 @@ static void watch_tick(v42ec_t *e, unsigned ms)
     w->normal = (uint16_t)normal;
     if (!w->limit || w->limit > normal) w->limit = w->normal;
     if (!w->seen || blocked || w->blocked || ms > window) {
+        /* RNR says that the peer's buffer is full, not that a frame was lost
+         * (V.42 8.4.6): the clean time before a larger limit stands still */
+        int pause = w->seen && ms <= window && blocked != WATCH_BLOCKED && w->blocked != WATCH_BLOCKED
+                    && !retry && !(poll && !moved && !received);
         w->seen = 1; w->blocked = (uint8_t)blocked;
-        w->retry_seen = w->poll_seen = w->acks = 0;
+        w->retry_seen = w->poll_seen = 0;
         if (blocked || ms > window) w->traffic = 0;
-        w->clean = now;
+        if (pause) w->clean += ms;
+        else { w->clean = now; w->acks = 0; }
         w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
         return;
     }

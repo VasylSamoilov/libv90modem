@@ -441,7 +441,9 @@ whole window again counts once. LAPM also looks for two valid RR command
 polls with no intervening progress in either direction after recent traffic.
 Events must be at least 400 ms apart within a window of three T401 periods
 plus 500 ms, with a minimum window of 3.5 s. Busy indications, zero credit,
-HST attention holds and line stops interrupt the observation.
+HST attention holds and line stops interrupt the observation. After the
+peer's RNR (V.42 8.4.6) the clean time counted for a raise, below, goes on
+where it stood; after the others it begins again.
 
 HST uses its own training after two T401 periods without an ACK.
 The supervisor reports HST stalls and leaves frame sizes alone so the
