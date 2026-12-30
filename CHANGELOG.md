@@ -51,6 +51,28 @@ V.92, answering:
   constellation chooses the moduli, takes a third fewer instructions. The moduli
   are the same.
 
+Fax:
+
+- `v90m_set_fax_answer`: answering, a caller whose V.8 says that it sends a
+  fax gets a fax machine's JM until its CJ, as T.30 asks, and the call ends
+  with the new `V90M_END_FAX`; the program goes on with T.30 on the same line.
+  `v90m_fax_since` counts the samples since the JM, for the 75 ms before DIS.
+  Off by default: such a call ends in `V90M_END_NO_COMMON` as before.
+  Simulation only.
+- `V90MFAX_CFG_AFTER_V8`: the called side begins with DIS after so many samples
+  of silence, for a call whose V.8 the modem library has answered. Simulation
+  only.
+- `V90MFAX_CFG_HOLD` and `v90mfax_answer`: the first CFR and the answer to each
+  page wait for the program, which can also give another one (MCF, RTN, RTP).
+  For programs that receive for somebody else, as a modem with fax commands
+  does. Without error correction only. Simulation only.
+- `V90MFAX_CFG_HOLD` when calling: the first DCS and what follows each page
+  wait for `v90mfax_answer` too, and a refused page is the program's to repeat.
+  `V90MFAX_PAGE_MAX_RATE` limits the rate from a page on. Tried with a Conexant
+  CX93001 that receives, one and three pages at 14400.
+- `V90MFAX_ST_BAD_RUN`: the most bad rows in a row, in a page without error
+  correction. Simulation only.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to

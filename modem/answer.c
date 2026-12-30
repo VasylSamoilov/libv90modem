@@ -322,6 +322,10 @@ static int16_t tick_v8(answer_t *a, int16_t rx)
         return tx;
     }
     a->used_v8 = 1;
+    if (v8ans_fax(&a->v8)) {        /* T.30 VII.2.3: its modulations are not started from here */
+        ans_fail(a, ANS_END_FAX);
+        return tx;
+    }
     if (a->v8.result == V8A_RES_QC) {
         /* V.92 9.2.4.1: QCA1d at once; V.92 (V.90's PCM) is the choice. This
          * sample is ANSam's last: ANS_QC's scheme sends a->pcm */

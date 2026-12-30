@@ -315,6 +315,7 @@ specification was to hand to tell its caller from V.22's: docs/limits.md).
 | `V90M_END_X2_FAILED` | answering (appended): the client took up x2 (its marker came) and the x2 start-up, or a rate change of the client's, did not complete |
 | `V90M_END_K56_FAILED` | answering (appended): K56flex was agreed and went past the point of no return (our INFO1a flagged), and the start-up, a rate renegotiation or a retrain of the client's did not complete, or the client retrained a third time in a row |
 | `V90M_END_HST_FAILED` | (appended) calling (0.9.0): our switch to HST after our DM not in data within 5 s (`ORIG_ERR_HST_LINK`); answering: an HST call had no MNP link within its limit, 15 s after HST began (a host that did not clear down when the endpoint gave up, `V90M_EC_R_NO_EC`) |
+| `V90M_END_FAX` | (appended) answering, after `v90m_set_fax_answer`: V.8 is done and the caller sends a fax ([below](#a-caller-that-sends-a-fax)). The line stays up, for T.30 |
 
 On an HST call in data mode no call stays up without the far modem's
 signal for more than 12 s (`V90M_END_LOST`); the far modem's MNP LD ends
@@ -2665,6 +2666,31 @@ the rates which end sends PCM. `max_down_bps` stays what this end sends and
 `max_up_bps` what it receives. V.42's originator and answerer stay with the
 call's direction. Only a modem on a digital connection should offer to be the
 digital modem.
+
+### A caller that sends a fax
+
+Fax machines with V.34 answer the answer tone with V.8, as modems do, and
+their CM has the call function "transmit facsimile". By default such a caller
+is told that nothing is common, and the call ends in `V90M_END_NO_COMMON`.
+With `V90M_HAS_FAX_ANSWER`, `v90m_set_fax_answer(m, modulations)` after
+creation or each reset, before processing samples, has it answered as T.30's
+Appendix VII asks of a fax machine without V.34: the JM has the fax call
+function and those of `V90M_FAX_V27TER`, `V90M_FAX_V29` and `V90M_FAX_V17`
+that the caller has too, and goes on until its CJ. The call then ends in
+`V90M_END_FAX`. The line stays up, and the program goes on with T.30:
+
+```c
+if (st.end == V90M_END_FAX) {
+    cfg.reserved[V90MFAX_CFG_AFTER_V8] = 600 - v90m_fax_since(m);   /* 75 ms */
+    f = v90mfax_create(&cfg, &err);     /* from the next sample on */
+}
+```
+
+`v90m_fax_since` counts the samples that the modem has sent since the last one
+of the JM. If the fax's first sample goes out later than the modem's next one
+would have, subtract that delay too. The value must stay above 0. A fax
+machine without V.8 is not found this way: it sends CNG, 1100 Hz, which the
+program has to listen for itself.
 
 ### Optional MNP5
 

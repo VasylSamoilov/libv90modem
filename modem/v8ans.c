@@ -31,6 +31,20 @@ void v8ans_offer_qc(v8ans_t *v, int on)
 void v8ans_offer_x2(v8ans_t *v) { v->x2_offer = 1; }
 void v8ans_no_v8(v8ans_t *v) { v->qc.opts |= V8A_OPT_NO_V8; ansam_plain(&v->ansam); }
 int v8ans_x2(const v8ans_t *v) { return v->x2; }
+void v8ans_offer_fax(v8ans_t *v, unsigned modes) { v->qc.fax = (uint8_t)(modes & (V8_MOD_V17 | V8_MOD_V29 | V8_MOD_V27TER)); }
+int v8ans_fax(const v8ans_t *v) { return v->qc.fax && v->njm > 0 && v->jm.call_function == V8_CALLF_FAX; }
+
+/* the JM for the CM: a data modem's, or a fax machine's for a caller that
+ * sends a fax (T.30 VII.2.2) */
+static void make_jm(v8ans_t *v)
+{
+    v8_menu_t fax;
+    if (!v->qc.fax || v->cm.call_function != V8_CALLF_FAX) { v8_build_jm(&v->cm, &v->local, &v->jm); return; }
+    memset(&fax, 0, sizeof fax);
+    fax.call_function = V8_CALLF_FAX;
+    fax.modes = v->qc.fax;
+    v8_build_jm(&v->cm, &fax, &v->jm);
+}
 
 /* x2 (docs/history/x2-facts.md "Phase 1"): the client's CM offers V.34 and
  * no PCM (RE (D-Modem)), and V.34 is what the JM selects. The JM octets are
@@ -112,7 +126,7 @@ v8a_state v8ans_tick(v8ans_t *v, int16_t rx, int16_t *tx)
         if ((ev & V8RX_QC1A) && qc1a_heard(v)) break;
         if ((ev & V8RX_MENU) && v8_decode(v->rx.msg, v->rx.nmsg, &v->cm) == 0) {
             int n;
-            v8_build_jm(&v->cm, &v->local, &v->jm);
+            make_jm(v);
             v->selected = v8_selected(&v->jm);
             x2_jm(v);
             n = v8_encode(&v->jm, oct, V8_MAX_OCTETS);
@@ -164,10 +178,10 @@ v8a_state v8ans_tick(v8ans_t *v, int16_t rx, int16_t *tx)
         else if (v->cj_wait > 0) v->cj_wait--;
         if ((ev & V8RX_CJ) || (quiet && (v->rx.zeros == 2 || v->cj_wait > 0))) {
             v->result = V8A_RES_OK;
-            go(v, V8A_POST);
+            go(v, v8ans_fax(v) ? V8A_DONE : V8A_POST);
         } else if (v->t >= MS(v, V8A_JM_MS)) {
             v->result = V8A_RES_NO_CJ;
-            go(v, V8A_POST);
+            go(v, v8ans_fax(v) ? V8A_DONE : V8A_POST);
         }
         break;
     case V8A_POST:

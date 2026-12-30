@@ -983,6 +983,27 @@ int      v90m_set_v90_sides(v90m_t *m, int sides);
 #define V90M_HAS_HST_16800 1
 int      v90m_set_hst_16800(v90m_t *m, int on);
 
+/* Answering: a caller whose V.8 says that it sends a fax (a CM with the call
+ * function "transmit facsimile from call terminal") is answered as by a fax
+ * machine without V.34 (T.30 6.1.3 and Appendix VII): the JM has the fax call
+ * function and those of `modulations` that the CM has as well, and goes on
+ * until CJ. The modem's part of the call is then over, V90M_END_FAX, also
+ * when the CJ never came: it sends silence, and the program goes on with
+ * T.30, 75 ms after the JM and without CED (libv90mfax:
+ * V90MFAX_CFG_AFTER_V8). modulations: V90M_FAX_* added up, V90M_FAX_V27TER
+ * among them; 0, as created: such a caller is told that nothing is common,
+ * and the call ends V90M_END_NO_COMMON.
+ * V90M_EINVAL for any other value and when calling; else errors and reset as
+ * v90m_set_hst_16800. Without effect with V90M_OPT_NO_V8. */
+#define V90M_HAS_FAX_ANSWER 1
+#define V90M_FAX_V27TER 1
+#define V90M_FAX_V29    2
+#define V90M_FAX_V17    4
+int      v90m_set_fax_answer(v90m_t *m, int modulations);
+/* After V90M_END_FAX: the samples sent since the last one of the JM. -1 for
+ * any other call and for a NULL m */
+int      v90m_fax_since(const v90m_t *m);
+
 /* Answering, before the first sample: what V.34 does when the caller's MP
  * asks us to precode what we send (V.34 9.6.2, 10.1.3.9).
  *   ON     the default and what V.34 asks: the caller's coefficients are
@@ -1141,10 +1162,13 @@ typedef enum {
                                    the start-up, or a rate change or retrain of the
                                    client's, did not complete, or the client retrained
                                    a third time in a row */
-    V90M_END_HST_FAILED         /* (appended) calling: our switch to HST after our DM
+    V90M_END_HST_FAILED,        /* (appended) calling: our switch to HST after our DM
                                    not in data within 5 s. Answering: an HST call had no MNP link
                                    within its limit (a host that did not clear down
                                    when the endpoint gave up) */
+    V90M_END_FAX                /* (appended) answering, after v90m_set_fax_answer: V.8 is
+                                   done and the caller sends a fax. The line stays up:
+                                   the program goes on with T.30 */
 } v90m_end;
 
 /* Cheap; fine to read after every sample. Also after the end: end says why. */

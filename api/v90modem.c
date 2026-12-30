@@ -562,6 +562,21 @@ int v90m_set_hst_16800(v90m_t *m, int on)
     return V90M_OK;
 }
 
+int v90m_set_fax_answer(v90m_t *m, int modulations)
+{
+    const int all = V90M_FAX_V27TER | V90M_FAX_V29 | V90M_FAX_V17;
+    if (!m || CALLING(m) || (modulations & ~all) || (modulations && !(modulations & V90M_FAX_V27TER))) return V90M_EINVAL;
+    if (m->busy || ENGINE_ORIG(m) || m->u.a.ev.now) return V90M_ESTATE;
+    v8ans_offer_fax(&m->u.a.v8, (modulations & V90M_FAX_V27TER ? V8_MOD_V27TER : 0) | (modulations & V90M_FAX_V29 ? V8_MOD_V29 : 0)
+                                    | (modulations & V90M_FAX_V17 ? V8_MOD_V17 : 0));
+    return V90M_OK;
+}
+
+int v90m_fax_since(const v90m_t *m)
+{
+    return m && !ENGINE_ORIG(m) && answer_end(&m->u.a) == ANS_END_FAX ? (int)m->u.a.t : -1;
+}
+
 /* V.8 has made us the side of V.90 that the other engine has: that engine
  * from the next sample, at the start of its Phase 2 (V.90 9.2). The call's
  * clock and the menus go with it. */
@@ -698,7 +713,7 @@ static v90m_end end_of(const v90m_t *m)
         static const v90m_end ans_end[] = {
             V90M_END_NONE, V90M_END_FAILED, V90M_END_LOST, V90M_END_CLEARDOWN_FAR, V90M_END_CLEARDOWN_OURS,
             V90M_END_NO_COMMON, V90M_END_RETRAIN_FAILED, V90M_END_X2_FAILED, V90M_END_K56_FAILED,
-            V90M_END_HST_FAILED
+            V90M_END_HST_FAILED, V90M_END_FAX
         };
         int e = answer_end(&m->u.a);
         return e >= 0 && e < (int)(sizeof ans_end / sizeof ans_end[0]) ? ans_end[e] : V90M_END_FAILED;

@@ -230,7 +230,7 @@ static void page_in(t30_page *p, const v90mfax_page *q)
     if (q->coding < V90MFAX_MH || q->coding > V90MFAX_T44) { p->width = -1; return; }
     p->width = q->width; p->xres = q->xres; p->yres = q->yres;
     p->coding = (t4_coding)q->coding; p->length_mm = q->length_mm;
-    p->again = T30_NEXT;
+    p->again = T30_NEXT; p->max_rate = 0;
     /* only a program that knows of JBIG and on writes anything there */
     p->kind = q->coding > V90MFAX_MMR ? (unsigned)q->reserved[V90MFAX_PAGE_KIND] & KINDS : 0;
 }
@@ -245,6 +245,7 @@ static int cb_next(void *user, t30_page *p, const t30_page *want)
     if (want) page_out(&w, want);
     if (!f->cfg.next_page(f->cfg.user, &q, want ? &w : NULL)) return 0;
     page_in(p, &q);
+    if (f->cfg.reserved[V90MFAX_CFG_HOLD]) p->max_rate = q.reserved[V90MFAX_PAGE_MAX_RATE];
     return 1;
 }
 static int cb_peek(void *user, t30_page *p)
@@ -416,8 +417,11 @@ static int reserved_ok(const v90mfax_cfg *c)
 {
     unsigned i;
     int max = c->reserved[V90MFAX_CFG_MAX_RATE];
+    int after = c->reserved[V90MFAX_CFG_AFTER_V8], hold = c->reserved[V90MFAX_CFG_HOLD];
     if (max && (max < 2400 || (c->rates & V90MFAX_V34))) return 0;
-    for (i = 1; i < sizeof c->reserved / sizeof *c->reserved; i++) if (c->reserved[i]) return 0;
+    if (after < 0 || after > 8000 || (after && (c->calling || (c->rates & V90MFAX_V34)))) return 0;
+    if (hold < 0 || hold > 1 || (hold && c->ecm)) return 0;
+    for (i = V90MFAX_CFG_HOLD + 1; i < sizeof c->reserved / sizeof *c->reserved; i++) if (c->reserved[i]) return 0;
     for (i = 0; i < sizeof c->reserved_ptr / sizeof *c->reserved_ptr; i++) if (c->reserved_ptr[i]) return 0;
     return 1;
 }
@@ -466,6 +470,8 @@ int v90mfax_init(v90mfax_t *f, const v90mfax_cfg *cfg)
     f->modes = c.modes;
 #endif
     c.v34 = (cfg->rates & V90MFAX_V34) != 0;
+    c.after_v8 = cfg->reserved[V90MFAX_CFG_AFTER_V8];
+    c.hold = cfg->reserved[V90MFAX_CFG_HOLD];
     return t30_init(&f->s, &c, &pump) ? V90MFAX_EINVAL : V90MFAX_OK;
 }
 typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR && (int)T4_MMR == V90MFAX_MMR
@@ -478,6 +484,7 @@ typedef char check_codings[(int)T4_MH == V90MFAX_MH && (int)T4_MR == V90MFAX_MR 
     && T30_K_JBIG == V90MFAX_K_JBIG && T30_K_LOW100 == V90MFAX_K_LOW100 && T30_K_LOW200 == V90MFAX_K_LOW200
     && (int)T30_PH_SETUP == V90MFAX_PH_SETUP && (int)T30_PH_TRAIN == V90MFAX_PH_TRAIN
     && (int)T30_PH_PAGE == V90MFAX_PH_PAGE && (int)T30_PH_BETWEEN == V90MFAX_PH_BETWEEN
+    && (int)T30_OWN == V90MFAX_OWN && (int)T30_MCF == V90MFAX_MCF && (int)T30_RTN == V90MFAX_RTN && (int)T30_RTP == V90MFAX_RTP
     && (int)T30_T43 == V90MFAX_T43 && (int)T30_T44 == V90MFAX_T44
     && T30_RES_400 == V90MFAX_RES_400 && V90MFAX_MAX_WIDTH == T4_MAX_WIDTH && V90MFAX_ROW_MAX >= T4_ENC_MAX ? 1 : -1];
 
@@ -492,6 +499,7 @@ v90mfax_t *v90mfax_create(const v90mfax_cfg *cfg, int *err)
 void v90mfax_destroy(v90mfax_t *f) { free(f); }
 
 void v90mfax_stop(v90mfax_t *f) { if (f) t30_stop(&f->s); }
+int v90mfax_answer(v90mfax_t *f, int verdict) { return f && !t30_answer(&f->s, verdict) ? V90MFAX_OK : V90MFAX_EINVAL; }
 v90mfax_end v90mfax_ended(const v90mfax_t *f) { return f ? end_of(t30_ended(&f->s)) : V90MFAX_STOPPED; }
 
 int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
@@ -511,6 +519,7 @@ int v90mfax_get_status(const v90mfax_t *f, v90mfax_status *st)
     st->reserved[V90MFAX_ST_BAD_FRAMES] = (int)f->s.bad_frames;
     st->reserved[V90MFAX_ST_ROWS] = (int)t30_rows(&f->s, &bad);
     st->reserved[V90MFAX_ST_BAD_ROWS] = (int)bad;
+    st->reserved[V90MFAX_ST_BAD_RUN] = (int)t30_bad_run(&f->s);
     return V90MFAX_OK;
 }
 

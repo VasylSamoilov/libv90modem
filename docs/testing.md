@@ -31,7 +31,7 @@ The host suite:
 - `check-abi`: the public header's layout as this compiler builds it
   (each struct's size, alignment and member offsets, each enumerator and
   `V90M_*` constant, each `v90m_*` function) against
-  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 824 lines as
+  `test/golden/abi-<arch>.txt` (`tools/abi.py`; `abi: 886 lines as
   recorded (x86_64, .so.0.9)`). Within one soname a member that moves, a
   struct that grows without a leading `size` member, or a value or
   function that goes fails; additions ask for `make abi-record`.
