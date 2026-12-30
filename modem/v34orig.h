@@ -26,6 +26,8 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    const v34_groups_t *groups;     /* the same bits by groups, used in their place, with user;
+                                       NULL: bit by bit */
     int k56_off;            /* K56flex agreed by V.8bis: INFO1c's offset (p2call_cfg.k56_off) */
     int noisy_rt;           /* (0.9.0, #30) the training watch (v34dx_cfg.noisy_rt) */
     struct v34srch *srch;   /* (0.9.0, #26) the echo search's state (v34dx_cfg.srch), the
@@ -80,6 +82,10 @@ void    v34orig_init_v90(v34orig_t *o, const v34orig_cfg *cfg, const p2call_t *p
 int16_t v34orig_tick(v34orig_t *o, int16_t rx);
 /* (0.9.0, #68) with the receiver's slip watch in sl, or NULL (v34dx_tick_slip) */
 int16_t v34orig_tick_slip(v34orig_t *o, int16_t rx, v34slip_t *sl);
+/* what v34orig_tick does once dx has had its sample: the state that follows
+ * from dx's. For a caller that ran dx itself in data mode; nothing to do
+ * while dx stays in DX_DATA at the same rates */
+void    v34orig_dx_done(v34orig_t *o);
 /* data signalling rates in bit/s, 0 outside data mode: tx = call -> answer */
 int     v34orig_tx_rate(const v34orig_t *o);
 int     v34orig_rx_rate(const v34orig_t *o);

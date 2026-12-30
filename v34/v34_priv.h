@@ -4,6 +4,39 @@
 
 #include "v34.h"
 
+/* The bits of one mapping frame, in time from bit 0 of w[0] on. b is 79 at
+ * most (33600 bit/s at 3429 baud); w[3] only ever holds zeros, for a read
+ * that ends in w[2]. */
+#define V34_FRAME_WORDS 4
+
+/* n bits (0 .. 32) of w from bit *pos on */
+static inline uint32_t v34_word_get(const uint32_t *w, unsigned *pos, unsigned n)
+{
+    unsigned i = *pos >> 5, s = *pos & 31;
+    uint32_t v = w[i] >> s;
+    if (s + n > 32) v |= w[i + 1] << (32 - s);
+    *pos += n;
+    return n < 32 ? v & ((1u << n) - 1) : v;
+}
+
+/* the n (0 .. 32) low bits of v, zeros above them, into w at bit *pos, where
+ * w is still zero */
+static inline void v34_word_put(uint32_t *w, unsigned *pos, uint32_t v, unsigned n)
+{
+    unsigned i = *pos >> 5, s = *pos & 31;
+    w[i] |= v << s;
+    if (s + n > 32) w[i + 1] |= v >> (32 - s);
+    *pos += n;
+}
+
+/* n bits of w through the scrambler or the descrambler (v34_scramble,
+ * v34_descramble), 16 at a time. h holds the line's last 23 bits, the newest
+ * in bit 22: bit i of a group sees the bit 23 before it at bit i of h, and
+ * the one tap before it at bit 23 - tap + i, or, from i = tap on, in the
+ * group itself. */
+void v34_scramble_words(v34_scr_t *s, uint32_t *w, unsigned n);
+void v34_descramble_words(v34_scr_t *s, uint32_t *w, unsigned n);
+
 /* Figure 5/V.34 (v34_constel.c, generated) */
 extern const int8_t   v34_constel[V34_QPOINTS][2];
 extern const uint16_t v34_label[23][23];

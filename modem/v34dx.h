@@ -79,6 +79,8 @@ typedef struct {
     v34dx_getbit_fn getbit; /* data to send */
     v34dx_putbit_fn putbit; /* data received */
     void *user;
+    const v34_groups_t *groups;     /* the same bits by groups, used in their place, with user;
+                                       NULL: bit by bit */
     /* (0.9.0, #26) the echo search (unless V90M_OPT_NO_ECHO_SEARCH): its state, which the
      * owner keeps (v34srch.h); its rules are the supervisor's (sup34.c).
      * NULL: none, the rules of 0.8.0 alone */
