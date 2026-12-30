@@ -2,7 +2,7 @@
   on: left data 262 ms after the click, back 1236 ms, 46666 -> 46666 bit/s; retrains 0 (digital 0), renegotiations 1; 2 s from 500 ms on: 93310 bits, 0 wrong; decisions 19/3
   off: left data 262 ms after the click, back 7272 ms, 46666 -> 46666 bit/s; retrains 1 (digital 1), renegotiations 0; 2 s from 500 ms on: 93345 bits, 0 wrong; decisions 19/5
 2. V.92 (PCM upstream), a click of 50
-  on: left data 268 ms after the click, back 3505 ms, 49333 -> 49333 bit/s; retrains 0 (digital 0), renegotiations 1; 2 s from 500 ms on: 98679 bits, 0 wrong; decisions 19/3
+  on: left data 268 ms after the click, back 3501 ms, 49333 -> 49333 bit/s; retrains 0 (digital 0), renegotiations 1; 2 s from 500 ms on: 98679 bits, 0 wrong; decisions 19/3
 3. V.90, a second click 2.5 s after the first one's renegotiation
   second: left data 266 ms after the click, back 7272 ms, 46666 -> 48000 bit/s; retrains 1 (digital 1), renegotiations 1; 2 s from 500 ms on: 96012 bits, 0 wrong; decisions 19/3 19/5
 4. V.90, a hunt that finds no Rd

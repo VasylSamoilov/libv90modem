@@ -8,6 +8,15 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+V.92, answering:
+
+- Fixed: in a rate renegotiation TRN2d could last longer than the 16008 T that
+  V.92 9.8.1.1.2 allows: with a long design of the CPd, or when no answer came to
+  a renegotiation of ours. We now go on with SUVd after 16008 T, and the CPd
+  follows when its design is done.
+
 ## 0.10.8 (2026-12-30)
 
 Less work for the processor in start-ups, retrains and V.34's data mode, a V.92

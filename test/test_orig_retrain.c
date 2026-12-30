@@ -322,7 +322,7 @@ static void words_reneg(int v92)
     vl_t *l = &L;
     int64_t t0, w0, lost0, brk0, u0, ulost0, ubrk0, ugap0, gap, K = 0, dly = 0;
     int32_t ms;
-    CHECK(connect_w(l, v92, 80 + v92, 1));
+    CHECK(connect_w(l, v92, 80 + 2 * v92, 1));
     if (v92) { K = l->ans.u.v92.cpd.map.K; dly = l->ans.u.v92.dsn.dly; }
     w0 = l->wdown.words; lost0 = l->wdown.lost; brk0 = l->wdown.breaks;
     u0 = l->wup.words; ulost0 = l->wup.lost; ubrk0 = l->wup.breaks; ugap0 = l->wup.gap_bits;

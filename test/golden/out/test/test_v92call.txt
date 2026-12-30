@@ -67,6 +67,13 @@
   15f we renegotiate, it asks for silence mu-law shape 0 noise 3  : state 9 err 0, data after 3500 ms, up 38666 bit/s (LC 37, K 58, 4G 71, 192 taps, delay 117), down 50666, up 438908 bits 0 bad, down 571064 bits 0 bad, tx power 0.37, peak at -0.05 T
     sent DRrTsE0UuSCsEBD; silence 4836 octets (0 not), Rt 64, Rt-bar 4 (0 bad)
   16 we renegotiate                  A-law  shape 1 noise 3  : state 9 err 0, data after 3393 ms, up 40000 bit/s (LC 40, K 60, 4G 79, 192 taps, delay 116), down 50666, up 250426 bits 0 bad, down 325470 bits 0 bad, tx power 0.60, peak at -0.05 T
+  16b caller renegotiates, a slow design mu-law shape 0 noise 3  : state 9 err 0, data after 5628 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 117), down 50666, up 688440 bits 0 bad, down 879662 bits 0 bad, tx power 0.42, peak at -0.05 T
+    sent DRrTSCsEBD; TRN2d 16008 T
+  16c the same, noisy, slower        mu-law shape 0 noise 40 : state 9 err 0, data after 8220 ms, up 37333 bit/s (LC 31, K 56, 4G 71, 192 taps, delay 117), down 50666, up 355268 bits 0 bad, down 500346 bits 0 bad, tx power 0.83, peak at -0.05 T
+    sent DRrTSCsEBD; TRN2d 16008 T
+  16d we renegotiate, a slow design  mu-law shape 0 noise 3  : state 9 err 0, data after 5628 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 117), down 50666, up 693840 bits 0 bad, down 883538 bits 0 bad, tx power 0.40, peak at -0.05 T
+    sent RrTSCsEBD; TRN2d 16008 T
+  16e we renegotiate, the caller deaf to us state 11 after 8000 ms; sent DRrTS; TRN2d 16008 T
   17 caller clears down              mu-law shape 0 noise 3  : state 12 err 9, data after 3500 ms, up 40000 bit/s (LC 39, K 60, 4G 72, 192 taps, delay 117), down 50666, up 80520 bits 0 bad, down 107008 bits 0 bad, tx power 0.43, peak at -0.05 T
   18 we clear down                   mu-law shape 0 noise 3  : state 12 err 10, data after 3500 ms, up 40000 bit/s (LC 39, K 60, 4G 71, 192 taps, delay 117), down 50666, up 80760 bits 0 bad, down 104310 bits 0 bad, tx power 0.43, peak at -0.05 T
     sent DRrTSCs; CPds 1, the first after SUVu 1; over after 303 ms
@@ -138,5 +145,5 @@
     SUVd 2500 ms into Phase 4, the caller's SUVu in 0
   35 symbols on the points at scale 2 only: scale 1.000 with the power as designed, 1.953 with it 6 dB under
 su2_boundary
-  103 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
-v92call: 3883 checks, 0 failures
+  106 calls to data, 0 with the second Su off a 12-symbol boundary; 5 values of Jp's fraction
+v92call: 4013 checks, 0 failures
