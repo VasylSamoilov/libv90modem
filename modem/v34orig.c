@@ -158,7 +158,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34orig_t *o, int16_t rx, v34slip_t *sl)
 }
 
 int16_t v34orig_tick(v34orig_t *o, int16_t rx) { return tick(o, rx, NULL); }
-int16_t v34orig_tick_slip(v34orig_t *o, int16_t rx, v34slip_t *sl) { return tick(o, rx, sl); }
+V90M_HOT int16_t v34orig_tick_slip(v34orig_t *o, int16_t rx, v34slip_t *sl) { return tick(o, rx, sl); }
 
 int v34orig_tx_rate(const v34orig_t *o) { return o->state == V34O_DATA ? o->dx.tx_rate : 0; }
 int v34orig_rx_rate(const v34orig_t *o) { return o->state == V34O_DATA ? o->dx.rx_rate : 0; }

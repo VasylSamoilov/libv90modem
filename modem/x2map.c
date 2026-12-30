@@ -5,6 +5,7 @@
  * "Data") and courier-emu (https://github.com/cryan209/courier-emu, its
  * specification 10, 11) describe them. Facts only; no code of either. */
 #include "x2map.h"
+#include "compiler.h"
 #include "x2tab.h"
 #include "../v90/v90_pcm.h"
 
@@ -87,7 +88,7 @@ int x2map_bits(const x2map_t *m)
     return MD + (m->levels_a ? B_A : bank(m)->b);
 }
 
-void x2map_frame(x2map_t *m, const uint8_t *bits, uint8_t out[X2MAP_N])
+V90M_HOT void x2map_frame(x2map_t *m, const uint8_t *bits, uint8_t out[X2MAP_N])
 {
     uint8_t lev[X2MAP_N], o[X2MAP_N];
     uint64_t x = 0;

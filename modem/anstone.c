@@ -1,6 +1,7 @@
 /* See anstone.h. */
 #include <string.h>
 #include "anstone.h"
+#include "compiler.h"
 #include "sintab.h"
 #include "fixmath.h"
 
@@ -88,7 +89,7 @@ static void block(anst_t *d)
     }
 }
 
-anst_result anst_tick(anst_t *d, int16_t x)
+V90M_HOT anst_result anst_tick(anst_t *d, int16_t x)
 {
     d->samples++;
     if (d->result != ANST_NONE) return d->result;

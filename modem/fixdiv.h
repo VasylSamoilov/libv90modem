@@ -31,7 +31,7 @@
  * top one (v34/v34_nl.c, which every user of divlu links) */
 extern const uint16_t fixdiv_tab[512];
 
-static inline uint32_t divlu(uint32_t u1, uint32_t u0, uint32_t v)
+V90M_HOT static inline uint32_t divlu(uint32_t u1, uint32_t u0, uint32_t v)
 {
     int s = V90M_CLZ32(v);           /* v != 0, as u1 < v */
     uint32_t d, d0, d31, d21, v0, v1, v2, v3, e, q1, q0, r, un1, un0;

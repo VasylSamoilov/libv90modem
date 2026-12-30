@@ -1,6 +1,7 @@
 /* See v8orig.h. */
 #include <string.h>
 #include "v8orig.h"
+#include "compiler.h"
 #include "sintab.h"
 
 #define FS 8000
@@ -107,7 +108,7 @@ static void start_cj(v8orig_t *v)
     go(v, V8O_CJ);
 }
 
-v8o_state v8orig_tick(v8orig_t *v, int16_t rx, int16_t *tx)
+V90M_HOT v8o_state v8orig_tick(v8orig_t *v, int16_t rx, int16_t *tx)
 {
     int done;
     *tx = 0;

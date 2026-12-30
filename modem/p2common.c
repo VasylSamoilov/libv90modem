@@ -42,7 +42,7 @@ V90M_HOT uint32_t lin_q16(int d)
 
 /* indices 1..5 rise in a straight line to 2, 4 ... 10 dB at f = s; 6..10
  * are flat to 0.4 s, rise by beta to 0.8 s and by gamma more to 1.2 s */
-int template_db10(int idx, int f, int s)
+V90M_HOT int template_db10(int idx, int f, int s)
 {
     int x = (int)((int32_t)f * 1000 / s);   /* f / s, thousandths */
     int beta = 5 * (idx - 5), gamma = 10 * (idx - 5);

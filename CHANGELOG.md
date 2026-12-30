@@ -8,6 +8,18 @@ change is listed here. Rebuild against the new header with every version;
 "Simulation and own answerer only" means: tried against simulated lines and
 this library's own answering modem, never against a real modem or server.
 
+## Unreleased
+
+Building:
+
+- `V90M_HOT` marks the functions that take time in two more kinds of call: x2,
+  answering, and V.34, calling. Among them are the decoder of V.34's 64-state
+  code and its nonlinear encoding, which a V.34 or V.90 caller can ask for too.
+  The marked code is 27000 octets more (ARMv5, `-Os`). Without the define the
+  library's code is the same as before.
+- Fixed: `make check-hot` could take one function for its neighbour, by the
+  form of its address, and did not then judge it.
+
 ## 0.10.8 (2026-12-30)
 
 Less work for the processor in start-ups, retrains and V.34's data mode, a V.92

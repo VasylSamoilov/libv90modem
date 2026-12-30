@@ -8,6 +8,7 @@
  * Facts only; no code of either. */
 #include <string.h>
 #include "x2tx.h"
+#include "compiler.h"
 #include "clock.h"
 #include "x2rec.h"
 
@@ -195,7 +196,7 @@ static int next_frame(x2tx_t *t)
     return 1;
 }
 
-uint8_t x2tx_tick(x2tx_t *t)
+V90M_HOT uint8_t x2tx_tick(x2tx_t *t)
 {
     uint8_t o;
     switch (t->seg) {

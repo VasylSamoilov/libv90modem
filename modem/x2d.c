@@ -471,7 +471,7 @@ static int p4_late(const x2d_t *d)
     return !d->got_mp && clk_diff(d->now, d->t_mark) > MS(T_MP_MS);
 }
 
-uint8_t x2d_tick(x2d_t *d, int16_t rxs)
+V90M_HOT uint8_t x2d_tick(x2d_t *d, int16_t rxs)
 {
     uint8_t octet;
     int16_t x;

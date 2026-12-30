@@ -92,7 +92,7 @@ V90M_HOT unsigned v34up_dec4(v34up_t *u, unsigned upd_flags)
     return v34_tdem_put(&u->tdem, pt);
 }
 
-unsigned v34up_dec16(v34up_t *u, int gate_eq)
+V90M_HOT unsigned v34up_dec16(v34up_t *u, int gate_eq)
 {
     qamrx_t *r = &u->rx;
     v34_pt_t pt;
