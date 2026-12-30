@@ -703,7 +703,7 @@ static int process_nr(v42lapm_t *l, uint8_t nr, int from_i)
      * acknowledge. After a destructive break received (REC_BREAK) an
      * invalid one was sent before the far end began again: it says
      * nothing, and the frame is dropped. */
-    if (d > span && l->timer_rec == REC_BREAK) { l->stale++; return -1; }
+    if (d > span && l->timer_rec == REC_BREAK) return -1;
     if (d > span) { terminate(l, V42LAPM_R_PROTOCOL); return -1; }
     if (d > 0) {
         if (MOD(l->vs - l->va) < d) l->vs = nr;

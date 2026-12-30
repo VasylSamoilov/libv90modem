@@ -192,7 +192,6 @@ typedef struct {
     unsigned long established;   /* entered the connected state */
     unsigned long resets;        /* destructive break reset the data path */
     unsigned long brk_confirmed, brk_failed;
-    unsigned long stale;         /* frames with an N(R) of before a destructive break, dropped */
 
     /* statistics */
     unsigned long tx_i, tx_i_retx, rx_i, rx_i_dropped, tx_rej, rx_rej;

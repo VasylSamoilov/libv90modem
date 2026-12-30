@@ -1688,6 +1688,7 @@ static void break_case(int delay, int at_ack, int lost)
     if (at_ack) {
         /* the old numbers: an RR and an I frame, behind the BRK */
         uint8_t f[4] = { 0x01, 0x01, (uint8_t)(A.vr << 1), 'x' };
+        CHECK(A.vr != 0);
         f[0] = 0x01; put(1, f, 3, now_ms + delay);
         f[0] = 0x03; f[1] = (uint8_t)(A.vs << 1); put(1, f, 4, now_ms + delay);
     }
@@ -1700,7 +1701,6 @@ static void break_case(int delay, int at_ack, int lost)
     CHECK(flows_ok());
     CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 1);
     CHECK_EQ_I(v42lapm_get_break(&B, &opt, &blen), 0);
-    if (at_ack) CHECK(B.stale >= 1);
     /* no loss but the BRKACK's: nothing goes twice */
     if (!lost) { CHECK_EQ_I(B.tx_i_retx, 0); CHECK_EQ_I(B.tx_rej, 0); CHECK_EQ_I(A.tx_rej, 0); }
 }
@@ -1725,7 +1725,7 @@ static void test_break_numbers(void)
         v42lapm_rx_frame(&B, (const uint8_t[]){ k < 3 ? 0x01 : 0x03, ctl[k], (uint8_t)(nr << 1), 'x' }, k < 3 ? 3 : 4, 0);
         CHECK_EQ_I(B.state, V42LAPM_CONNECTED);
         CHECK_EQ_I(v42lapm_can_send(&B), 0);
-        CHECK_EQ_I(B.stale, (unsigned long)(nr != 0));
+        CHECK_EQ_I(B.va, 0);
         CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 3);                             /* the BRKACK, then the poll */
         CHECK(f[0] == 0x03 && f[1] == 0x03 && f[2] == 0xE0);
         CHECK_EQ_I(v42lapm_tx_frame(&B, f, &x), 3);
