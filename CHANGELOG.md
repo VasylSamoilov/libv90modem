@@ -370,6 +370,23 @@ V.90 and V.92, answering:
   for the difference. A component at 4000 Hz at the start of B1u is measured on
   its known symbols; the receiver had to find it from decisions that it made
   wrong. A caller off the network's clock is refused as before.
+- Fixed: V.92 answering, on a codec with linear samples: the followers of the
+  baseline and of the component at 4000 Hz (0.10.4) could settle together with
+  every other symbol read one point off, for 0.5 to 2 s on a clean line. The
+  blocks received meanwhile were dropped. The receiver now leaves that state
+  within some 10 ms. Checked on 14 recorded calls of a CX93001.
+- **Changed**, V.92 answering: a short disturbance of the line in B1u, the 72 ms
+  before the caller's first data, no longer costs a retrain. It is passed over
+  when 9 right data frames follow its wrong ones and the other symbols lie on
+  their points. A line too poor for the rate is refused as before. Checked on
+  two recorded calls of a CX93001 and in simulation.
+- **Changed**, V.92 answering, on a codec with linear samples: a caller whose
+  timing moves by some thousandths of a sample before its first data is received
+  with a smaller error. The correction by the signal's slope left interference
+  near 4000 Hz, enough at 0.008 of a sample to lose blocks on a clean line. The
+  filter for larger movements is now also used here, where it gains a step of
+  the upstream's rate. While it runs, data mode takes 5 % more instructions.
+  Checked on 18 recorded calls of a CX93001 and in simulation.
 - V.92 answering: a start-up whose PCM upstream was taken at a rate too high
   for the line, so that B1u had some wrong bits, is tried once more at a lower
   rate. The call went on in V.90, without PCM upstream. Simulation and own
