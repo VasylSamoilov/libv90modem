@@ -4,7 +4,7 @@ the caller behind an ATA (its echo of our downstream through the network codec),
     10 dB  48000  16800    28.8    26.6    27.5     84000     0    239976     0   (data mode's SNR grants 19200)
     15 dB  48000  21600    32.3    30.6    30.8    108000     0    239976     0   (data mode's SNR grants 21600)
   the same at 3429 (0.9.0)
-     6 dB  49333  14400    25.7    23.4    24.3     72005     0    246642     0   (data mode's SNR grants 16800)
-    10 dB  49333  19200    28.4    27.0    27.0     95961     0    246642     0   (data mode's SNR grants 19200)
-    15 dB  49333  24000    30.8    30.3    30.5    120008     0    246642     0   (data mode's SNR grants 24000)
+     6 dB  49333  14400    25.8    23.4    24.3     72005     0    246642     0   (data mode's SNR grants 16800)
+    10 dB  49333  19200    28.3    27.0    27.0     95961     0    246642     0   (data mode's SNR grants 19200)
+    15 dB  49333  24000    30.7    30.3    30.5    120008     0    246642     0   (data mode's SNR grants 24000)
 v90_ata: 56 checks, 0 failures
