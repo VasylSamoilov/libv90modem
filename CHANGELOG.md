@@ -43,6 +43,14 @@ V.42:
   now stands still during RNR and no longer begins anew. Found in recordings
   of calls from a Conexant CX93001.
 
+V.92, answering:
+
+- On a codec with linear samples, the measurements on B1u, all in one block of
+  10 ms, take fewer instructions. The results are the same bit for bit.
+- The longest block of 10 ms of a call, in which the design of the caller's
+  constellation chooses the moduli, takes a third fewer instructions. The moduli
+  are the same.
+
 ## 0.10.7 (2026-12-29)
 
 V.34 that follows a short slip of the line, and a long list of corrections to

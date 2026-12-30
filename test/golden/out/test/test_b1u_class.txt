@@ -1,0 +1,2 @@
+  800000 samples, 170969 of them nearest to a point of their class, 0 differences
+b1u_class: 2 checks, 0 failures

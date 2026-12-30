@@ -332,26 +332,32 @@ static int refit_solve(v92d_t *p)
 {
     enum { N = 2 * V92_REFIT_REACH + 1 };
     v92_refit_t *f = &p->dsn.u.refit;
-    const int32_t *h0 = p->dsn.cfg.h;
-    int64_t r[N], b[N];
-    int32_t x[N];
+    int64_t c[N], b[N];
+    int32_t h[V92_CH_NTAP], d[V92_CH_NTAP];     /* the estimate now, and the design's less it */
+    int32_t r[2 * N - 1], x[N];                 /* r: h's autocorrelation, lag 0 at N - 1 */
     int i, j, n, sh = 0;
+    for (j = 0; j < V92_CH_NTAP; j++) { h[j] = v92_trn_h(&p->trn, j); d[j] = p->dsn.cfg.h[j] - h[j]; }
     for (n = 0; n < N; n++) {
+        const int32_t *u = h, *v = h + n;
+        int64_t s = 0;
         int at = n - V92_REFIT_REACH;
-        r[n] = b[n] = 0;
-        for (j = 0; j + n < V92_CH_NTAP; j++) r[n] += (int64_t)v92_trn_h(&p->trn, j) * v92_trn_h(&p->trn, j + n);
-        for (j = at > 0 ? at : 0; j < V92_CH_NTAP && j - at < V92_CH_NTAP; j++)
-            b[n] += (int64_t)(h0[j] - v92_trn_h(&p->trn, j)) * v92_trn_h(&p->trn, j - at);
+        for (j = V92_CH_NTAP - n; j > 0; j--) s += (int64_t)*u++ * *v++;
+        c[n] = s;
+        u = d; v = h; s = 0;
+        if (at > 0) u += at; else v -= at;
+        for (j = V92_CH_NTAP - (at > 0 ? at : -at); j > 0; j--) s += (int64_t)*u++ * *v++;
+        b[n] = s;
         x[n] = 0;
     }
-    while (r[0] >> sh >= (int64_t)1 << 30) sh++;
-    for (n = 0; n < N; n++) { r[n] >>= sh; b[n] >>= sh; }
-    if (r[0] < 1 << 16) return 0;
+    while (c[0] >> sh >= (int64_t)1 << 30) sh++;
+    for (n = 0; n < N; n++) { r[N - 1 + n] = r[N - 1 - n] = (int32_t)(c[n] >> sh); b[n] >>= sh; }
+    if (r[N - 1] < 1 << 16) return 0;
     for (i = 0; i < REFIT_SWEEPS; i++)
         for (n = 0; n < N; n++) {               /* x: g less the unit pulse, Q20 */
-            int64_t e = b[n] * (1 << 20);
-            for (j = 0; j < N; j++) e -= r[j > n ? j - n : n - j] * x[j];
-            x[n] += (int32_t)(e / r[0]);
+            const int32_t *rp = &r[N - 1 - n], *xp = x;
+            int64_t s = 0;
+            for (j = N; j > 0; j--) s += (int64_t)*rp++ * *xp++;
+            x[n] += (int32_t)((b[n] * (1 << 20) - s) / r[N - 1]);
             if (x[n] > 1 << 18 || x[n] < -(1 << 18)) return 0;
         }
     for (n = 0; n < N; n++) f->g[n] = (int16_t)((x[n] + 32) >> 6);
@@ -531,29 +537,77 @@ static inline int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t
     return raw + eq_sample(&p->trn, k, k - (p->m_b1u + p->dsn.dly), p->eq.up_eq_q14);
 }
 
+/* The constellation of data frame interval i, looked up once for many points:
+ * v92_lc and v92_point take a remainder in each call. pt: a(eta) of v92_point
+ * for eta >= 0; lc: LC. */
+typedef struct { const uint16_t *pt; int lc; } v92_row_t;
+static inline v92_row_t row_of(const v92_map_t *m, int i)
+{
+    v92_row_t r;
+    int s = m->cidx[i % V92_CFRAME];
+    r.pt = m->pt[s]; r.lc = m->lc[s];
+    return r;
+}
+static inline int32_t row_point(v92_row_t r, int eta)
+{
+    return eta >= 0 ? (int32_t)r.pt[eta] : -(int32_t)r.pt[-eta - 1];
+}
+
+/* The constellation of one data frame interval and the classes of its points:
+ * the points of a class are step indices apart, and in the last symbol of a
+ * trellis frame (pair) the index after each of them belongs to it too. */
+typedef struct { v92_row_t row; int16_t step, over; uint8_t pair; } class_t;    /* over: LC modulo step */
+
+static class_t class_of(const v92_map_t *m, int i)
+{
+    class_t c;
+    c.row = row_of(m, i);
+    c.pair = i % V92_TFRAME == V92_TFRAME - 1;
+    c.step = (int16_t)(c.pair ? 2 * m->M[i] : m->M[i]);
+    c.over = (int16_t)(c.row.lc % c.step);
+    return c;
+}
+
+/* The point of class ki nearest to sample, the lower of two as near. *eta: its
+ * index. Returns the point less the sample. The points ascend, so the last one
+ * below the sample and the first one not below it are compared. */
+static int32_t class_error(const class_t *c, int ki, int32_t sample, int *eta)
+{
+    int32_t below = INT32_MIN, diff = 0;
+    const uint16_t *pt = c->row.pt;
+    int lc = c->row.lc, at, next, low = 0;
+    int off = (c->pair ? 2 * ki : ki) + c->over;    /* the class's first index is -LC + off modulo step */
+    if (off >= c->step) off -= c->step;
+    at = off - lc; next = c->step;
+    if (c->pair) {
+        if (off == c->step - 1) { at = -lc; next--; }       /* the second of a pair comes first */
+        else next = 1;
+    }
+    for (; at < lc; at += next, next = c->pair ? c->step - next : next) {
+        diff = (at >= 0 ? (int32_t)pt[at] : -(int32_t)pt[-at - 1]) - sample;
+        if (diff >= 0) {
+            if (below != INT32_MIN && -below <= diff) break;
+            *eta = at;
+            return diff;
+        }
+        below = diff; low = at;
+    }
+    *eta = low;
+    return below;
+}
+
+/* is the point eta, err over the sample, the one v92_slice takes? */
+static int class_is_slice(const class_t *c, int eta, int32_t err)
+{
+    if (err > 0) return eta == -c->row.lc || row_point(c->row, eta) - row_point(c->row, eta - 1) > 2 * err;
+    return err == 0 || eta == c->row.lc - 1 || row_point(c->row, eta + 1) - row_point(c->row, eta) >= -2 * err;
+}
+
 static int32_t eq_error(const v92_map_t *map, int i, int ki, int32_t sample)
 {
-    int eta, lc = v92_lc(map, i);
-    int paired = i % V92_TFRAME == V92_TFRAME - 1;
-    int period = paired ? 2 * map->M[i] : map->M[i];
-    int residue = paired ? 2 * ki : ki;
-    int first = -lc + (residue + lc) % period;
-    int32_t best = INT32_MAX, error = 0;
-
-    /* The final symbol of each trellis frame has both parities in its
-     * modulus class. Start one period earlier to keep its odd member
-     * when the even one falls just outside the constellation. */
-    for (eta = first - (paired ? period : 0); eta < lc; eta += period) {
-        int j;
-        for (j = eta; j <= eta + paired && j < lc; j++) {
-            int32_t diff, magnitude;
-            if (j < -lc) continue;
-            diff = v92_point(map, i, j) - sample;
-            magnitude = diff < 0 ? -diff : diff;
-            if (magnitude < best) { error = diff; best = magnitude; }
-        }
-    }
-    return error;
+    class_t c = class_of(map, i);
+    int eta;
+    return class_error(&c, ki, sample, &eta);
 }
 
 /* the modulus encoder's Ki of the first V92D_UP_EST symbols of B1u, whose
@@ -774,18 +828,21 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew,
 {
     const v92_map_t *m = &p->cpd.map;
     uint8_t ki[V92D_UP_EST];
-    int32_t e[V92D_UP_EST], s[V92D_UP_EST], w[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0, a = *settle, f = 1 << 14, wm = 0;
+    class_t cls[V92_DFRAME];
+    int32_t e[V92D_UP_EST], s[V92D_UP_EST], raw[V92D_UP_EST], lim = INT32_MAX, off = 0, sk = 0, a = *settle, f = 1 << 14, wm = 0;
     int64_t dy = 0, yy = 0;
-    int j, pass, on = 0;
+    int i, j, pass, eta, on = 0;
     int32_t alternating = 0, left = 0;
     if (!b1u_ki(m, ki)) return -1;
-    for (j = 0; j < V92D_UP_EST; j++) {
-        int32_t x = up_raw(p, k0 + j);
+    for (i = 0; i < V92_DFRAME; i++) cls[i] = class_of(m, i);
+    /* f: the shape of the settling level at symbol j, 2^14 at the first, made again in each loop */
+    for (i = j = 0; j < V92D_UP_EST; j++) {
+        raw[j] = up_raw(p, k0 + j);
         s[j] = slope(&p->trn, k0 + j);
         /* the error, the level's part as read taken off it */
-        w[j] = f; wm += f; f = settle_next(f);
-        x -= (int32_t)(((int64_t)a * w[j]) >> 22);
-        e[j] = -eq_error(m, j % V92_DFRAME, ki[j], x);
+        e[j] = -class_error(&cls[i], ki[j], raw[j] - (int32_t)(((int64_t)a * f) >> 22), &eta);
+        wm += f; f = settle_next(f);
+        if (++i == V92_DFRAME) i = 0;
     }
     wm /= V92D_UP_EST;
     for (pass = 0; pass < (*settle ? 4 : 2); pass++) {
@@ -809,22 +866,23 @@ static int line_fit(const v92d_t *p, int32_t k0, int32_t *offset, int32_t *skew,
         if (a) {                /* what is left of the level: its shape less its mean, on what is left of the errors */
             int64_t wr = 0, ww = 0;
             int32_t c;
-            for (j = 0; j < V92D_UP_EST; j++) {
+            for (f = 1 << 14, j = 0; j < V92D_UP_EST; j++, f = settle_next(f)) {
                 int32_t d = e[j] - off - skew_part(sk, s[j]);
                 if ((d < 0 ? -d : d) > lim) continue;
-                wr += (int64_t)(w[j] - wm) * d; ww += (int64_t)(w[j] - wm) * (w[j] - wm);
+                wr += (int64_t)(f - wm) * d; ww += (int64_t)(f - wm) * (f - wm);
             }
             if (ww >> 22 == 0) return -1;
             c = (int32_t)(wr / (ww >> 22));             /* Q8 */
             a += c;
-            for (j = 0; j < V92D_UP_EST; j++) e[j] -= (int32_t)(((int64_t)c * w[j]) >> 22);
+            for (f = 1 << 14, j = 0; j < V92D_UP_EST; j++, f = settle_next(f)) e[j] -= (int32_t)(((int64_t)c * f) >> 22);
         }
     }
-    for (j = 0; j < V92D_UP_EST; j++) {
-        int i = j % V92_DFRAME;
-        int32_t y = up_raw(p, k0 + j) - (int32_t)(((int64_t)a * w[j]) >> 22) - off - skew_part(sk, s[j]);
-        int32_t pt = y + eq_error(m, i, ki[j], y);
-        on += pt == v92_point(m, i, v92_slice(m, i, y));
+    for (f = 1 << 14, i = j = 0; j < V92D_UP_EST; j++) {
+        int32_t y = raw[j] - (int32_t)(((int64_t)a * f) >> 22) - off - skew_part(sk, s[j]);
+        int32_t d = class_error(&cls[i], ki[j], y, &eta), pt = y + d;
+        on += class_is_slice(&cls[i], eta, d);
+        f = settle_next(f);
+        if (++i == V92_DFRAME) i = 0;
         if (j < V92_DFRAME) alternating += (k0 + j) & 1 ? pt - y : y - pt;
         left += y < pt ? pt - y : y - pt;
         dy += (int64_t)(y - pt) * pt; yy += (int64_t)pt * pt;
@@ -1195,22 +1253,6 @@ static uint32_t qvar(const v92d_t *p, int32_t a)
  * v90d's HT802) the second rule moved the modulus decoder's flagged frames
  * both ways (8 recordings x configurations one more, 15 one fewer) and
  * changed no decoded bit: it is not taken where it was not shown to help. */
-/* The constellation of the decision's interval, looked up once a symbol for
- * base_step and on_watch (audit 2's final review, Minor 1: v92_lc and
- * v92_point each looked up cidx[i % 12] again): its points (a(eta) of
- * v92_point) and LC. */
-typedef struct { const uint16_t *pt; int lc; } v92_row_t;
-static inline v92_row_t row_of(const v92_map_t *m, int i)
-{
-    v92_row_t r;
-    int s = m->cidx[i % V92_CFRAME];
-    r.pt = m->pt[s]; r.lc = m->lc[s];
-    return r;
-}
-static inline int32_t row_point(v92_row_t r, int eta)
-{
-    return eta >= 0 ? (int32_t)r.pt[eta] : -(int32_t)r.pt[-eta - 1];
-}
 
 /* the receive codec's quantising variance at the decision tent (the
  * quantiser works on the received amplitude: tent before up_scale); 0 with
