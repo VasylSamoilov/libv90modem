@@ -1,1 +1,1 @@
-pcmenc: 8 checks, 0 failures
+pcmenc: 10 checks, 0 failures

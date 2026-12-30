@@ -1,6 +1,7 @@
 /* QAM receiver core. See qamrx.h. */
 #include "qamrx.h"
 #include "v34sr.h"
+#include "fixdiv.h"
 #include "clock.h"
 #include "sintab.h"
 #include "v34_tabs.h"
@@ -191,8 +192,7 @@ static int produce(qamrx_t *r)
         if (--r->xpos < 0) r->xpos = QRX_NTAP - 1;
         r->x[r->xpos] = r->x[r->xpos + QRX_NTAP] = (int16_t)v;
 
-        ph = (r->m - QRX_CENTER) % 3;
-        if (ph < 0) ph += 3;
+        ph = mod3_s32(r->m - QRX_CENTER);
         if (r->m >= QRX_CENTER - 1) {
             if (ph == 2) {
                 eq_out(r, &r->ymr, &r->ymi);        /* a third of a symbol early */
@@ -214,7 +214,7 @@ static int produce(qamrx_t *r)
                  * derotated by the carrier phase of its own instant (theta has
                  * already moved on one symbol since the on-time sample) */
                 int32_t ypr, ypi, zpr, zpi, zmr, zmi, c, s;
-                uint32_t third = r->dcar / 3, th;
+                uint32_t third = div3_u32(r->dcar), th;
                 int64_t g;
                 int32_t gn;
                 eq_out(r, &ypr, &ypi);
