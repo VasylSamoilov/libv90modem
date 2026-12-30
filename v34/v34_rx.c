@@ -402,30 +402,49 @@ void v34_rx_init(v34_rx_t *rx, const v34_params_t *p, v34_putbit_fn put,
 
 /* ---- back end: decided points to bits -------------------------------- */
 
-static void rx_bit(v34_rx_t *rx, unsigned bit)
+void v34_descramble_words(v34_scr_t *s, uint32_t *w, unsigned n)
 {
-    int d = v34_descramble(&rx->scr, (int)(bit & 1));
-    if (rx->b1) {
-        rx->b1_bits++;
-        if (d != 1)
-            rx->b1_errors++;
-    } else {
-        rx->put(rx->user, d);
+    uint32_t h = V90M_BITREV32(s->sr) >> 9;
+    unsigned tap = s->tap, k, c;
+    for (k = 0; k < n; k += c) {
+        uint32_t m, x;
+        c = n - k < 16 ? n - k : 16;
+        m = (1u << c) - 1;
+        x = (w[k >> 5] >> (k & 31)) & m;
+        w[k >> 5] ^= ((h ^ (h >> (23 - tap)) ^ x << tap) & m) << (k & 31);
+        h = h >> c | x << (23 - c);
     }
+    s->sr = V90M_BITREV32(h) >> 9;
 }
 
-static void rx_bits(v34_rx_t *rx, uint32_t v, unsigned n)
+/* the n bits of a mapping frame: descrambled, then checked in B1, delivered
+ * after it */
+static void rx_deliver(v34_rx_t *rx, uint32_t w[V34_FRAME_WORDS], unsigned n)
 {
-    unsigned i;
-    for (i = 0; i < n; i++)
-        rx_bit(rx, (unsigned)(v >> i) & 1);
+    unsigned i, k, c;
+    v34_descramble_words(&rx->scr, w, n);
+    for (k = 0, i = 0; k < n; k += c, i++) {
+        c = n - k < 32 ? n - k : 32;
+        if (rx->b1) {
+            uint32_t wrong = ~w[i] & (0xFFFFFFFFu >> (32 - c));
+            rx->b1_bits += c;
+            for (; wrong; wrong &= wrong - 1) rx->b1_errors++;
+        } else if (rx->putn) {
+            rx->putn(rx->user, w[i], (int)c);
+        } else {
+            uint32_t v = w[i];
+            unsigned j;
+            for (j = 0; j < c; j++, v >>= 1) rx->put(rx->user, (int)(v & 1));
+        }
+    }
 }
 
 /* inverse parser, 9.3, for one complete mapping frame */
 static void rx_frame(v34_rx_t *rx)
 {
     const v34_params_t *p = rx->p;
-    unsigned b = p->map.b, K = p->map.K, q = p->map.q, P = p->map.P, high, j;
+    unsigned b = p->map.b, K = p->map.K, q = p->map.q, P = p->map.P, high, j, pos = 0;
+    uint32_t w[V34_FRAME_WORDS] = { 0, 0, 0, 0 };
 
     rx->swc = (uint8_t)(rx->swc + p->map.r);
     high = rx->swc >= P;
@@ -437,17 +456,21 @@ static void rx_frame(v34_rx_t *rx)
         uint32_t r0 = v34_shell_unmap(p, rx->ring);
         if (r0 >> (high ? K : K - 1))
             rx->shell_errors++;
-        rx_bits(rx, r0, high ? K : K - 1);
+        /* K is 31 at most: a wrong index above its bits is cut to them */
+        v34_word_put(w, &pos, r0 & ((1u << (high ? K : K - 1)) - 1), high ? K : K - 1);
         for (j = 0; j < 4; j++) {
-            rx_bits(rx, rx->ibits[j], 3);
-            rx_bits(rx, rx->qv[2 * j], q);
-            rx_bits(rx, rx->qv[2 * j + 1], q);
+            v34_word_put(w, &pos, rx->ibits[j], 3);
+            v34_word_put(w, &pos, rx->qv[2 * j], q);
+            v34_word_put(w, &pos, rx->qv[2 * j + 1], q);
         }
     } else {
         unsigned n = high ? b : b - 1;
-        for (j = 0; j < 4; j++)
-            rx_bits(rx, rx->ibits[j], (j + 8 < n) ? 3 : 2);
+        for (j = 0; j < 4; j++) {
+            unsigned c = j + 8 < n ? 3 : 2;
+            v34_word_put(w, &pos, rx->ibits[j] & ((1u << c) - 1), c);
+        }
     }
+    rx_deliver(rx, w, pos);
     /* B1's check, at each boundary from half a data frame on: the frames so
      * far at most one bit in eight wrong. V.34 10.1.3.1 makes B1 a whole
      * data frame of ones, a duty of the sender's; no clause asks the

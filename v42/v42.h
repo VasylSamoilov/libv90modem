@@ -386,6 +386,11 @@ int    v42ec_linked(const v42ec_t *e);
 /* Line side, one bit at a time. */
 int    v42ec_tx_bit(v42ec_t *e);
 void   v42ec_rx_bit(v42ec_t *e, int bit);
+/* n (1 .. 32) line bits at once, the first in time lowest; the bits above
+ * them are 0 in what tx gives and not looked at by rx. The same as n calls
+ * of the bit functions, with which they may be mixed. */
+uint32_t v42ec_tx_bits(v42ec_t *e, int n);
+void   v42ec_rx_bits(v42ec_t *e, uint32_t w, int n);
 /* Line side, octets of 8 line bits, least significant bit first. */
 void   v42ec_tx_octets(v42ec_t *e, uint8_t *buf, size_t n);
 void   v42ec_rx_octets(v42ec_t *e, const uint8_t *buf, size_t n);

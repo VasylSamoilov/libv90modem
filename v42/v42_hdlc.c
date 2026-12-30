@@ -1,6 +1,7 @@
 /* HDLC bit-level framing for V.42 LAPM (ITU-T V.42 clause 8.1). */
 #include <string.h>
 #include "v42_hdlc.h"
+#include "../modem/compiler.h"
 
 #define FLAG 0x7E
 
@@ -199,6 +200,62 @@ int v42hdlc_tx_bit_full(v42hdlc_tx_t *t)
     return bit;
 }
 
+/* Bits lowest first in x, len (1 .. 31) of them, 0 above. five_ones: the
+ * number of bits up to and including the fifth one of the first run of five,
+ * 0 when there is none. last_ones: the length of the run of ones that the
+ * last bit ends. */
+static inline int five_ones(uint32_t x)
+{
+    x &= x >> 1; x &= x >> 2; x &= x >> 1;
+    return x ? 36 - V90M_CLZ32(x & (0u - x)) : 0;
+}
+
+static inline int last_ones(uint32_t x, int len)
+{
+    return V90M_CLZ32(~(x << (32 - len)));
+}
+
+int v42hdlc_tx_bits(v42hdlc_tx_t *t, uint32_t *w, int n)
+{
+    uint32_t out = 0;
+    int k = 0;
+
+    while (k < n) {
+        uint32_t x;
+        int m, five;
+        if (t->abort_req || t->ones == 5
+            || (t->nbits == 0 && !(t->in_frame && t->pos < t->len))) {
+            if (v42hdlc_tx_need_frame(t)) break;
+            out |= (uint32_t)v42hdlc_tx_bit_full(t) << k++;
+            continue;
+        }
+        if (t->nbits == 0) {
+            t->closing = 0;
+            t->cur = t->buf[t->pos++]; t->nbits = 8; t->raw = 0;
+        }
+        m = t->nbits < n - k ? t->nbits : n - k;
+        x = t->cur & ((1u << m) - 1);
+        if (!t->raw) {
+            /* the ones already sent go in front of the bits to be sent */
+            uint32_t run = x << t->ones | ((1u << t->ones) - 1);
+            five = five_ones(run);
+            if (five) {
+                m = five - t->ones;
+                x &= (1u << m) - 1;
+                t->ones = 5;
+            } else {
+                t->ones = last_ones(run, m + t->ones);
+            }
+        }
+        t->cur = (uint8_t)(t->cur >> m);
+        t->nbits -= m;
+        out |= x << k;
+        k += m;
+    }
+    *w = out;
+    return k;
+}
+
 /* --------------------------------------------------------------- receive */
 void v42hdlc_rx_init(v42hdlc_rx_t *r)
 {
@@ -347,5 +404,58 @@ int v42hdlc_rx_bit_full(v42hdlc_rx_t *r, int bit)
         }
     }
     if (r->synced) v42hdlc_rx_collect(r, bit);
+    return 0;
+}
+
+/* v42hdlc_rx_collect for m (1 .. 24) bits, 0 above them in x */
+static inline void collect_bits(v42hdlc_rx_t *r, uint32_t x, int m)
+{
+    uint32_t acc = r->cur | x << r->nbits;
+    int nb = r->nbits + m;
+    for (; nb >= 8; nb -= 8, acc >>= 8) {
+        if (r->len < r->max_len) r->buf[r->len++] = (uint8_t)acc;
+        else r->overflow = 1;
+    }
+    r->cur = (uint8_t)acc;
+    r->nbits = nb;
+}
+
+int v42hdlc_rx_bits(v42hdlc_rx_t *r, uint32_t w, int n, int *used)
+{
+    int k = 0;
+
+    while (k < n) {
+        uint32_t x = w >> k, run;
+        int m = n - k, five;
+        if (r->ones >= 5) {
+            int ret;
+            k++;
+            if (r->ones == 5 && !(x & 1)) { r->ones = 0; continue; }     /* inserted zero (8.1.1.2) */
+            ret = v42hdlc_rx_bit_full(r, (int)(x & 1));
+            if (ret) { *used = k; return ret; }
+            continue;
+        }
+        if (m >= 8 && (x & 0xFF) == FLAG && r->synced && r->len == 0 && r->nbits == 0 && !r->overflow) {
+            /* a flag right after a flag (rx_flag's case of nothing between) */
+            r->ones = 0; r->tent = 0;
+            if (r->flag_run < V42HDLC_FLAG_RUN_MAX) r->flag_run++;
+            k += 8;
+            continue;
+        }
+        if (m > 24) m = 24;
+        x &= (1u << m) - 1;
+        run = x << r->ones | ((1u << r->ones) - 1);
+        five = five_ones(run);
+        if (five) {
+            m = five - r->ones;
+            x &= (1u << m) - 1;
+            r->ones = 5;
+        } else {
+            r->ones = last_ones(run, m + r->ones);
+        }
+        if (r->synced) collect_bits(r, x, m);
+        k += m;
+    }
+    *used = n;
     return 0;
 }
