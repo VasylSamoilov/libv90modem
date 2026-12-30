@@ -1005,6 +1005,9 @@ PCM upstream without being told to. What it needed, as readings:
     retrains. SUVd is sent when the design is done or 2.5 s into Phase 4,
     whichever is first, and the design takes a step every 2 samples
     (9000 to 15000 steps: 2.2 to 3.7 s).
+    In a rate renegotiation, begun by either end, TRN2d is sent for up to
+    16008 T (9.8.1.1.2). SUVd goes out when the design is done or after
+    16008 T, whichever is first, also when no Ru-bar has come.
 62. The first CPd is sent without the acknowledge bit even when CPu has
     been received already (which reading 61 makes possible). A first CPd
     with the bit set was acknowledged and then answered with silence, 7

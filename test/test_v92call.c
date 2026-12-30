@@ -62,6 +62,7 @@ typedef struct {
     int cpd_copies, cpd_run;    /* CPds we sent; the most of them in a row with no SUVd between */
     int reneg_cpds;             /* ... of them from the first renegotiation on */
     int suvd_ms, suvd_on_suvu;  /* the start-up's first SUVd: ms into Phase 4 (-1: none); the caller's SUVu was in */
+    int reneg_trn2d;            /* the longest TRN2d from the first renegotiation on, T */
     int cpd_on_suvu;            /* the first of those began after the caller's SUVu was in (-1: none) */
     char seq[40];               /* what we sent from the first renegotiation on, a letter a signal
                                    (D data, R Rd, r Rd-bar, T TRN2d, S SUVd, s SUVd', C CPd, c CPd', E Ed, B B1d, 0 silence, U Rt, u Rt-bar) */
@@ -89,7 +90,7 @@ static void run(const scen_t *s, out_t *o)
     int16_t rx_history[16] = {0};
     int i, k, a_starts = 0, d_rx = 0, cpd_run = 0, cpd_more = 0;
     v90tx_sig_t psig = V90TX_SILENCE, qsig = V90TX_NONE;
-    int nseq = 0;
+    int nseq = 0, trn2d = 0;
     long su_cnt = -1;
     v92a_ustate su_prev = VA_SIL0;
     uint32_t punits = 0;
@@ -155,6 +156,8 @@ static void run(const scen_t *s, out_t *o)
                 cpd_run = 0;
             }
             cpd_more = is_cpd && sg == psig && u != punits;
+            trn2d = o->reneg_at >= 0 && sg == V90TX_TRN2D ? trn2d + 1 : 0;
+            if (trn2d > o->reneg_trn2d) o->reneg_trn2d = trn2d;
             if (o->reneg_at >= 0 && sg != qsig && nseq + 1 < (int)sizeof o->seq) {
                 static const char letter[V90TX_NSIG] = {
                     [V90TX_DATA] = 'D', [V90TX_RD] = 'R', [V90TX_RD_BAR] = 'r', [V90TX_TRN2D] = 'T',
@@ -500,6 +503,33 @@ int main(int argc, char **argv)
         CHECK_EQ_I(o.req_rc, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(a.renegs, 1);
         CHECK(a.rd_units >= 60 && a.rdbar_units == 4); CHECK_EQ_I(a.rd_bad, 0);
         CHECK(o.up_bits2 > 2 * 24000); CHECK_EQ_I(o.up_bad2, 0);
+        /* 9.8.1.1.2: TRN2d for up to 16008 T, then SUVd, however long the
+         * design of the CPd takes. The CPd follows when it is done */
+        {
+            static const struct { const char *name; int ours, noise, pace; } q[] = {
+                { "16b caller renegotiates, a slow design", 0, 3, 4 },
+                { "16c the same, noisy, slower", 0, 40, 6 },
+                { "16d we renegotiate, a slow design", 1, 3, 4 } };
+            int j;
+            for (j = 0; j < (int)(sizeof q / sizeof q[0]); j++) {
+                base(&s, q[j].name, 0, 0, q[j].noise, 0);
+                s.pace = q[j].pace; s.seconds = 26;
+                if (q[j].ours) s.d_reneg_ms = 14000; else s.a_reneg_ms = 14000;
+                run(&s, &o); report(&s, &o); check_good(&s, &o);
+                printf("    sent %s; TRN2d %d T\n", o.seq, o.reneg_trn2d);
+                CHECK_EQ_I(o.req_rc, 0); CHECK_EQ_I(o.renegs, 1); CHECK_EQ_I(a.renegs, 1); CHECK_EQ_I(o.retrain_at, -1);
+                CHECK(o.reneg_trn2d > 15000 && o.reneg_trn2d <= 16008); CHECK_EQ_I(o.reneg_cpds, 1);
+                CHECK_EQ_I(o.up_bad2, 0);
+            }
+        }
+        /* the caller does not hear our Rd: no Ru, and still no more TRN2d
+         * than that until the retrain */
+        base(&s, "16e we renegotiate, the caller deaf to us", 0, 0, 3, 0);
+        s.d_reneg_ms = 5500; s.deaf_ms = 5400; s.seconds = 16;
+        run(&s, &o);
+        printf("  %-34s state %d after %d ms; sent %s; TRN2d %d T\n", s.name, o.state, (o.d_end_at - 5500 * 8) / 8, o.seq, o.reneg_trn2d);
+        CHECK_EQ_I(o.req_rc, 0); CHECK_EQ_I(o.state, V92D_RETRAIN);
+        CHECK(o.reneg_trn2d > 15000 && o.reneg_trn2d <= 16008);
         base(&s, "17 caller clears down", 0, 0, 3, 0);
         s.a_clear_ms = 5500; s.seconds = 9;
         run(&s, &o); report(&s, &o);

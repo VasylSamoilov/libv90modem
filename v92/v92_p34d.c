@@ -22,6 +22,7 @@
 #define TRN2D_FRAMES   400      /* TRN2d >= 2040 T = 340 data frames */
 #define REFINE_SYMS    2400     /* TRN2u before the design starts */
 #define RENEG_TRN2D    48       /* data frames of TRN2d in a rate renegotiation */
+#define RENEG_TRN2D_MAX 2668    /* ... and at most: 16008 T (9.8.1.1.2) */
 #define RENEG_REFINE   600
 #define RAISE_REFINE   REFINE_SYMS  /* ... for a raise: the estimate has to settle as in the start-up */
 #define RD_UNITS       64       /* Rd for 384 T */
@@ -2233,11 +2234,14 @@ static void tick_ph4(v92d_t *p, v90tx_sig_t sig)
             }
         }
         if (p->dsn_state == 2 && p->trn_on == 1 && p->dsn.u.refit.kept && p->now - p->dsn.u.refit.at >= REFIT_EVERY) refit_read(p);
-        if (p->dsn_state != 2 && !p->in_reneg && sig == V90TX_TRN2D
-            && v90tx_units(&p->tx) >= (uint32_t)TRN2D_FRAMES && p->t >= MS(SUVD_HOLD_MS)) {
+        if (p->dsn_state != 2 && sig == V90TX_TRN2D
+            && (p->in_reneg ? v90tx_units(&p->tx) >= RENEG_TRN2D_MAX
+                            : v90tx_units(&p->tx) >= (uint32_t)TRN2D_FRAMES && p->t >= MS(SUVD_HOLD_MS))) {
             /* 9.6.1.1.1: TRN2d for at least 2040 T, then SUVd. The design may
              * take longer than a caller waits for SUVd (a U.S. Robotics 5686
-             * went on by itself 3.8 s into TRN2u); CPd follows when it is done. */
+             * went on by itself 3.8 s into TRN2u); CPd follows when it is done.
+             * In a rate renegotiation the design may also take longer than the
+             * 16008 T that 9.8.1.1.2 allows for TRN2d. */
             build_suvd(p);
             sel(p, suvd);
         }
@@ -2346,18 +2350,20 @@ static void tick_data(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
         /* Rd for 384 T, then Rd-bar; TRN2d follows by itself */
         if (sig == V90TX_RD && v90tx_units(&p->tx) >= RD_UNITS && v90tx_pending(&p->tx) == V90TX_NONE)
             (void)v90tx_select(&p->tx, V90TX_RD_BAR);
-        if (p->clearing) {
-            /* 9.11: a rate renegotiation to send drn = 0. 9.8.1.1.2: TRN2d,
-             * then SUVd, whether the caller's Ru-bar came or not (a caller
-             * that no longer hears us sends none). With Ru-bar the receiver
-             * is on TRN2u and Phase 4 does the rest: on SUVu the CPd in use
-             * with drn = 0 (9.6.1.1.2), no design. Without, SUVd until
-             * T_CLEAR_MS. */
-            if (sig == V90TX_TRN2D && v90tx_units(&p->tx) >= RENEG_TRN2D) sel(p, V90TX_SUVD);
-            if (p->revs && (sig == V90TX_RD_BAR || sig == V90TX_TRN2D || sig == V90TX_SUVD)) enter(p, V92D_PH4);
-            else if (clk_diff(p->now, p->t_clear) > MS(T_CLEAR_MS)) fail(p, V92D_ERR_HANGUP);
-        } else if (p->revs && (sig == V90TX_RD_BAR || sig == V90TX_TRN2D)) enter(p, V92D_PH4);
-        else if (p->t > MS(T_RENEG_MS)) {
+        /* 9.8.1.1.2: TRN2d for up to 16008 T, then SUVd, whether the caller's
+         * Ru-bar came or not (a caller that does not hear us sends none).
+         * With Ru-bar the receiver is on TRN2u and Phase 4 does the rest. */
+        if (sig == V90TX_TRN2D && v90tx_units(&p->tx) >= (p->clearing ? RENEG_TRN2D : RENEG_TRN2D_MAX)) {
+            build_suvd(p);
+            sel(p, V90TX_SUVD);
+        }
+        if (p->revs && (sig == V90TX_RD_BAR || sig == V90TX_TRN2D || sig == V90TX_SUVD)) enter(p, V92D_PH4);
+        else if (p->clearing) {
+            /* 9.11: a rate renegotiation to send drn = 0: on SUVu the CPd in
+             * use with drn = 0 (9.6.1.1.2), no design. Without Ru-bar, SUVd
+             * until T_CLEAR_MS. */
+            if (clk_diff(p->now, p->t_clear) > MS(T_CLEAR_MS)) fail(p, V92D_ERR_HANGUP);
+        } else if (p->t > MS(T_RENEG_MS)) {
             /* a renegotiation of ours that no Ru answered (the decoder is
              * still on the caller's data): the caller has gone, the line
              * bringing noise or a tone in its place, or noise hid our Rd

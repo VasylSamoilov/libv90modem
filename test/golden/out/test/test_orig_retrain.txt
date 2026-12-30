@@ -23,8 +23,8 @@ V.92: case, ms back, down/up before, after (the modulation if it changed), retra
     the receiver's watch: the retrain rx_errors, the renegotiation up ours
   level -10 dB                   10560  49333/34666  41333/32000      1 1 1 0    206677    0    159984    0
   a 6 dB pad put in               9059  49333/36000  46666/34666      1 1 1 0    233345    0    173316    0
-  we renegotiate, ceiling 40000   4786  50666/34666  40000/32000      0 0 0 2    200010    0    160032    0  then 3287 ms 52000, fail 0
-  the answerer renegotiates       3341  52000/34666  52000/34666      0 0 0 1    259974    0    173316    0
+  we renegotiate, ceiling 40000   4786  50666/34666  40000/32000      0 0 0 2    200010    0    160032    0  then 3283 ms 52000, fail 0
+  the answerer renegotiates       3340  52000/34666  52000/34666      0 0 0 1    259974    0    173316    0
   receiver wiped                  9800  49333/36000  50666/34666      1 1 1 0    253308    0    173316    0
   noise burst 300 ms              9038  52000/36000  52000/34666      1 1 1 0    260013    0    173316    0
   the answerer's own retrain      9608  50666/34666  52000/34666      1 0 1 0    259974    0    173316    0
@@ -34,9 +34,9 @@ V.92: case, ms back, down/up before, after (the modulation if it changed), retra
   V.92 connected, noise +36 dB for 5000 ms: data after 13386 ms, end 0, error 0, retrains 2
 V.90: the answerer renegotiates, counter words: back 407 ms, words before 6493, after 6533, lost 0
   upstream: words before 4199, after 4292, lost 0, again 0; breaks down 0, up 0 (0 bits missing)
-V.92: the answerer renegotiates, counter words: back 5299 ms, words before 6649, after 6689, lost 0
-  upstream: words before 4498, after 4544, lost 38, again 0; breaks down 0, up 1 (594 bits missing)
-  V.92: 11 data frames of 54 bits lost, the bound 12 (dly 116)
+V.92: the answerer renegotiates, counter words: back 2593 ms, words before 6308, after 6348, lost 0
+  upstream: words before 4332, after 4703, lost 36, again 0; breaks down 0, up 1 (572 bits missing)
+  V.92: 11 data frames of 52 bits lost, the bound 12 (dly 116)
 V.90: limits
   retrain 1: 6900 ms, down 48000
   retrain 2: 6899 ms, down 48000
