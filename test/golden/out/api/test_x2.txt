@@ -11,4 +11,8 @@
      restarts far 0 ours 0 last none; data_end cleardown_ours in data (phase 0), reneg_far -1, asks 0 bit/s
   its retrain marker 0x4d: end 8 at 14.46 s; x2 offered 1 marker 0x4d retrains 1 + 0 record F33C 7FFF index 1 up 24000
      restarts far 1 ours 0 last far; data_end retrain_failed in retrain (phase 3), reneg_far -1, asks 0 bit/s
-api_x2: 93 checks, 0 failures
+  its MP, index 0: end 9, why 1 index 0 md 5 pad 0 words 0340 03FE 0000 0500
+  its MP, MD 6: end 9, why 2 index 1 md 6 pad 0 words 0344 03FE 0000 0600
+  its MP, pad mode 3: end 9, why 3 index 1 md 5 pad 3 words 1B44 03FE 8888 0588
+  its MP, served: end 4, why 0 index 0 md 0 pad 0 words 0000 0000 0000 0000
+api_x2: 153 checks, 0 failures
