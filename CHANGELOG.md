@@ -16,6 +16,15 @@ x2:
   serve what the client's MP asked for, what that was: the rate index, the
   MD field, the pad mode and the MP's four words.
 
+Start-up:
+
+- The heaviest 10 ms of a V.34 or V.90 start-up or retrain take less of the
+  processor: in a build for size on ARMv5, 604000 instructions instead of
+  860000 (V.34) and 541000 instead of 916000 (V.90). The line probing signal is
+  made without divisions and the echo delay search shares its loads between two
+  delays. What is sent and the delay found are the same. V.92's heaviest 10 ms
+  are in another step and stay as they were.
+
 Building:
 
 - Added: the functions that take time in V.34, V.90 and V.92 calls, answering,
