@@ -14,5 +14,7 @@ arm/api_test_answer_hst_3
 arm/api_test_answer_hst_4
 arm/api_test_answer_hst_5
 arm/api_test_answer_hst_6
+arm/api_test_answer_hst_7
+arm/api_test_answer_hst_8
 arm_test_v90arx_robust
 arm/api_test_slips

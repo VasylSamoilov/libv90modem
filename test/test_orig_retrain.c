@@ -759,27 +759,35 @@ static void startup(int v92)
     hopeless(v92, K_S_FAR, 0, V90A_ERR_RETRAINS, V90A_MAX_RETRAINS, -1, 10000, 20000);
 }
 
-int main(void)
+/* the cases of the ARM runner (SPLIT_TESTS): under TEST_SHORT those of V.92
+ * print nothing */
+#define NCASES 8
+int main(int argc, char **argv)
 {
-    cases(0);
-    noise_in_data(0, 30, 6200);     /* found on TRN2d, CP */
-    noise_in_data(0, 36, 5000);     /* found on the DIL, CPt */
+    const int only = t_case_arg(argc, argv, NCASES);
+    if (T_CASE(only, 1)) {
+        cases(0);
+        noise_in_data(0, 30, 6200);     /* found on TRN2d, CP */
+        noise_in_data(0, 36, 5000);     /* found on the DIL, CPt */
+    }
 #ifndef TEST_SHORT
-    cases(1);
-    noise_in_data(1, 30, 6200);     /* found on TRN2d, CP */
-    noise_in_data(1, 36, 5000);     /* found on the DIL, CPt */
+    if (T_CASE(only, 2)) {
+        cases(1);
+        noise_in_data(1, 30, 6200);     /* found on TRN2d, CP */
+        noise_in_data(1, 36, 5000);     /* found on the DIL, CPt */
+    }
 #endif
-    words_reneg(0);
+    if (T_CASE(only, 3)) words_reneg(0);
 #ifndef TEST_SHORT
-    words_reneg(1);
+    if (T_CASE(only, 4)) words_reneg(1);
 #endif
-    limits(0);
+    if (T_CASE(only, 5)) limits(0);
 #ifndef TEST_SHORT
-    limits(1);
+    if (T_CASE(only, 6)) limits(1);
 #endif
-    startup(0);
+    if (T_CASE(only, 7)) startup(0);
 #ifndef TEST_SHORT
-    startup(1);
+    if (T_CASE(only, 8)) startup(1);
 #endif
     T_REPORT("orig_retrain");
 }

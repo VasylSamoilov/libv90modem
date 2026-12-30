@@ -3402,7 +3402,9 @@ static int in_part(int c)
     case 3: return c == RATES_6;
     case 4: return (c >= 2 && c <= 11) || c == 41 || c == 42;
     case 5: return (c >= 12 && c <= 24) || c == 40 || c == 58 || c == 59 || c == 60 || c == 61 || c == 62 || c == 63 || c == 64 || c == 65;
-    case 6: return (c >= 25 && c <= 39) || c == 43 || c == 44 || c == 45 || c == 46 || c == 47 || c == 48 || c == 49 || c == 56 || c == 57;
+    case 6: return c == 25 || (c >= 27 && c <= 30) || c == 32 || c == 33 || (c >= 35 && c <= 37) || c == 39 || (c >= 46 && c <= 49) || c == 56 || c == 57;
+    case 7: return c == 31;                     /* the longest: over 15 min under ARMv5 */
+    case 8: return c == 26 || c == 34 || c == 38 || (c >= 43 && c <= 45);
     default: return 1;
     }
 }
@@ -3680,7 +3682,7 @@ int main(int argc, char **argv)
 #endif
     printf("test_answer_hst: the HST answering branch through the API (W %d ms)\n", HST_W_MS);
 #if HST_PART
-    if (!only) printf("  (part %d of 6)\n", HST_PART);
+    if (!only) printf("  (part %d of 8)\n", HST_PART);
 #endif
     CHECK_EQ_I(V90M_END_HST_FAILED, V90M_END_K56_FAILED + 1);
     if (only) run_case(only);

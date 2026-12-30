@@ -215,11 +215,14 @@ TESTS    := test_g711 test_noise test_filt test_resamp test_channel test_v21 tes
 # the slowest programs, split by case: `prog --cases` prints the count, `prog N`
 # runs case N alone, no argument all of them (tools/split-check.sh); the ARM
 # runner (check-arm) runs each case as its own job
-SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcall test_ans_hstxid test_v34_3429 test_v34_27xx test_v90_3429
+SPLIT_TESTS := test_p34 test_orig_v92 test_orig_seeds test_orig_bell test_hstcall test_ans_hstxid test_v34_3429 test_v34_27xx test_v90_3429 test_orig_retrain test_sres
+# the API's likewise (arm/api_test_line_events:N; the longest took most of
+# an ARMv5 share's four hours alone); vfc and fax have their own SPLIT
+SPLIT_API_TESTS := test_line_events
 # the public API, against the library as it is installed
-# test_answer_hst runs as six programs from one source (-DHST_PART=k: its
+# test_answer_hst runs as eight programs from one source (-DHST_PART=k: its
 # cases shared out, none much over 30 s on x86-64; the final review's m7)
-HST_PARTS := 1 2 3 4 5 6
+HST_PARTS := 1 2 3 4 5 6 7 8
 # test_answer_hst_xid likewise, three parts (-DHSTX_PART=k)
 HSTX_PARTS := 1 2 3
 API_TESTS := test_api test_spec test_orig_hst test_ec_fields test_getters_compat test_sup test_sup_shadow test_decision test_reneg test_callback_calls test_v32terbo test_v90_sides test_v32_slip test_v90_slip test_v90_start test_v90_octets test_v90_upslip test_v92_upslip test_v92_upstall test_v92_alaw test_up_swing test_v90_ceiling test_line_copy test_bit_groups test_v34_upslip test_restarts test_data_end test_v34align test_slips test_line_events test_rideout test_burst test_bearer test_diag test_neg test_qc test_mnp_call test_ec_hstlink test_x2 test_v23_api test_v23_early test_call_pcm test_phase2 test_line test_vfc_api test_v92_norate test_v92_b1u test_ec_silence $(addprefix test_answer_hst_,$(HST_PARTS)) $(addprefix test_answer_hst_xid_,$(HSTX_PARTS)) test_fax_answer test_fax_call
@@ -648,6 +651,15 @@ ARM_ENTRIES = for t in $(TESTS); do \
 	      i=1; while [ $$i -le $$n ]; do echo $$p:$$i; i=$$((i + 1)); done ;; \
 	   *) echo $$p ;; \
 	   esac; done
+# and those of API_TESTS: SPLIT_API_TESTS by case
+ARM_API_ENTRIES = for t in $(API_TESTS); do \
+	   p=$(abspath $(BUILD))/arm/api_$$t; \
+	   case " $(SPLIT_API_TESTS) " in \
+	   *" $$t "*) n=$$($(QEMU) $$p --cases) || { echo "$$p --cases failed" >&2; exit 1; }; n=$$(echo "$$n" | tr -d '\r'); \
+	      case $$n in ''|*[!0-9]*|0) echo "$$p --cases: no case count ($$n)" >&2; exit 1 ;; esac; \
+	      i=1; while [ $$i -le $$n ]; do echo $$p:$$i; i=$$((i + 1)); done ;; \
+	   *) echo $$p ;; \
+	   esac; done
 test-arm: $(addprefix $(BUILD)/arm_,$(TESTS))
 	@echo "== running ARM tests under $(QEMU) =="
 	@tops=$$($(ARM_ENTRIES)) || exit 1; \
@@ -823,9 +835,8 @@ ARM_SKIP ?=
 check-arm: $(addprefix $(BUILD)/arm_,$(TESTS)) $(SUB_PROGS_ARM) $(addprefix $(BUILD)/arm/api_,$(API_TESTS)) check-abi-arm
 	@echo "== running ARM tests under $(QEMU), all directories =="
 	@subs=$(call SUB_LIST,print-tests-arm) || exit 1; \
-	 tops=$$($(ARM_ENTRIES)) || exit 1; \
-	 if PAR=$(PAR) PAR_API_KEYS=1 $(if $(ARM_SKIP),PAR_SKIP=$(abspath $(ARM_SKIP))) tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops $$subs \
-	      $(addprefix $(abspath $(BUILD))/arm/api_,$(API_TESTS)); \
+	 tops=$$($(ARM_ENTRIES)) || exit 1; apis=$$($(ARM_API_ENTRIES)) || exit 1; \
+	 if PAR=$(PAR) PAR_API_KEYS=1 $(if $(ARM_SKIP),PAR_SKIP=$(abspath $(ARM_SKIP))) tools/par-run.sh $(abspath $(BUILD))/arm_log "$(QEMU)" "[arm]" $$tops $$subs $$apis; \
 	 then echo "ALL ARM CHECKS PASS"; else echo "ARM CHECKS FAILED"; exit 1; fi
 # The host suite with undefined behaviour trapped (clang's -fsanitize=undefined):
 # a signed overflow or a shift of a negative number is what lets the same C

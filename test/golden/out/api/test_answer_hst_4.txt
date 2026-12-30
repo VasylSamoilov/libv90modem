@@ -1,5 +1,5 @@
 test_answer_hst: the HST answering branch through the API (W 650 ms)
-  (part 4 of 6)
+  (part 4 of 8)
 hst96: the 1986 HST, back 300
   connected: HST 1, tx 9600 rx 450; now tx 9600 rx 300; retrains 1, reversals 0; MNP hst 1 rates 0x10 back300 1
   data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong

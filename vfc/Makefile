@@ -76,8 +76,17 @@ build-tests: $(addprefix $(BUILD)/,$(TESTS))
 build-tests-arm: $(addprefix $(BUILD)/arm_,$(TESTS))
 print-tests:
 	@for t in $(TESTS); do echo $(abspath $(BUILD))/$$t; done
+# for ARM each case is a run of its own (arm_test_ans:N, as the top
+# Makefile's SPLIT_TESTS)
+SPLIT := test_ans
 print-tests-arm:
-	@for t in $(TESTS); do echo $(abspath $(BUILD))/arm_$$t; done
+	@for t in $(TESTS); do p=$(abspath $(BUILD))/arm_$$t; \
+	 case " $(SPLIT) " in \
+	 *" $$t "*) n=$$($(QEMU) $$p --cases) || { echo "$$p --cases failed" >&2; exit 1; }; n=$$(echo "$$n" | tr -d '\r'); \
+	    case $$n in ''|*[!0-9]*|0) echo "$$p --cases: no case count ($$n)" >&2; exit 1 ;; esac; \
+	    i=1; while [ $$i -le $$n ]; do echo $$p:$$i; i=$$((i + 1)); done ;; \
+	 *) echo $$p ;; \
+	 esac; done
 
 clean:
 	rm -rf $(BUILD)
