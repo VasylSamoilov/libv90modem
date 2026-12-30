@@ -39,7 +39,7 @@ typedef struct {
     /* the line */
     double echo_gain;       /* hybrid, both line models; 0 = none */
     int    echo_delay;      /* samples before the echo begins (a driver's buffers) */
-    int    shape;           /* v92chan line shape, 0..2 */
+    int    shape;           /* v92chan line shape, 0..3 */
     double up_level;        /* v92chan: RMS of unit symbols at the codec; 0 = 4000 */
     double up_noise;        /* v92chan: line noise RMS; 0 = 3 */
     double b1u_late;        /* from B1u on the PCM upstream comes this part of a sample late */

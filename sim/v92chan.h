@@ -25,7 +25,9 @@ typedef struct {
     int    rx_linear;           /* the network codec's A/D is 16-bit linear: no G.711 encoder
                                    (and no upstream pad) between the line and the digital modem */
     int    shape;               /* 0: short line; 1: long line (more slope, more
-                                   low frequency loss); 2: as 1 with a notch-like dip */
+                                   low frequency loss); 2: as 1 with a notch-like dip;
+                                   3: as 0 with a codec whose filter is steep at 3.9 kHz:
+                                   it rings on with alternating signs */
     double level;               /* RMS at the codec of a signal of unit symbols, linear */
     double noise;               /* RMS of the line noise at the codec, linear */
     double echo_gain;           /* hybrid: echo over downstream amplitude */
