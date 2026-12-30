@@ -1,8 +1,8 @@
-/* A whole call of the answering modem through the public API, marked at
+/* A whole call of the modem through the public API, marked at
  * every block of 10 ms: what tools/qprof -peak needs to say how much of a
  * block each function takes at its worst (make check-hot).
  *
- *   bench_hot [-9] [-e|-E] [-g] RECORDING
+ *   bench_hot [-9|-x|-o] [-e|-E] [-g] RECORDING
  *   bench_hot -4 COMP
  *
  * The recording is tools/rec_orig's with "rt" (per 10 ms 80 codewords heard,
@@ -10,6 +10,8 @@
  * for at the same blocks. What we send must be what the recording holds,
  * because our echo is in it: the samples that are not are counted.
  * -9  the answerer offers V.92 ("rec_orig v92")
+ * -x  it offers x2 ("rec_orig x2")
+ * -o  the modem calls: V.34 and what is below it ("rec_orig v34o")
  * -e  V.42 from the connection on. For a recording made with "ec" sample by
  *     sample, as the recorder does it; -E in blocks, for a V.90 or V.92
  *     recording, whose line has no echo of ours (what we send then differs)
@@ -107,7 +109,7 @@ static int v42_alone(int comp)
 int main(int argc, char **argv)
 {
     uint8_t blk[160], out[80];
-    int v92 = 0, wec = 0, groups = 0, err, i, asked = 0, run = 0, on = 0;
+    int v92 = 0, x2 = 0, calls = 0, wec = 0, groups = 0, err, i, asked = 0, run = 0, on = 0;
     long nb = 0, ns = 0, conn = -1, diff = 0;
     v90m_cfg c; v90m_t *m; v90m_state st;
     FILE *f;
@@ -115,15 +117,18 @@ int main(int argc, char **argv)
     if (argc == 3 && !strcmp(argv[1], "-4")) return v42_alone(atoi(argv[2]));
     for (i = 1; i < argc && argv[i][0] == '-'; i++) {
         if (!strcmp(argv[i], "-9")) v92 = 1;
+        else if (!strcmp(argv[i], "-x")) x2 = 1;
+        else if (!strcmp(argv[i], "-o")) calls = 1;
         else if (!strcmp(argv[i], "-e")) wec = 1;
         else if (!strcmp(argv[i], "-E")) wec = 2;
         else if (!strcmp(argv[i], "-g")) groups = 1;
         else break;
     }
-    if (i != argc - 1 || !(f = fopen(argv[i], "rb"))) { fprintf(stderr, "usage: bench_hot [-9] [-e|-E] [-g] RECORDING | -4 COMP\n"); return 2; }
-    /* tools/rec_orig.c's make_answerer */
+    if (i != argc - 1 || !(f = fopen(argv[i], "rb"))) { fprintf(stderr, "usage: bench_hot [-9|-x|-o] [-e|-E] [-g] RECORDING | -4 COMP\n"); return 2; }
+    /* tools/rec_orig.c's make_answerer and make_caller */
     v90m_cfg_default(&c);
-    c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | (v92 ? V90M_MOD_V92 : 0);
+    c.modulations = V90M_MOD_V21 | V90M_MOD_V22 | V90M_MOD_V32BIS | V90M_MOD_V34 | V90M_MOD_V90 | (v92 ? V90M_MOD_V92 : 0) | (x2 ? V90M_MOD_X2 : 0);
+    if (calls) { c.role = V90M_ROLE_ORIGINATE; c.modulations &= ~(uint32_t)V90M_MOD_V90; }
     c.tx_level = 3963;
     c.max_down_bps = 56000;
     c.max_up_bps = v92 ? 48000 : 33600;
@@ -165,8 +170,8 @@ int main(int argc, char **argv)
     mark(nb);
     fclose(f);
     v90m_get_state(m, &st);
-    printf("libv90modem %s, answering: %ld blocks, connected at block %ld, %d bit/s down, %d bit/s up, %d retrain and renegotiation, in data mode at the end: %d, sent differs from the recording in %ld\n",
-           v90m_version(), nb, conn, st.tx_bps, st.rx_bps, asked, st.moving, diff);
+    printf("libv90modem %s, %s: %ld blocks, connected at block %ld, %d bit/s sent, %d bit/s received, %d retrain and renegotiation, in data mode at the end: %d, sent differs from the recording in %ld\n",
+           v90m_version(), calls ? "calling" : "answering", nb, conn, st.tx_bps, st.rx_bps, asked, st.moving, diff);
     v90m_destroy(m);
     v90m_ec_destroy(ec);
     return conn < 0 || asked != 2 || !st.moving || (wec != 2 && diff);

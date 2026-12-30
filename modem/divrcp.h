@@ -15,6 +15,7 @@
 #define V90D_MODEM_DIVRCP_H
 #include <stdint.h>
 #include "fixdiv.h"
+#include "compiler.h"
 
 static inline uint64_t divrcp_mulhi(uint64_t u, uint64_t v)
 {
@@ -33,7 +34,7 @@ static inline uint64_t divrcp_rcp(uint64_t d)
     return UINT64_MAX / d;
 }
 
-static inline int64_t divrcp_sdiv(int64_t n, uint64_t d, uint64_t rc)
+V90M_HOT static inline int64_t divrcp_sdiv(int64_t n, uint64_t d, uint64_t rc)
 {
     uint64_t u = n < 0 ? (uint64_t)0 - (uint64_t)n : (uint64_t)n, q = divrcp_mulhi(u, rc);
     if (u - q * d >= d) q++;

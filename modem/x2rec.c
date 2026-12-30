@@ -7,9 +7,10 @@
  * of either. The CRC is the register of V.34's INFO frames (info_crc), a
  * bit at a time: v90_crc_step(). */
 #include "x2rec.h"
+#include "compiler.h"
 #include "../v90/v90_seq.h"
 
-int x2rec_build(const uint16_t *w, int nw, int ack, uint8_t *bits)
+V90M_HOT int x2rec_build(const uint16_t *w, int nw, int ack, uint8_t *bits)
 {
     uint16_t c = 0xFFFF;
     int i, k, n = 0;

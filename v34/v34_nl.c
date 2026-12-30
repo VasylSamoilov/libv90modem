@@ -7,6 +7,7 @@
  * energy of the data constellation (v34_params_t.energy_q8), a constant
  * both ends can compute; see README.md. */
 #include "v34.h"
+#include "../modem/compiler.h"
 #include "../modem/divrcp.h"
 #include "../modem/fixdiv.h"
 
@@ -47,7 +48,7 @@ const uint16_t fixdiv_tab[512] = {
 16628,16611,16595,16578,16562,16546,16529,16513,16497,16481,16464,16448,16432,16416,16400,16384 };
 
 /* Phi of zeta z (Q16), z at most 8 */
-static int64_t phi_of_z(int64_t z)
+V90M_HOT static int64_t phi_of_z(int64_t z)
 {
     uint32_t u;
     if (z < 0) return 65536 + z / 6 + ((z * z) >> 16) / 120;    /* (a point has none below 0) */
@@ -56,7 +57,7 @@ static int64_t phi_of_z(int64_t z)
 }
 
 /* Phi in Q16 for the energy e (Q14 units^2) of a point, the mean being energy_q8 */
-int64_t v34_nl_phi_q16(uint32_t energy_q8, int64_t e)
+V90M_HOT int64_t v34_nl_phi_q16(uint32_t energy_q8, int64_t e)
 {
     /* zeta = (5 / 16) e / (energy_q8 * 2^6), in Q16; one division, by
      * divlu where the quotient fits 32 bits (every point's energy) */
@@ -78,7 +79,7 @@ v34_pt_t v34_nl_encode(const v34_params_t *p, v34_pt_t x)
     return y;
 }
 
-v34_pt_t v34_nl_decode(const v34_params_t *p, v34_pt_t xp)
+V90M_HOT v34_pt_t v34_nl_decode(const v34_params_t *p, v34_pt_t xp)
 {
     v34_pt_t y = xp;
     if (p->cfg.nonlinear) {

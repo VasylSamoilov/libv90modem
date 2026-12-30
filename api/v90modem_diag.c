@@ -266,7 +266,7 @@ V90M_HOT void neg_track_answer(neg_track_t *t, const answer_t *a, uint8_t sel)
     t->flags = (uint8_t)((a->v8.njm > 0 ? DG_NEG_MENU : 0) | (a->used_v8 ? DG_NEG_V8 : 0));
 }
 
-void neg_track_orig(neg_track_t *t, const orig_t *o, uint8_t sel)
+V90M_HOT void neg_track_orig(neg_track_t *t, const orig_t *o, uint8_t sel)
 {
     uint8_t on = t->trying, why = t->basis;
     switch (orig_phase_now(o)) {
@@ -382,7 +382,7 @@ V90M_HOT void diag_track_answer(diag_track_t *t, const answer_t *a)
     if (ph > t->phase) t->phase = ph;           /* the furthest reached */
 }
 
-void diag_track_orig(diag_track_t *t, const orig_t *o)
+V90M_HOT void diag_track_orig(diag_track_t *t, const orig_t *o)
 {
     uint8_t ph = t->phase, sel = t->sel;
     switch (orig_phase_now(o)) {

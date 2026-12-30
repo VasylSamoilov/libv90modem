@@ -203,7 +203,7 @@ V90M_HOT int v34_params_init(v34_params_t *p, const v34_cfg_t *cfg)
     return 0;
 }
 
-uint32_t v34_gain_q14(uint32_t energy_q8)
+V90M_HOT uint32_t v34_gain_q14(uint32_t energy_q8)
 {
     /* largest g with g^2 * E <= 2^37, i.e. g = 2^14 * sqrt(2 * 256 / E) */
     uint32_t g = 0, bit;

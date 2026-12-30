@@ -1,6 +1,7 @@
 /* See orig.h. */
 #include <string.h>
 #include "orig.h"
+#include "compiler.h"
 #include "clock.h"
 #include "v21h_bpf.h"
 #include "bell103h_bpf.h"
@@ -936,7 +937,7 @@ static void v34_v90_watch(orig_t *o)
 static v34slip_t *v34_slip(orig_t *o) { return (o->cfg.opts & ORIG_OPT_UP_SLIP) ? &o->e.v34w.slip : NULL; }
 
 /* after the engine's sample, tx what it sends */
-static int16_t v34_done(orig_t *o, int16_t tx)
+V90M_HOT static int16_t v34_done(orig_t *o, int16_t tx)
 {
     /* x2 offered: the first Phase 2 has heard the server's reversal
      * before its L1, and its INFO0a is an x2 server's */
@@ -993,7 +994,7 @@ int orig_v34_steady(const orig_t *o)
            && d->tx_rate == o->bitrate && d->rx_rate == o->rx_bitrate && o->e.v34.retrains == o->rt_seen;
 }
 
-int orig_v34_run(orig_t *o, int16_t rx, int16_t *tx)
+V90M_HOT int orig_v34_run(orig_t *o, int16_t rx, int16_t *tx)
 {
     v34dx_t *d = &o->e.v34.dx;
     v34slip_t *sl = v34_slip(o);
@@ -1077,7 +1078,7 @@ static int16_t tick_vfc(orig_t *o, int16_t rx)
     return tx;
 }
 
-int16_t orig_tick(orig_t *o, int16_t rx)
+V90M_HOT int16_t orig_tick(orig_t *o, int16_t rx)
 {
     int16_t tx = 0;
     o->t = clk_sat_inc(o->t);

@@ -1,6 +1,7 @@
 /* V.34 Phase 2, call modem. See p2call.h and V.34 11.2.1.1. */
 #include <string.h>
 #include "p2call.h"
+#include "compiler.h"
 #include "p2common.h"
 #include "v34dx.h"
 
@@ -133,7 +134,7 @@ static int top_rate(const p2call_t *p, int k)
  * v34dx_rate16, as Phase 4 takes it;
  * Table 8's top for the symbol rate; above 28800 only when the answerer can
  * do 1664 points (Table 15 NOTE); our ceiling; 2400 at least */
-static int fine_rate(const p2call_t *p, int k, int snr)
+V90M_HOT static int fine_rate(const p2call_t *p, int k, int snr)
 {
     int fine = v34dx_rate16(snr, p2_sr[k], V34DX_SNR0_DB10), top = top_rate(p, k);
     if (fine > top * 16 + 15) fine = top * 16 + 15;
@@ -146,7 +147,7 @@ static int fine_rate(const p2call_t *p, int k, int snr)
  * answerer cannot send at all (INFO0a bits 15:18; both carriers at 2400,
  * and at 2743 and 2800 with bits 12 and 13; 3429 when it supports it and
  * may send it, bits 14 and 19, on its one carrier). */
-static int choose(const p2call_t *p, int k, int r, const int *share, int filters, int *hi, int *pre)
+V90M_HOT static int choose(const p2call_t *p, int k, int r, const int *share, int filters, int *hi, int *pre)
 {
     int c, idx, ok[2], cs[2] = { -1, -1 }, cp[2] = { 0, 0 }, f = floor_db10(p, r);
     int mask = p->cfg.sr_mask ? p->cfg.sr_mask : P2N_SR_DEFAULT;
@@ -272,7 +273,7 @@ static void reply_at(p2call_t *p, int32_t line, p2call_state s)
 }
 
 /* what goes out, whatever the state: the DPSK transmitter and the probe; the clock */
-static int16_t send_tick(p2call_t *p)
+V90M_HOT static int16_t send_tick(p2call_t *p)
 {
     int32_t out = dpsktx_tick(&p->tx);
     if (p->probing) out += probetx_tick(&p->ptx, p->probing == 1);
@@ -291,7 +292,7 @@ void p2call_listen(p2call_t *p, int16_t x)
     else { info0a_parse(p->rx.frame, &p->info0a); p->got0a = 1; }
 }
 
-int16_t p2call_tick(p2call_t *p, int16_t x)
+V90M_HOT int16_t p2call_tick(p2call_t *p, int16_t x)
 {
     int ev;
     if (p->v90) return p2call_tick_v90(p, x);
