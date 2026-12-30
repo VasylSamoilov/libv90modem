@@ -199,6 +199,16 @@ jobs:
       - name: make check-arm
         # armel: ARMv5T, soft float, like the ARM926 the library was measured on
         run: PAR_SHARD=${{ matrix.share }}/6 make -j"$(nproc)" check-arm ARM_CC=arm-linux-gnueabi-gcc QEMU=qemu-arm-static PAR="$(nproc)"
+      # tools/test-times.txt is made from these (tools/par-run.sh --merge each
+      # share's into it): a program that has grown makes its share too long
+      - name: Keep the seconds each program took
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: armv5-times-${{ matrix.share }}
+          path: build/test-times.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
   cost:
     name: ARM instruction counts against the last release (nightly, manual)

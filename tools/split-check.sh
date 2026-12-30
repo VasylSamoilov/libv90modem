@@ -1,5 +1,6 @@
 #!/bin/sh
-# The programs the ARM runner splits by case (SPLIT_TESTS in the Makefile):
+# The programs the ARM runner splits by case (SPLIT_TESTS and SPLIT_API_TESTS
+# in the Makefile, SPLIT in vfc's):
 # `prog --cases` prints how many cases it has, `prog N` runs case N alone.
 # For each, the outputs of `prog 1` .. `prog N`, one after another, must be
 # what `prog` prints without an argument: both filtered (tools/out-filter.sh,
@@ -19,8 +20,18 @@ case $B in "$ROOT"/*) MB=${B#"$ROOT"/} ;; *) MB=$B ;; esac
 case $B in /*) ;; *) B=$ROOT/$B ;; esac
 PROGS=$(sed -n 's/^SPLIT_TESTS *:= *//p' "$ROOT/Makefile")
 [ -n "$PROGS" ] || { echo "split: no SPLIT_TESTS in the Makefile"; exit 1; }
-REPORT='^[A-Za-z0-9_/]+: [0-9]+ checks, [0-9]+ failures$'
+APIS=$(sed -n 's/^SPLIT_API_TESTS *:= *//p' "$ROOT/Makefile")
+[ -n "$APIS" ] || { echo "split: no SPLIT_API_TESTS in the Makefile"; exit 1; }
+VFCS=$(sed -n 's/^SPLIT *:= *//p' "$ROOT/vfc/Makefile")
+[ -n "$VFCS" ] || { echo "split: no SPLIT in vfc/Makefile"; exit 1; }
+for p in $APIS; do PROGS="$PROGS api_$p"; done
+REPORT='^[A-Za-z0-9_/ ]+: [0-9]+ checks, [0-9]+ failures$'
 make -s -C "$ROOT" -j"$(nproc 2>/dev/null || echo 4)" BUILD="$MB" $(for p in $PROGS; do echo "$MB/$p"; done) || { echo "split: build failed"; exit 1; }
+# vfc's, linked into BUILD as vfc_<name> (vfc builds in its own build/ when
+# BUILD is build)
+if [ "$MB" = build ]; then VB=$ROOT/vfc/build; else VB=$B/vfc; fi
+make -s -C "$ROOT/vfc" BUILD="$VB" $(for p in $VFCS; do echo "$VB/$p"; done) || { echo "split: build failed"; exit 1; }
+for p in $VFCS; do ln -sf "$VB/$p" "$B/vfc_$p" && PROGS="$PROGS vfc_$p" || exit 1; done
 D=$B/split
 rm -rf "$D"; mkdir -p "$D" || exit 1
 

@@ -1,5 +1,5 @@
 test_answer_hst: the HST answering branch through the API (W 650 ms)
-  (part 6 of 6)
+  (part 6 of 8)
 retrain_back: holding the back channel at 14400, v90m_retrain: our 0x26
   retrains 2, reversals 1; LNs ours 1, last 0x26, the caller's last 0x16, violations 0; data 2048 to the caller, 9344 to us, 0 wrong
   our 0x26 at once, our only LN: pass
@@ -7,28 +7,6 @@ retrain_back: holding the back channel at 14400, v90m_retrain: our 0x26
   restarts: retrains ours 2 (host 1), far 0; renegotiations 0; the last host
   restarts: our 0x26 the host's, the last; none the far end's: pass
   the data both ways intact: pass
-back_silent: holding the back channel, the caller gone
-  the forward channel taken back yes; end 2 (ANS_ERR_HST_CARRIER)
-  our 0x26 1 s after the forward carrier went (+ its detection, < 100 ms): pass
-  the forward channel taken back 5 s after it went: pass
-  V90M_END_LOST 5 s after that (+ the back receivers' release, < 300 ms): pass
-  connected without a far signal at most 12 s: pass
-back_silent: the caller gone at our switch to the back channel
-  the forward channel taken back yes; end 2 (ANS_ERR_HST_CARRIER)
-  the forward channel taken back 3 s after the switch: pass
-  V90M_END_LOST 5 s after that: pass
-  connected without a far signal at most 12 s: pass
-back_silent: holding the back channel, the caller gone, a reorder tone 3 s on
-  the forward channel taken back yes; end 2 (ANS_ERR_HST_CARRIER)
-  our 0x26 1 s after the forward carrier went (+ its detection, < 100 ms): pass
-  the forward channel taken back 5 s after it went: pass
-  V90M_END_LOST 5 s after that (+ the back receivers' release, < 300 ms): pass
-  connected without a far signal at most 12 s: pass
-back_silent: holding the back channel, the caller gone, white noise -40 dBm0
-  the forward channel taken back yes; end 2 (ANS_ERR_HST_CARRIER)
-  the forward channel taken back 5 s after it went: pass
-  V90M_END_LOST 5 s after that (+ the back receivers' release, < 300 ms): pass
-  connected without a far signal at most 12 s: pass
 retrain_failed: holding the back channel at 9600, the one rate agreed; the line at 3 dB SNR
   our LNs 0x24 only 1; the caller's trainings 3, at 9600 3; end 8 (ANS_ERR_RETRAINS)
   our 0x24 alone; the caller's trainings at 9600, three: pass
@@ -59,43 +37,8 @@ unlock_loop: holding the back channel at 12000, its lock lost every 4 s
   4 at 9600 (the downshift and 3 retrains), then the end: pass
   the end within 30 s of the downshift: pass
   the data intact: pass
-levels -9 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -9 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -15 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -15 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 5), retrains 3; data 7360 to the caller, 15104 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -21 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6507 to the caller, 15936 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -21 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7282 to the caller, 16512 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -27 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -27 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7154 to the caller, 16448 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -33 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7083 to the caller, 15872 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
-levels -33 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
-  every octet delivered both ways, intact; the call up: pass
-  reversals and rate changes on the way (2 each at least): pass
 back_silent_pending: the caller gone with a followed change pending at 1 s
   no 0x2R of ours at 1 s over the pending change: pass
-retrain_ignored: holding the back channel at 14400, v90m_retrain; the caller never trains for our 0x2R
-  our LNs from the retrain: 0x26 3, 0x25 3, 0x24 3, 0x23 3, 0x22 3; end 8
-  only 0x2R of ours, never a rate up: pass
-  each agreed rate HST_RC_FAILS times, 14400 down to 4800: pass
-  then V90M_END_RETRAIN_FAILED: pass
 rev_stale_3r: the caller's 0x1R, then its 0x35 once it holds forward, never carried out
   switches 1; reversals 1 (the caller's 1), retrains 1; our LN 0x00, the caller's 0x35; rx 14400, end 0; data 2048 of 2048 to the caller, 32048 of 32048 to us, 0 wrong
   one reversal: to the back channel; the caller's 0x35 had: pass
@@ -110,14 +53,6 @@ max_down_low: max_down_bps 4799, an HST caller, the endpoint linked
   our transmit over 8 s: the same as with HST off; ANS_V22 entered at the same sample
   no ANS_HST_WAIT under a ceiling below 4800: pass
   the caller hears exactly what it hears with HST off: pass
-max_down_4800: max_down_bps 4800, an HST caller, the endpoint linked
-  connected: HST 1, tx 9600 rx 450; now tx 4800 rx 450; retrains 1, reversals 0; MNP hst 1 rates 0x04 back300 0
-  data: 16384 of 16384 octets to the caller, 16384 of 16384 to us, 0 wrong
-  CONNECTED as HST at the opening rate: pass
-  in data at the best agreed rate and the back speed: pass
-  the post-agreement retrain: DATA_STOPPED, then DATA_MOVING: pass
-  RATES with the best agreed rate: pass
-  the data both ways, intact: pass
 rc_late_switch: rc_late planted holding back, then our reversal
   switches 2; rc_late after our switch to the forward channel 0
   a switch of role forgets rc_late: pass
@@ -132,26 +67,6 @@ courier: N(SA) 1 on every LN: its 0x34, 0x35, 0x36 by marks; then its reversal, 
   our receiver in data on it at 14400 (RATES rx 14400): pass
   retrains 1, reversals 1; LNs ours 0, last 0x00, the caller's last 0x16, violations 0; data 12288 to the caller, 2048 to us, 0 wrong
   the data both ways intact: pass
-courier_take: its 0x35 an upshift; the LNA to its 0x36 taken for a reversal, its training at 9600 unasked
-  its 0x35 carried out by marks, 14400 -> 12000, and no switch: still holding forward: pass
-  its training followed: to the back channel, within 1.6 s of its LN: pass
-  the caller trains forward at 9600, its first forward training: pass
-  RATES there: tx 450, rx 9600: pass
-  no retrain but the post-agreement one (its training was not missed): pass
-  retrains 1, reversals 2; LNs ours 1, last 0x14, the caller's last 0x36, violations 0; data 12288 to the caller, 2048 to us, 0 wrong
-  no violation, the data both ways intact: pass
-courier_take_ln: its LN 0x14 after our LNA to its 0x36, its training before our switch
-  its 0x35 carried out by marks, 14400 -> 12000, and no switch: still holding forward: pass
-  its training followed: to the back channel, within 1.6 s of its LN: pass
-  the caller trains forward at 9600, its first forward training: pass
-  RATES there: tx 450, rx 9600: pass
-  no retrain but the post-agreement one (its training was not missed): pass
-  retrains 1, reversals 4; LNs ours 2, last 0x14, the caller's last 0x14, violations 0; data 12288 to the caller, 2048 to us, 0 wrong
-  no violation, the data both ways intact: pass
-flag_after_ones: our switch to the forward channel from flags: the epoch's LA reaches the caller
-  switches to the forward channel 12; LAs we built from there 12, the caller had 12
-  a switch to the forward channel in every run: pass
-  every LA after the switch reaches the caller: pass
 rev_quiet: the caller misses our LNA, then trains on a quiet line
   switches 1, the first to the back channel; the caller's reversals 1; retrains 1
   to the back channel, and the caller took the forward channel: no taking back: pass
@@ -180,5 +95,5 @@ courier_cap: as courier, our forward channel at most 9600
   its 0x34 our one switch by marks, 14400 to 9600; at 9600 after it, its three LNs taken: pass
   its reversal: our receiver in data on it at 14400 (RATES rx 14400): pass
   the data both ways intact: pass
-v90m_get_status against the getters: 2313 moments, 0 off
-test_answer_hst: 867 checks, 0 failures
+v90m_get_status against the getters: 597 moments, 0 off
+test_answer_hst: 256 checks, 0 failures

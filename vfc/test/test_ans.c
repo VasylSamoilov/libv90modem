@@ -662,8 +662,10 @@ static void test_retrain(const char *name, int bps, int e_none, int drop_bps, ui
     CHECK(chk_a > 8 * (int)after->bps); CHECK(chk_c > 8 * (int)after->bps);
 }
 
-int main(void)
+#define NCASES 6
+int main(int argc, char **argv)
 {
+    const int only = t_case_arg(argc, argv, NCASES);
     static const call_case calls[] = {
         { "clean",   300, 300, -70, 0.0,   0, 0,  40, 0, 0, 0, 0 },
         { "a line",   25,  25, -50, 2.0, -20, 1, 120, 0, 0, 0, 0 },
@@ -680,42 +682,48 @@ int main(void)
         { "a Rockwell's clock at 28800", 20, 300, -65, 1.5, -1851.85, 0, 160, 0, 28800, 0, 0 },
     };
     unsigned i;
-    test_rev();
-    test_onset();
-    {
-        rev_out o = rev_run(REV_AT, REV_AT + REV_TAIL, 1, 3000, 0.16, 12, REV_MARKER_ONLY);
-        CHECK_EQ_I(o.st, VFC_REV_PLACED);
-        CHECK(o.marker > 0);
-        CHECK_EQ_I(o.onset, -1);
-        CHECK_EQ_I(o.err, VFCA_ERR_ONSET);
+    if (T_CASE(only, 1)) {
+        test_rev();
+        test_onset();
+        {
+            rev_out o = rev_run(REV_AT, REV_AT + REV_TAIL, 1, 3000, 0.16, 12, REV_MARKER_ONLY);
+            CHECK_EQ_I(o.st, VFC_REV_PLACED);
+            CHECK(o.marker > 0);
+            CHECK_EQ_I(o.onset, -1);
+            CHECK_EQ_I(o.err, VFCA_ERR_ONSET);
+        }
+        for (i = 0; i < sizeof calls / sizeof calls[0]; i++) test_call(&calls[i]);
     }
-    for (i = 0; i < sizeof calls / sizeof calls[0]; i++) test_call(&calls[i]);
-    /* Isolate our offer on the same late, 14400-only caller and clock.
-     * This tests interoperability of the masks, not a physical DSP. */
-    {
-        call_case cc = { "late WebTV, full offer", 25, 25, -70, 0.0, -53, 0, 120, 0, 14400, 0, PEER_LATE };
-        test_offer(&cc, VFC_RATE_ALL);
-        cc.name = "late WebTV, matching offer";
-        cc.max = 14400;
-        test_offer(&cc, VFC_RATE_14400);
-        cc.max = 0;
-        cc.name = "late WebTV, misses first rate delimiter";
-        cc.peer = PEER_RETRY;
-        test_offer(&cc, VFC_RATE_ALL);
-        cc.name = "late WebTV, waits for the message again";
-        cc.peer = PEER_MESSAGE;
-        test_offer(&cc, VFC_RATE_ALL);
-        cc.name = "late WebTV, ignores all three delimiters";
-        cc.peer = PEER_STUCK;
-        test_call(&cc);
+    if (T_CASE(only, 2)) {
+        /* Isolate our offer on the same late, 14400-only caller and clock.
+         * This tests interoperability of the masks, not a physical DSP. */
+        {
+            call_case cc = { "late WebTV, full offer", 25, 25, -70, 0.0, -53, 0, 120, 0, 14400, 0, PEER_LATE };
+            test_offer(&cc, VFC_RATE_ALL);
+            cc.name = "late WebTV, matching offer";
+            cc.max = 14400;
+            test_offer(&cc, VFC_RATE_14400);
+            cc.max = 0;
+            cc.name = "late WebTV, misses first rate delimiter";
+            cc.peer = PEER_RETRY;
+            test_offer(&cc, VFC_RATE_ALL);
+            cc.name = "late WebTV, waits for the message again";
+            cc.peer = PEER_MESSAGE;
+            test_offer(&cc, VFC_RATE_ALL);
+            cc.name = "late WebTV, ignores all three delimiters";
+            cc.peer = PEER_STUCK;
+            test_call(&cc);
+        }
     }
-    /* each rate over 14400, the caller set to it: a line with offsets and
-     * our echo 20 dB down (none of the caller's: it has no canceller, and
-     * 25 dB of its own echo is under what 19200 needs) */
-    for (i = 1; i < VFC_NRATES; i++) {
-        call_case cc = { "at its rate", 20, 300, -65, 1.5, 15, 0, 160, 0, 0, 0, 0 };
-        cc.rate = vfc_rates[i].bps;
-        test_call(&cc);
+    if (T_CASE(only, 3)) {
+        /* each rate over 14400, the caller set to it: a line with offsets and
+         * our echo 20 dB down (none of the caller's: it has no canceller, and
+         * 25 dB of its own echo is under what 19200 needs) */
+        for (i = 1; i < VFC_NRATES; i++) {
+            call_case cc = { "at its rate", 20, 300, -65, 1.5, 15, 0, 160, 0, 0, 0, 0 };
+            cc.rate = vfc_rates[i].bps;
+            test_call(&cc);
+        }
     }
     {
         /* a caller in a WebTV's layout (vfccall_webtv: absolute segment
@@ -758,26 +766,32 @@ int main(void)
             { "late, no mark, a decoy first", 25, 300, -50, 2.0, -20, 1, 120, 0, 0, 0, PEER_DECOY },
             { "late, no mark, a decoy first, adaptations off", 25, 300, -50, 2.0, -20, 1, 120, 0, 0, 0, PEER_DECOY_OFF },
         };
-        for (i = 0; i < sizeof peers / sizeof peers[0]; i++) test_call(&peers[i]);
-        /* (0.8.13) the test caller's 800 Hz reversed 21.3 ms before its
-         * end, as a Courier's and a WebTV's are: our tone's end and marker
-         * by it, the calls through as without it; with our adaptations off
-         * not watched (the mark from a Courier: through as ever) */
-        rev800 = 170;
-        test_call(&calls[0]);
-        test_call(&calls[1]);
-        test_call(&calls[2]);
-        for (i = 0; i < sizeof peers / sizeof peers[0]; i++)
-            if (peers[i].peer == PEER_WEBTV || peers[i].peer == PEER_MARK_OFF || peers[i].peer == PEER_LATE
-                || peers[i].peer == PEER_PLAIN_LATE) test_call(&peers[i]);
-        rev800 = 0;
+        if (T_CASE(only, 4)) {
+            for (i = 0; i < sizeof peers / sizeof peers[0]; i++) test_call(&peers[i]);
+        }
+        if (T_CASE(only, 5)) {
+            /* (0.8.13) the test caller's 800 Hz reversed 21.3 ms before its
+             * end, as a Courier's and a WebTV's are: our tone's end and marker
+             * by it, the calls through as without it; with our adaptations off
+             * not watched (the mark from a Courier: through as ever) */
+            rev800 = 170;
+            test_call(&calls[0]);
+            test_call(&calls[1]);
+            test_call(&calls[2]);
+            for (i = 0; i < sizeof peers / sizeof peers[0]; i++)
+                if (peers[i].peer == PEER_WEBTV || peers[i].peer == PEER_MARK_OFF || peers[i].peer == PEER_LATE
+                    || peers[i].peer == PEER_PLAIN_LATE) test_call(&peers[i]);
+            rev800 = 0;
+        }
     }
-    test_retrain("at 28800", 28800, 0, 0, 0);
-    test_retrain("at 14400", 14400, 0, 0, 0);
-    test_retrain("held request", 14400, 0, 0, VFC_RT_DET);
-    test_retrain("WebTV layout, two detector intervals", 14400, 0, 0, 2 * VFC_RT_DET);
-    test_retrain("held until carrier loss", 14400, 0, 0, UINT16_MAX);
-    test_retrain("a drop to 24000", 28800, 0, 24000, 0);
-    test_retrain("its cleardown", 28800, 1, 0, 0);
+    if (T_CASE(only, 6)) {
+        test_retrain("at 28800", 28800, 0, 0, 0);
+        test_retrain("at 14400", 14400, 0, 0, 0);
+        test_retrain("held request", 14400, 0, 0, VFC_RT_DET);
+        test_retrain("WebTV layout, two detector intervals", 14400, 0, 0, 2 * VFC_RT_DET);
+        test_retrain("held until carrier loss", 14400, 0, 0, UINT16_MAX);
+        test_retrain("a drop to 24000", 28800, 0, 24000, 0);
+        test_retrain("its cleardown", 28800, 1, 0, 0);
+    }
     T_REPORT("vfc test_ans");
 }

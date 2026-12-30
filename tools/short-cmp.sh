@@ -31,7 +31,7 @@ H=$1; T=$2; SK=${3:-/dev/null}
 case $H in "$ROOT"/*) MH=${H#"$ROOT"/} ;; *) MH=$H ;; esac
 case $H in /*) ;; *) H=$ROOT/$H ;; esac
 case $T in /*) ;; *) T=$ROOT/$T ;; esac
-REPORT='^[A-Za-z0-9_/]+: [0-9]+ checks, [0-9]+ failures$'
+REPORT='^[A-Za-z0-9_/ ]+: [0-9]+ checks, [0-9]+ failures$'
 NP=$(nproc 2>/dev/null || echo 4)
 
 if [ ! -f "$H/log/entries.txt" ]; then

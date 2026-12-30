@@ -147,107 +147,117 @@ static void hostile(void)
     CHECK(!sres_in_s(&sr));
 }
 
-int main(void)
+#define NCASES 5
+int main(int argc, char **argv)
 {
+    const int only = t_case_arg(argc, argv, NCASES);
     static const int gaps[] = { 1500, 2777, 4001, 5555, 7003, 9000 };
     static const double phases[] = { 0.0, 1.0, 2.5, -2.0, 3.1, -0.7 };
     res_t o;
     int k, worst_err = 0, nfound = 0; double worst_mse = -99;
 
-    for (k = 0; k < 6; k++) {
-        run(3200, 3, 5, (k & 1) ? 90.0 : -90.0, gaps[k], phases[k], 0, 0, &o);
-        nfound += o.found; if (o.errors > worst_err) worst_err = o.errors;
-        if (o.mse_db > worst_mse) worst_mse = o.mse_db;
-        if (o.found != 1 || o.errors || o.n != NDATA)
-            printf("  3200 gap %d phase %.1f: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[k], phases[k], o.found, o.n, o.errors, o.mse_db);
-        CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
-    }
-    printf("  3200 clean, 6 gaps / phases / +-90 ppm: resumed %d of 6, worst mse after 300 symbols %.1f dB\n", nfound, worst_mse);
-    CHECK(worst_mse < -27.0);
-
-    worst_mse = -99;
-    for (k = 0; k < 6; k++) {
-        run(3000, 2, 3, (k & 1) ? -60.0 : 60.0, gaps[5 - k], phases[k], 32.0, 0, &o);
-        if (o.mse_db > worst_mse) worst_mse = o.mse_db;
-        if (o.found != 1 || o.errors || o.n != NDATA)
-            printf("  3000 gap %d phase %.1f: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[5 - k], phases[k], o.found, o.n, o.errors, o.mse_db);
-        CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
-    }
-    printf("  3000, 32 dB, 6 gaps / phases / +-60 ppm: worst mse after 300 symbols %.1f dB\n", worst_mse);
-    CHECK(worst_mse < -25.0);
-
-    /* SCR (random 4-point symbols) right up to S must not be taken for S */
-    for (k = 0; k < 6; k++) {
-        run(3200, 3, 5, (k & 1) ? 50.0 : -50.0, gaps[k], phases[5 - k], 34.0, 1, &o);
-        if (o.found != 1 || o.errors || o.n != NDATA)
-            printf("  SCR then S, gap %d: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[k], o.found, o.n, o.errors, o.mse_db);
-        CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
-    }
-
-    /* The S that answers Jd, after some 3 s of silence, on a line that
-     * tilts the band (a U.S. Robotics Courier V.Everything behind an FXS
-     * gateway, 2026-11-25: its S came 0.5 symbol late at -51 ppm and was
-     * never taken, P34_ERR_NO_S2; test/fixtures usrc1). The silence is
-     * stepped so that the drift covers a whole symbol in sixteenths: at
-     * every timing phase S must be found and what follows received. */
-    {
-        int nok = 0;
-        tilt_hz = 500.0;
-        for (k = 0; k < 16; k++) {
-            int g = 5000 + k * 1250;                    /* 0.25 .. 1.19 symbols at 50 ppm */
-            run(3200, 3, 5, -50.0, g, phases[k % 6], 0, 0, &o);
+    if (T_CASE(only, 1)) {
+        for (k = 0; k < 6; k++) {
+            run(3200, 3, 5, (k & 1) ? 90.0 : -90.0, gaps[k], phases[k], 0, 0, &o);
+            nfound += o.found; if (o.errors > worst_err) worst_err = o.errors;
+            if (o.mse_db > worst_mse) worst_mse = o.mse_db;
             if (o.found != 1 || o.errors || o.n != NDATA)
-                printf("  tilted line, gap %d: found %d, %d symbols, %d errors, mse %.1f dB\n", g, o.found, o.n, o.errors, o.mse_db);
-            else nok++;
+                printf("  3200 gap %d phase %.1f: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[k], phases[k], o.found, o.n, o.errors, o.mse_db);
             CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
         }
-        printf("  tilted line (high-pass 500 Hz), -50 ppm, 16 timing phases: resumed %d of 16\n", nok);
-        tilt_hz = 0;
-    }
+        printf("  3200 clean, 6 gaps / phases / +-90 ppm: resumed %d of 6, worst mse after 300 symbols %.1f dB\n", nfound, worst_mse);
+        CHECK(worst_mse < -27.0);
 
-    /* The S that ends the DIL reaching us short (0.9.9: the answerer of three
-     * calls took the S-bar 11 to 23 symbols into the timing recovery for
-     * random symbols, and the start-ups never went on): found whatever is
-     * left of it from 48 symbols up, and what follows received but for a few
-     * timings (57 of 60 at 48 symbols, 60 of 60 at 56, by a longer sweep) */
-    {
-        static const int lens[] = { 48, 50, 52, 54, 56, 64, 80, 96 };
-        int nok = 0;
-        for (k = 0; k < 48; k++) {
-            s2_len = lens[k % 8];
-            run(k & 8 ? 3000 : 3200, k & 8 ? 2 : 3, k & 8 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 137, phases[k % 6], k & 16 ? 30.0 : 38.0, k & 32 ? 1 : 0, &o);
+        worst_mse = -99;
+        for (k = 0; k < 6; k++) {
+            run(3000, 2, 3, (k & 1) ? -60.0 : 60.0, gaps[5 - k], phases[k], 32.0, 0, &o);
+            if (o.mse_db > worst_mse) worst_mse = o.mse_db;
             if (o.found != 1 || o.errors || o.n != NDATA)
-                printf("  S of %d symbols, gap %d%s: found %d, %d symbols, %d errors, mse %.1f dB\n", s2_len, 5000 + k * 137, k & 32 ? ", SCR before it" : "", o.found, o.n, o.errors, o.mse_db);
-            else nok++;
-            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
+                printf("  3000 gap %d phase %.1f: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[5 - k], phases[k], o.found, o.n, o.errors, o.mse_db);
+            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
         }
-        s2_len = V34_S_LEN;
-        printf("  a short S, 48 to 96 symbols: resumed %d of 48\n", nok);
-        CHECK(nok >= 46);
-    }
-    /* The S that ends the DIL faded in by the caller's gateway, as those
-     * calls had it (0.9.9; 0.9.8 found 2 of 720): found every time, and what
-     * follows received but for a few timings */
-    {
-        int nok = 0;
-        fade = 1;
-        for (k = 0; k < 60; k++) {
-            run(k & 1 ? 3000 : 3200, k & 1 ? 2 : 3, k & 1 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 97, k * 0.37, k & 2 ? 30.0 : 38.0, 0, &o);
-            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
-            nok += o.found == 1 && !o.errors;
-        }
-        fade = 0;
-        printf("  S faded in over 30 ms: resumed %d of 60\n", nok);
-        CHECK(nok >= 55);
-    }
-    /* ... and a minute of random symbols before S, none of them taken for it */
-    for (k = 0; k < 4; k++) {
-        run(3200, 3, 5, k & 1 ? 20.0 : -20.0, 192000, phases[k], 34.0, 1, &o);
-        if (o.found != 1 || o.errors || o.n != NDATA)
-            printf("  a minute of SCR, then S: found %d, %d symbols, %d errors, mse %.1f dB\n", o.found, o.n, o.errors, o.mse_db);
-        CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
-    }
+        printf("  3000, 32 dB, 6 gaps / phases / +-60 ppm: worst mse after 300 symbols %.1f dB\n", worst_mse);
+        CHECK(worst_mse < -25.0);
 
-    hostile();
+        /* SCR (random 4-point symbols) right up to S must not be taken for S */
+        for (k = 0; k < 6; k++) {
+            run(3200, 3, 5, (k & 1) ? 50.0 : -50.0, gaps[k], phases[5 - k], 34.0, 1, &o);
+            if (o.found != 1 || o.errors || o.n != NDATA)
+                printf("  SCR then S, gap %d: found %d, %d symbols, %d errors, mse %.1f dB\n", gaps[k], o.found, o.n, o.errors, o.mse_db);
+            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
+        }
+    }
+    if (T_CASE(only, 2)) {
+        /* The S that answers Jd, after some 3 s of silence, on a line that
+         * tilts the band (a U.S. Robotics Courier V.Everything behind an FXS
+         * gateway, 2026-11-25: its S came 0.5 symbol late at -51 ppm and was
+         * never taken, P34_ERR_NO_S2; test/fixtures usrc1). The silence is
+         * stepped so that the drift covers a whole symbol in sixteenths: at
+         * every timing phase S must be found and what follows received. */
+        {
+            int nok = 0;
+            tilt_hz = 500.0;
+            for (k = 0; k < 16; k++) {
+                int g = 5000 + k * 1250;                    /* 0.25 .. 1.19 symbols at 50 ppm */
+                run(3200, 3, 5, -50.0, g, phases[k % 6], 0, 0, &o);
+                if (o.found != 1 || o.errors || o.n != NDATA)
+                    printf("  tilted line, gap %d: found %d, %d symbols, %d errors, mse %.1f dB\n", g, o.found, o.n, o.errors, o.mse_db);
+                else nok++;
+                CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
+            }
+            printf("  tilted line (high-pass 500 Hz), -50 ppm, 16 timing phases: resumed %d of 16\n", nok);
+            tilt_hz = 0;
+        }
+    }
+    if (T_CASE(only, 3)) {
+        /* The S that ends the DIL reaching us short (0.9.9: the answerer of three
+         * calls took the S-bar 11 to 23 symbols into the timing recovery for
+         * random symbols, and the start-ups never went on): found whatever is
+         * left of it from 48 symbols up, and what follows received but for a few
+         * timings (57 of 60 at 48 symbols, 60 of 60 at 56, by a longer sweep) */
+        {
+            static const int lens[] = { 48, 50, 52, 54, 56, 64, 80, 96 };
+            int nok = 0;
+            for (k = 0; k < 48; k++) {
+                s2_len = lens[k % 8];
+                run(k & 8 ? 3000 : 3200, k & 8 ? 2 : 3, k & 8 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 137, phases[k % 6], k & 16 ? 30.0 : 38.0, k & 32 ? 1 : 0, &o);
+                if (o.found != 1 || o.errors || o.n != NDATA)
+                    printf("  S of %d symbols, gap %d%s: found %d, %d symbols, %d errors, mse %.1f dB\n", s2_len, 5000 + k * 137, k & 32 ? ", SCR before it" : "", o.found, o.n, o.errors, o.mse_db);
+                else nok++;
+                CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
+            }
+            s2_len = V34_S_LEN;
+            printf("  a short S, 48 to 96 symbols: resumed %d of 48\n", nok);
+            CHECK(nok >= 46);
+        }
+    }
+    if (T_CASE(only, 4)) {
+        /* The S that ends the DIL faded in by the caller's gateway, as those
+         * calls had it (0.9.9; 0.9.8 found 2 of 720): found every time, and what
+         * follows received but for a few timings */
+        {
+            int nok = 0;
+            fade = 1;
+            for (k = 0; k < 60; k++) {
+                run(k & 1 ? 3000 : 3200, k & 1 ? 2 : 3, k & 1 ? 3 : 5, (k % 3 - 1) * 50.0, 5000 + k * 97, k * 0.37, k & 2 ? 30.0 : 38.0, 0, &o);
+                CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA);
+                nok += o.found == 1 && !o.errors;
+            }
+            fade = 0;
+            printf("  S faded in over 30 ms: resumed %d of 60\n", nok);
+            CHECK(nok >= 55);
+        }
+    }
+    if (T_CASE(only, 5)) {
+        /* ... and a minute of random symbols before S, none of them taken for it */
+        for (k = 0; k < 4; k++) {
+            run(3200, 3, 5, k & 1 ? 20.0 : -20.0, 192000, phases[k], 34.0, 1, &o);
+            if (o.found != 1 || o.errors || o.n != NDATA)
+                printf("  a minute of SCR, then S: found %d, %d symbols, %d errors, mse %.1f dB\n", o.found, o.n, o.errors, o.mse_db);
+            CHECK_EQ_I(o.found, 1); CHECK_EQ_I(o.n, NDATA); CHECK_EQ_I(o.errors, 0);
+        }
+
+        hostile();
+    }
     T_REPORT("sres");
 }

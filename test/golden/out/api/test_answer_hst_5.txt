@@ -1,5 +1,5 @@
 test_answer_hst: the HST answering branch through the API (W 650 ms)
-  (part 5 of 6)
+  (part 5 of 8)
 rev_caller: the caller's backlog: its 0x1R, our LNA, its training
   switches 1; the caller's training S3 3096 at code 6
   one reversal: to the back channel: pass

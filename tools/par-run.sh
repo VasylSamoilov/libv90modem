@@ -14,7 +14,10 @@
 # before all of them. The seconds this run measured go to PAR_TIMES_OUT
 # (default test-times.txt next to LOGDIR, i.e. $(BUILD)/test-times.txt),
 # merged into what that file held; `make test-times` copies them into
-# tools/test-times.txt, which a run never writes.
+# tools/test-times.txt, which a run never writes. An API test of the ARM
+# pool (BUILD/arm/api_<name>) has its log under the host's key,
+# api/<name>, but its seconds under api/arm_<name>: under qemu they are
+# some fifty times the host's.
 #
 # PAR_API_KEYS=1 keys a program named api_<name> that is not in a
 # subdirectory as api/<name> (the API tests in either pool: their logs in
@@ -88,6 +91,9 @@ BEGIN { n = split(subs, s, " "); for (i = 1; i <= n; i++) sub_[s[i]] = 1
 nrun=$(wc -l < "$map" | tr -d ' ')
 [ "$nrun" -eq "$nall" ] || echo "par-run: $((nall - nrun)) of $nall runs skipped (${skipf#"$root"/})"
 
+# awk: the key of an entry's seconds
+tkey='function tkey(e, k) { if (e ~ /\/arm\/api_[^\/]*$/) sub(/^api\//, "api/arm_", k); return k }'
+
 # PAR_SHARD=K/N: only the K-th of N shares, balanced by the seconds in
 # PAR_TIMES (longest first, each to the share with the least so far; a key
 # it does not list counts 60 s), so that N jobs together run every entry once
@@ -95,10 +101,10 @@ if [ -n "${PAR_SHARD:-}" ]; then
 	sk=${PAR_SHARD%/*}; sn=${PAR_SHARD#*/}
 	case $sk$sn in *[!0-9]*|'') echo "par-run: PAR_SHARD $PAR_SHARD is not K/N" >&2; exit 1 ;; esac
 	[ "$sk" -ge 1 ] && [ "$sk" -le "$sn" ] || { echo "par-run: PAR_SHARD $PAR_SHARD out of range" >&2; exit 1; }
-	{ [ -f "$times" ] && cat "$times"; echo "--"; cat "$map"; } | awk -v sk="$sk" -v sn="$sn" '
+	{ [ -f "$times" ] && cat "$times"; echo "--"; cat "$map"; } | awk -v sk="$sk" -v sn="$sn" "$tkey"'
 	$0 == "--" { entries = 1; next }
 	!entries { if ($1 !~ /^#/ && NF >= 2) t[$2] = $1; next }
-	{ i++; k = $2; b = k; sub(/:[^\/:]*$/, "", b)
+	{ i++; k = tkey($1, $2); b = k; sub(/:[^\/:]*$/, "", b)
 	  s = (k in t) ? t[k] : (b in t) ? t[b] : 60; print s, i, $1, $2 }' \
 		| sort -k1,1nr -k2,2n | awk -v sk="$sk" -v sn="$sn" '
 	{ m = 1; for (j = 2; j <= sn; j++) if (load[j] < load[m]) m = j
@@ -116,10 +122,10 @@ while read -r e k; do
 done < "$map"
 
 # longest first: unknown keys (class 0) in the given order, then by seconds
-{ [ -f "$times" ] && cat "$times"; echo "--"; cat "$map"; } | awk '
+{ [ -f "$times" ] && cat "$times"; echo "--"; cat "$map"; } | awk "$tkey"'
 $0 == "--" { entries = 1; next }
 !entries { if ($1 !~ /^#/ && NF >= 2) t[$2] = $1; next }
-{ i++; if ($2 in t) print 1, t[$2], i, $1, $2; else print 0, 0, i, $1, $2 }' \
+{ i++; k = tkey($1, $2); if (k in t) print 1, t[k], i, $1, $2; else print 0, 0, i, $1, $2 }' \
 	| sort -k1,1n -k2,2nr -k3,3n | awk '{ print $4, $5 }' \
 	| PAR_RUNNER=$runner PAR_LOGDIR=$logdir xargs -n 2 -P "$par" sh -c '
 		e=$1; k=$2; p=$e; a=
@@ -133,7 +139,8 @@ $0 == "--" { entries = 1; next }
 
 # the seconds measured, merged into PAR_TIMES_OUT
 while read -r e k; do
-	[ -f "$logdir/$k.time" ] && awk -v k="$k" '{ printf "%.1f %s\n", $1 / 1e9, k }' "$logdir/$k.time"
+	case ${e##*/arm/} in "$e"|*/*) tk=$k ;; api_*) tk=api/arm_${k#api/} ;; *) tk=$k ;; esac
+	[ -f "$logdir/$k.time" ] && awk -v k="$tk" '{ printf "%.1f %s\n", $1 / 1e9, k }' "$logdir/$k.time"
 done < "$map" | merge "$times_out"
 
 fail=0

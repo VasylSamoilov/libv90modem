@@ -1,0 +1,34 @@
+test_answer_hst: the HST answering branch through the API (W 650 ms)
+  (part 7 of 8)
+levels -9 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -9 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -15 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -15 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 5), retrains 3; data 7360 to the caller, 15104 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -21 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6507 to the caller, 15936 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -21 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7282 to the caller, 16512 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -27 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7019 to the caller, 15872 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -27 dBm0, -100 ppm: reversals 26, rate changes 5 (the caller asked 5), retrains 3; data 7154 to the caller, 16448 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -33 dBm0, +100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 7083 to the caller, 15872 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+levels -33 dBm0, -100 ppm: reversals 24, rate changes 4 (the caller asked 4), retrains 3; data 6649 to the caller, 16576 to us, 0 wrong
+  every octet delivered both ways, intact; the call up: pass
+  reversals and rate changes on the way (2 each at least): pass
+v90m_get_status against the getters: 805 moments, 0 off
+test_answer_hst: 381 checks, 0 failures
