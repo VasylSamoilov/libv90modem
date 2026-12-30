@@ -67,8 +67,8 @@ extern "C" {
 
 #define V90M_VERSION_MAJOR 0
 #define V90M_VERSION_MINOR 10
-#define V90M_VERSION_PATCH 7
-/* "0.10.7": the version of the library linked in (may differ from the header) */
+#define V90M_VERSION_PATCH 8
+/* "0.10.8": the version of the library linked in (may differ from the header) */
 const char *v90m_version(void);
 
 /* error codes (negative returns) */
@@ -1550,7 +1550,7 @@ typedef struct {
 } v90m_x2;
 void     v90m_get_x2(const v90m_t *m, v90m_x2 *x);
 
-/* x2, answering (added after 0.10.7): what the client's MP asked for when we
+/* x2, answering (added in 0.10.8): what the client's MP asked for when we
  * could not serve it and ended the x2 call for that. The end alone says that
  * it was refused, not what was asked. Kept after the end until v90m_reset.
  * Versioned by size as v90m_get_echo is: give sizeof(v90m_x2_refused);
