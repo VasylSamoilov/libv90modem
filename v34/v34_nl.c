@@ -49,8 +49,10 @@ const uint16_t fixdiv_tab[512] = {
 /* Phi of zeta z (Q16), z at most 8 */
 static int64_t phi_of_z(int64_t z)
 {
-    if (z > 8 * 65536) z = 8 * 65536;
-    return 65536 + z / 6 + ((z * z) >> 16) / 120;
+    uint32_t u;
+    if (z < 0) return 65536 + z / 6 + ((z * z) >> 16) / 120;    /* (a point has none below 0) */
+    u = z > 8 * 65536 ? 8u * 65536u : (uint32_t)z;
+    return 65536u + div6_u32(u) + div120_u32((uint32_t)(((uint64_t)u * u) >> 16));
 }
 
 /* Phi in Q16 for the energy e (Q14 units^2) of a point, the mean being energy_q8 */

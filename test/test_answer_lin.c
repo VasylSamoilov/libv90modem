@@ -19,6 +19,7 @@
  *   and the two bench settings of answer_cfg: rx_linear reaches the V.92
  *   design, max_tx_code reaches INFO0d. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "test.h"
 #include "../modem/answer.h"
@@ -113,6 +114,7 @@ static double b1u_late, b1u_offset, b1u_settle, up_ppm;
 static double up_moves; static long up_moves_n;             /* the caller's timing moves so far in so many samples after the design's start */
 static int cpds_lost;                                       /* the caller misses so many CPds: more time from the design to B1u */
 static int up_first, up_filter;                             /* pcm_call: the first upstream rate, and whether the filter of v92_p34d.c was on */
+static uint32_t up_e2, up_e2_after;                         /* pcm_call: the decisions' mean squared error in the first data mode and after the renegotiation, Q4 */
 static uint8_t last_tx;                                     /* pcm_call: the answerer's last octet */
 static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
 {
@@ -139,6 +141,7 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
         if (t == 400) UA.n = UA.bad = UC.n = UC.bad = 0;    /* what was in the pipes when the pumps started */
         atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
     }
+    up_e2 = A.modulation == ANS_MOD_V92 ? A.u.v92.acc.dn.e2 : 0; up_e2_after = 0;
     up_first = A.rx_bitrate; up_filter = A.modulation == ANS_MOD_V92 && A.u.v92.dsn.u.refit.on;
     if (cpds_lost && A.modulation == ANS_MOD_V92) {         /* and a rate renegotiation, begun by the caller */
         CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
@@ -147,6 +150,7 @@ static res_t pcm_call(int lin, int pcm_up, int max_tx_code)
             atx = a_octet(&A, lin ? v92call_tick_lin(&C, atx) : (int16_t)v90_octet_linear(0, v92call_tick(&C, atx)));
         }
         CHECK_EQ_I(A.u.v92.renegs, 1);
+        up_e2_after = A.u.v92.acc.dn.e2;
     }
     last_tx = atx;
     r.ok = A.connected && A.modulation == (pcm_up ? ANS_MOD_V92 : ANS_MOD_V90) && A.retrains == 0 && UA.n > 2L * A.rx_bitrate && UC.n > 2L * A.bitrate;
@@ -196,6 +200,123 @@ static res_t upset_call(int ms, int rms, int off, int from)
     r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 7L * A.rx_bitrate;
     r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
     return r;
+}
+
+/* a V.92 call in data mode with a component at 4000 Hz on the line, alt
+ * spacings of the points large, which grows from nothing in the first second.
+ * 2 s in, with side 1 or -1, the receiver is put where it reads every other
+ * symbol one point off: the baseline moved by half a spacing, the followed
+ * component by as much as its limit lets it. The call then goes on for 10 s.
+ * bad: the wrong bits from 0.1 s after that on, or without a side after 1 s.
+ * Where the limit leaves less than 3/8 of half a spacing of the component's
+ * move, every symbol can end one point off, which level_check takes up to
+ * 0.8 s to put right: from 1 s after it on */
+static res_t every_other_call(double alt, int base_side, int alt_side)
+{
+    res_t r = pcm_call(1, 1, 0);
+    v92d_t *p = &A.u.v92;
+    int32_t gap = p->cpd.map.pt[0][1] - p->cpd.map.pt[0][0], most = gap / 2 * 12;
+    uint8_t atx = last_tx;
+    long t, from = 8000;
+    for (t = 0; t < 8000L * 12; t++) {
+        double a = alt * gap * (t < 8000 ? (double)t / 8000 : 1);
+        int32_t in = v92call_tick_lin(&C, atx) + (int32_t)lround(t & 1 ? -a : a);
+        if (t == 16000 && base_side) {
+            int32_t was = p->fo.alt_q4;
+            p->base_q4 += base_side * gap * 8;
+            p->fo.alt_q4 += alt_side * gap * 8;
+            if (p->fo.alt_q4 > most) p->fo.alt_q4 = most;
+            if (p->fo.alt_q4 < -most) p->fo.alt_q4 = -most;
+            from = t + (labs((long)(p->fo.alt_q4 - was)) > gap * 3 ? 800 : 8000);
+        }
+        if (t == from) UA.n = UA.bad = 0;
+        atx = a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
+    }
+    r.ok = r.ok && A.connected && A.modulation == ANS_MOD_V92 && A.retrains == 0 && UA.n > 9L * A.rx_bitrate;
+    r.up = A.rx_bitrate; r.bad = UA.bad; r.snr = answer_snr_db10(&A);
+    return r;
+}
+
+/* (h) faults of the line inside B1u, at a linear or a G.711 codec (lin). The
+ * call is run once to shortly before the first start-up's B1u, or that of a
+ * rate renegotiation after it, and kept there; b1u_faulty goes on from that point
+ * with a fault, and with 1 s of data where the start-up is not given up */
+static struct { answer_t a; v92call_t c; prbs_t ua, uc; uint8_t atx; } K[2], B;
+static long b1u_in;                     /* samples from B to the first symbol of B1u */
+static uint32_t b1u_seed = 5;
+static int b1u_passed;                  /* b1u_faulty: B1u ended and had wrong bits after its first frames */
+static uint8_t b1u_tick(uint8_t atx, int32_t add, int silent)
+{
+    int32_t in = LIN ? v92call_tick_lin(&C, atx) : v90_octet_linear(0, v92call_tick(&C, atx));
+    in = silent ? 0 : in + add;
+    return a_octet(&A, (int16_t)(in > 32767 ? 32767 : in < -32768 ? -32768 : in));
+}
+static void b1u_reach(int lin, int reneg)
+{
+    answer_cfg ac; v92call_cfg cc; long t, at[2] = { 0, 0 }; int k = 0; uint8_t atx = 0xFF;
+    const v92d_t *p = &A.u.v92;
+    users(&ac, ANS_MODE_V90 | ANS_MODE_V92 | V8_MOD_V22 | V8_MOD_V21, lin);
+    answer_init(&A, &ac);
+    answer_v90_line(&A, -1, 0, 0);
+    memset(&cc, 0, sizeof cc);
+    cc.v92 = 1; cc.pcm_up = 1; cc.lapm = 1; cc.rx_linear = lin;
+    cc.echo_gain = 0.08; cc.echo_gain_pcm = 0.158; cc.echo_delay = 21; cc.level = ECHO_RMS; cc.up_level = 1400; cc.us_noise_dbfs = -70;
+    cc.getbit = p_get; cc.putbit = p_put; cc.user = &UC;
+    v92call_init(&C, &cc);
+    if (reneg) {
+        for (t = 0; t < 8000L * 60 && !(A.connected && A.phase == ANS_V92 && v92call_data(&C)); t++) atx = b1u_tick(atx, 0, 0);
+        for (t = 0; t < 8000; t++) atx = b1u_tick(atx, 0, 0);
+        CHECK_EQ_I(v92call_renegotiate(&C, 0), 0);
+    }
+    for (t = 0; t < 8000L * 60 && !((A.phase == ANS_P3X || A.phase == ANS_V92) && p->b1_left > 0); t++) {
+        if (t % 800 == 0) {
+            k ^= 1; at[k] = t;
+            K[k].a = A; K[k].c = C; K[k].ua = UA; K[k].uc = UC; K[k].atx = atx;
+        }
+        atx = b1u_tick(atx, 0, 0);
+    }
+    CHECK(p->b1_left > 0);
+    k ^= 1;                             /* the older one: 100 ms before this at least */
+    B = K[k];
+    b1u_in = t - at[k] - (p->trn.k - (p->m_b1u + p->dsn.dly));
+}
+
+enum { F_BURST, F_SILENCE, F_NOISE };
+/* a fault of n samples from B1u's sample k on, its size in half spacings of
+ * the points; again `every` samples later, 0: once. 1: B1u was accepted. *bad:
+ * the wrong bits of 1 s of data from 0.1 s after B1u's end on */
+static int b1u_faulty(int kind, long k, long n, double size, long every, long *bad)
+{
+    /* what a radio pulse leaves on a line, three times 5 samples apart */
+    static const double pulse[13] = { -.8, -1, -.65, 0, .45, -.6, -.85, -.5, .1, .7, -.05, -.45, -.25 };
+    const v92d_t *p = &A.u.v92;
+    uint32_t seed = b1u_seed;
+    uint8_t atx;
+    long t;
+    int32_t left = 0;
+    b1u_passed = 0;
+    A = B.a; C = B.c; UA = B.ua; UC = B.uc; atx = B.atx;
+    for (t = -b1u_in; t < V92_B1U_FRAMES * V92_DFRAME + 8800; t++) {
+        int32_t add = 0;
+        long at = t - k;
+        int silent = 0;
+        if (at >= 0 && every) at %= every;
+        if (at >= 0 && at < n) {
+            double h = size * (p->cpd.map.pt[0][1] - p->cpd.map.pt[0][0]) / 2;
+            seed = seed * 1103515245u + 12345u;
+            if (kind == F_SILENCE) silent = 1;
+            else if (kind == F_BURST) add = (int32_t)lround(h * pulse[at % 13]);
+            else add = (int32_t)lround(h * (((seed >> 16) & 0x7FFF) / 16383.5 - 1));
+        }
+        if (t == V92_B1U_FRAMES * V92_DFRAME + 800) UA.n = UA.bad = 0;
+        atx = b1u_tick(atx, add, silent);
+        if (A.retrains) return 0;
+        if (left > 0 && p->b1_left == 0) b1u_passed = p->b1_bad > 8 && p->b1_bad_tail;
+        left = p->b1_left;
+    }
+    *bad = UA.bad <= 7 ? 0 : UA.bad;
+    if (kind != F_NOISE || n < 1000) { CHECK_EQ_I(A.modulation, ANS_MOD_V92); CHECK(UA.n > A.rx_bitrate * 9L / 10); }
+    return 1;
 }
 
 /* (c) V.22bis and V.21 callers (sim/callpeer over sim/channel): the
@@ -315,6 +436,7 @@ int main(void)
 {
     res_t c, l;
     uint32_t q_comp, q_lin;
+    int n;
 
     /* (a) V.34 */
     c = v34_call(0); l = v34_call(1);
@@ -398,21 +520,29 @@ int main(void)
             }
             b1u_settle = 0;
         }
-        /* a caller whose timing still settles between the design and B1u, and
+        /* a caller whose timing still settles between the design and B1u, by
+         * little (B1u fits without the filter too) and by much, and
          * one off the clock with as much time between them */
         {
             static const struct { double by, s, ppm; } mv[] = {
-                { 0.02, 1.0, 0 }, { -0.02, 1.0, 0 }, { 0.05, 1.5, 0 }, { -0.05, 1.5, 0 }, { 0, 1, 1 }, { 0, 1, -1 }, { 0, 1, 5 } };
+                { 0.02, 1.0, 0 }, { -0.02, 1.0, 0 }, { 0.05, 1.5, 0 }, { -0.05, 1.5, 0 },
+                { 0.003, 1.0, 0 }, { -0.003, 1.0, 0 }, { 0.0075, 1.0, 0 }, { -0.0075, 1.0, 0 }, { 0.0095, 1.0, 0 }, { -0.0095, 1.0, 0 }, { 0, 1, 1 }, { 0, 1, -1 }, { 0, 1, 5 } };
+            uint32_t e2;
             cpds_lost = 6;
+            up_moves = up_ppm = 0; up_moves_n = 0;
+            l = pcm_call(1, 1, 0); e2 = up_e2;
+            CHECK(l.ok); CHECK_EQ_I(up_filter, 0); CHECK(e2 > 0);
             for (i = 0; i < sizeof mv / sizeof mv[0]; i++) {
                 up_moves = mv[i].by; up_moves_n = (long)(8000 * mv[i].s); up_ppm = mv[i].ppm;
                 l = pcm_call(1, 1, 0);
-                printf("  the caller's timing moves by %5.2f of a sample in %.1f s after the design, clock %2.0f ppm off: fit %d of %d, modulation %d, retrains %ld, %d bit/s up, %d after a renegotiation, %ld bad bits, SNR %d.%d dB\n",
-                       up_moves, mv[i].s, up_ppm, A.u.v92.b1u_fit, V92D_UP_EST, A.modulation, (long)A.retrains, up_first, l.up, l.bad, l.snr / 10, l.snr % 10);
+                printf("  the caller's timing moves by %7.4f of a sample in %.1f s after the design, clock %2.0f ppm off: fit %d of %d, modulation %d, retrains %ld, %d bit/s up, %d after a renegotiation, %ld bad bits, SNR %d.%d dB, error squared %.1f, %.1f after\n",
+                       up_moves, mv[i].s, up_ppm, A.u.v92.b1u_fit, V92D_UP_EST, A.modulation, (long)A.retrains, up_first, l.up, l.bad, l.snr / 10, l.snr % 10, up_e2 / 16.0, up_e2_after / 16.0);
                 CHECK_EQ_I(l.bad, 0);
                 if (up_ppm != 0) { CHECK_EQ_I(A.modulation, ANS_MOD_V90); CHECK_EQ_I(A.retrains, 1); continue; }
                 CHECK(l.ok); CHECK_EQ_I(up_first, c.up); CHECK(l.up >= c.up - 1334); CHECK(l.snr >= c.snr - 20);
-                CHECK_EQ_I(up_filter, 1);
+                /* the error of a caller whose timing did not move: 15; at 0.0095 of a sample
+                 * the slope alone leaves 53 */
+                CHECK_EQ_I(up_filter, 1); CHECK(up_e2 <= e2 + e2 / 8); CHECK(up_e2_after <= e2 + e2 / 8);
             }
             up_moves = up_ppm = 0; cpds_lost = 0;
         }
@@ -454,6 +584,67 @@ int main(void)
                    d[i].ms, d[i].rms, d[i].off, A.modulation, (long)A.retrains, l.up, l.bad, d[i].from);
             CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
         }
+    }
+
+    /* (g) a component at 4000 Hz is followed up to the limit of 3/8 of the
+     * spacing, and the receiver leaves the state in which it reads every
+     * other symbol one point off */
+    {
+        static const double alt[] = { 0, 0.125, -0.125, 0.25, -0.25, 0.375, -0.375, 0.42, -0.42 };
+        unsigned i;
+        int k;
+        for (i = 0; i < sizeof alt / sizeof alt[0]; i++) for (k = 0; k < 5; k++) {
+            int b = k == 0 ? 0 : k <= 2 ? 1 : -1, a = k == 0 ? 0 : k & 1 ? 1 : -1;
+            l = every_other_call(alt[i], b, a);
+            printf("  4000 Hz of %+.3f spacings, baseline %+d half, followed part %+d half: retrains %ld, %d bit/s up, %ld bad bits, SNR %d.%d dB\n",
+                   alt[i], b, a, (long)A.retrains, l.up, l.bad, l.snr / 10, l.snr % 10);
+            CHECK(l.ok); CHECK_EQ_I(l.bad, 0);
+        }
+    }
+
+    /* (h) one short fault anywhere in B1u is passed over where enough right
+     * frames follow it, and the data after it is right. Faults that come again
+     * within B1u, or that last, are a line too poor for the rate */
+    for (n = 0; n < 4; n++) {
+        static const struct { const char *name; int kind, n; double size; } d[] = {
+            { "a burst of 13 samples", F_BURST, 13, 1.6 }, { "8 samples of silence", F_SILENCE, 8, 0 },
+            { "13 samples of noise", F_NOISE, 13, 6 }, { "40 samples of noise", F_NOISE, 40, 3 } };
+        unsigned i;
+        long bad;
+        int f;
+        b1u_reach(!(n & 1), n >> 1);
+        printf("  B1u of a %s, %s codec, %d bit/s\n", n >> 1 ? "rate renegotiation" : "start-up", n & 1 ? "G.711" : "linear", A.u.v92.up_rate);
+        CHECK_EQ_I(b1u_faulty(F_NOISE, 0, 0, 0, 0, &bad), 1); CHECK_EQ_I(bad, 0);
+        for (i = 0; i < sizeof d / sizeof d[0]; i++) {
+            char got[V92_B1U_FRAMES + 1] = { 0 };
+            int stuck = 0;
+            for (f = 0; f < V92_B1U_FRAMES; f++) {
+                int ok = b1u_faulty(d[i].kind, f * V92_DFRAME + f % V92_DFRAME, d[i].n, d[i].size, 0, &bad);
+                got[f] = !ok ? '-' : bad ? 'x' : '+';
+                if (ok) CHECK_EQ_I(bad, 0);
+                /* up to 13 samples: wrong bits in three frames at most, then the
+                 * right ones it takes. Rarely the fault leaves the receiver with
+                 * every other symbol read one point off, wrong to B1u's end */
+                if (d[i].n <= 13 && f + 3 < V92_B1U_FRAMES - V92D_B1U_MEMORY && !ok) {
+                    CHECK_EQ_I(A.u.v92.b1_last, V92_B1U_FRAMES - 1);
+                    stuck++;
+                }
+            }
+            CHECK(stuck <= 1);
+            printf("  B1u with %s in frame 0 to 47 (+ accepted, - not): %s\n", d[i].name, got);
+            CHECK_EQ_I(b1u_faulty(d[i].kind, 5 * V92_DFRAME, d[i].n, d[i].size, 15 * V92_DFRAME, &bad), 0);
+        }
+        /* from frame 14 on, where the fit of B1u (V92D_B1U_MIN) has been judged */
+        for (f = 10; f <= 30; f++) CHECK_EQ_I(b1u_faulty(F_NOISE, 14 * V92_DFRAME, 100000, f / 10.0, 0, &bad), 0);
+        /* near the limit some B1u have few wrong bits, in frames that lie together
+         * and with right ones after them. The data is wrong all the same */
+        for (f = 0; f < 120; f++) {
+            b1u_seed = (uint32_t)f * 7919 + 3;
+            (void)b1u_faulty(F_NOISE, 14 * V92_DFRAME, 100000, 0.76 + f % 3 * 0.04, 0, &bad);
+            CHECK_EQ_I(b1u_passed, 0);
+        }
+        b1u_seed = 5;
+        printf("  noise from frame 14 on, too much for the rate: refused\n");
     }
 
     /* (c) the slow modulations through the linear entry */

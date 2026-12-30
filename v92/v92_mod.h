@@ -28,6 +28,13 @@ typedef struct {
 int  v92_mod_init(v92_mod_t *s, const uint8_t M[V92_DFRAME], int K);
 void v92_mod_reset(v92_mod_t *s);
 
+/* The search for moduli that carry K bits, without a v92_mod_init for each
+ * trial. v92_mod_product: p = M0 .. M11, returns the largest K with 2^K <= p
+ * (-1 if a modulus is 0). v92_mod_lower: with 2 <= m one of the factors of p,
+ * p = p / m (m - 1) and 1 if 2^K <= that, else 0 and p as it was. */
+int  v92_mod_product(const uint8_t M[V92_DFRAME], uint32_t p[3]);
+int  v92_mod_lower(uint32_t p[3], unsigned m, int K);
+
 /* bits[0..K-1], one bit per byte, b0 (first in time) first -> k[0..11]. */
 void v92_mod_encode(v92_mod_t *s, const uint8_t *bits, uint8_t k[V92_DFRAME]);
 

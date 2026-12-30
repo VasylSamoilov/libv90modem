@@ -714,6 +714,7 @@ define V90M_FAX_V27TER 1
 define V90M_FAX_V29 2
 define V90M_FAX_V17 4
 define V90M_HAS_V34_PRECODING 1
+define V90M_HAS_BIT_GROUPS 1
 define V90M_V8_V34 2
 define V90M_V8_V34HD 4
 define V90M_V8_V32 8
@@ -813,6 +814,7 @@ func v90m_ec_read_avail
 func v90m_ec_release
 func v90m_ec_reset
 func v90m_ec_rx_bit
+func v90m_ec_rx_bits
 func v90m_ec_send_break
 func v90m_ec_set_mnp5
 func v90m_ec_set_mnp_call
@@ -821,6 +823,7 @@ func v90m_ec_state
 func v90m_ec_tick
 func v90m_ec_tick_modem
 func v90m_ec_tx_bit
+func v90m_ec_tx_bits
 func v90m_ec_tx_busy
 func v90m_ec_tx_idle
 func v90m_ec_write
@@ -867,6 +870,7 @@ func v90m_renegotiate
 func v90m_reset
 func v90m_retrain
 func v90m_rule_name
+func v90m_set_bit_groups
 func v90m_set_fax_answer
 func v90m_set_hst_16800
 func v90m_set_legacy

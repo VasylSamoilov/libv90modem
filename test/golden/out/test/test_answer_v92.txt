@@ -81,8 +81,9 @@ one more V.92 start-up after one that failed
   no PCM upstream any more: V.90               V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.1 dB, rtd 2
   the third retrain in a row: V.90             V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.6 dB, rtd 2
 B1u with wrong bits
-  8 samples lost in B1u: V.92, a lower rate    V.92: 50666 bit/s down, 34666 bit/s up; 152000 / 104000 bits, 0 / 0 bad; SNR 47.6 dB, rtd 2
+  8 samples lost in the middle of B1u: V.92    V.92: 50666 bit/s down, 36000 bit/s up; 152000 / 108000 bits, 0 / 0 bad; SNR 46.2 dB, rtd 3
+  8 samples lost near its end: V.92, a lower rate V.92: 50666 bit/s down, 34666 bit/s up; 152000 / 104000 bits, 0 / 0 bad; SNR 47.6 dB, rtd 2
     B1u at 36000 bit/s, then 34666
   160 samples lost in B1u: V.90                V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 37.3 dB, rtd 2
-  8 samples lost in B1u twice: V.90            V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
-answer_v92: 767 checks, 0 failures
+  8 samples lost near its end twice: V.90      V.90: 50666 bit/s down, 28800 bit/s up; 152000 / 86400 bits, 0 / 0 bad; SNR 36.4 dB, rtd 2
+answer_v92: 780 checks, 0 failures

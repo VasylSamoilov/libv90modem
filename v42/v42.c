@@ -850,6 +850,28 @@ int v42ec_tx_bit(v42ec_t *e)
     return tx_bit_full(e);
 }
 
+/* Whole groups while v42ec_tx_bit's fast path holds and no frame is asked
+ * for; every other bit is v42ec_tx_bit's, and what it changed is tested
+ * again after it. */
+uint32_t v42ec_tx_bits(v42ec_t *e, int n)
+{
+    uint32_t w = 0, x;
+    int k = 0;
+    while (k < n) {
+        if (e->protocol != V42EC_PROTO_MNP && e->hdlc_tx_on && !link_live(e) && e->orig_wait <= 0) {
+            int m = v42hdlc_tx_bits(&e->htx, &x, n - k);
+            if (m > 0) {
+                e->tx_seen = 1;
+                w |= x << k;
+                k += m;
+                continue;
+            }
+        }
+        w |= (uint32_t)v42ec_tx_bit(e) << k++;
+    }
+    return w;
+}
+
 void v42ec_tx_octets(v42ec_t *e, uint8_t *buf, size_t n)
 {
     size_t i; int b;
@@ -891,6 +913,15 @@ static int flags_needed(const v42ec_t *e)
     return !e->sub && !e->hst_call && e->rx_bps >= FAST_RX_BPS ? FLAGS_ALONE : FLAGS_SEEN;
 }
 
+/* a frame of r octets has come while HDLC alone is received */
+static void rx_lapm_frame(v42ec_t *e, int r)
+{
+    e->odp_late = 0;                    /* LAPM's first frame: no ODP now */
+    if (v42ec__lr_still_taken(e) && v42ec__is_lr(e->hrx.buf, r)) { v42ec__mnp_pick(e, e->hrx.buf, r, 3); return; }
+    v42lapm_rx_frame(&e->l.lapm, e->hrx.buf, r, e->hrx.last_fcs32);
+    sync(e);
+}
+
 /* one line bit into the receive path: the line's (v42ec_rx_bit; poll 1,
  * the ring's bits first) or the pre-connect ring's (link_poll; poll 0) */
 static void rx_line(v42ec_t *e, int bit, int poll)
@@ -904,12 +935,7 @@ static void rx_line(v42ec_t *e, int bit, int poll)
         /* HDLC alone: establishing, connected, releasing */
         if (e->odp_late == ODP_LATE_WATCH && ans_odp_after_flags(e, bit)) return;
         r = v42hdlc_rx_bit(&e->hrx, bit);
-        if (r > 0) {
-            e->odp_late = 0;            /* LAPM's first frame: no ODP now */
-            if (v42ec__lr_still_taken(e) && v42ec__is_lr(e->hrx.buf, r)) { v42ec__mnp_pick(e, e->hrx.buf, r, 3); return; }
-            v42lapm_rx_frame(&e->l.lapm, e->hrx.buf, r, e->hrx.last_fcs32);
-            sync(e);
-        }
+        if (r > 0) rx_lapm_frame(e, r);
         return;
     }
     switch (e->state) {
@@ -1007,6 +1033,23 @@ void v42ec_rx_bit(v42ec_t *e, int bit)
     rx_line(e, bit, 1);
 }
 
+/* Whole groups while LAPM is connected, unlinked or not an HST call; every
+ * other bit is v42ec_rx_bit's. A frame can change any of this: it is tested
+ * again after each. */
+void v42ec_rx_bits(v42ec_t *e, uint32_t w, int n)
+{
+    int k = 0;
+    while (k < n) {
+        if (e->protocol != V42EC_PROTO_MNP && !link_live(e) && e->state == V42EC_CONNECTED) {
+            int m, r = v42hdlc_rx_bits(&e->hrx, w >> k, n - k, &m);
+            k += m;
+            if (r > 0) rx_lapm_frame(e, r);
+        } else {
+            v42ec_rx_bit(e, (int)(w >> k++ & 1));
+        }
+    }
+}
+
 void v42ec_rx_octets(v42ec_t *e, const uint8_t *buf, size_t n)
 {
     size_t i; int b;
@@ -1029,6 +1072,7 @@ static void watch_reduce(v42watch_t *w)
 /* Link feedback is independent of the modulation and of the local SNR.
  * Count retry episodes, not frames in a go-back burst. Only change the
  * size of NEW frames: retransmissions retain their sequence and bytes. */
+enum { WATCH_BLOCKED = 1, WATCH_PEER_BUSY };   /* v42watch_t.blocked: the second for the peer's RNR alone */
 static void watch_tick(v42ec_t *e, unsigned ms)
 {
     v42watch_t *w = &e->phase.watch;
@@ -1047,7 +1091,7 @@ static void watch_tick(v42ec_t *e, unsigned ms)
         const v42lapm_t *l = &e->l.lapm;
         ack = l->va; next_rx = l->vr; rr = l->rr_polls;
         outstanding = l->vh != l->va;
-        blocked = l->peer_busy || l->own_busy || l->state != V42LAPM_CONNECTED;
+        blocked = l->own_busy || l->state != V42LAPM_CONNECTED ? WATCH_BLOCKED : l->peer_busy ? WATCH_PEER_BUSY : 0;
         recoveries = (unsigned)l->no_progress;
         timeouts = (uint32_t)l->t401_expiries;
         normal = (unsigned)l->n401_tx; timer = (unsigned)l->cfg.t401_ms;
@@ -1064,10 +1108,15 @@ static void watch_tick(v42ec_t *e, unsigned ms)
     w->normal = (uint16_t)normal;
     if (!w->limit || w->limit > normal) w->limit = w->normal;
     if (!w->seen || blocked || w->blocked || ms > window) {
+        /* RNR says that the peer's buffer is full, not that a frame was lost
+         * (V.42 8.4.6): the clean time before a larger limit stands still */
+        int pause = w->seen && ms <= window && blocked != WATCH_BLOCKED && w->blocked != WATCH_BLOCKED
+                    && !retry && !(poll && !moved && !received);
         w->seen = 1; w->blocked = (uint8_t)blocked;
-        w->retry_seen = w->poll_seen = w->acks = 0;
+        w->retry_seen = w->poll_seen = 0;
         if (blocked || ms > window) w->traffic = 0;
-        w->clean = now;
+        if (pause) w->clean += ms;
+        else { w->clean = now; w->acks = 0; }
         w->state = w->limit < normal ? V42WATCH_RECOVER : V42WATCH_NORMAL;
         return;
     }

@@ -218,6 +218,38 @@ static void test_random(void)
     CHECK_EQ_I(bad, 0);
 }
 
+/* The product of the moduli and its lowering carry the same K as
+ * v92_mod_init accepts, for random moduli lowered down to 1. */
+static void test_product(void)
+{
+    uint8_t M[12];
+    uint32_t p[3], q[3], seed = 7;
+    v92_mod_t s;
+    int n, i, K, most, bad = 0;
+
+    for (n = 0; n < 2000; n++) {
+        int top = 1 + (int)(lcg(&seed) >> 8) % 255, left;
+        for (i = 0; i < 12; i++) M[i] = (uint8_t)(1 + (lcg(&seed) >> 8) % (unsigned)top);
+        most = v92_mod_product(M, p);
+        for (K = 1; K <= 72; K++) if ((v92_mod_init(&s, M, K) == 0) != (K <= most)) bad++;
+        K = 1 + (int)((lcg(&seed) >> 8) % 72);
+        for (left = 60; left > 0; left--) {
+            int ok;
+            i = (int)((lcg(&seed) >> 8) % 12);
+            if (M[i] < 2) continue;
+            M[i]--;
+            ok = v92_mod_init(&s, M, K) == 0;
+            if (v92_mod_lower(p, M[i] + 1u, K) != ok) bad++;
+            if (!ok) M[i]++;
+            (void)v92_mod_product(M, q);
+            if (memcmp(p, q, sizeof p) != 0) bad++;
+        }
+    }
+    CHECK_EQ_I(bad, 0);
+    M[5] = 0;
+    CHECK_EQ_I(v92_mod_product(M, p), -1);
+}
+
 int main(void)
 {
     test_worked();
@@ -225,5 +257,6 @@ int main(void)
     test_midpoint();
     test_init();
     test_random();
+    test_product();
     T_REPORT("test_mod");
 }

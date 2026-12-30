@@ -20,13 +20,19 @@
   the line settling from  -400 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from  -700 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
   the line settling from -1000 before B1u: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by  0.02 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by -0.02 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by  0.05 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 41333 after a renegotiation, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by -0.05 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB
-  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock  1 ppm off: fit 87 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
-  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock -1 ppm off: fit 82 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
-  the caller's timing moves by  0.00 of a sample in 1.0 s after the design, clock  5 ppm off: fit 81 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB
+  the caller's timing moves by  0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.9 after
+  the caller's timing moves by -0.0200 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.5, 15.4 after
+  the caller's timing moves by  0.0500 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 41333 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.8, 14.9 after
+  the caller's timing moves by -0.0500 of a sample in 1.5 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.6, 15.0 after
+  the caller's timing moves by  0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.1 after
+  the caller's timing moves by -0.0030 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.4 after
+  the caller's timing moves by  0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.6, 15.6 after
+  the caller's timing moves by -0.0075 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.6 after
+  the caller's timing moves by  0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.6 after
+  the caller's timing moves by -0.0095 of a sample in 1.0 s after the design, clock  0 ppm off: fit 144 of 144, modulation 7, retrains 0, 42666 bit/s up, 42666 after a renegotiation, 0 bad bits, SNR 60.0 dB, error squared 15.4, 15.0 after
+  the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock  1 ppm off: fit 87 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
+  the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock -1 ppm off: fit 82 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
+  the caller's timing moves by  0.0000 of a sample in 1.0 s after the design, clock  5 ppm off: fit 81 of 144, modulation 4, retrains 1, 31200 bit/s up, 31200 after a renegotiation, 0 bad bits, SNR 45.1 dB, error squared 0.0, 0.0 after
   the caller's clock  1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock -1.0 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
   the caller's clock  1.5 ppm off: modulation 4, retrains 1, 31200 bit/s up, 0 bad bits
@@ -44,7 +50,76 @@
   0 ms of noise of RMS 0, baseline +1 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
   0 ms of noise of RMS 0, baseline +3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
   0 ms of noise of RMS 0, baseline -3 spacings: modulation 7, retrains 0, 42666 bit/s up, 0 bad bits after 2000 ms
+  4000 Hz of +0.000 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.000 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.000 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.000 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.000 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.125 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.125 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.125 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.125 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.125 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.125 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.125 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.125 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.125 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.125 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.250 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.250 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.250 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.250 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.250 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.250 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.250 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.250 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.250 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.250 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.375 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.375 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.375 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.375 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.375 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.375 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.375 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.375 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.375 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.375 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.420 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.420 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.420 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.420 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of +0.420 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.420 spacings, baseline +0 half, followed part +0 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.420 spacings, baseline +1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.420 spacings, baseline +1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.420 spacings, baseline -1 half, followed part +1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  4000 Hz of -0.420 spacings, baseline -1 half, followed part -1 half: retrains 0, 42666 bit/s up, 0 bad bits, SNR 60.0 dB
+  B1u of a start-up, linear codec, 42666 bit/s
+  B1u with a burst of 13 samples in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 8 samples of silence in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++----------
+  B1u with 13 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 40 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++-+++++++++++-++------------+
+  noise from frame 14 on, too much for the rate: refused
+  B1u of a start-up, G.711 codec, 26666 bit/s
+  B1u with a burst of 13 samples in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++-----+-+-+
+  B1u with 8 samples of silence in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 13 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 40 samples of noise in frame 0 to 47 (+ accepted, - not): +++++++++++++++++++++++++++++++++++------------+
+  noise from frame 14 on, too much for the rate: refused
+  B1u of a rate renegotiation, linear codec, 42666 bit/s
+  B1u with a burst of 13 samples in frame 0 to 47 (+ accepted, - not): ++++++++-+++++++++++++++++++++++++++++---------+
+  B1u with 8 samples of silence in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++----------
+  B1u with 13 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 40 samples of noise in frame 0 to 47 (+ accepted, - not): ++-++++++++++++++++++-+++++++++++++------------+
+  noise from frame 14 on, too much for the rate: refused
+  B1u of a rate renegotiation, G.711 codec, 26666 bit/s
+  B1u with a burst of 13 samples in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++-++-++-+--
+  B1u with 8 samples of silence in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 13 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++++++---------+
+  B1u with 40 samples of noise in frame 0 to 47 (+ accepted, - not): ++++++++++++++++++++++++++++++++++-------------+
+  noise from frame 14 on, too much for the rate: refused
   linear entry, V.32bis: 14400 bit/s; 43135 / 42433 bits, 0 / 0 bad
   linear entry, V.22bis: connected after 4.3 s at 2400 bit/s, text both ways intact
   linear entry, V.21: connected after 2.7 s at 300 bit/s, text both ways intact
-answer_lin: 207 checks, 0 failures
+answer_lin: 2819 checks, 0 failures
