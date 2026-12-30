@@ -34,7 +34,7 @@
 #define ECDLY_HIST   4096   /* history of what we sent, a power of two */
 #define ECDLY_MAXLAG 1280   /* longest echo delay the search covers: 160 ms */
 #define ECDLY_WIN    256    /* received samples the search correlates */
-#define ECDLY_STEP   4      /* lags tried per sample */
+#define ECDLY_STEP   4      /* lags tried per sample, an even number */
 /* ecdly_measure() is to be called for k = 1 .. ECDLY_SAMPLES */
 #define ECDLY_SAMPLES (ECDLY_MAXLAG + ECDLY_WIN + ECDLY_MAXLAG / ECDLY_STEP + 2)
 /* the furthest the search can start (ecdly_near): the history must still
