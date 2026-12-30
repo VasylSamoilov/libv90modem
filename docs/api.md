@@ -16,7 +16,7 @@ inside `v90m_process_*()` on the calling thread.
 What a callback may do to the modem that calls it: `v90m_retrain`, `v90m_renegotiate`,
 `v90m_cleardown`, `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`,
 `v90m_get_v34_cap`, `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`,
-`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_mp_snr`, `v90m_v90_transparent`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
+`v90m_get_data_end`, `v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_x2_refused`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_mp_snr`, `v90m_v90_transparent`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step`, `v90m_get_decision`, `v90m_get_conn`, `v90m_link_report`, `v90m_spec_attach` to detach (both NULL) (and anything on another object: every `v90m_ec_*`, `v90m_async_*` and `v90m_spec_*` function).
 `v90m_reset` and `v90m_process_*` return `V90M_ESTATE` and change nothing
 (the sample under way is not done yet). `v90m_destroy`
 takes effect at the end of the sample under way: no event after it, the
@@ -31,7 +31,7 @@ that goes on. `v90m_init` on the modem's own memory is not allowed.
 NULL: every function checks the object it is given (and the struct that
 `v90m_get_state`, `v90m_get_stats`, `v90m_get_diag`, `v90m_get_v34_cap`,
 `v90m_get_restarts`, `v90m_get_k56`, `v90m_get_qc`, `v90m_get_data_end`,
-`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
+`v90m_get_negotiation`, `v90m_get_x2`, `v90m_get_x2_refused`, `v90m_get_status`, `v90m_get_phase2`, `v90m_get_line`, `v90m_get_echo`, `v90m_get_vfc`, `v90m_get_vfc_start`, `v90m_get_v32_start`, `v90m_get_step` and `v90m_ec_get_status` fill): with
 NULL a function returning `int` returns `V90M_EINVAL`, one returning
 `size_t` or `unsigned long` 0, a `void` one does nothing. Except those
 called for the line's bits, `v90m_ec_tx_bit`, `v90m_ec_rx_bit`,
@@ -558,6 +558,16 @@ fields read from our side:
 | `asked_index` | the index of the client's latest MP | the index of our latest MP |
 | `cap_ignored` | MPs asking more than `max_down_bps`, served | 0 |
 | `up_bps` | the client's upstream | our upstream |
+
+Added after 0.10.7. `int v90m_get_x2_refused(const v90m_t *m,
+v90m_x2_refused *r, size_t size)`: answering, what the client's MP asked
+for when we could not serve it and ended the x2 call for that
+(`V90M_STOP_RATE` in `v90m_get_data_end` says only that it was so).
+`why`: 0 nothing refused, 1 the rate index, 2 the MD field, 3 the pad mode,
+4 no upstream rate that we receive; `index`, `md`, `pad_mode` are the MP's
+fields and `mp` its four words as received. Give
+`sizeof(v90m_x2_refused)`; the return is the library's own, or
+`V90M_EINVAL`. All 0 when calling. For a log line at the end of a call.
 
 ## Quick Connect
 

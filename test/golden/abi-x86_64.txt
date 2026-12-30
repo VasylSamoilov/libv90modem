@@ -78,6 +78,13 @@ field v90m_x2.rec_w1 24 4
 field v90m_x2.asked_index 28 4
 field v90m_x2.cap_ignored 32 4
 field v90m_x2.up_bps 36 4
+type v90m_x2_refused size 40 align 8
+field v90m_x2_refused.size 0 8
+field v90m_x2_refused.why 8 4
+field v90m_x2_refused.index 12 4
+field v90m_x2_refused.md 16 4
+field v90m_x2_refused.pad_mode 20 4
+field v90m_x2_refused.mp 24 16
 type v90m_qc size 40 align 4
 field v90m_qc.heard 0 4
 field v90m_qc.uqts 4 4
@@ -856,6 +863,7 @@ func v90m_get_v34_cap
 func v90m_get_vfc
 func v90m_get_vfc_start
 func v90m_get_x2
+func v90m_get_x2_refused
 func v90m_init
 func v90m_levels_put
 func v90m_levels_start

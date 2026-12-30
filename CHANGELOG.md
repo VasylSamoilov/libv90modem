@@ -10,6 +10,12 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+x2:
+
+- Added: `v90m_get_x2_refused`: when an x2 call ends because we could not
+  serve what the client's MP asked for, what that was: the rate index, the
+  MD field, the pad mode and the MP's four words.
+
 Start-up:
 
 - The heaviest 10 ms of a V.34 or V.90 start-up or retrain take less of the

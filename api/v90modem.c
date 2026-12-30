@@ -21,6 +21,7 @@
 #include "../modem/ans_scheme.h"
 #include "../modem/sup34.h"
 #include "../modem/v34sr.h"
+#include "../modem/x2rec.h"
 #include "../v90/v90_pcm.h"
 
 /* the public numbers are the internal ones (checked at compile time) */
@@ -2199,6 +2200,24 @@ int v90m_get_v32_start(const v90m_t *m, v90m_v32_start *s, size_t size)
         }
     }
     return give(s, size, &t, sizeof t);
+}
+
+int v90m_get_x2_refused(const v90m_t *m, v90m_x2_refused *r, size_t size)
+{
+    v90m_x2_refused t;
+    int i;
+    if (!m || !r || size < sizeof t.size) return V90M_EINVAL;
+    memset(&t, 0, sizeof t);
+    if (!ENGINE_ORIG(m) && (m->u.a.x2_offered & ANS_X2_STARTED)) {
+        const x2d_t *d = &m->u.a.u.x2;
+        if (d->state == X2D_ENDED && !d->got_mp && (d->error == X2D_ERR_RATE || d->error == X2D_ERR_PAD || d->error == X2D_ERR_UP)) {
+            t.index = x2_mp_rate(d->mp[0]); t.pad_mode = x2_mp_pad(d->mp[0]); t.md = x2_mp_md(d->mp[3]);
+            for (i = 0; i < 4; i++) t.mp[i] = d->mp[i];
+            t.why = d->error == X2D_ERR_PAD ? 3 : d->error == X2D_ERR_UP ? 4
+                  : t.index < 1 || !((X2D_RATE_MASK >> (t.index - 1)) & 1) ? 1 : 2;
+        }
+    }
+    return give(r, size, &t, sizeof t);
 }
 
 int v90m_get_step(const v90m_t *m, v90m_step *s, size_t size)
