@@ -11,8 +11,9 @@
 #define V90M_FIXMATH_H
 
 #include <stdint.h>
+#include "compiler.h"
 
-static inline uint32_t isqrt_u64(uint64_t v)
+V90M_HOT static inline uint32_t isqrt_u64(uint64_t v)
 {
     uint64_t r = 0, b = (uint64_t)1 << 62;
     while (b > v) b >>= 2;
@@ -36,7 +37,7 @@ static inline uint32_t isqrt_u32(uint32_t v)
     return r;
 }
 
-static inline int32_t isqrt_s64(int64_t v)
+V90M_HOT static inline int32_t isqrt_s64(int64_t v)
 {
     uint32_t r;
     if (v <= 0) return 0;

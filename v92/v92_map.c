@@ -1,10 +1,11 @@
 /* Checks of the data mode parameters and the index -> Ki relation of
  * V.92 6.4.2. See v92.h. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92.h"
 #include "v92_mod.h"
 
-int v92_map_check(const v92_map_t *m)
+V90M_HOT int v92_map_check(const v92_map_t *m)
 {
     v92_mod_t mod;
     int i, e;
@@ -29,7 +30,7 @@ int v92_map_check(const v92_map_t *m)
     return 0;
 }
 
-int v92_eta_to_k(const v92_map_t *m, int i, int eta)
+V90M_HOT int v92_eta_to_k(const v92_map_t *m, int i, int eta)
 {
     int mi = m->M[i], r;
     if (i % V92_TFRAME == 3)

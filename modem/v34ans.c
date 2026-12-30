@@ -66,7 +66,7 @@ static void p2_retrains(v34ans_t *a)
     a->retrains += a->p2.retrains; a->retrains_ours += a->p2.retrains;
 }
 
-void v34ans_dx_done(v34ans_t *a)
+V90M_HOT void v34ans_dx_done(v34ans_t *a)
 {
     if (a->dx.state == DX_DATA) {
         if (a->state != V34A_DATA) {        /* data mode begins: the MP agreed */
@@ -136,7 +136,7 @@ static V90M_INLINE_ALWAYS int16_t tick(v34ans_t *a, int16_t rx, v34slip_t *sl)
 }
 
 int16_t v34ans_tick(v34ans_t *a, int16_t rx) { return tick(a, rx, NULL); }
-int16_t v34ans_tick_slip(v34ans_t *a, int16_t rx, v34slip_t *sl) { return tick(a, rx, sl); }
+V90M_HOT int16_t v34ans_tick_slip(v34ans_t *a, int16_t rx, v34slip_t *sl) { return tick(a, rx, sl); }
 
 int v34ans_tx_rate(const v34ans_t *a) { return a->state == V34A_DATA ? a->dx.tx_rate : 0; }
 int v34ans_rx_rate(const v34ans_t *a) { return a->state == V34A_DATA ? a->dx.rx_rate : 0; }

@@ -17,6 +17,7 @@
  * CC with its phase reversal (the sum over two symbols cancels our own AC
  * echo exactly), and the two-symbol periodicity of S.
  */
+#include "../modem/compiler.h"
 #include "v32_priv.h"
 #include "sintab.h"
 #include "fixmath.h"
@@ -639,7 +640,7 @@ void v32_aadet_init(v32_aadet_t *d)
     d->pw = d->pw2 = 0; d->run = 0;
 }
 
-int v32_aadet_tick(v32_aadet_t *d, int16_t rx)
+V90M_HOT int v32_aadet_tick(v32_aadet_t *d, int16_t rx)
 {
     int32_t c, s;
     d->ph += (uint32_t)(((uint64_t)1800 << 32) / 8000u);

@@ -9,10 +9,11 @@
  * cell 0, the register shifts towards cell 0, the feedback enters cells 15,
  * 10 and 3. This is the reading modem/info.c uses for the INFO sequences. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v90_seq.h"
 #include "v90_frame.h"
 
-uint16_t v90_crc_step(uint16_t crc, int bit)
+V90M_HOT uint16_t v90_crc_step(uint16_t crc, int bit)
 {
     int fb = (bit ^ crc) & 1;
     crc >>= 1;
@@ -20,7 +21,7 @@ uint16_t v90_crc_step(uint16_t crc, int bit)
     return crc;
 }
 
-uint16_t v90_crc(const uint8_t *bits, int n)
+V90M_HOT uint16_t v90_crc(const uint8_t *bits, int n)
 {
     uint16_t c = 0xFFFF;
     int k;
@@ -45,13 +46,13 @@ int v90_find_sync(const uint8_t *bits, int n, int from)
 
 /* ---- the frame (v90_frame.h): bit writer --------------------------------- */
 
-void v90_w_raw(v90_wr_t *w, unsigned v, int nbits)
+V90M_HOT void v90_w_raw(v90_wr_t *w, unsigned v, int nbits)
 {
     int k;
     for (k = 0; k < nbits; k++) w->b[w->n++] = (uint8_t)((v >> k) & 1);
 }
 
-void v90_w_info(v90_wr_t *w, unsigned v, int nbits)
+V90M_HOT void v90_w_info(v90_wr_t *w, unsigned v, int nbits)
 {
     int k;
     for (k = 0; k < nbits; k++) {
@@ -67,9 +68,9 @@ void v90_w_head(v90_wr_t *w, uint8_t *bits)
     v90_w_raw(w, 0x1FFFF, 17);
 }
 
-void v90_w_start(v90_wr_t *w) { v90_w_raw(w, 0, 1); }
+V90M_HOT void v90_w_start(v90_wr_t *w) { v90_w_raw(w, 0, 1); }
 
-void v90_w_word(v90_wr_t *w, unsigned v) { v90_w_start(w); v90_w_info(w, v, 16); }
+V90M_HOT void v90_w_word(v90_wr_t *w, unsigned v) { v90_w_start(w); v90_w_info(w, v, 16); }
 
 void v90_w_crc(v90_wr_t *w)
 {
@@ -80,7 +81,7 @@ void v90_w_crc(v90_wr_t *w)
 
 /* ---- bit reader --------------------------------------------------------- */
 
-unsigned v90_r_info(v90_rd_t *r, int nbits)
+V90M_HOT unsigned v90_r_info(v90_rd_t *r, int nbits)
 {
     unsigned v = 0;
     int k;
@@ -94,7 +95,7 @@ unsigned v90_r_info(v90_rd_t *r, int nbits)
     return v;
 }
 
-void v90_r_fixed(v90_rd_t *r, int val, int nbits)
+V90M_HOT void v90_r_fixed(v90_rd_t *r, int val, int nbits)
 {
     int k;
     if (r->err) return;
@@ -109,9 +110,9 @@ void v90_r_head(v90_rd_t *r, const uint8_t *bits, int n)
     v90_r_fixed(r, 1, 17);
 }
 
-void v90_r_start(v90_rd_t *r) { v90_r_fixed(r, 0, 1); }
+V90M_HOT void v90_r_start(v90_rd_t *r) { v90_r_fixed(r, 0, 1); }
 
-unsigned v90_r_word(v90_rd_t *r) { v90_r_start(r); return v90_r_info(r, 16); }
+V90M_HOT unsigned v90_r_word(v90_rd_t *r) { v90_r_start(r); return v90_r_info(r, 16); }
 
 int v90_r_crc(v90_rd_t *r)
 {
@@ -278,7 +279,7 @@ int v90_dil_build(const v90_dil_t *d, uint8_t *bits)
     return len;
 }
 
-static void pat_store(uint8_t *p, int at, unsigned v, int len)
+V90M_HOT static void pat_store(uint8_t *p, int at, unsigned v, int len)
 {
     int k;
     for (k = 0; k < 16; k++) {
@@ -287,7 +288,7 @@ static void pat_store(uint8_t *p, int at, unsigned v, int len)
     }
 }
 
-int v90_dil_parse(const uint8_t *bits, int n, v90_dil_t *d)
+V90M_HOT int v90_dil_parse(const uint8_t *bits, int n, v90_dil_t *d)
 {
     v90_rd_t r;
     unsigned v;
@@ -345,7 +346,7 @@ static void w_const(v90_wr_t *w, const uint8_t *mask)
     for (k = 0; k < 8; k++) v90_w_word(w, (unsigned)mask[2 * k] | ((unsigned)mask[2 * k + 1] << 8));
 }
 
-static void r_const(v90_rd_t *r, uint8_t *mask)
+V90M_HOT static void r_const(v90_rd_t *r, uint8_t *mask)
 {
     int k;
     for (k = 0; k < 8; k++) {
@@ -388,7 +389,7 @@ int v90_cp_build(const v90_cp_t *cp, uint8_t *bits)
     return w_tail(&w, 3);
 }
 
-int v90_cp_parse(const uint8_t *bits, int n, v90_cp_t *cp)
+V90M_HOT int v90_cp_parse(const uint8_t *bits, int n, v90_cp_t *cp)
 {
     v90_rd_t r;
     v90_cp_t *t = cp;

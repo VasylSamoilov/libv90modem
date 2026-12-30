@@ -1,3 +1,4 @@
+#include "compiler.h"
 #include "v21.h"
 #include "sintab.h"
 
@@ -18,7 +19,7 @@ void v21mod_init(v21mod_t *m, int f_mark, int f_space, int fs, int baud, int16_t
     m->amp = amp;
 }
 
-int16_t v21mod_tick(v21mod_t *m, int bit, int *bit_done)
+V90M_HOT int16_t v21mod_tick(v21mod_t *m, int bit, int *bit_done)
 {
     int16_t s = sintab[(m->phase >> 22) & SIN_MASK];     /* top 10 bits -> index */
     m->phase += bit ? m->dmark : m->dspace;              /* binary 1 = mark */
@@ -55,7 +56,7 @@ void v21demod_init(v21demod_t *d, int f_mark, int f_space, int fs, int baud)
     d->energy = 0;
 }
 
-int v21demod_tick(v21demod_t *d, int16_t xin)
+V90M_HOT int v21demod_tick(v21demod_t *d, int16_t xin)
 {
     int32_t x = xin;
     /* quadrature products, scaled to keep the window sums in int32 */

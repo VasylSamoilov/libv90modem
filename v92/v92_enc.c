@@ -1,5 +1,6 @@
 /* V.92 6.4 analogue modem transmitter model. See v92_enc.h. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92_enc.h"
 #include "v34_priv.h"       /* Figure 9, Table 13 and the convolutional
                                encoders of V.34, which 6.4.3 and 6.4.4 use */
@@ -58,7 +59,7 @@ void v92_enc_force_k(v92_enc_t *e, const uint8_t k[V92_DFRAME])
 }
 
 /* v / 2^sh rounded to nearest, half away from zero, saturated to int32 */
-static int32_t rnd_shift(int64_t v, int sh)
+V90M_HOT static int32_t rnd_shift(int64_t v, int sh)
 {
     int64_t h = (int64_t)1 << (sh - 1);
     int64_t r = v >= 0 ? (v + h) >> sh : -((-v + h) >> sh);
@@ -81,7 +82,7 @@ static int64_t hdot16(const int16_t *hist, int hp, const int16_t *c, unsigned n)
     for (h = hist + V92_MAX_LSEC - 1; k < n; k++, h--) acc += (int32_t)*h * c[k];
     return acc;
 }
-static int64_t hdot32(const int32_t *hist, int hp, const int16_t *c, unsigned n)
+V90M_HOT static int64_t hdot32(const int32_t *hist, int hp, const int16_t *c, unsigned n)
 {
     int64_t acc = 0;
     unsigned k = 0, n1 = (unsigned)hp < n ? (unsigned)hp : n;
@@ -99,7 +100,7 @@ static int64_t hdot32(const int32_t *hist, int hp, const int16_t *c, unsigned n)
     return acc;
 }
 
-int32_t v92_enc_symbol(v92_enc_t *e, v92_sym_t *s)
+V90M_HOT int32_t v92_enc_symbol(v92_enc_t *e, v92_sym_t *s)
 {
     const v92_map_t *m = e->map;
     const v92_filt_t *f = e->filt;

@@ -20,7 +20,7 @@ static int cmp3(const uint32_t *a, const uint32_t *b)
 }
 
 /* r = a - b, a >= b */
-static void sub3(uint32_t *r, const uint32_t *a, const uint32_t *b)
+V90M_HOT static void sub3(uint32_t *r, const uint32_t *a, const uint32_t *b)
 {
     uint32_t borrow = 0;
     int i;
@@ -32,7 +32,7 @@ static void sub3(uint32_t *r, const uint32_t *a, const uint32_t *b)
 }
 
 /* a = a * m + add; returns the carry out of 96 bits */
-static uint32_t muladd3(uint32_t *a, uint32_t m, uint32_t add)
+V90M_HOT static uint32_t muladd3(uint32_t *a, uint32_t m, uint32_t add)
 {
     uint64_t c = add;
     int i;
@@ -61,7 +61,7 @@ static uint32_t div24(uint32_t x, uint32_t r) { return (uint32_t)(((uint64_t)x *
  * below m 2^16 < 2^24 by m (audit 2, CPU-E5: by its reciprocal, not a
  * division; CPU-P6: the leading zero limbs skipped, 0 / m being 0 with
  * the remainder still 0) */
-static unsigned divmod3(uint32_t *a, unsigned m)
+V90M_HOT static unsigned divmod3(uint32_t *a, unsigned m)
 {
     uint32_t rem = 0, r = rcp_m[m & 255];
     int i = 2;
@@ -105,7 +105,7 @@ int v92_mod_init(v92_mod_t *s, const uint8_t M[V92_DFRAME], int K)
 }
 
 /* the largest K with 2^K <= a, -1 for a = 0 */
-static int log2_3(const uint32_t *a)
+V90M_HOT static int log2_3(const uint32_t *a)
 {
     int i;
     for (i = 2; i >= 0; i--) if (a[i]) return 32 * i + 31 - V90M_CLZ32(a[i]);
@@ -120,7 +120,7 @@ int v92_mod_product(const uint8_t M[V92_DFRAME], uint32_t p[3])
     return log2_3(p);
 }
 
-int v92_mod_lower(uint32_t p[3], unsigned m, int K)
+V90M_HOT int v92_mod_lower(uint32_t p[3], unsigned m, int K)
 {
     uint32_t q[3];
     memcpy(q, p, sizeof q);
@@ -136,7 +136,7 @@ void v92_mod_reset(v92_mod_t *s)
     s->d = 0;
 }
 
-void v92_mod_encode(v92_mod_t *s, const uint8_t *bits, uint8_t k[V92_DFRAME])
+V90M_HOT void v92_mod_encode(v92_mod_t *s, const uint8_t *bits, uint8_t k[V92_DFRAME])
 {
     uint32_t r[3] = { 0, 0, 0 }, r0[3];
     unsigned sf;
@@ -153,7 +153,7 @@ void v92_mod_encode(v92_mod_t *s, const uint8_t *bits, uint8_t k[V92_DFRAME])
         k[i] = (uint8_t)divmod3(r0, s->M[i]);
 }
 
-int v92_mod_decode(v92_mod_t *s, const uint8_t k[V92_DFRAME], uint8_t *bits)
+V90M_HOT int v92_mod_decode(v92_mod_t *s, const uint8_t k[V92_DFRAME], uint8_t *bits)
 {
     uint32_t r0[3] = { 0, 0, 0 }, r[3];
     int i, c, bad = 0;

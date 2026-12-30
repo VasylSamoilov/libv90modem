@@ -15,6 +15,7 @@
 #ifndef V90D_V90_PCM_H
 #define V90D_V90_PCM_H
 #include <stdint.h>
+#include "../modem/compiler.h"
 
 /* PCM octet to put on the digital interface for a Ucode and sign. */
 uint8_t v90_pcm_octet(int alaw, unsigned ucode, int positive);
@@ -22,7 +23,7 @@ uint8_t v90_pcm_octet(int alaw, unsigned ucode, int positive);
 /* Table 1 linear value of a Ucode magnitude (always >= 0): the closed form
  * of v90_pcm.c's comment, inline (it runs per sample in pcm_encode and the
  * receivers; audit 2, CPU-E7). */
-static inline int32_t v90_ucode_linear(int alaw, unsigned ucode)
+V90M_HOT static inline int32_t v90_ucode_linear(int alaw, unsigned ucode)
 {
     unsigned c, s;
     ucode &= 0x7F;

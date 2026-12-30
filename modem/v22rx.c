@@ -11,6 +11,7 @@
  * 00,11 pattern (period 2 symbols), -1 for unscrambled binary 1 (-90 deg per
  * symbol, so 180 deg per two symbols), near 0 for scrambled data.
  */
+#include "compiler.h"
 #include "v22bis.h"
 #include "v22_tabs.h"
 #include "sintab.h"
@@ -126,7 +127,7 @@ static void pend_deliver(v22rx_t *r, int keep)
     }
 }
 
-static void rx_bit(v22rx_t *r, int ds)
+V90M_HOT static void rx_bit(v22rx_t *r, int ds)
 {
     int b = v22_descramble(&r->dscr, ds);
     if (b) { if (r->ones_run < 1000000) r->ones_run++; r->zeros_run = 0; }

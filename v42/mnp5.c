@@ -1,5 +1,6 @@
 /* MNP class 5 wire format, references and test provenance in docs/mnp5.md. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "mnp5.h"
 
 void mnp5_init(mnp5_t *s)
@@ -30,7 +31,7 @@ static void observe(mnp5_t *s, uint8_t b)
 /* MSB first. A rank is its binary width minus one in three bits,
  * then the rank without its leading one. Ranks 0..3 all take four
  * bits. Rank 255 carries an extra zero to distinguish it from flush. */
-static void put(mnp5_t *s, unsigned value)
+V90M_HOT static void put(mnp5_t *s, unsigned value)
 {
     unsigned n = 4, code = value;
     if (value == 255) { code = 2046; n = 11; }

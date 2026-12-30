@@ -6,6 +6,7 @@
  * at most 2^29. Path metrics are renormalised every step (the smallest is
  * subtracted) and saturate at 2^31 - 1, so 32 bits never overflow. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92_dec.h"
 #include "v92_enc.h"        /* v92_subset */
 #include "v34_priv.h"       /* Table 13, the convolutional encoders, v34_acs */
@@ -19,7 +20,7 @@
 
 /* Largest index eta with a(eta) <= r, from -lc - 1 (r below every point) to
  * lc - 1. */
-static int floor_index(const uint16_t *p, int lc, int32_t r)
+V90M_HOT static int floor_index(const uint16_t *p, int lc, int32_t r)
 {
     int lo = 0, hi = lc;                /* count of points on one side */
     if (r >= 0) {
@@ -37,7 +38,7 @@ static int floor_index(const uint16_t *p, int lc, int32_t r)
     return -lo - 1;
 }
 
-static inline int32_t pt_val(const uint16_t *p, int eta)
+V90M_HOT static inline int32_t pt_val(const uint16_t *p, int eta)
 {
     return eta >= 0 ? (int32_t)p[eta] : -(int32_t)p[-eta - 1];
 }
@@ -49,7 +50,7 @@ static inline uint32_t dist2(int32_t d)
     return (uint32_t)(d * d);
 }
 
-int v92_slice(const v92_map_t *m, int i, int32_t r)
+V90M_HOT int v92_slice(const v92_map_t *m, int i, int32_t r)
 {
     const uint16_t *p = m->pt[m->cidx[i % V92_CFRAME]];
     int lc = v92_lc(m, i);
@@ -62,7 +63,7 @@ int v92_slice(const v92_map_t *m, int i, int32_t r)
 /* Nearest point of each residue class of the index modulo 4: the four
  * indices at or below r and the four above cover every class on both
  * sides. Returns the index of the nearest point of all. */
-static int slice_classes(const v92_map_t *m, int i, int32_t r,
+V90M_HOT static int slice_classes(const v92_map_t *m, int i, int32_t r,
                          uint32_t mt[4], int16_t ix[4])
 {
     const uint16_t *p = m->pt[m->cidx[i % V92_CFRAME]];
@@ -103,7 +104,7 @@ static unsigned unpack_y(int trellis, unsigned in)
     return in;
 }
 
-int v92_dec_init(v92_dec_t *d, const v92_map_t *map, v92_putbit_fn put, void *user)
+V90M_HOT int v92_dec_init(v92_dec_t *d, const v92_map_t *map, v92_putbit_fn put, void *user)
 {
     unsigned s, in, s1, s2, a, b;
     uint8_t cnt[V92_MAX_STATES];
@@ -174,7 +175,7 @@ uint32_t v92_dec_quality(const v92_dec_t *d)
 
 /* ---- back end: decided indices -> bits ------------------------------------ */
 
-static void decided(v92_dec_t *d, int eta)
+V90M_HOT static void decided(v92_dec_t *d, int eta)
 {
     const v92_map_t *m = d->map;
     int i = d->i_out, n;
@@ -200,7 +201,7 @@ static void decided(v92_dec_t *d, int eta)
 }
 
 /* deliver the trellis frame in hist slot `slot` as decided through state st */
-static void emit_step(v92_dec_t *d, unsigned slot, unsigned st)
+V90M_HOT static void emit_step(v92_dec_t *d, unsigned slot, unsigned st)
 {
     const v92_vstep_t *h = &d->hist[slot];
     unsigned res = h->res[st];
@@ -233,7 +234,7 @@ static unsigned best_state(const v92_dec_t *d)
 /* a trellis frame's branch labels: the metric of each (lm) from the
  * class metrics of its four symbols (m), and the residue classes it takes
  * (lr) */
-static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], uint32_t lm[32], uint8_t lr[32])
+V90M_HOT static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], uint32_t lm[32], uint8_t lr[32])
 {
     uint32_t m2[2][8];
     uint8_t r2[2][8];
@@ -268,7 +269,7 @@ static void label_metrics(const v92_dec_t *d, const uint32_t m[V92_TFRAME][4], u
 /* v34_acs walks d->pred a state at a time: 16 branches of 2 bytes each */
 typedef char v92_pred_row_check[sizeof(((v92_dec_t *)0)->pred[0]) == 32 ? 1 : -1];
 
-static void viterbi_step(v92_dec_t *d)
+V90M_HOT static void viterbi_step(v92_dec_t *d)
 {
     v92_vstep_t *h;
     uint32_t lm[32], npm[V92_MAX_STATES], minpm;
@@ -299,7 +300,7 @@ static void viterbi_step(v92_dec_t *d)
         emit_step(d, d->head, trace(d, bs, V92_VIT_DEPTH - 1));
 }
 
-int v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
+V90M_HOT int v92_dec_put(v92_dec_t *d, int32_t r, int32_t *tent)
 {
     int i = d->i_in, k = i % V92_TFRAME;
     int near;
@@ -389,7 +390,7 @@ void v92_dec_flush(v92_dec_t *d)
     d->head = 0;
 }
 
-void v92_dec_flush_before(v92_dec_t *d, unsigned n, const int32_t *y)
+V90M_HOT void v92_dec_flush_before(v92_dec_t *d, unsigned n, const int32_t *y)
 {
     unsigned held, part, c, k, q, slot, st, s, bs = 0, kE, slotE;
     uint8_t path[V92_VIT_DEPTH];

@@ -28,6 +28,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "../modem/compiler.h"
 
 /* The bits that hold codeword n - 1 (n up to 65536), at least 6: N1 for a
  * dictionary of n codewords (V.42 bis 7.1, V.44 Table 11) */
@@ -59,7 +60,7 @@ static size_t out_pending(const T *e)                                           
     return (size_t)(e->ovf_len - e->ovf_pos);                                   \
 }                                                                               \
                                                                                 \
-static void out_octet(T *e, unsigned o)                                         \
+V90M_HOT static void out_octet(T *e, unsigned o)                                \
 {                                                                               \
     e->out_octets++;                                                            \
     if (e->ovf_len == e->ovf_pos && e->out && e->out_len < e->out_max)          \

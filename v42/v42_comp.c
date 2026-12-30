@@ -1,6 +1,7 @@
 /* ITU-T V.42 bis (01/90) data compression, from the Recommendation text.
  * Clause numbers in comments refer to V.42 bis. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v42_comp.h"
 #include "comp_out.h"
 
@@ -56,7 +57,7 @@ static void dict_detach(v42comp_dict_t *d, uint16_t n)
 
 /* 6.4: attach string(node) + c at C1; then 6.5: move C1 to the next entry
  * that is empty or a leaf, detaching the leaf. Returns the new codeword. */
-static uint16_t dict_add(v42comp_dict_t *d, uint16_t node, uint8_t c)
+V90M_HOT static uint16_t dict_add(v42comp_dict_t *d, uint16_t node, uint8_t c)
 {
     uint16_t code = d->c1;
     int guard = d->n2;
@@ -81,7 +82,7 @@ static uint16_t dict_add(v42comp_dict_t *d, uint16_t node, uint8_t c)
  * update that follows it (6.4, 6.5), as in Figures I-3 and I-7. Returns the
  * codeword of the string that just ended (the longest match, to be sent in
  * compressed mode), or 0 if the string was extended or nothing is owed. */
-static uint16_t match_step(v42comp_dict_t *d, uint8_t c)
+V90M_HOT static uint16_t match_step(v42comp_dict_t *d, uint8_t c)
 {
     uint16_t n, old, made = 0;
 
@@ -151,14 +152,14 @@ size_t v42comp_enc_pending(const v42comp_enc_t *e)
 }
 
 /* 7.5: codewords are packed least significant bit first */
-static void put_bits(v42comp_enc_t *e, unsigned v, int n)
+V90M_HOT static void put_bits(v42comp_enc_t *e, unsigned v, int n)
 {
     e->win_bits += (uint32_t)n;
     out_bits(e, v, n);
 }
 
 /* 7.4 and Figure I-4: step the codeword size up as far as needed */
-static void put_codeword(v42comp_enc_t *e, unsigned code)
+V90M_HOT static void put_codeword(v42comp_enc_t *e, unsigned code)
 {
     while (code >= e->c3) {
         put_bits(e, CW_STEPUP, e->c2);
@@ -241,7 +242,7 @@ static void enc_char(v42comp_enc_t *e, uint8_t c)
     }
 }
 
-size_t v42comp_encode(v42comp_enc_t *e, const uint8_t *in, size_t inlen,
+V90M_HOT size_t v42comp_encode(v42comp_enc_t *e, const uint8_t *in, size_t inlen,
                       uint8_t *out, size_t outmax, size_t *outlen)
 {
     size_t used = 0;
@@ -295,7 +296,7 @@ static int string_len(const v42comp_dict_t *d, unsigned code)
     return code >= N6 ? len : 0;
 }
 
-int v42comp_decode(v42comp_dec_t *x, const uint8_t *in, size_t inlen, size_t *consumed,
+V90M_HOT int v42comp_decode(v42comp_dec_t *x, const uint8_t *in, size_t inlen, size_t *consumed,
                    uint8_t *out, size_t outmax, size_t *outlen)
 {
     v42comp_dict_t *d = &x->d;

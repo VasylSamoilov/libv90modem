@@ -23,7 +23,7 @@ const int8_t v34_subset_rep[8][2] = {
     { -3,  1 }, {  1,  3 }, {  3, -1 }, { -1, -3 },
 };
 
-unsigned v34_subset(int re, int im)
+V90M_HOT unsigned v34_subset(int re, int im)
 {
     /* +1024 keeps the operand positive; 1024 / 2 is a multiple of 4 */
     unsigned ix = ((unsigned)(re + 3 + 1024) >> 1) & 3;
@@ -45,7 +45,7 @@ const uint8_t v34_tab13[8][8] = {
 
 /* ---- convolutional encoders, Figures 10 to 12 ----------------------- */
 
-unsigned v34_conv_y0(int trellis, unsigned state)
+V90M_HOT unsigned v34_conv_y0(int trellis, unsigned state)
 {
     switch (trellis) {
     case V34_TRELLIS_32: return (state >> 4) & 1;
@@ -54,7 +54,7 @@ unsigned v34_conv_y0(int trellis, unsigned state)
     }
 }
 
-unsigned v34_conv_next(int trellis, unsigned state, unsigned y4321)
+V90M_HOT unsigned v34_conv_next(int trellis, unsigned state, unsigned y4321)
 {
     unsigned y1 = y4321 & 1, y2 = (y4321 >> 1) & 1;
     unsigned y3 = (y4321 >> 2) & 1, y4 = (y4321 >> 3) & 1;
@@ -146,7 +146,7 @@ void v34_precode_pc(const v34_params_t *p, int32_t (*xh)[2],
 
 /* ---- mapper, 9.6.1 -------------------------------------------------- */
 
-void v34_map_point(unsigned label, unsigned rot, int *re, int *im)
+V90M_HOT void v34_map_point(unsigned label, unsigned rot, int *re, int *im)
 {
     int x = v34_constel[label][0], y = v34_constel[label][1], t;
     for (rot &= 3; rot; rot--) {    /* 90 degrees clockwise: (x, y) -> (y, -x) */
@@ -155,7 +155,7 @@ void v34_map_point(unsigned label, unsigned rot, int *re, int *im)
     *re = x; *im = y;
 }
 
-int v34_unmap_point(int re, int im, unsigned *label, unsigned *rot)
+V90M_HOT int v34_unmap_point(int re, int im, unsigned *label, unsigned *rot)
 {
     /* The quarter constellation lies on 4Z^2 + (1,1); a clockwise quarter
      * turn moves it to (1,3), (3,3), (3,1) modulo 4. */
@@ -186,7 +186,7 @@ int v34_unmap_point(int re, int im, unsigned *label, unsigned *rot)
 /* (v34_priv.h) Out of line so that its few pointers stay in registers: four
  * predecessors a pass, and only the winner's place is carried through the
  * loop, its state and label stored at the end. */
-V90M_NOINLINE uint32_t v34_acs(const uint32_t *pm, const uint32_t *bm, const uint8_t *pp, unsigned ns, unsigned nk,
+V90M_HOT V90M_NOINLINE uint32_t v34_acs(const uint32_t *pm, const uint32_t *bm, const uint8_t *pp, unsigned ns, unsigned nk,
                                uint32_t none, uint32_t *npm, uint8_t *prev, uint8_t *lab, unsigned *bsp)
 {
     uint32_t best = none;

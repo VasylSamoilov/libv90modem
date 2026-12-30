@@ -1,6 +1,7 @@
 /* ITU-T V.44 (11/2000) data compression, stream method, from the
  * Recommendation text. Clause numbers in comments refer to V.44. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v44_comp.h"
 #include "comp_out.h"
 
@@ -69,7 +70,7 @@ COMP_OUT_FITS(v44comp_step_fits_ovf, STEP_MAX, V44COMP_OVF);
  * bit of the one before; bit 1 of an octet goes first. In transparent mode
  * the encoder carries on to see what the codes would cost (6.5), but
  * nothing of it is transferred. */
-static void put_bits(v44comp_enc_t *e, uint32_t v, int n)
+V90M_HOT static void put_bits(v44comp_enc_t *e, uint32_t v, int n)
 {
     e->win_bits += (uint32_t)n;
     if (!e->compressed) return;
@@ -91,7 +92,7 @@ static void put_control(v44comp_enc_t *e, unsigned code)
 }
 
 /* Table 5: prefix "0", or "0" "0" immediately after a codeword */
-static void put_ordinal(v44comp_enc_t *e, unsigned ch)
+V90M_HOT static void put_ordinal(v44comp_enc_t *e, unsigned ch)
 {
     int np;
     if (ch > 127 && e->c5 == 7) {               /* 7.11.1 */
@@ -103,7 +104,7 @@ static void put_ordinal(v44comp_enc_t *e, unsigned ch)
     e->after_cw = 0;
 }
 
-static void put_codeword(v44comp_enc_t *e, unsigned cw)
+V90M_HOT static void put_codeword(v44comp_enc_t *e, unsigned cw)
 {
     while (cw >= e->c3) {                       /* 7.11.2 a) to d) */
         put_control(e, V44COMP_STEPUP);
@@ -160,7 +161,7 @@ static void dict_reinit(v44comp_enc_t *e)
  * segment parent, or below the root of ch when parent is 0. It takes the
  * next codeword. 7.11.3: when that was the last one, the dictionary is
  * reinitialized. Returns 1 when that happened. */
-static int add_node(v44comp_enc_t *e, uint16_t parent, uint8_t ch, uint16_t pos, int len)
+V90M_HOT static int add_node(v44comp_enc_t *e, uint16_t parent, uint8_t ch, uint16_t pos, int len)
 {
     uint16_t n = e->c1++;
 
@@ -179,7 +180,7 @@ static int add_node(v44comp_enc_t *e, uint16_t parent, uint8_t ch, uint16_t pos,
  * the history behind its parent, and so does the input when this is asked,
  * which leaves the length to compare; a segment of one character is
  * compared with c. */
-static uint16_t find_seg(const v44comp_enc_t *e, uint16_t first, int len, uint8_t c)
+V90M_HOT static uint16_t find_seg(const v44comp_enc_t *e, uint16_t first, int len, uint8_t c)
 {
     uint16_t k;
     for (k = first; k != 0; k = e->side[k])
@@ -190,7 +191,7 @@ static uint16_t find_seg(const v44comp_enc_t *e, uint16_t first, int len, uint8_
 /* String matching moves down to segment n (6.3.1). scan is put behind it:
  * characters that were compared further along a longer segment which then
  * failed are looked at again from here. */
-static void enter_node(v44comp_enc_t *e, uint16_t n)
+V90M_HOT static void enter_node(v44comp_enc_t *e, uint16_t n)
 {
     uint16_t k;
     unsigned lim = 0;
@@ -392,7 +393,7 @@ static int test_compression(v44comp_enc_t *e)
 
 /* The pump behind C-DATA and C-FLUSH. Returns 1 when there is nothing
  * left to do, 0 when the output buffer filled up first. */
-static int enc_run(v44comp_enc_t *e, const uint8_t *in, size_t inlen, size_t *used, int flush)
+V90M_HOT static int enc_run(v44comp_enc_t *e, const uint8_t *in, size_t inlen, size_t *used, int flush)
 {
     for (;;) {
         if (e->ovf_len != 0 || e->out_len >= e->out_max) return 0;
@@ -453,7 +454,7 @@ size_t v44comp_enc_pending(const v44comp_enc_t *e)
     return out_pending(e);
 }
 
-size_t v44comp_encode(v44comp_enc_t *e, const uint8_t *in, size_t inlen,
+V90M_HOT size_t v44comp_encode(v44comp_enc_t *e, const uint8_t *in, size_t inlen,
                       uint8_t *out, size_t outmax, size_t *outlen)
 {
     size_t used = 0;
@@ -530,7 +531,7 @@ int v44comp_dec_pending(const v44comp_dec_t *x)
 /* 6.4.2, Table 2: a string of len characters ending at history position
  * last takes the next codeword. A full string collection takes no more
  * (the peer reinitializes when its node-tree is full, 7.11.3). */
-static void new_string(v44comp_dec_t *x, unsigned last, unsigned len)
+V90M_HOT static void new_string(v44comp_dec_t *x, unsigned last, unsigned len)
 {
     if (x->c1 >= x->n2) return;
     x->last[x->c1] = (uint16_t)last;
@@ -540,13 +541,13 @@ static void new_string(v44comp_dec_t *x, unsigned last, unsigned len)
 
 /* copy n characters from history position src to the end of the history,
  * one at a time: the source may run into what is being written (II.2) */
-static void copy_hist(v44comp_dec_t *x, unsigned src, unsigned n)
+V90M_HOT static void copy_hist(v44comp_dec_t *x, unsigned src, unsigned n)
 {
     while (n-- > 0) x->hist[x->c4++] = x->hist[src++];
 }
 
 /* 6.4.1 1) */
-static int dec_ordinal(v44comp_dec_t *x, unsigned ch)
+V90M_HOT static int dec_ordinal(v44comp_dec_t *x, unsigned ch)
 {
     if (x->c4 >= x->n8) return V44COMP_ERR_HISTORY;
     x->hist[x->c4++] = (uint8_t)ch;
@@ -605,7 +606,7 @@ static int dec_extlen(v44comp_dec_t *x, unsigned n)
 }
 
 /* have n bits in the buffer; 0 when the input runs out first */
-static int need_bits(v44comp_dec_t *x, int n, const uint8_t *in, size_t inlen, size_t *used)
+V90M_HOT static int need_bits(v44comp_dec_t *x, int n, const uint8_t *in, size_t inlen, size_t *used)
 {
     while (x->nbits < n) {
         if (*used == inlen) return 0;
@@ -715,7 +716,7 @@ static int dec_code(v44comp_dec_t *x, const uint8_t *in, size_t inlen, size_t *u
     return rc ? rc : 1;
 }
 
-int v44comp_decode(v44comp_dec_t *x, const uint8_t *in, size_t inlen, size_t *consumed,
+V90M_HOT int v44comp_decode(v44comp_dec_t *x, const uint8_t *in, size_t inlen, size_t *consumed,
                    uint8_t *out, size_t outmax, size_t *outlen)
 {
     size_t used = 0, n = *outlen;

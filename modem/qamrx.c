@@ -1,4 +1,5 @@
 /* QAM receiver core. See qamrx.h. */
+#include "compiler.h"
 #include "qamrx.h"
 #include "v34sr.h"
 #include "fixdiv.h"
@@ -68,7 +69,7 @@ void qamrx_init(qamrx_t *r, int sym_rate, int car_num, int car_den)
     r->bpw = 2048 * 2048;               /* (qamrx_blank as the gain of 256 has it) */
 }
 
-void qamrx_sync(qamrx_t *r, int32_t delay_q8)
+V90M_HOT void qamrx_sync(qamrx_t *r, int32_t delay_q8)
 {
     int i;
     int32_t rms = isqrt_s64(r->pw);
@@ -118,7 +119,7 @@ void qamrx_sync_eq(qamrx_t *r, int32_t delay_q8, const int32_t *cr, const int32_
     r->freq = freq;
 }
 
-int qamrx_centroid(const qamrx_t *r)
+V90M_HOT int qamrx_centroid(const qamrx_t *r)
 {
     int64_t num = 0, den = 0;
     int k;
@@ -133,7 +134,7 @@ int qamrx_centroid(const qamrx_t *r)
     return (int)(num / den * 256 + (num % den) * 256 / den);
 }
 
-static void eq_out(const qamrx_t *r, int32_t *yr, int32_t *yi)
+V90M_HOT static void eq_out(const qamrx_t *r, int32_t *yr, int32_t *yi)
 {
     const int16_t *x = &r->x[r->xpos];
     int64_t ar = 0, ai = 0;
@@ -148,7 +149,7 @@ static void eq_out(const qamrx_t *r, int32_t *yr, int32_t *yi)
 }
 
 /* every tap to +-QRX_CMAX (see QRX_CHEAD) */
-static void hold_taps(qamrx_t *r)
+V90M_HOT static void hold_taps(qamrx_t *r)
 {
     int k;
     for (k = 0; k < QRX_NTAP; k++) {
@@ -170,7 +171,7 @@ static int64_t mul64(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uin
 
 /* one T/3 sample out of the interpolator and through the equaliser; returns 1
  * when it was the on-time sample of a symbol */
-static int produce(qamrx_t *r)
+V90M_HOT static int produce(qamrx_t *r)
 {
     int got = 0;
     {
@@ -252,7 +253,7 @@ static int produce(qamrx_t *r)
     return got;
 }
 
-int qamrx_tick(qamrx_t *r, int16_t xin)
+V90M_HOT int qamrx_tick(qamrx_t *r, int16_t xin)
 {
     /* Two T/3 instants can fall within one input sample. When the first of
      * them completed a symbol, the second was left for now, so that the caller's
@@ -272,7 +273,7 @@ int qamrx_tick(qamrx_t *r, int16_t xin)
     return got;
 }
 
-void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
+V90M_HOT void qamrx_update(qamrx_t *r, int32_t dr, int32_t di, int flags, int mu_shift)
 {
     int32_t er = sub32(dr, r->zr), ei = sub32(di, r->zi), c, s, pr, pi;
     /* |e|^2 << 16 is formed when it fits (|e|^2 under 2^47); past that

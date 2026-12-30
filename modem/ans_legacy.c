@@ -1,6 +1,7 @@
 /* The answering modem's legacy scheme (modem/ans_scheme.h): V.22bis / V.22
  * and Bell 212A (ANS_V22), V.21 and Bell 103 (ANS_V21), V.32bis / V.32
  * (ANS_V32, and ANS_V32_SIL after a caller's AA), V.23 (ANS_V23). */
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "sintab.h"
 #include "v21_bpf.h"
@@ -395,7 +396,7 @@ static int16_t tick_v32(answer_t *a, int16_t rx)
     return tx;
 }
 
-static int16_t tick(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick(answer_t *a, int16_t rx)
 {
     switch (a->phase) {
     case ANS_V22: return tick_v22(a, rx);

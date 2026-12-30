@@ -1798,7 +1798,7 @@ static void process(v90arx_t *r, int16_t q)
 
 /* ---- interpolator ----------------------------------------------------------- */
 
-static void produce(v90arx_t *r)
+V90M_HOT static void produce(v90arx_t *r)
 {
     uint32_t f = (uint32_t)(-r->tnext);         /* behind the evaluable instant */
     int p = (int)(f >> 27);

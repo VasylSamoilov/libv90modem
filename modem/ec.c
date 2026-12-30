@@ -1,5 +1,6 @@
 /* Echo canceller. See ec.h. */
 #include <string.h>
+#include "compiler.h"
 #include "ec.h"
 #include "probe.h"
 
@@ -47,12 +48,12 @@ static void step(int32_t *taps, const int16_t *x, int ntap, int64_t energy, int3
     }
 }
 
-static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
+V90M_HOT static void update(ec_t *e, const int16_t *x, int32_t err, int mu_shift)
 {
     step(e->h, x, EC_NTAP, e->energy, err, mu_shift);
 }
 
-int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
+V90M_HOT int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
 {
     const int16_t *x;
     int64_t acc = 0;
@@ -88,7 +89,7 @@ int16_t ec_tick(ec_t *e, int16_t tx, int16_t rx, int mu_shift)
     return (int16_t)err;
 }
 
-void ec_adapt(ec_t *e, int32_t err, int mu_shift)
+V90M_HOT void ec_adapt(ec_t *e, int32_t err, int mu_shift)
 {
     const int16_t *x = &e->x[e->pos];
     if (mu_shift >= 0 && e->energy > 65536) update(e, x, err, mu_shift);
@@ -129,7 +130,7 @@ int ec_peak(const ec_t *e)
     return at;
 }
 
-int64_t ec_norm(const ec_t *e)
+V90M_HOT int64_t ec_norm(const ec_t *e)
 {
     int64_t n = 0;
     int i;
@@ -175,7 +176,7 @@ static int32_t allpass(int32_t *s, int32_t in, int sh)
 }
 
 /* (inline: ec_tail_tick, m NULL, then costs what it did without the second pair) */
-static inline int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+V90M_HOT static inline int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
 {
     int32_t u1, u2, u3 = 0, u4 = 0, err = ec_tick(e, tx, rx, -1);
 #ifdef P34D_TRACE
@@ -211,7 +212,7 @@ static inline int16_t tail_tick(ec_t *e, ec_tail_t *t, ec_tail2_t *m, int16_t tx
     return (int16_t)(err > 32767 ? 32767 : err < -32767 ? -32767 : err);
 }
 
-int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
+V90M_HOT int16_t ec_tail_tick(ec_t *e, ec_tail_t *t, int16_t tx, int16_t far, int16_t rx, int mu_shift, int offset)
 {
     return tail_tick(e, t, NULL, tx, far, rx, mu_shift, offset);
 }

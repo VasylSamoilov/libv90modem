@@ -14,6 +14,7 @@
 #ifndef V90D_MODEM_V34UP_H
 #define V90D_MODEM_V34UP_H
 #include <stdint.h>
+#include "compiler.h"
 #include "qamrx.h"
 #include "probe.h"
 #include "ec.h"
@@ -126,7 +127,7 @@ enum {
 static inline int16_t clip16(int32_t v) { return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
 
 /* 16 bits, the first the least significant (J, J') */
-static inline uint16_t word16(const uint8_t *b)
+V90M_HOT static inline uint16_t word16(const uint8_t *b)
 {
     uint16_t w = 0; int i;
     for (i = 0; i < 16; i++) w |= (uint16_t)(b[i] << i);
@@ -136,7 +137,7 @@ static inline uint16_t word16(const uint8_t *b)
 /* One received sample (after the echo canceller): 1 when a symbol is ready
  * in rx.zr / rx.zi. In data mode (data != 0) a click is blanked
  * (qamrx_blank); the S and tone detectors are given x as it is. */
-static inline int v34up_tick(v34up_t *u, int16_t x, int data)
+V90M_HOT static inline int v34up_tick(v34up_t *u, int16_t x, int data)
 {
     qamrx_t *r = &u->rx;
     if (!qamrx_tick(r, data ? qamrx_blank(r, x) : x)) return 0;

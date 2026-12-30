@@ -10,6 +10,16 @@ this library's own answering modem, never against a real modem or server.
 
 ## Unreleased
 
+Building:
+
+- Added: the functions that take time in V.34, V.90 and V.92 calls, answering,
+  with V.42, are marked `V90M_HOT`. It is empty, and the library's code is the
+  same as without it, unless the build defines it, for example as
+  `-DV90M_HOT='__attribute__((section(".text.v90m_hot")))'`, so that a linker
+  file can put them into a small fast memory. `make check-hot` measures
+  simulated calls and fails when such a function has no mark. The calling side
+  and the other modulations are not marked for themselves.
+
 V.34:
 
 - V.34 needs less of the processor, 1.6 to 2.6 million ARM instructions a second

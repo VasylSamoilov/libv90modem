@@ -2,6 +2,7 @@
 #ifndef V90D_V34_PRIV_H
 #define V90D_V34_PRIV_H
 
+#include "../modem/compiler.h"
 #include "v34.h"
 
 /* The bits of one mapping frame, in time from bit 0 of w[0] on. b is 79 at
@@ -10,7 +11,7 @@
 #define V34_FRAME_WORDS 4
 
 /* n bits (0 .. 32) of w from bit *pos on */
-static inline uint32_t v34_word_get(const uint32_t *w, unsigned *pos, unsigned n)
+V90M_HOT static inline uint32_t v34_word_get(const uint32_t *w, unsigned *pos, unsigned n)
 {
     unsigned i = *pos >> 5, s = *pos & 31;
     uint32_t v = w[i] >> s;
@@ -21,7 +22,7 @@ static inline uint32_t v34_word_get(const uint32_t *w, unsigned *pos, unsigned n
 
 /* the n (0 .. 32) low bits of v, zeros above them, into w at bit *pos, where
  * w is still zero */
-static inline void v34_word_put(uint32_t *w, unsigned *pos, uint32_t v, unsigned n)
+V90M_HOT static inline void v34_word_put(uint32_t *w, unsigned *pos, uint32_t v, unsigned n)
 {
     unsigned i = *pos >> 5, s = *pos & 31;
     w[i] |= v << s;
@@ -103,7 +104,7 @@ uint32_t v34_slice_class(const v34_params_t *p, int re, int im, unsigned l,
 void v34_slice_classes(const v34_params_t *p, int re, int im, uint32_t m[4],
                        int16_t pt[4][2]);
 
-static inline int v34_inside(const v34_params_t *p, int re, int im)
+V90M_HOT static inline int v34_inside(const v34_params_t *p, int re, int im)
 {
     unsigned ix, iy, i;
     if (re < -45 || re > 45 || im < -45 || im > 45)

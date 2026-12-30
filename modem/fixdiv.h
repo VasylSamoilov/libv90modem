@@ -56,7 +56,7 @@ static inline uint32_t divlu(uint32_t u1, uint32_t u0, uint32_t v)
     return q1;
 }
 
-static inline int64_t div_s64_u32(int64_t n, uint32_t d)
+V90M_HOT static inline int64_t div_s64_u32(int64_t n, uint32_t d)
 {
     uint64_t u = n < 0 ? (uint64_t)0 - (uint64_t)n : (uint64_t)n, q;
     q = (u >> 32) == 0 ? (uint32_t)u / d

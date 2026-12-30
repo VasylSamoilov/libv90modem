@@ -11,8 +11,20 @@
  * call and the next are that tick's (the program's own loop included).
  *
  * Prints the total, the N heaviest ticks, and the instructions per function
- * over ticks FROM to TO - 1 (all ticks without them). A block cut short by
- * an exception is counted whole; ARM code only (no Thumb). Not installed. */
+ * over ticks FROM to TO - 1 (all ticks without them). With -peak instead one
+ * line per function, "peak TOTAL MOST TICK NAME": its instructions in the
+ * window, the most of them in one tick, and which tick that was.
+ *
+ * -syms FILE names the functions, in the place of qemu, which cannot tell
+ * two of one name apart: lines "ADDRESS KIND NAME" in the order of their
+ * addresses (hex), KIND one letter. -peak then prints the kind before the
+ * name, and last for each kind "kind K MOST TICK", the most instructions of
+ * all its functions together in one tick (tools/hot-check.sh). -per FILE
+ * writes a line for each tick: "TICK ALL MOST NAME", all its instructions
+ * and the function with the most of them.
+ *
+ * A block cut short by an exception is counted whole; ARM code only (no
+ * Thumb). Not installed. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +43,55 @@ static uint64_t fcnt[NF];
 static uint64_t bcnt[1u << HB];    /* instructions of each block in the window */
 static int nf;
 static uint32_t *tcnt;
+static uint64_t fnow[NF], fmost[NF]; /* per function: in this tick, the most in one */
+static int64_t fat[NF];
+static char fkind[NF];
+static uint64_t kmost[128]; static int64_t kat[128];
+static uint64_t saddr[NF]; static int nsym;   /* -syms: functions 0 to nsym - 1 */
+static int fran[NF], nran;          /* the functions that ran in this tick */
+
+static FILE *per;                   /* -per */
+
+static void tick_end(int64_t tick)
+{
+    uint64_t know[128] = { 0 };
+    uint64_t all = 0, most = 0;
+    int i, who = -1;
+    for (i = 0; i < nran; i++) {
+        int f = fran[i];
+        all += fnow[f];
+        if (fnow[f] > most) { most = fnow[f]; who = f; }
+        know[(int)fkind[f]] += fnow[f];
+        if (fnow[f] > fmost[f]) { fmost[f] = fnow[f]; fat[f] = tick; }
+        fnow[f] = 0;
+    }
+    nran = 0;
+    if (per && who >= 0) fprintf(per, "%" PRId64 " %" PRIu64 " %" PRIu64 " %s\n", tick, all, most, fname[who]);
+    for (i = 0; i < 128; i++) if (know[i] > kmost[i]) { kmost[i] = know[i]; kat[i] = tick; }
+}
+
+static int read_syms(const char *file)
+{
+    FILE *f = fopen(file, "r");
+    char kind;
+    if (!f) return 0;
+    while (nsym < NF - 1 && fscanf(f, "%" SCNx64 " %c %63s", &saddr[nsym], &kind, fname[nsym]) == 3) {
+        if (kind <= 0 || (nsym && saddr[nsym] < saddr[nsym - 1])) break;
+        fkind[nsym++] = kind;
+    }
+    if (!feof(f) || !nsym) { fclose(f); return 0; }   /* too many, not in order or not such lines */
+    fclose(f);
+    nf = nsym;
+    return 1;
+}
+
+/* the function of -syms that pc is in, -1 before the first */
+static int sym_of(uint64_t pc)
+{
+    int lo = 0, hi = nsym;
+    while (lo < hi) { int m = (lo + hi) / 2; if (saddr[m] <= pc) lo = m + 1; else hi = m; }
+    return lo - 1;
+}
 
 static uint32_t slot(uint64_t pc)
 {
@@ -59,14 +120,18 @@ int main(int argc, char **argv)
     static char line[4096];
     uint64_t mark, pc, cur = 0, total = 0, win = 0;
     int64_t tick = -1, from = -1, to = -1, ntick;
-    int top = 10, ntb = 0, i, ai = 2, inb = 0;
+    int top = 10, ntb = 0, peak = 0, i, ai = 2, inb = 0;
     uint32_t h;
 
-    if (argc < 2) { fprintf(stderr, "usage: qprof MARK [FROM TO] [-top N] < qemu-log\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: qprof MARK [FROM TO] [-top N] [-tb N] [-peak] [-syms FILE] [-per FILE] < qemu-log\n"); return 2; }
     mark = strtoull(argv[1], NULL, 16);
     if (argc > 3 && argv[2][0] != '-') { from = atoll(argv[2]); to = atoll(argv[3]); ai = 4; }
-    for (; ai < argc - 1; ai++) if (strcmp(argv[ai], "-top") == 0) top = atoi(argv[++ai]);
+    for (; ai < argc; ai++) if (strcmp(argv[ai], "-peak") == 0) peak = 1;
+        else if (ai == argc - 1) break;
+        else if (strcmp(argv[ai], "-top") == 0) top = atoi(argv[++ai]);
         else if (strcmp(argv[ai], "-tb") == 0) ntb = atoi(argv[++ai]);
+        else if (strcmp(argv[ai], "-per") == 0) { if (!(per = fopen(argv[++ai], "w"))) { perror(argv[ai]); return 2; } }
+        else if (strcmp(argv[ai], "-syms") == 0 && !read_syms(argv[++ai])) { fprintf(stderr, "qprof: cannot use %s\n", argv[ai]); return 2; }
     tcnt = calloc(NT, sizeof *tcnt);
     if (!tcnt) return 1;
     while (fgets(line, sizeof line, stdin)) {
@@ -77,7 +142,7 @@ int main(int argc, char **argv)
             pc = strtoull(p + 1, &q, 16);
             h = slot(pc);
             n = bpc[h] ? bn[h] : 0;
-            if (pc == mark) tick++;
+            if (pc == mark) { tick_end(tick); tick++; }
             if (bpc[h] && bf[h] < 0) {
                 char *s = strchr(q, ']');
                 size_t l;
@@ -85,13 +150,16 @@ int main(int argc, char **argv)
                 while (*s == ' ') s++;
                 l = strcspn(s, "\r\n");
                 s[l] = 0;
-                bf[h] = (int16_t)fid(l ? s : "?");
+                bf[h] = (int16_t)(nsym && sym_of(pc) >= 0 ? sym_of(pc) : fid(l ? s : "?"));
             }
             total += n;
             if (tick >= 0 && tick < NT) tcnt[tick] += n;
             if (from < 0 || (tick >= from && tick < to)) {
                 win += n;
-                if (bpc[h]) { fcnt[bf[h]] += n; bcnt[h] += n; }
+                if (bpc[h]) {
+                    fcnt[bf[h]] += n; bcnt[h] += n;
+                    if (n && tick >= 0) { if (!fnow[bf[h]]) fran[nran++] = bf[h]; fnow[bf[h]] += n; }
+                }
             }
         } else if (strncmp(line, "IN:", 3) == 0) {
             inb = 1;
@@ -106,7 +174,18 @@ int main(int argc, char **argv)
             inb = 0;
         }
     }
+    tick_end(tick);
     ntick = tick + 1;
+    if (per && fclose(per)) { perror("qprof: -per"); return 1; }
+    if (peak) {
+        for (i = 0; i < nf; i++) if (fmost[i]) {
+            printf("peak %" PRIu64 " %" PRIu64 " %" PRId64 " ", fcnt[i], fmost[i], fat[i]);
+            if (nsym) printf("%c ", fkind[i] ? fkind[i] : '?');
+            printf("%s\n", fname[i]);
+        }
+        if (nsym) for (i = 1; i < 128; i++) if (kmost[i]) printf("kind %c %" PRIu64 " %" PRId64 "\n", i, kmost[i], kat[i]);
+        return 0;
+    }
     printf("total %" PRIu64 " instructions, %" PRId64 " ticks\n", total, ntick);
     {
         static int64_t tk[64];

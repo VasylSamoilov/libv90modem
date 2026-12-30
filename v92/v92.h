@@ -20,6 +20,7 @@
 #define V90D_V92_H
 
 #include <stdint.h>
+#include "../modem/compiler.h"
 
 /* same values as the V90_ERR_ codes of ../v90/v90_seq.h */
 #define V92_ERR_SHORT  (-1)   /* fewer than the needed bits available */
@@ -78,7 +79,7 @@ int v92_map_check(const v92_map_t *m);
 
 /* a(eta) of the constellation used in data frame interval i. eta must be in
  * -LC .. LC - 1. */
-static inline int32_t v92_point(const v92_map_t *m, int i, int eta)
+V90M_HOT static inline int32_t v92_point(const v92_map_t *m, int i, int eta)
 {
     const uint16_t *p = m->pt[m->cidx[i % V92_CFRAME]];
     return eta >= 0 ? (int32_t)p[eta] : -(int32_t)p[-eta - 1];

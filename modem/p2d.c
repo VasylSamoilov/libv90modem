@@ -1,4 +1,5 @@
 /* V.90 Phase 2, digital modem. See p2d.h and V.90 9.2.1. */
+#include "compiler.h"
 #include "p2d.h"
 #include "p2common.h"
 
@@ -333,7 +334,7 @@ static void send_info1d(p2d_t *p)
     dpsktx_send(&p->tx, bits, n);
 }
 
-int16_t p2d_tick(p2d_t *p, int16_t x)
+V90M_HOT int16_t p2d_tick(p2d_t *p, int16_t x)
 {
     int ev = dpskrx_tick(&p->rx, x);
     int32_t out;

@@ -16,6 +16,7 @@
 #define LINECOPY_H
 #include <stdint.h>
 #include <string.h>
+#include "compiler.h"
 
 #define LC_HIST 1024    /* samples kept, a power of two */
 #define LC_BHIST 4096   /* bits kept, a power of two: LC_DMAX at 64000 bit/s and LC_BITS */
@@ -48,7 +49,7 @@ static inline int linecopy__bit(const linecopy_t *c, uint32_t at)
 
 /* one received sample, as an octet (its codeword, or a linear sample's low
  * bits); 1 when a block is full: linecopy_search is due */
-static inline int linecopy_step(linecopy_t *c, uint8_t x)
+V90M_HOT static inline int linecopy_step(linecopy_t *c, uint8_t x)
 {
     c->h[c->n & (LC_HIST - 1)] = x;
     return (++c->n & (LC_BLOCK - 1)) == 0;
@@ -91,7 +92,7 @@ static int linecopy__bits(linecopy_t *c, int bit)
 }
 
 /* one data bit for the host: itself, or a one where it is old */
-static inline int linecopy_bit(linecopy_t *c, int bit)
+V90M_HOT static inline int linecopy_bit(linecopy_t *c, int bit)
 {
     bit &= 1;
     c->now = c->now << 1 | (uint32_t)bit;

@@ -1,21 +1,22 @@
 /* v90d/v34 - shell mapper (V.34 9.4) and its inverse. The mapper follows
  * the algorithm of the Recommendation step by step; the inverse is the same
  * arithmetic run backwards and needs no division. */
+#include "../modem/compiler.h"
 #include "v34_priv.h"
 
-static inline uint32_t G2(const v34_params_t *p, int i)
+V90M_HOT static inline uint32_t G2(const v34_params_t *p, int i)
 {
     return (i < 0 || i > 2 * (p->map.M - 1)) ? 0 : p->g2[i];
 }
 
-static inline uint32_t G4(const v34_params_t *p, int i)
+V90M_HOT static inline uint32_t G4(const v34_params_t *p, int i)
 {
     return (i < 0 || i > 4 * (p->map.M - 1)) ? 0 : p->g4[i];
 }
 
 /* (9-3) to (9-6): g2, g4 and z8 for M rings; z8 saturates at 0xFFFFFFFF
  * (M^8 = 2^32 at M = 16) */
-void v34_shell_tables(v34_params_t *p, unsigned M)
+V90M_HOT void v34_shell_tables(v34_params_t *p, unsigned M)
 {
     unsigned i, k;
     uint64_t g8, z;
@@ -54,7 +55,7 @@ static void split(int M, int s, int e, uint8_t *m0, uint8_t *m1)
     }
 }
 
-void v34_shell_map(const v34_params_t *p, uint32_t r0, uint8_t ring[8])
+V90M_HOT void v34_shell_map(const v34_params_t *p, uint32_t r0, uint8_t ring[8])
 {
     int M = p->map.M, A, B, C, D, lim;
     uint32_t r1, r2, r3, r4, r5, t, E, F, G, H;
@@ -106,7 +107,7 @@ static inline uint32_t unsplit(int M, int m0, int m1)
     return (uint32_t)((m0 + m1 < M) ? m0 : M - 1 - m1);
 }
 
-uint32_t v34_shell_unmap(const v34_params_t *p, const uint8_t ring[8])
+V90M_HOT uint32_t v34_shell_unmap(const v34_params_t *p, const uint8_t ring[8])
 {
     int M = p->map.M, A, B, C, D, i;
     uint32_t E, F, G, H, r0, r1, r2, r3;

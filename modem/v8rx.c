@@ -1,4 +1,5 @@
 #include <string.h>
+#include "compiler.h"
 #include "v8rx.h"
 #include "qc.h"
 
@@ -29,7 +30,7 @@ static int finalize(v8rx_t *r)
 
 /* one sample: the events; *ch the character taken (ARX_NONE when none or
  * a jm_flip mark, ARX_FRAMEERR), *pre_out the mark bits before it */
-static int step(v8rx_t *r, int level, int *ch, int *pre_out)
+V90M_HOT static int step(v8rx_t *r, int level, int *ch, int *pre_out)
 {
     int ev = 0;
     int was_idle_bits = arx_idle_bits(&r->u) + r->carry;
@@ -86,7 +87,7 @@ int v8rx_tick(v8rx_t *r, int level)
 #define QS_INFO 2
 #define QS_HELD 4
 
-int v8rx_tick_qc(v8rx_t *r, int level, uint8_t *st, uint8_t *oct)
+V90M_HOT int v8rx_tick_qc(v8rx_t *r, int level, uint8_t *st, uint8_t *oct)
 {
     int c, pre, w, p;
     int ev = step(r, level, &c, &pre);

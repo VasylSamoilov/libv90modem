@@ -9,6 +9,7 @@
  * speed, takes zeros until its last symbols have left the pulse. Both
  * carriers run from the first tick, so each is a fixed function of time. */
 #include <string.h>
+#include "compiler.h"
 #include "hst.h"
 #include "sintab.h"
 #include "fixmath.h"
@@ -415,7 +416,7 @@ static const uint8_t tri_of[8] = { 4, 0, 2, 6, 7, 3, 1, 5 };
  * descrambler. `count` 0 for a faded symbol, which is decided (the
  * descrambler runs on) but left out of the grid history and the window,
  * the fade rule alone judging it; pw, the symbol's power, Q8 of the mean */
-static int32_t rx_decide(hst_brx_t *r, uint32_t d, int count, int32_t pw)
+V90M_HOT static int32_t rx_decide(hst_brx_t *r, uint32_t d, int count, int32_t pw)
 {
     int32_t step = (int32_t)(((d + (1u << 28)) >> 29) & 7);    /* the nearest multiple of 45 degrees */
     int32_t de = sangle(d - ((uint32_t)step << 29)), dq = de / 65536, tri, b, ok;

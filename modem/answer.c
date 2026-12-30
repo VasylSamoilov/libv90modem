@@ -1,4 +1,5 @@
 #include <string.h>
+#include "compiler.h"
 #include "ans_scheme.h"
 #include "clock.h"
 #include "pcmenc.h"
@@ -113,7 +114,7 @@ static int v34_phase2(const answer_t *a) { return a->phase == ANS_V34 && a->v34.
  * the phases their engines alone bound (V.8, x2 and K56flex start-ups,
  * ANS_K56RT's K56_RT_MS, ANS_QC's short Phase 1: modem/qcd, 2 s and one
  * TONEq run) */
-static int32_t phase_budget(const answer_t *a)
+V90M_HOT static int32_t phase_budget(const answer_t *a)
 {
     switch (a->phase) {
     case ANS_P2: case ANS_RETRAIN: return MS(P2_BACKSTOP_MS);
@@ -283,7 +284,7 @@ static void ans_start_no_v8(answer_t *a)
     else ans_start_no_cm(a);
 }
 
-static int16_t tick_v8(answer_t *a, int16_t rx)
+V90M_HOT static int16_t tick_v8(answer_t *a, int16_t rx)
 {
     int16_t tx = 0;
     /* the answer tone's first sample: the steps' clock (ans_step) */
@@ -380,7 +381,7 @@ static V90M_INLINE_ALWAYS int16_t tick_done(answer_t *a, ans_phase was, int was_
 
 int16_t ans_tick_done(answer_t *a, ans_phase was, int was_p2, int16_t tx) { return tick_done(a, was, was_p2, tx); }
 
-int16_t answer_tick(answer_t *a, int16_t rx)
+V90M_HOT int16_t answer_tick(answer_t *a, int16_t rx)
 {
     ans_phase was = a->phase;
     int was_p2 = v34_phase2(a);
@@ -399,7 +400,7 @@ uint8_t answer_tick_lin(answer_t *a, int16_t rx)
     return answer_octet(a, tx);
 }
 
-uint8_t answer_octet(const answer_t *a, int16_t tx)
+V90M_HOT uint8_t answer_octet(const answer_t *a, int16_t tx)
 {
     int alaw = a->p2cfg.alaw;
     if (a->s->pcm_out) return a->pcm;
@@ -407,7 +408,7 @@ uint8_t answer_octet(const answer_t *a, int16_t tx)
     return pcm_encode(alaw, tx);
 }
 
-uint8_t answer_tick_pcm(answer_t *a, uint8_t rx)
+V90M_HOT uint8_t answer_tick_pcm(answer_t *a, uint8_t rx)
 {
     return answer_tick_lin(a, (int16_t)v90_octet_linear(a->p2cfg.alaw, rx));
 }
@@ -472,7 +473,7 @@ int answer_cleardown(answer_t *a) { return a->s->cleardown ? a->s->cleardown(a) 
 
 int answer_retrain(answer_t *a) { return a->s->retrain ? a->s->retrain(a) : -1; }
 
-int answer_moving(const answer_t *a)
+V90M_HOT int answer_moving(const answer_t *a)
 {
     if (!a->connected || a->retraining) return 0;
     return a->s->moving ? a->s->moving(a) : 1;
@@ -486,7 +487,7 @@ int answer_reneg_cev(const answer_t *a) { return a->s->reneg_cev ? a->s->reneg_c
  * retrain: its silence, its Phase 2; the end) the modulation's */
 int answer_echo_delay(const answer_t *a) { return a->s->echo_delay ? a->s->echo_delay(a) : -1; }
 
-int answer_odp_bypass(const answer_t *a)
+V90M_HOT int answer_odp_bypass(const answer_t *a)
 {
     uint8_t f = a->v8.qc.flags;
     /* 9.2.5/V.92: after short Phase 1 (no CM, no JM), both P bits */

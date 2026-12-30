@@ -13,6 +13,7 @@
 #ifndef LINEGONE_H
 #define LINEGONE_H
 #include <stdint.h>
+#include "compiler.h"
 
 #define LINEGONE_MS 100
 
@@ -24,7 +25,7 @@ typedef struct {
 
 /* one sample as the line gave it, before the canceller; data: in data mode.
  * 1 while the line is silent */
-static inline int linegone(linegone_t *g, int16_t rx, int data)
+V90M_HOT static inline int linegone(linegone_t *g, int16_t rx, int data)
 {
     int32_t d;
     g->pw += ((int32_t)rx * rx - g->pw) >> 6;

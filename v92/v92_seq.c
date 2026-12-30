@@ -5,6 +5,7 @@
  * CRC, then fill: written and read by the helpers of ../v90/v90_frame.h
  * (its error codes are ours, v92_seq.h). */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v92_seq.h"
 #include "v90_frame.h"
 
@@ -42,7 +43,7 @@ static int w_tail(v90_wr_t *w, int unit)
 
 /* After a good CRC: take the zero fill that is there, up to the fill bit and
  * the next multiple of `unit`. Returns the length. */
-static int r_fill(v90_rd_t *r, int unit)
+V90M_HOT static int r_fill(v90_rd_t *r, int unit)
 {
     int end = r->pos + 1;
     if (unit > 1) end += (unit - end % unit) % unit;
@@ -64,7 +65,7 @@ static unsigned pat_word(const uint8_t *p, int at, int len)
     return v;
 }
 
-static void pat_store(uint8_t *p, int at, unsigned v, int len)
+V90M_HOT static void pat_store(uint8_t *p, int at, unsigned v, int len)
 {
     int k;
     for (k = 0; k < 16; k++) {
@@ -100,7 +101,7 @@ int v92_ja_build(const v92_ja_t *ja, uint8_t *bits)
     return w_tail(&w, 12);
 }
 
-int v92_ja_parse(const uint8_t *bits, int n, v92_ja_t *ja)
+V90M_HOT int v92_ja_parse(const uint8_t *bits, int n, v92_ja_t *ja)
 {
     v90_dil_t *d = &ja->dil;
     v90_rd_t r;
@@ -241,7 +242,7 @@ static void w_const(v90_wr_t *w, const uint8_t *mask)
     for (k = 0; k < 8; k++) v90_w_word(w, (unsigned)mask[2 * k] | ((unsigned)mask[2 * k + 1] << 8));
 }
 
-static void r_const(v90_rd_t *r, uint8_t *mask)
+V90M_HOT static void r_const(v90_rd_t *r, uint8_t *mask)
 {
     int k;
     for (k = 0; k < 8; k++) {
@@ -284,7 +285,7 @@ int v92_cpu_build(const v92_cpu_t *cp, int unit, uint8_t *bits)
     return w_tail(&w, unit);
 }
 
-int v92_cpu_parse(const uint8_t *bits, int n, int unit, v92_cpu_t *cp)
+V90M_HOT int v92_cpu_parse(const uint8_t *bits, int n, int unit, v92_cpu_t *cp)
 {
     v90_rd_t r;
     unsigned v;
@@ -444,7 +445,7 @@ static int filt_len_ok(unsigned lz1, unsigned lp1, unsigned lz2, unsigned lp2)
            lp2 <= V92_MAX_LSEC && lz1 + lp1 + lz2 + lp2 <= V92_MAX_LTOT;
 }
 
-int v92_cpd_build(const v92_cpd_t *c, int unit, uint8_t *bits)
+V90M_HOT int v92_cpd_build(const v92_cpd_t *c, int unit, uint8_t *bits)
 {
     const v92_map_t *m = &c->map;
     const v92_filt_t *f = &c->filt;

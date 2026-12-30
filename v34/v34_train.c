@@ -2,6 +2,7 @@
  * S, S-bar, PP, TRN, and the scrambled, differentially encoded 4- and
  * 16-point modulation of 10.1.3.3 / 10.1.3.9 that carries J, MP, E and, in
  * V.90, Ja, CP, E and SCR. */
+#include "../modem/compiler.h"
 #include "v34_priv.h"
 
 static v34_pt_t mkpt(int re, int im)
@@ -60,7 +61,7 @@ void v34_tmod_init(v34_tmod_t *t, int poly, int points)
 }
 
 /* scramble nbits (bit 0 first in time) and split into I and Q */
-static void tmod_bits(v34_tmod_t *t, unsigned bits, unsigned *I, unsigned *Q)
+V90M_HOT static void tmod_bits(v34_tmod_t *t, unsigned bits, unsigned *I, unsigned *Q)
 {
     unsigned s = 0, i;
     for (i = 0; i < t->nbits; i++)
@@ -79,7 +80,7 @@ v34_pt_t v34_tmod_trn(v34_tmod_t *t)
     return mkpt(re, im);
 }
 
-v34_pt_t v34_tmod_put(v34_tmod_t *t, unsigned bits)
+V90M_HOT v34_pt_t v34_tmod_put(v34_tmod_t *t, unsigned bits)
 {
     unsigned I, Q;
     int re, im;
@@ -103,7 +104,7 @@ void v34_tdem_init(v34_tdem_t *t, int poly, int points)
 
 /* nearest point of the 4- or 16-point training constellation -> rotation
  * and quarter-constellation label */
-static void tdem_slice(const v34_tdem_t *t, v34_pt_t r, unsigned *rot, unsigned *Q)
+V90M_HOT static void tdem_slice(const v34_tdem_t *t, v34_pt_t r, unsigned *rot, unsigned *Q)
 {
     int x, y, lim = (t->nbits == 4) ? 3 : 1;
     unsigned label = 0;
@@ -118,7 +119,7 @@ static void tdem_slice(const v34_tdem_t *t, v34_pt_t r, unsigned *rot, unsigned 
     *Q = label;
 }
 
-static unsigned tdem_bits(v34_tdem_t *t, unsigned I, unsigned Q)
+V90M_HOT static unsigned tdem_bits(v34_tdem_t *t, unsigned I, unsigned Q)
 {
     unsigned s = (I & 3) | (Q & 3) << 2, out = 0, i;
     for (i = 0; i < t->nbits; i++)

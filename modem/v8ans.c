@@ -1,4 +1,5 @@
 #include <string.h>
+#include "compiler.h"
 #include "v8ans.h"
 #include "qc.h"
 
@@ -100,7 +101,7 @@ static int qc1a_heard(v8ans_t *v)
     return 1;
 }
 
-v8a_state v8ans_tick(v8ans_t *v, int16_t rx, int16_t *tx)
+V90M_HOT v8a_state v8ans_tick(v8ans_t *v, int16_t rx, int16_t *tx)
 {
     int level, ev = 0, done, quiet;
     uint8_t oct[V8_MAX_OCTETS];

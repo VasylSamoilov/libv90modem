@@ -1,3 +1,4 @@
+#include "compiler.h"
 #include "async.h"
 
 #define RUN_CAP 1000000
@@ -9,7 +10,7 @@ void arx_init(arx_t *a, int fs, int baud)
     a->mark_run = 0; a->pre_run = 0;
 }
 
-int arx_tick(arx_t *a, int level)
+V90M_HOT int arx_tick(arx_t *a, int level)
 {
     switch (a->state) {
     case 0:                                   /* idle: wait for a start edge */
@@ -43,4 +44,4 @@ int arx_tick(arx_t *a, int level)
 }
 
 int arx_pre_bits(const arx_t *a)  { return (int)((int64_t)a->pre_run * a->baud / a->fs); }
-int arx_idle_bits(const arx_t *a) { return (int)((int64_t)a->mark_run * a->baud / a->fs); }
+V90M_HOT int arx_idle_bits(const arx_t *a) { return (int)((int64_t)a->mark_run * a->baud / a->fs); }

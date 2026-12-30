@@ -1,5 +1,6 @@
 /* V.34 Phase 2, answer modem. See p2ans.h and V.34 11.2.1.2. */
 #include <string.h>
+#include "compiler.h"
 #include "p2ans.h"
 #include "p2common.h"
 #include "v34dx.h"
@@ -395,7 +396,7 @@ static int decide(p2ans_t *p)
     return 0;
 }
 
-int16_t p2ans_tick(p2ans_t *p, int16_t x)
+V90M_HOT int16_t p2ans_tick(p2ans_t *p, int16_t x)
 {
     int ev = dpskrx_tick(&p->rx, x);
     int32_t out;

@@ -1,5 +1,6 @@
 /* Transmit history and echo delay measurement. See ecdly.h. */
 #include <string.h>
+#include "compiler.h"
 #include "ecdly.h"
 
 void ecdly_init(ecdly_t *d, int delay)
@@ -41,7 +42,7 @@ static int search(ecdly_t *d)
     return 1;
 }
 
-int ecdly_measure(ecdly_t *d, int32_t k, int16_t rxs, int diff)
+V90M_HOT int ecdly_measure(ecdly_t *d, int32_t k, int16_t rxs, int diff)
 {
     const int32_t snap = ECDLY_MAXLAG + ECDLY_WIN;
     if (k == snap - ECDLY_WIN) {

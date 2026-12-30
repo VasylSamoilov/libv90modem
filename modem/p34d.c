@@ -3,6 +3,7 @@
 #endif
 /* V.90 Phases 3 and 4, digital modem. See p34d.h. */
 #include <string.h>
+#include "compiler.h"
 #include "p34di.h"
 #include "sup90.h"
 #include "clock.h"
@@ -253,7 +254,7 @@ static void seq_bit(p34d_t *p, int bit, int half)
 
 /* ---- upstream data mode ---- */
 
-static void put_data(void *user, int bit)
+V90M_HOT static void put_data(void *user, int bit)
 {
     p34d_t *p = (p34d_t *)user;
     if (p->up.rx_ready && p->cfg.putbit) p->cfg.putbit(p->cfg.user, p->cfg.copy ? linecopy_bit(p->cfg.copy, bit) : bit);
@@ -367,7 +368,7 @@ static void s_heard(p34d_t *p)
 
 /* ---- one received symbol ---- */
 
-static void rx_symbol(p34d_t *p, v34slip_t *sl)
+V90M_HOT static void rx_symbol(p34d_t *p, v34slip_t *sl)
 {
     qamrx_t *r = &p->up.rx;
 
@@ -446,7 +447,7 @@ static void rx_symbol(p34d_t *p, v34slip_t *sl)
 
 uint8_t p34d_tick(p34d_t *p, int16_t rxs) { return p34d_tick_slip(p, rxs, NULL); }
 
-uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
+V90M_HOT uint8_t p34d_tick_slip(p34d_t *p, int16_t rxs, v34slip_t *sl)
 {
     uint8_t octet;
     int16_t x, tl;

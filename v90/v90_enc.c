@@ -1,11 +1,12 @@
 /* V.90 5.4 encoder building blocks. See v90_enc.h for the interface and the
  * spec readings. */
 #include <string.h>
+#include "../modem/compiler.h"
 #include "v90_enc.h"
 
 /* ---- mapping parameters --------------------------------------------------- */
 
-void v90_map_set_points(v90_map_t *m, int i, const uint8_t mask[16])
+V90M_HOT void v90_map_set_points(v90_map_t *m, int i, const uint8_t mask[16])
 {
     int u, n = 0;
     for (u = 127; u >= 0; u--)
@@ -13,7 +14,7 @@ void v90_map_set_points(v90_map_t *m, int i, const uint8_t mask[16])
     m->M[i] = (uint8_t)n;
 }
 
-int v90_map_check(const v90_map_t *m)
+V90M_HOT int v90_map_check(const v90_map_t *m)
 {
     uint64_t prod = 1;
     int i, k;
@@ -64,7 +65,7 @@ static const uint32_t rcp[129] = {
     RCP16(64), RCP16(80), RCP16(96), RCP16(112), RCP(128)
 };
 
-void v90_modulus_encode(const v90_map_t *m, const uint8_t *b, uint8_t k[6])
+V90M_HOT void v90_modulus_encode(const v90_map_t *m, const uint8_t *b, uint8_t k[6])
 {
     /* R0 as three 16-bit limbs (K <= 42), divided by each Mi in turn with
      * schoolbook short division: the running remainder is below Mi <= 128, so
@@ -116,7 +117,7 @@ void v90_sign_precode(v90_diff_t *d, int Sr, const uint8_t *s, uint8_t t[6])
     }
 }
 
-void v90_frame_encode(const v90_map_t *m, v90_diff_t *d, const uint8_t *bits,
+V90M_HOT void v90_frame_encode(const v90_map_t *m, v90_diff_t *d, const uint8_t *bits,
                       uint8_t u[6], uint8_t t[6])
 {
     uint8_t k[6];

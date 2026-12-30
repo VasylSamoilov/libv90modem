@@ -6,7 +6,7 @@
  * the recording exactly as they follow a real one. Host only (the lines are
  * the tests' simulations, in double).
  *
- *   rec_orig KIND OUT
+ *   rec_orig KIND OUT [ec] [rt]
  *
  *   v92   caller V.90 + V.92 (and V.34, V.32bis, V.22bis, V.21), answerer
  *         with V.92 (replay with -9): test/v90link.h, 2 km, +100 ppm, the
@@ -23,7 +23,12 @@
  *
  * The call is recorded from 1 s before the answerer's answer tone (the 200
  * ms of silence the replay looks for are in it) until 2 s after both
- * modems are in data mode (4 s with ec), or 40 s. */
+ * modems are in data mode (4 s with ec), or 40 s.
+ *
+ * rt as the last word: a second after the answerer is in data mode it asks
+ * for a retrain, a second after that one for a renegotiation, both at the
+ * end of a block of 10 ms (rig/bench_hot.c asks at the same ones), and the
+ * recording ends a second after that, or after 60 s. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +42,21 @@ static const double LOOP_MILD[3] = { 0.1, 0.8, 0.1 };
 static FILE *out;
 static uint8_t blk[160]; static int nblk;
 static long nrec;
+/* rt: 1 waits for data mode to ask for a retrain, 2 to renegotiate, 3 for
+ * the end, 4 is over; the blocks of data mode so far */
+static int rt; static int rt_blocks;
+static v90m_t *ans;
+static void rt_step(void)
+{
+    v90m_state st;
+    if (!rt || rt == 4 || nblk) return;
+    v90m_get_state(ans, &st);
+    if (!st.connected || !st.moving) { rt_blocks = 0; return; }
+    if (++rt_blocks < 100) return;
+    if (rt == 1) (void)v90m_retrain(ans);
+    if (rt == 2) (void)v90m_renegotiate(ans);
+    rt++; rt_blocks = 0;
+}
 static void rec(uint8_t heard, uint8_t sent)
 {
     blk[nblk] = heard; blk[80 + nblk] = sent;
@@ -44,7 +64,6 @@ static void rec(uint8_t heard, uint8_t sent)
     nrec++;
 }
 
-static v90m_t *ans;
 /* the answerer's data side, v90m-replay's: V.42 from its connection on with
  * "ec", else ones */
 static v90m_ec_t *aec; static int aec_on;
@@ -87,6 +106,7 @@ static uint8_t dig(void *u, uint8_t in)
     v90m_process_g711(ans, &in, &o, 1);
     rec(in, o);
     aec_step();
+    rt_step();
     return o;
 }
 
@@ -98,6 +118,7 @@ static int16_t atick(void *u, int16_t rx)
     v90m_process_g711(ans, &in, &o, 1);
     rec(in, o);
     aec_step();
+    rt_step();
     return (int16_t)v90_octet_linear(0, o);
 }
 /* the caller's V.42 with "ec", from its connection on */
@@ -122,8 +143,9 @@ int main(int argc, char **argv)
     const char *kind;
     long data_at = -1, end = 8000L * 40;
     int pcm;
-    if (argc < 3) { fprintf(stderr, "usage: rec_orig v92|v90|v34|v21 OUT [ec]\n"); return 2; }
+    if (argc < 3) { fprintf(stderr, "usage: rec_orig v92|v90|v34|v21 OUT [ec] [rt]\n"); return 2; }
     kind = argv[1];
+    if (!strcmp(argv[argc - 1], "rt")) { rt = 1; argc--; end = 8000L * 60; }
     pcm = !strcmp(kind, "v92") || !strcmp(kind, "v90");
     if (!pcm && strcmp(kind, "v34") && strcmp(kind, "v21")) { fprintf(stderr, "rec_orig: unknown kind %s\n", kind); return 2; }
     if (argc > 3) {
@@ -160,7 +182,8 @@ int main(int argc, char **argv)
         orig_init(&l->org, &oc);
         while (nrec < end) {
             vl_tick(l);
-            if (data_at < 0 && orig_moving(&l->org)) { data_at = nrec - 8000; end = nrec + 16000; }
+            if (data_at < 0 && orig_moving(&l->org)) { data_at = nrec - 8000; if (!rt) end = nrec + 16000; }
+            if (rt == 4) break;
             if (l->org.phase == ORIG_FAILED) break;
         }
         /* the V.90 engine's, if JM chose it (the engines share memory;
@@ -184,7 +207,8 @@ int main(int argc, char **argv)
         orig_init(&O, &oc);
         while (nrec < end) {
             (void)line34_step(&L34, atick, NULL, ctick, &O);
-            if (data_at < 0 && O.connected && orig_moving(&O)) { data_at = nrec - 8000; end = nrec + (cec ? 32000 : 16000); }
+            if (data_at < 0 && O.connected && orig_moving(&O)) { data_at = nrec - 8000; if (!rt) end = nrec + (cec ? 32000 : 16000); }
+            if (rt == 4) break;
             if (O.phase == ORIG_FAILED) break;
         }
         printf("rec_orig %s: %ld samples, caller modulation %d, data mode at %.3f s, %d / %d bit/s rx / tx\n", kind, nrec,
@@ -194,5 +218,6 @@ int main(int argc, char **argv)
     fclose(out);
     v90m_destroy(ans);
     v90m_ec_destroy(aec); v90m_ec_destroy(cec);
-    return data_at < 0;
+    if (rt && rt != 4) printf("rec_orig: the retrain or the renegotiation did not end\n");
+    return data_at < 0 || (rt && rt != 4);
 }

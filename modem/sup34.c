@@ -11,6 +11,7 @@
 #include <string.h>
 #ifdef P34D_TRACE
 #include <stdio.h>
+#include "compiler.h"
 #include "probe.h"
 #endif
 #include "sup34.h"
@@ -1025,7 +1026,7 @@ void sup34_measure(sup_meas_t *m, const v34dx_t *p)
  * inrow the error watch's bad symbols in a row before it. sup34_data
  * (sup34.h) calls this for every event but V34UP_NONE with nothing
  * waiting */
-void sup34_rules(v34dx_t *p, int ev, int32_t inrow)
+V90M_HOT void sup34_rules(v34dx_t *p, int ev, int32_t inrow)
 {
     v34srch_t *s = p->cfg.srch;
     /* (the training watch: any event is a moment the line is not clean) */

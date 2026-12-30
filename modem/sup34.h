@@ -3,6 +3,7 @@
  * v34dx_t.note (supnote.h), the rule and the rung it took. */
 #ifndef V90D_MODEM_SUP34_H
 #define V90D_MODEM_SUP34_H
+#include "compiler.h"
 #include "v34dx.h"
 #include "v34srch.h"
 #include "sup.h"
@@ -68,7 +69,7 @@ static inline void sup34__gap(v34dx_t *p, int16_t rxs)
  * Quiet is set only in data mode with no search and no renegotiation of its
  * own, and find_begin clears it before either. 1: the engine failed or
  * retrains */
-static inline int sup34_search_sample(v34dx_t *p, int16_t rxs, int16_t x1, int16_t x)
+V90M_HOT static inline int sup34_search_sample(v34dx_t *p, int16_t rxs, int16_t x1, int16_t x)
 {
     v34srch_t *s = p->cfg.srch;
     int32_t e, y;
@@ -86,7 +87,7 @@ static inline int sup34_coast(const v34dx_t *p) { return p->cfg.srch->coast; }
 /* a symbol of good data with nothing searched: the carrier's frequency
  * averaged (for qamrx_keep) and, every SUP34_KEEP_EVERY of them, a copy of
  * the receiver (sup34__search_keep) */
-static inline void sup34__keep(v34dx_t *p)
+V90M_HOT static inline void sup34__keep(v34dx_t *p)
 {
     v34srch_t *s = p->cfg.srch;
     const qamrx_t *r = &p->up.rx;
@@ -115,7 +116,7 @@ static inline void sup34__steady(v34dx_t *p, int calm_on)
  * does those). Quiet, nothing searches, coasts, is put back or checked
  * (find_begin, which all of those follow, ends it): another good symbol is
  * only kept */
-static inline int sup34_search_symbol(v34dx_t *p, int was_ready, int ev)
+V90M_HOT static inline int sup34_search_symbol(v34dx_t *p, int was_ready, int ev)
 {
     v34srch_t *s = p->cfg.srch;
     if (s->quiet && was_ready && p->up.rx_ready && !p->in_reneg && p->up.q_bad == 0) { sup34__keep(p); return ev; }

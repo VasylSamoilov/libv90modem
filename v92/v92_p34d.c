@@ -129,7 +129,7 @@ static int b1u_one_fault(const v92d_t *p)
            && 16 * p->b1_off <= 3 * (p->data_k - p->m_b1u - p->dsn.dly);
 }
 
-static void put_data(void *user, int bit)
+V90M_HOT static void put_data(void *user, int bit)
 {
     v92d_t *p = (v92d_t *)user;
     if (p->b1_left > 0) {                       /* B1u: 48 data frames of ones (8.7.1) */
@@ -171,7 +171,7 @@ static void put_data(void *user, int bit)
  * frame: B1u is whole data frames and never data mode, and the rest does not
  * change inside one, but for a host whose putbit leaves data mode: rx_ready
  * is 0 from there on, and the bits watch starts again in the next.) */
-static void put_frame(void *user, const uint8_t *bits, int nbits)
+V90M_HOT static void put_frame(void *user, const uint8_t *bits, int nbits)
 {
     v92d_t *p = (v92d_t *)user;
     linecopy_t *copy = p->cfg.copy;
@@ -275,7 +275,7 @@ static int32_t slope(const v92_trn_t *trn, int32_t k)
 
 /* the movement in time from the design's response to the estimate now: least
  * squares of their difference on the slope of the design's, 2^-20 of a sample */
-static int32_t refit_moved(const v92d_t *p)
+V90M_HOT static int32_t refit_moved(const v92d_t *p)
 {
     const int32_t *h0 = p->dsn.cfg.h;
     int64_t ds = 0, ss = 0;
@@ -366,7 +366,7 @@ static int refit_solve(v92d_t *p)
 }
 
 /* the received sample k, through the filter when it is on */
-static int32_t up_raw(const v92d_t *p, int32_t k)
+V90M_HOT static int32_t up_raw(const v92d_t *p, int32_t k)
 {
     const v92_refit_t *f = &p->dsn.u.refit;
     int32_t s = 1 << 13;
@@ -527,7 +527,7 @@ static int32_t eq_sample(const v92_trn_t *trn, int32_t k, int available, const i
 static int32_t skew_part(int32_t skew, int32_t s) { return (int32_t)(((int64_t)skew * s + (1 << 19)) >> 20); }
 
 /* (*sl: the slope at k where it is made, for skew_follow) */
-static inline int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t *sl)
+V90M_HOT static inline int32_t up_sample(const v92d_t *p, int32_t k, int32_t raw, int32_t *sl)
 {
     if (!p->up_equalized) {
         if (!p->eq.up_skew) return up_in(p, raw);
@@ -548,7 +548,7 @@ static inline v92_row_t row_of(const v92_map_t *m, int i)
     r.pt = m->pt[s]; r.lc = m->lc[s];
     return r;
 }
-static inline int32_t row_point(v92_row_t r, int eta)
+V90M_HOT static inline int32_t row_point(v92_row_t r, int eta)
 {
     return eta >= 0 ? (int32_t)r.pt[eta] : -(int32_t)r.pt[-eta - 1];
 }
@@ -689,7 +689,7 @@ static int eq_fit(v92d_t *p, int32_t k0)
 /* of every step-th of the V92D_UP_EST samples from k (data frame interval
  * 0), the number within a quarter of the spacing of the nearest point once
  * multiplied by c (Q14, at most 65535) */
-static int up_fit(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, int step)
+V90M_HOT static int up_fit(const v92_map_t *m, const v92_trn_t *t, int32_t k, int32_t c, int step)
 {
     int j, n = 0;
     for (j = 0; j < V92D_UP_EST; j += step) {
@@ -1106,7 +1106,7 @@ static int seq_try(v92d_t *p)
 }
 
 /* one received bit of a sequence; m is the number of the symbol it came in */
-static void seq_bit(v92d_t *p, int bit, int32_t m, int last_of_symbol)
+V90M_HOT static void seq_bit(v92d_t *p, int bit, int32_t m, int last_of_symbol)
 {
     /* E1u / E2u: a data frame of zeros right after a complete sequence */
     if (p->after_seq >= 0) {
@@ -1406,7 +1406,7 @@ static V90M_NOINLINE void lin_symbol(v92d_t *p, int32_t y, int32_t e, int32_t h,
 }
 
 /* 1: the symbol lies within a quarter of the spacing of its point, on the side it is on */
-static inline int on_point(int32_t e, int32_t tent, v92_row_t r, int eta)
+V90M_HOT static inline int on_point(int32_t e, int32_t tent, v92_row_t r, int eta)
 {
     int lc = r.lc;
     int32_t h;
@@ -1719,7 +1719,7 @@ extern int trace_no_jd_learn;    /* ... -J1 */
 extern int trace_jd_noise;       /* ... -J2 */
 #endif
 
-static void design_start(v92d_t *p)
+V90M_HOT static void design_start(v92d_t *p)
 {
     v92_dsn_cfg c;
     int64_t ge = 0;
@@ -1770,7 +1770,7 @@ static void design_start(v92d_t *p)
     v92_trn_hold(&p->trn, 1);
 }
 
-static void sel(v92d_t *p, v90tx_sig_t s)
+V90M_HOT static void sel(v92d_t *p, v90tx_sig_t s)
 {
     if (v90tx_signal(&p->tx) != s && v90tx_pending(&p->tx) != s) (void)v90tx_select(&p->tx, s);
 }
@@ -1808,7 +1808,7 @@ static unsigned ru_run(const v92d_t *p)
  * hold Ru is delivered); then no more data. What the caller's prefilter
  * still held when Ru began never reached the line (V.92 begins Ru on a data
  * frame boundary): that is lost. */
-static void ru_heard(v92d_t *p)
+V90M_HOT static void ru_heard(v92d_t *p)
 {
     if (p->rx_ready && p->rx_on && !p->cd_quiet) {
         unsigned n = ru_run(p), j;
@@ -1909,7 +1909,7 @@ static void quiet_begin(v92d_t *p)
 /* Loss of the upstream signal in data mode: far below what B1u brought, in
  * the line or after the canceller, for 2.5 s (CD_BLOCKS). One sample in:
  * the line, what the canceller left; 1 = lost. */
-static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
+V90M_HOT static int carrier_lost(v92d_t *p, int16_t rxs, int16_t x)
 {
     uint64_t q = p->sig_ms >> CD_SHIFT, line;
     p->cd_acc += (int32_t)x * x;
@@ -2327,7 +2327,7 @@ static void tick_data(v92d_t *p, int16_t rxs, int16_t x, v90tx_sig_t sig)
     }
 }
 
-uint8_t v92d_tick(v92d_t *p, int16_t rxs)
+V90M_HOT uint8_t v92d_tick(v92d_t *p, int16_t rxs)
 {
     uint8_t octet;
     int16_t x, ecx;
