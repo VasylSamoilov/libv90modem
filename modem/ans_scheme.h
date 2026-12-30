@@ -55,6 +55,10 @@ extern const ans_scheme_t ans_hst_switch;
 extern const ans_scheme_t ans_hst_ad;
 /* enter phase p: answer_t.phase and the scheme of it (answer_t.t is the caller's) */
 void ans_enter(answer_t *a, ans_phase p);
+/* the end of answer_tick's sample, after the scheme's tick has given tx: the
+ * limit of the phase's time. was is the phase before that tick, was_p2 whether
+ * V.34's Phase 2 ran then. Returns what is sent */
+int16_t ans_tick_done(answer_t *a, ans_phase was, int was_p2, int16_t tx);
 
 /* The retrain bookkeeping of a scheme (answer_t.retrains, rt_recent,
  * rt_clock): a line that needs limit retrains in a row is no line, and data

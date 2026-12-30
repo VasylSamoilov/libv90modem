@@ -33,6 +33,11 @@ typedef struct { int16_t re, im; } v34_pt_t;     /* Q7 constellation units */
 
 typedef int  (*v34_getbit_fn)(void *user);           /* returns 0 or 1 */
 typedef void (*v34_putbit_fn)(void *user, int bit);
+/* The same for n (1 .. 32) bits at once, the first in time lowest. What get
+ * gives above the n bits is not looked at; put is given zeros there. */
+typedef uint32_t (*v34_getbits_fn)(void *user, int n);
+typedef void (*v34_putbits_fn)(void *user, uint32_t bits, int n);
+typedef struct { v34_getbits_fn get; v34_putbits_fn put; } v34_groups_t;
 
 /* ---- scrambler, clause 7 ------------------------------------------- */
 
@@ -256,6 +261,7 @@ uint32_t v34_shell_unmap(const v34_params_t *p, const uint8_t ring[8]);
 typedef struct {
     const v34_params_t *p;
     v34_getbit_fn get;
+    v34_getbits_fn getn;     /* used in the place of get when not NULL (v34_tx_init: NULL) */
     void     *user;
     v34_scr_t scr;
     uint8_t   conv;          /* convolutional encoder state */
@@ -304,6 +310,7 @@ typedef struct {             /* one trellis step of survivor history */
 typedef struct {
     const v34_params_t *p;
     v34_putbit_fn put;
+    v34_putbits_fn putn;     /* used in the place of put when not NULL (v34_rx_init: NULL) */
     void     *user;
     v34_scr_t scr;
     /* front end */

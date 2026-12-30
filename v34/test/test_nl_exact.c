@@ -14,12 +14,16 @@
  *     -2^32 (below that zeta^2 overflows int64 in the v0.5.0 code too);
  *   - divlu and div_s64_u32 against / on 10^7 random cases each and their
  *     edges, divlu's reciprocal table against its formula and at both ends
- *     of every entry's span; V90M_CLZ32 against a count of the bits.
+ *     of every entry's span; V90M_CLZ32 against a count of the bits;
+ *   - Phi for every zeta from 0 to past its limit of 8;
+ *   - div3_u32, div6_u32, div120_u32 and mod3_s32 against C's, at both ends
+ *     of their domains and on random numbers (every number with `const`).
  * The Makefile builds this twice: test_nl_exact, and test_nl_exact_nb with
  * -DV90M_NO_BUILTINS (the library's v34_nl.c and this file both), so that
  * the builtins and their C fallbacks are both checked.
  *
  *   test_nl_exact            the suite's run
+ *   test_nl_exact const      the constant divisions, all 2^32 numbers
  *   test_nl_exact full       the whole plane, step 1 (hours)
  *   test_nl_exact full K N   only the grid's columns re = -32768 + K mod N
  *                            (N processes by hand; the random points and the
@@ -166,6 +170,19 @@ static void one_sdiv(int64_t n, uint32_t d)
     }
 }
 
+static long n_const, d_const;
+
+static void one_const(uint32_t u)
+{
+    int32_t m = u <= 0xDFFFFFFFu ? (int32_t)((int64_t)u - 0x60000000) : 0, r = m % 3;
+    if (r < 0) r += 3;
+    n_const++;
+    if (div3_u32(u) != u / 3 || div6_u32(u) != u / 6 || div120_u32(u) != u / 120 || mod3_s32(m) != r) {
+        if (d_const < 5) printf("  a constant division of %lu\n", (unsigned long)u);
+        d_const++;
+    }
+}
+
 static void one_clz(uint32_t x)
 {
     int want = 0;
@@ -244,10 +261,16 @@ static void divisions(void)
         one_sdiv(sn, d);
         if (v) one_clz(v);
     }
+    for (n = 0; n < 100000; n++) {
+        one_const((uint32_t)n); one_const((uint32_t)(0x60000000 + n)); one_const((uint32_t)(0x60000000 - n));
+        one_const((uint32_t)(0xDFFFFFFFu - n)); one_const((uint32_t)(0xFFFFFFFFu - n)); one_const(rnd32());
+    }
     printf("  divlu: %ld cases, %ld differences\n", n_lu, d_lu);
     printf("  div_s64_u32: %ld cases, %ld differences\n", n_sd, d_sd);
     printf("  V90M_CLZ32: %ld cases, %ld differences\n", n_clz, d_clz);
     printf("  fixdiv_tab: 512 entries, %ld differences\n", d_tab);
+    printf("  constant divisions: %ld numbers, %ld differences\n", n_const, d_const);
+    CHECK_EQ_I(d_const, 0);
     CHECK_EQ_I(d_lu, 0); CHECK_EQ_I(d_sd, 0); CHECK_EQ_I(d_clz, 0); CHECK_EQ_I(d_tab, 0);
 }
 
@@ -261,8 +284,15 @@ int main(int argc, char **argv)
     long shard = 0, nshard = 1, nrand = full || dsp ? 200000 : N_RAND;
     int si, r, ex, nsets = 0;
     if (full && argc == 4) { shard = strtol(argv[2], NULL, 10); nshard = strtol(argv[3], NULL, 10); }
+    if (argc == 2 && strcmp(argv[1], "const") == 0) {
+        uint32_t u = 0;
+        do one_const(u); while (++u != 0);
+        printf("  constant divisions: %ld numbers, %ld differences\n", n_const, d_const);
+        CHECK_EQ_I(d_const, 0);
+        T_REPORT("nl_exact");
+    }
     if ((argc > 1 && !full && !dsp) || (full && argc != 2 && argc != 4) || nshard < 1 || shard < 0 || shard >= nshard) {
-        printf("usage: %s [full [K N] | dsp]\n", argv[0]);
+        printf("usage: %s [const | full [K N] | dsp]\n", argv[0]);
         return 2;
     }
     for (si = 0; si < 6; si++) for (r = 2400; r <= 33600; r += 2400) for (ex = 0; ex < 2; ex++) {
@@ -305,6 +335,13 @@ int main(int argc, char **argv)
             for (re = -32768; re <= 32767; re += 4096) for (im = -32768; im <= 32767; im += 4096) one_point(&q, re, im);
         }
     }
+    if (shard == 0) {
+        /* a mean energy of 320 makes zeta the energy itself: every zeta */
+        static v34_params_t q;
+        int64_t z;
+        q.energy_q8 = 320;
+        for (z = 0; z <= 8 * 65536 + 16; z++) phi_any(&q, z);
+    }
     if (step_im != step) printf("  %d parameter sets; grid steps %d x %d\n", nsets, step, step_im);
     else printf("  %d parameter sets; grid step %d%s\n", nsets, step,
            nshard > 1 ? " (one shard)" : "");
@@ -314,6 +351,6 @@ int main(int argc, char **argv)
     CHECK_EQ_I(nsets, 130);
     CHECK_EQ_I(d_dec, 0); CHECK_EQ_I(d_enc, 0); CHECK_EQ_I(d_phi, 0);
     if (shard == 0) divisions();
-    printf("  %ld differences\n", d_dec + d_enc + d_phi + d_lu + d_sd + d_clz + d_tab);
+    printf("  %ld differences\n", d_dec + d_enc + d_phi + d_lu + d_sd + d_clz + d_tab + d_const);
     T_REPORT("nl_exact");
 }
